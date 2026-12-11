@@ -1,0 +1,28 @@
+# All tunable numbers live here.
+
+[tiers]  # lower bound of estimated resale value, USD
+black = 0
+bronze = 1
+silver = 5
+gold = 10
+platinum = 15
+legendary = 20
+mythic = 50
+
+[flip]
+hourly_rate = 30.0       # what an hour of grading, cleaning and listing is worth
+minutes_per_record = 30
+fee_rate = 0.13          # eBay / Discogs all-in
+default_shelf_price = 1.0
+
+[budget]
+max_usd_per_video = 2.0
+
+[video]
+analysis_fps = 10
+analysis_width = 320
+min_segment_seconds = 0.3
+
+[eval]
+time_slack_seconds = 0.5
+fuzzy_match_threshold = 85
