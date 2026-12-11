@@ -77,7 +77,7 @@ def _filters(info: VideoInfo, fps: float | None, size: tuple[int, int]) -> str:
 
 def frames(
     path: Path, fps: float | None = None, width: int | None = None,
-    start: float = 0.0, duration: float | None = None,
+    start: float = 0.0, duration: float | None = None, max_frames: int | None = None,
 ) -> Iterator[tuple[float, np.ndarray]]:
     """Yield (seconds, HxWx3 uint8 RGB) frames."""
     info = probe(path)
@@ -88,6 +88,8 @@ def frames(
     cmd += ["-i", str(path)]
     if duration:
         cmd += ["-t", f"{duration}"]
+    if max_frames:
+        cmd += ["-frames:v", str(max_frames)]
     cmd += ["-vf", _filters(info, fps, size), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
     step = 1.0 / (fps or info.fps)
     nbytes = size[0] * size[1] * 3
@@ -107,6 +109,6 @@ def frames(
 
 def frame_at(path: Path, t: float, width: int | None = None) -> np.ndarray:
     """One frame at time t, full resolution unless width is given."""
-    for _, img in frames(path, width=width, start=max(t, 0.0), duration=0.2):
+    for _, img in frames(path, width=width, start=max(t, 0.0), max_frames=1):
         return img
     raise ValueError(f"no frame at {t}s in {path}")
