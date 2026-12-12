@@ -17,8 +17,16 @@ from crategoblin.price.discogs import Client
 
 class Warmer:
     def __init__(self, client: Client, con=None, album_cfg: dict | None = None,
-                 log: Callable[[str], None] = lambda s: None):
+                 log: Callable[[str], None] = lambda s: None,
+                 partial: Callable[[list[rank.Priced]], None] | None = None,
+                 rank_cfg: dict | None = None, every: int = 10):
+        """With `partial` and `rank_cfg`, every `every` records the ranking of those
+        fetched so far is handed to `partial` (a first look while naming goes on)."""
         self.client, self.con, self.album_cfg, self.log = client, con, album_cfg, log
+        self.partial, self.rank_cfg, self.every = partial, rank_cfg, every
+        self._entries: dict[tuple[str, str], list[dict]] = {}
+        self._lock = threading.Lock()
+        self._fetched: set[tuple[str, str]] = set()
         self._q: queue.Queue[tuple[str, str] | None] = queue.Queue()
         self._seen: set[tuple[str, str]] = set()
         self._stop = threading.Event()
@@ -33,6 +41,11 @@ class Warmer:
         """Queue the records these entries name, each once, in video order."""
         for e in sorted(entries, key=lambda e: float(e.get("t", 0))):
             k = rank._key(e)
+            if k:
+                with self._lock:
+                    have = self._entries.setdefault(k, [])
+                    if e not in have:
+                        have.append(e)
             if k and k not in self._seen:
                 self._seen.add(k)
                 self._q.put(k)
@@ -45,6 +58,20 @@ class Warmer:
             p = rank.Priced(0.0, "", "", *k)
             rank.lookup(self.client, p, set(), self.con, self.album_cfg)
             self.done += 1
+            self._fetched.add(k)
+            if self.partial and self.rank_cfg and self.done % self.every == 0:
+                self._first_look()
+
+    def _first_look(self) -> None:
+        """Rank what is fetched so far, from the cache alone (no new requests)."""
+        try:
+            with self._lock:
+                preds = [dict(e) for k in sorted(self._fetched)
+                         for e in self._entries.get(k, [])]
+            self.partial(rank.price_run(self.client, preds, self.rank_cfg, set(),
+                                        con=self.con))
+        except Exception as e:  # noqa: BLE001 - a first look must never stop the run
+            self.log(f"first look skipped: {e}")
 
     def stop(self, drain: bool = False) -> None:
         """Stop after the request in flight (or, with drain, once the queue is done);

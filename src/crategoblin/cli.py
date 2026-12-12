@@ -109,7 +109,7 @@ def cmd_catalog_search(args: argparse.Namespace) -> int:
     return 0
 
 
-def _price_warmer(cfg: dict, con):
+def _price_warmer(cfg: dict, con, run: Path):
     """Start fetching Discogs prices for named records while naming goes on, if allowed
     ([discogs] warm_while_naming) and a token is set; else None."""
     import os
@@ -124,7 +124,24 @@ def _price_warmer(cfg: dict, con):
     if not os.environ.get("DISCOGS_TOKEN"):
         return None
     client = discogs.Client(cfg["discogs"], ROOT / cfg["discogs"]["cache_dir"])
-    return Warmer(client, con, cfg.get("album"), log=lambda s: print(s, flush=True)).start()
+    return Warmer(client, con, cfg.get("album"), log=lambda s: print(s, flush=True),
+                  partial=lambda snap: write_partial(run, snap), rank_cfg=rank_config(cfg),
+                  every=cfg["ranking"].get("partial_every", 10)).start()
+
+
+def rank_config(cfg: dict) -> dict:
+    rcfg = {k: cfg[k] for k in ("tiers", "flip", "liquidity", "confidence", "price_trust",
+                                "album")}
+    rcfg["fold_seconds"] = cfg["ranking"]["fold_seconds"]
+    return rcfg
+
+
+def write_partial(run: Path, snap) -> None:
+    """The best finds so far, for the web page while the run goes on."""
+    path = run / "ranked.partial.json"
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps([p.__dict__ for p in snap]))
+    tmp.replace(path)
 
 
 def cmd_identify(args: argparse.Namespace) -> int:
@@ -137,7 +154,7 @@ def cmd_identify(args: argparse.Namespace) -> int:
     retitle = {"retitle_ratio": cfg["catalog"]["retitle_ratio"]}
     flip = {"max_upside_down_conf": cfg["identify"].get("max_upside_down_conf", 1.01)}
     preds = ocr.identify_run(run, con, {**cfg["identify"], **retitle})
-    warmer = _price_warmer(cfg, con)
+    warmer = _price_warmer(cfg, con, run)
     if warmer:
         warmer.add(preds)
     use_vlm = args.vlm or cfg["vlm"]["enabled"]
@@ -209,9 +226,7 @@ def cmd_rank(args: argparse.Namespace) -> int:
                  for w in client.wantlist(user)} - {"None", "0"}
     except discogs.DiscogsError as e:
         print(f"want list unavailable ({e.status}); no Quest badges", flush=True)
-    rcfg = {k: cfg[k] for k in ("tiers", "flip", "liquidity", "confidence", "price_trust",
-                                "album")}
-    rcfg["fold_seconds"] = cfg["ranking"]["fold_seconds"]
+    rcfg = rank_config(cfg)
     if args.no_liquidity:
         rcfg["liquidity"] = {**rcfg["liquidity"], "adjust_ranking": False}
     if args.no_guard:
@@ -221,16 +236,9 @@ def cmd_rank(args: argparse.Namespace) -> int:
 
     db = ROOT / cfg["catalog"]["db_path"]
     con = catalog.connect(db) if db.exists() else None
-    partial_path = run / "ranked.partial.json"
-
-    def partial(snap):  # the best finds so far, for the web page while pricing goes on
-        tmp = partial_path.with_suffix(".tmp")
-        tmp.write_text(json.dumps([p.__dict__ for p in snap]))
-        tmp.replace(partial_path)
-
     out = rank.price_run(client, preds, rcfg, quest,
                          log=lambda s: print(s, flush=True) if args.details else None,
-                         con=con, partial=partial, every=cfg["ranking"].get("partial_every", 10))
+                         con=con, partial=lambda snap: write_partial(run, snap), every=cfg["ranking"].get("partial_every", 10))
     sure = [p for p in out if not p.check]
     check = [p for p in out if p.check]
     for i, p in enumerate(sure[: args.limit or None], 1):
@@ -240,7 +248,7 @@ def cmd_rank(args: argparse.Namespace) -> int:
         for i, p in enumerate(check, 1):
             print(rank.line(i, p, args.details))
     (run / "ranked.json").write_text(json.dumps([p.__dict__ for p in out], indent=1))
-    partial_path.unlink(missing_ok=True)
+    (run / "ranked.partial.json").unlink(missing_ok=True)
     if args.details:
         print(f"{client.requests} Discogs requests, {client.cache_hits} from cache")
     return 0
