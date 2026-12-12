@@ -178,6 +178,8 @@ require_access = false
 access_team_domain = ""    # e.g. "yourteam.cloudflareaccess.com"
 access_aud = ""            # the Access application's AUD tag
 access_certs_minutes = 60  # how long to keep the team's signing keys
+adopt_ownerless = false    # single-person box: the first (and only) person to sign in gets
+                           # the jobs made before sign-in was turned on
 
 [album]  # price a master over every Discogs master for the same album (median)
 enabled = true

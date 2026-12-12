@@ -63,3 +63,38 @@ def test_app_refuses_requests_without_access_and_keeps_jobs_apart(tmp_path):
 def test_require_access_needs_team_and_aud():
     with pytest.raises(ValueError):
         Access("", "")
+
+
+def _app(tmp_path, adopt):
+    cfg = {"web": {"data_dir": "web", "chunk_mb": 10, "max_upload_mb": 5, "poll_seconds": 2,
+                   "thumb_px": 40, "use_vlm": True, "use_claude": True,
+                   "adopt_ownerless": adopt}}
+    return create_app(cfg, tmp_path, lambda *a: None, start_worker=False,
+                      access=Access(TEAM, AUD, fetch=certs))
+
+
+def test_first_and_only_person_adopts_jobs_from_before_sign_in(tmp_path):
+    app = _app(tmp_path, True)
+    old = app.state.store.create("IMG_1.MOV", 10).id          # made before sign-in: no owner
+    c = TestClient(app)
+    alice, bob = {HEADER: token("alice@example.com")}, {HEADER: token("bob@example.com")}
+    assert c.get(f"/jobs/{old}", headers=alice).status_code == 200
+    assert app.state.store.get(old).owner == "alice@example.com"
+    late = app.state.store.create("IMG_2.MOV", 10).id         # one-time: not adopted later
+    c.get("/", headers=bob)
+    assert c.get(f"/jobs/{late}", headers=alice).status_code == 404
+    assert app.state.store.get(late).owner == ""
+
+
+def test_no_adoption_once_two_people_signed_in_or_when_off(tmp_path):
+    app = _app(tmp_path, True)
+    store = app.state.store
+    store.seen("bob@example.com")                              # someone signed in before
+    old = store.create("IMG_1.MOV", 10).id
+    c = TestClient(app)
+    c.get("/", headers={HEADER: token("alice@example.com")})
+    assert store.get(old).owner == ""
+    off = _app(tmp_path / "off", False)
+    old = off.state.store.create("IMG_1.MOV", 10).id
+    TestClient(off).get("/", headers={HEADER: token("alice@example.com")})
+    assert off.state.store.get(old).owner == ""

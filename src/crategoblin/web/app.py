@@ -114,6 +114,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     pages.env.filters["title"] = title_of
     limit = int(web["max_upload_mb"]) * 1024 * 1024
 
+    known: set[str] = set()  # people already noted in this process
+
     @app.middleware("http")
     async def who(request: Request, call_next):
         """Online, only requests signed by Cloudflare Access get through; the email in
@@ -130,6 +132,13 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
                     access.verify, request.headers.get(HEADER))
             except AccessError:
                 return PlainTextResponse("forbidden", status_code=403)
+            if request.state.user not in known:
+                known.add(request.state.user)
+                store.seen(request.state.user)
+                if web.get("adopt_ownerless"):
+                    n = store.adopt_ownerless(request.state.user)
+                    if n:
+                        print(f"adopted {n} jobs from before sign-in", flush=True)
         return await call_next(request)
 
     def dated(job):

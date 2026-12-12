@@ -26,6 +26,11 @@ create table if not exists jobs (
   owner text not null default '' -- who uploaded it (Cloudflare Access email; '' locally)
 )
 """
+# everyone who has signed in through Cloudflare Access (for adopt_ownerless), and flags
+PEOPLE = """
+create table if not exists people (who text primary key, first_seen real not null);
+create table if not exists flags (name text primary key, value text not null);
+"""
 # columns newer than the first jobs.db, added in this order
 ADDED = {"recorded": "real", "seconds": "real", "owner": "text not null default ''"}
 
@@ -55,6 +60,7 @@ class Store:
         self._lock = threading.Lock()
         self.db = sqlite3.connect(root / "jobs.db", check_same_thread=False)
         self.db.execute(SCHEMA)
+        self.db.executescript(PEOPLE)
         have = {r[1] for r in self.db.execute("pragma table_info(jobs)")}
         for col, kind in ADDED.items():
             if col not in have:
@@ -69,6 +75,31 @@ class Store:
 
     def run_dir(self, job_id: str) -> Path:
         return self.dir(job_id) / "run"
+
+    def seen(self, who: str) -> None:
+        """Note someone who signed in (once; for adopt_ownerless)."""
+        if who:
+            with self._lock:
+                self.db.execute("insert or ignore into people (who, first_seen) values (?, ?)",
+                                (who, time.time()))
+                self.db.commit()
+
+    def adopt_ownerless(self, who: str) -> int:
+        """Give jobs with no owner (from before sign-in) to `who`, once, and only while
+        `who` is the one person who has ever signed in. Returns how many were adopted."""
+        if not who:
+            return 0
+        with self._lock:
+            if self.db.execute("select 1 from flags where name = 'adopted'").fetchone():
+                return 0
+            people = [r[0] for r in self.db.execute("select who from people limit 2")]
+            if people != [who]:
+                return 0
+            n = self.db.execute("update jobs set owner = ? where owner = ''", (who,)).rowcount
+            self.db.execute("insert into flags (name, value) values ('adopted', ?)",
+                            (str(n),))
+            self.db.commit()
+        return n
 
     def create(self, name: str, size: int, owner: str = "") -> Job:
         job_id = uuid.uuid4().hex[:12]
