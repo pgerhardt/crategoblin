@@ -100,11 +100,9 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True)
     pages.env.filters["title"] = title_of
     limit = int(web["max_upload_mb"]) * 1024 * 1024
 
-    def job_or_404(job_id: str):
-        job = store.get(job_id) if re.fullmatch(r"[0-9a-f]{12}", job_id) else None
-        if not job:
-            raise HTTPException(404, "no such job")
-        if job.status == "done" and job.seconds is None:  # jobs from before dates were kept
+    def dated(job):
+        """Jobs from before filming dates were kept get theirs on first view."""
+        if job.status == "done" and job.seconds is None:
             from crategoblin.video.decode import recorded
 
             video = store.video(job)
@@ -113,12 +111,18 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True)
                 store.update(job.id, recorded=job.recorded, seconds=job.seconds)
         return job
 
+    def job_or_404(job_id: str):
+        job = store.get(job_id) if re.fullmatch(r"[0-9a-f]{12}", job_id) else None
+        if not job:
+            raise HTTPException(404, "no such job")
+        return dated(job)
+
     # ---- pages ----------------------------------------------------------------------
 
     @app.get("/", response_class=HTMLResponse)
     def home(request: Request):
         return pages.TemplateResponse(request, "index.html", {
-            "jobs": store.recent(), "chunk": int(web["chunk_mb"]) * 1024 * 1024})
+            "jobs": [dated(j) for j in store.recent()], "chunk": int(web["chunk_mb"]) * 1024 * 1024})
 
     @app.get("/jobs/{job_id}", response_class=HTMLResponse)
     def job_page(request: Request, job_id: str):

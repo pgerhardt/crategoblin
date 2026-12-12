@@ -1,41 +1,41 @@
   1.    $22  legendary            Earl Schmidt Orchestra – Greatest Hits  0:58
-  2.    $10  gold                 Lenny Dee – In Hollywood  0:29
-  3.     $9  silver               Pat Boone – Pat's Great Hits  0:10
-  4.     $9  silver               Various – Munich's 800 Years: Authentic Music Of Bavaria  1:07
-  5.     $7  silver               Jack Jones till Billy May And His Orchestra – Shall We Dance  1:05
-  6.     $6  silver               Arthur Fiedler / Boston Pops Orchestra – Music From Million Dollar Movies  0:43
-  7.     $5  bronze               Mac Davis – I Believe In Music  0:14
-  8.     $4  bronze               Wayne King And His Orchestra – Let's Dance  0:10
-  9.     $4  bronze               Boston Pops Orchestra, Arthur Fiedler – Fiddle-Faddle - Blue Tango - Sleigh Ride - 10 Other Leroy Anderson Favorites  1:06
- 10.     $4  bronze               Woody Herman Sextet – At The Roundtable  0:16
- 11.     $4  bronze               Helen Reddy – Helen Reddy's Greatest Hits  0:28
- 12.     $4  bronze               Tex Ritter – Hillbilly Heaven  0:07
- 13.     $4  bronze               Cynthia Clawson – The Way I Feel  0:53
- 14.     $3  bronze               Various – Carousel  0:44
- 15.     $3  bronze               Maria Muldaur – Sweet Harmony  0:12
- 16.     $2  bronze               Herb Alpert & The Tijuana Brass – !!Going Places!!  0:05  · sells fast
- 17.     $2  bronze               Leonid Hambro, Jascha Zayde – Magnificent Two-Piano Performances  0:50
- 18.     $2  bronze               Mike Nichols & Elaine May – An Evening With Mike Nichols & Elaine May  1:01
- 19.     $2  bronze               Foy Willing & The Riders Of The Purple Sage – Cool, Cool Water  0:00
+  2.    $10  gold                 Jack Jones With Billy May And His Orchestra – Shall We Dance?  1:05
+  3.    $10  gold                 Lenny Dee – In Hollywood  0:29
+  4.     $9  silver               Pat Boone – Pat's Great Hits  0:10
+  5.     $9  silver               Various – Munich's 800 Years: Authentic Music Of Bavaria  1:07
+  6.     $5  silver               Mac Davis – I Believe In Music  0:14
+  7.     $4  bronze               Wayne King And His Orchestra – Let's Dance  0:10
+  8.     $4  bronze               Boston Pops Orchestra, Arthur Fiedler – Fiddle-Faddle - Blue Tango - Sleigh Ride - 10 Other Leroy Anderson Favorites  1:06
+  9.     $4  bronze               Woody Herman Sextet – At The Roundtable  0:16
+ 10.     $4  bronze               Helen Reddy – Helen Reddy's Greatest Hits  0:28
+ 11.     $4  bronze               Tex Ritter – Hillbilly Heaven  0:07
+ 12.     $4  bronze               Cynthia Clawson – The Way I Feel  0:53
+ 13.     $3  bronze               Various – Carousel  0:44
+ 14.     $3  bronze               Maria Muldaur – Sweet Harmony  0:12
+ 15.     $2  bronze               Herb Alpert & The Tijuana Brass – !!Going Places!!  0:05  · sells fast
+ 16.     $2  bronze               Leonid Hambro, Jascha Zayde – Magnificent Two-Piano Performances  0:50
+ 17.     $2  bronze               Mike Nichols & Elaine May – An Evening With Mike Nichols & Elaine May  1:01
+ 18.     $2  bronze               Foy Willing & The Riders Of The Purple Sage – Cool, Cool Water  0:00
+ 19.     $2  bronze               Boston Pops Orchestra, Arthur Fiedler – Jalousie  0:41
  20.     $1  bronze               Richard Harris – The Yard Went On Forever...  0:04
  21.     $1  bronze               Stanley Polaski And His Orchestra – Beer And Pretzel Polkas  1:03
  22.     $1  bronze               Patti Page – Today My Way  0:08
  23.     $1  bronze               André Kostelanetz And His Orchestra – Wonderland Of Sound - Broadway's Greatest Hits  0:34
- 24.     $1  bronze               Mantovani And His Orchestra – Candlelight  1:08
- 25.     $1  bronze               Rodgers & Hammerstein – Carousel  0:44
- 26.     $1  black                Bobby Sherman – Christmas Album  0:17
- 27.     $1  black                Kris Kristofferson & Rita Coolidge – Natural Act  1:14
- 28.     $1  bronze               John Gary – Catch A Rising Star  0:36
- 29.     $1  black                Neil Diamond – You Don't Bring Me Flowers  0:32
- 30.     $1  bronze               Donna Fargo – All About A Feeling  0:54
- 31.     $1  black                Anne Murray – I'll Always Love You  0:18
- 32.     $1  black                Mario Lanza – The Student Prince  1:00
- 33.     $1  bronze               Beverly Sills With Artists Of The The Chamber Music Society Of Lincoln Center – Beverly Sills Concert  0:49  · sells slow
- 34.     $1  black                Steve & Annie Chapman – Circle Of Two  0:13
- 35.     $1  black                Billy Vaughn – Golden Gems  0:09  · sells slow
- 36.     $1  black                Jim Reeves – The Mellow Magic Of Jim Reeves  0:51  · sells slow
- 37.     $1  black                Lynn Anderson – The Ways To Love A Man  0:23  · sells slow
- 38.     $1  black                Boston Pops Orchestra, Arthur Fiedler – Jalousie  0:39
+ 24.     $1  bronze               Arthur Fiedler / Boston Pops Orchestra – Music From Million Dollar Movies  0:43
+ 25.     $1  bronze               Mantovani And His Orchestra – Candlelight  1:08
+ 26.     $1  bronze               Rodgers & Hammerstein – Carousel  0:44
+ 27.     $1  bronze               Bobby Sherman – Christmas Album  0:17
+ 28.     $1  bronze               Kris Kristofferson & Rita Coolidge – Natural Act  1:14
+ 29.     $1  bronze               John Gary – Catch A Rising Star  0:36
+ 30.     $1  bronze               Neil Diamond – You Don't Bring Me Flowers  0:32
+ 31.     $1  bronze               Donna Fargo – All About A Feeling  0:54
+ 32.     $1  bronze               Anne Murray – I'll Always Love You  0:18
+ 33.     $1  bronze               Mario Lanza – The Student Prince  1:00
+ 34.     $1  bronze               Beverly Sills With Artists Of The The Chamber Music Society Of Lincoln Center – Beverly Sills Concert  0:49  · sells slow
+ 35.     $1  bronze               Steve & Annie Chapman – Circle Of Two  0:13
+ 36.     $1  bronze               Billy Vaughn – Golden Gems  0:09  · sells slow
+ 37.     $1  bronze               Jim Reeves – The Mellow Magic Of Jim Reeves  0:51  · sells slow
+ 38.     $1  bronze               Lynn Anderson – The Ways To Love A Man  0:23  · sells slow
  39.     $0  black                André Kostelanetz – The New Andre Kostelanetz "Wonderland Of Sound" (Today's Great Hits)  0:34
  40.     $0  black                Ferlin Husky – The Heart And Soul Of Ferlin Husky  0:06
  41.    <$1  black                The Lettermen – Hurt So Bad  0:24
@@ -45,7 +45,7 @@
 
 check these
   1.    $25  legendary FLIP       Richard Wagner – Wagner  0:02  · no title read
-  2.     $6  silver               Mike St. Shaw Trio – The Mike St. Shaw Trio  1:16
+  2.     $3  bronze               Mike St. Shaw Trio – Take This Hammer / What's That I Hear  1:16
   3.     $1  bronze               Allan Sherman – The Best Of Allan Sherman  0:26
   4.      —                       Hollywood – Hollywood  0:30
   5.      —                       Marni Nixon, Donald Murphy – The Best in Children's Literature...February Days  0:32

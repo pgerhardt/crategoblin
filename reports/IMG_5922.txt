@@ -24,16 +24,16 @@
  24.     $1  bronze               Richard Strauss / Sergei Rachmaninoff, Byron Janis, Fritz Reiner, Chicago Symphony Orchestra – Burleske / Concerto No.1  0:32
  25.     $1  bronze               Floyd Cramer – Class Of '65  1:01
  26.     $1  bronze               Arthur Fiedler And Boston Pops Orchestra – An Evening With Arthur Fielder And The Boston Pops  0:22
- 27.     $1  black                Hank Snow And His Rainbow Ranch Boys – Country Classics  0:55
- 28.     $1  black                Christopher Parkening – Romanza  0:46
+ 27.     $1  bronze               Hank Snow And His Rainbow Ranch Boys – Country Classics  0:55
+ 28.     $1  bronze               Christopher Parkening – Romanza  0:46
  29.     $1  bronze               Charles Rand – Charles Rand Plays The Music Of Victor Herbert On The Majestic Pipe Organ  0:59
  30.     $1  bronze               Angel Romero – Spanish Virtuoso - Romantic Music For Guitar  0:11
- 31.     $1  black                Julian Bream – Julian Bream's Greatest Hits  0:06
- 32.     $1  black                The Melachrino Strings And Orchestra – You And The Night And The Music  0:37
- 33.     $1  black                The Kendalls – Old Fashioned Love  0:00
+ 31.     $1  bronze               Julian Bream – Julian Bream's Greatest Hits  0:06
+ 32.     $1  bronze               The Melachrino Strings And Orchestra – You And The Night And The Music  0:37
+ 33.     $1  bronze               The Kendalls – Old Fashioned Love  0:00
 
 check these
-  1.     $5  bronze               Ernesto Bitetti – Four Centuries Of Italian Guitar  0:16
+  1.     $5  silver               Ernesto Bitetti – Four Centuries Of Italian Guitar  0:16
   2.     $3  bronze               Burl Ives – Burl Ives  0:58
   3.     $2  bronze               The Bobby Freedman Group – The Big Bossa Nova  0:10
   4.     $2  bronze               Erroll Garner Trio – Erroll Garner  0:42  · sells slow
