@@ -1,8 +1,11 @@
 """Price the records a run named and rank them, most promising first.
 
-Value is a placeholder from what a plain Discogs token can read: the lowest asking price
-of the record's main pressing (Discogs' price suggestions need seller settings). That is
-an asking price, not a sale price, so treat it as a rough floor.
+Value is a placeholder from what a plain Discogs token can read: lowest asking prices
+(Discogs' price suggestions need seller settings). The exact pressing in the crate is not
+known, so a master is priced at what a common copy goes for: the cheapest asking price
+among its most-owned vinyl pressings, never one pressing that happens to be Discogs'
+"main" one. Pressings differ a lot (an original can ask $20 where the common reissue
+asks $1), so the spread is kept as a range. Asking prices, not sale prices: a floor.
 
 Liquidity ("how fast does it sell") is also a placeholder: community want count across
 pressings against copies for sale. It nudges the ranking (a slow $40 record should not
@@ -29,8 +32,9 @@ class Priced:
     title: str
     kind: str                 # "master" or "release"
     id: str
-    value: float | None = None        # USD, lowest asking price of the main pressing
-    value_low: float | None = None    # USD, cheapest copy of any pressing
+    value: float | None = None        # USD, what a common copy asks (see common_price)
+    value_low: float | None = None    # USD, cheapest copy of any pressing or format
+    value_high: float | None = None   # USD, the dearest of the pressings checked (a range)
     source: str = ""                  # where value came from
     want: int = 0
     have: int = 0
@@ -43,6 +47,7 @@ class Priced:
     score: float = 0.0                # what the ranking sorts by
     price_have: int | None = None     # collectors who own the priced pressing
     price_for_sale: int | None = None # copies of the priced pressing listed
+    price_want: int | None = None     # wants of the priced pressings ("sells fast" uses these)
     crop: str = ""
     sightings: int = 1                # crops that named this entry
     value_own: float | None = None    # this entry's own main-pressing price
@@ -112,18 +117,84 @@ def _money(d: dict | float | None) -> float | None:
     return float(d) if isinstance(d, (int, float)) else None
 
 
-def _main_price(client: Client, master_id: int | str) -> float | None:
+def _vinyl(ver: dict) -> bool:
+    fm = ver.get("major_formats")
+    if fm:
+        return "Vinyl" in fm
+    return any(w in (ver.get("format") or "") for w in ("LP", "Vinyl", '7"', '10"', '12"'))
+
+
+def _community(ver: dict) -> tuple[int, int]:
+    c = ver.get("stats", {}).get("community", {})
+    return int(c.get("in_collection") or 0), int(c.get("in_wantlist") or 0)
+
+
+@dataclass
+class Common:
+    """A master's price when the pressing is unknown (see common_price)."""
+    value: float | None = None
+    high: float | None = None
+    have: int = 0
+    want: int = 0
+    for_sale: int = 0
+    pressings: int = 0
+    source: str = ""
+
+
+def common_price(client: Client, versions: list[dict], main, n: int) -> Common:
+    """What a common copy goes for: the lowest asking price among the master's `n`
+    most-owned vinyl pressings (all formats if it has no vinyl). The range's top end also
+    takes Discogs' main pressing, which is often a scarcer original. `have`, `want` and
+    `for_sale` add up over the pressings that have a price, so trust and "sells fast"
+    judge the same copies the price comes from."""
+    pool = [v for v in versions if _vinyl(v)] or list(versions)
+    pool.sort(key=lambda v: (-_community(v)[0], str(v.get("id"))))
+    out = Common()
+    asks = []
+    for ver in pool[:n]:
+        try:
+            st = client.marketplace_stats(ver["id"])
+        except DiscogsError:
+            continue  # one pressing's stats missing: judge by the others
+        price = _money(st.get("lowest_price"))
+        if price is None:
+            continue
+        have, want = _community(ver)
+        asks.append(price)
+        out.have, out.want = out.have + have, out.want + want
+        out.for_sale += int(st.get("num_for_sale") or 0)
+    if main and str(main) not in {str(v.get("id")) for v in pool[:n]} and any(
+            str(v.get("id")) == str(main) for v in pool):
+        try:
+            top = _money(client.marketplace_stats(main).get("lowest_price"))
+        except DiscogsError:
+            top = None
+        out.high = max([top] + asks) if top is not None else None
+    if asks:
+        out.value, out.pressings = min(asks), len(asks)
+        out.high = max(asks + ([out.high] if out.high else []))
+        out.source = ("lowest asking price, most-owned pressing" if len(asks) == 1 else
+                      f"lowest asking price over the {len(asks)} most-owned pressings")
+    return out
+
+
+def _versions(client: Client, master_id) -> list[dict]:
+    v = client.get(f"/masters/{master_id}/versions", {"page": 1, "per_page": 100})
+    return v.get("versions", [])
+
+
+def _main_price(client: Client, master_id: int | str, n: int = 3) -> float | None:
+    """A sibling master's common-copy price (album.py's median takes these)."""
     m = client.master(master_id)
-    main = m.get("main_release")
-    price = _money(client.marketplace_stats(main).get("lowest_price")) if main else None
-    return price if price is not None else _money(m.get("lowest_price"))
+    c = common_price(client, _versions(client, master_id), m.get("main_release"), n)
+    return c.value if c.value is not None else _money(m.get("lowest_price"))
 
 
 def lookup(client: Client, p: Priced, quest_masters: set[str], con=None,
            acfg: dict | None = None) -> None:
     """Fill value, demand and supply for one record from the Discogs API.
 
-    A master is priced at its main pressing's lowest asking price. When the local
+    A master is priced at what a common copy asks (common_price). When the local
     catalog lists other masters for the same album (see album.py), the price is the
     median over all of them, so it does not swing with which one a run happened to name.
     """
@@ -132,21 +203,18 @@ def lookup(client: Client, p: Priced, quest_masters: set[str], con=None,
             m = client.master(p.id)
             p.value_low = _money(m.get("lowest_price"))
             p.for_sale = int(m.get("num_for_sale") or 0)
-            v = client.get(f"/masters/{p.id}/versions", {"page": 1, "per_page": 100})
-            main = m.get("main_release")
-            for ver in v.get("versions", []):
-                st = ver.get("stats", {})
-                if str(ver.get("id")) == str(main):
-                    p.price_have = int(st.get("community", {}).get("in_collection") or 0)
-                p.want += int(st.get("community", {}).get("in_wantlist") or 0)
-                p.have += int(st.get("community", {}).get("in_collection") or 0)
-                p.quest |= bool(st.get("user", {}).get("in_wantlist"))
-            if main:
-                s = client.marketplace_stats(main)
-                p.value = _money(s.get("lowest_price"))
-                p.price_for_sale = int(s.get("num_for_sale") or 0)
-                p.source = "lowest asking price, main pressing"
-            if p.value is None and p.value_low is not None:
+            versions = _versions(client, p.id)
+            for ver in versions:
+                have, want = _community(ver)
+                p.want += want
+                p.have += have
+                p.quest |= bool(ver.get("stats", {}).get("user", {}).get("in_wantlist"))
+            n = int((acfg or {}).get("common_pressings", 3))
+            c = common_price(client, versions, m.get("main_release"), n)
+            if c.value is not None:
+                p.value, p.value_high, p.source = c.value, c.high, c.source
+                p.price_have, p.price_want, p.price_for_sale = c.have, c.want, c.for_sale
+            elif p.value_low is not None:
                 p.value, p.source = p.value_low, "lowest asking price, any pressing"
                 p.price_have, p.price_for_sale = p.have, p.for_sale
             p.quest |= p.id in quest_masters
@@ -157,7 +225,7 @@ def lookup(client: Client, p: Priced, quest_masters: set[str], con=None,
                 from crategoblin.price.album import siblings
                 ids = siblings(con, p.id, acfg)
                 if len(ids) > 1:
-                    prices = [x for x in [p.value] + [_main_price(client, i) for i in ids[1:]]
+                    prices = [x for x in [p.value] + [_main_price(client, i, n) for i in ids[1:]]
                               if x is not None]
                     if len(prices) > 1:
                         p.value = round(median(prices), 2)
@@ -398,16 +466,31 @@ def finalize(out: list[Priced], cfg: dict) -> None:
         p.tier = tier(p.value, cfg["tiers"])
         p.trust = price_trust(p, cfg.get("price_trust"))
         profit = flip_profit(p.value, cfg["flip"])
-        p.flip = profit is not None and profit > 0 and p.trust != "low" and not p.rough
-        ccfg = cfg.get("confidence")
+        ccfg = cfg.get("confidence") or {}
+        sure = p.conf >= ccfg.get("flip_min", 0.0)
+        p.flip = (profit is not None and profit > 0 and p.trust != "low" and not p.rough
+                  and sure)
         p.check = bool(ccfg) and ccfg.get("guard", True) and p.conf < ccfg["min"]
         p.big = p.check and profit is not None and profit >= 0 and not p.rough
         p.liquidity = liquidity(p.want, p.for_sale, liq["cap"])
-        p.hint = hint(p.want, p.liquidity, liq) if p.value is not None and not p.rough else ""
+        if p.price_want is not None and p.price_for_sale is not None:
+            # "sells fast" judges the pressings the price came from
+            p.liquidity = liquidity(p.price_want, p.price_for_sale, liq["cap"])
+        want = p.want if p.price_want is None else p.price_want
+        p.hint = hint(want, p.liquidity, liq) if p.value is not None and not p.rough else ""
         p.score = score(p, liq)
+        if not sure:  # a weak match does not sit above sure ones of similar value
+            p.score *= ccfg.get("weak_rank", 1.0)
     # Sure matches first; among them Quest first (the user asked for these), then value
     # Unsure matches follow; a possible big find leads them so it is not buried
     out.sort(key=lambda p: (p.check, not p.big, not p.quest, -p.score))
+
+
+def price_range(p: Priced) -> str:
+    """'$1 to $20 depending on pressing', when the pressings checked differ."""
+    if p.value is None or p.value_high is None or money(p.value_high) == money(p.value):
+        return ""
+    return f"{money(p.value)} to {money(p.value_high)} depending on pressing"
 
 
 def price_trust(p: Priced, cfg: dict | None) -> str:
@@ -443,6 +526,7 @@ def line(i: int, p: Priced, details: bool = False) -> str:
     if details:
         text += (f"\n       want {p.want:,} · have {p.have:,} · for sale {p.for_sale:,}"
                  f" · {p.source or 'no price'}"
+                 + (f" ({price_range(p)})" if price_range(p) else "")
                  + (" · low price trust" if p.trust == "low" else "")
                  + f" · match {p.conf:.2f}" + (f" ({'; '.join(p.why)})" if p.why else "")
                  + f" · {p.url}")

@@ -123,7 +123,10 @@ def test_price_run_from_recorded_api(tmp_path):
     assert (kitty.value, kitty.tier, kitty.flip, kitty.hint) == (24.0, "legendary", True,
                                                                   "sells fast")
     assert (sro.value, sro.value_low, sro.for_sale) == (0.99, 0.25, 1182)
-    assert (sro.want, sro.have, sro.hint) == (90, 5800, "sells slow")
+    assert (sro.want, sro.have) == (90, 5800)
+    # "sells fast/slow" judges the pressings priced (1001: 59 wants, 80 for sale), not the
+    # whole master (90 wants, 1182 for sale, mostly other pressings and formats)
+    assert (sro.price_want, sro.price_for_sale, sro.hint) == (59, 80, "")
     assert sro.quest  # in the user's own want list, per the versions' user stats
     # Quest records come first even when cheaper
     assert rank.line(1, sro).split()[1] == "$1"
@@ -233,3 +236,42 @@ def test_possible_big_find_leads_the_check_group():
     assert big.big and not cheap.big
     assert rank.line(1, big).endswith("· name only")
     assert "no title read" not in rank.line(2, cheap)
+
+
+def test_unknown_pressing_is_priced_as_a_common_copy_and_a_weak_match_gets_no_flip():
+    """Julian Bream, Plays Bach (master 353424): Discogs' main pressing is a 1957 original
+    asking $19.95 (one copy); the common 1970 Westminster Gold reissue asks $1."""
+    vers = [  # (id, have, want, format, lowest ask, for sale)
+        (10146453, 44, 20, "Vinyl", 19.95, 1), (1628538, 309, 21, "Vinyl", 1.0, 30),
+        (4230032, 88, 7, "Vinyl", 4.0, 6), (3741566, 87, 17, "Vinyl", 6.0, 4),
+        (9, 900, 50, "CD", 0.5, 40)]
+
+    class FakeClient:
+        def master(self, mid):
+            return {"main_release": 10146453, "lowest_price": 0.5, "num_for_sale": 87}
+
+        def get(self, path, params=None):
+            return {"versions": [{"id": i, "major_formats": [f], "stats": {"community": {
+                "in_collection": h, "in_wantlist": w}}} for i, h, w, f, _, _ in vers]}
+
+        def marketplace_stats(self, rid):
+            v = next(v for v in vers if v[0] == int(rid))
+            return {"lowest_price": {"value": v[4]}, "num_for_sale": v[5]}
+
+    p = rank.Priced(120.3, "Julian Bream", "Plays Bach", "master", "353424", conf=0.7,
+                    why=["weak text match"])
+    rank.lookup(FakeClient(), p, set())
+    assert p.value == 1.0 and p.value_high == 19.95       # not the CD's $0.50
+    assert p.source == "lowest asking price over the 3 most-owned pressings"
+    assert rank.price_range(p) == "$1 to $20 depending on pressing"
+    assert (p.price_have, p.price_want, p.price_for_sale) == (484, 45, 40)
+    sure = rank.Priced(1, "A", "B", "master", "1", value=19.95, conf=1.0, want=100,
+                       for_sale=10)
+    weak = rank.Priced(2, "C", "D", "master", "2", value=21.0, conf=0.7, want=100,
+                       for_sale=10)
+    cfg = {"tiers": TIERS, "flip": FLIP, "liquidity": LIQ,
+           "confidence": {**CONF, "flip_min": 0.8, "weak_rank": 0.75}}
+    out = [weak, sure]
+    rank.finalize(out, cfg)
+    assert out == [sure, weak]                            # weak sits below a sure $20
+    assert sure.flip and not weak.flip and not weak.check

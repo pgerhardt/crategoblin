@@ -15,7 +15,7 @@
     <dt>Tier</dt><dd>{{ r.tier or "—" }}</dd>
     <dt>Wanted / owned</dt><dd>{{ "{:,}".format(r.want) }} / {{ "{:,}".format(r.have) }}</dd>
     <dt>For sale</dt><dd>{{ "{:,}".format(r.for_sale) }}</dd>
-    <dt>Price</dt><dd>{{ r.source or "no price" }}{% if r.trust == 'low' %} · low trust{% endif %}</dd>
+    <dt>Price</dt><dd>{{ r.source or "no price" }}{% if r.value_high and (r.value_high|money) != (r.value|money) %} · {{ r.value|money }} to {{ r.value_high|money }} depending on pressing{% endif %}{% if r.trust == 'low' %} · low trust{% endif %}</dd>
     <dt>Match</dt><dd>{{ "%.2f"|format(r.conf) }}{% if r.why %} · {{ r.why|join(", ") }}{% endif %}</dd>
   </dl>
   <a class="discogs" href="https://www.discogs.com/{{ r.kind }}/{{ r.id }}" target="_blank" rel="noopener">Open on Discogs</a>

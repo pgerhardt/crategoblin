@@ -146,6 +146,8 @@ ocr_min_score = 90     # catalog text-match score an OCR pick needs to be truste
 tie_margin = 2         # runner-up within this many points = a tie
 min_fit = 70           # read title/artist vs. chosen entry (token-set ratio)
 agree_bonus = 0.1      # another crop of the same record named it too
+flip_min = 0.8         # FLIP only for a match at least this sure ...
+weak_rank = 0.75       # ... and a less sure one ranks as if worth this fraction
 [confidence.penalty]
 weak_ocr = 0.3
 tie = 0.2
@@ -182,6 +184,9 @@ access_aud = ""            # the Access application's AUD tag
 access_certs_minutes = 60  # how long to keep the team's signing keys
 adopt_ownerless = false    # single-person box: the first (and only) person to sign in gets
                            # the jobs made before sign-in was turned on
+
+[pricing]  # the exact pressing in the crate is not known: price what a common copy asks
+common_pressings = 3   # cheapest asking price among this many most-owned vinyl pressings
 
 [album]  # price a master over every Discogs master for the same album (median)
 enabled = true

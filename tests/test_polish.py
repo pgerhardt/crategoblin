@@ -58,8 +58,8 @@ def test_album_price_is_the_median_over_its_entries():
         def marketplace_stats(self, rid):
             return {"lowest_price": {"value": prices[rid[1:]]}, "num_for_sale": 1}
 
-        def get(self, path, params=None):
-            return {"versions": []}
+        def get(self, path, params=None):  # /masters/<id>/versions: its one pressing
+            return {"versions": [{"id": "r" + path.split("/")[2], "major_formats": ["Vinyl"]}]}
 
     con = _catalog([
         (574303, "Arthur Fiedler", "Gaîté Parisienne"),
