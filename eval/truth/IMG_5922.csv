@@ -1,0 +1,44 @@
+t_start,t_end,artist,title,label,catno,master_id,confidence,notes
+0.0,0.7,The Kendalls,Old Fashioned Love,,,,high,
+0.9,2.7,Various,Military Gold,,,,low,two record set; artist line unreadable
+2.9,3.9,Aaron Copland,Billy the Kid Ballet Suite / Appalachian Spring,,,,low,performers unreadable
+4.0,5.2,,,,,,low,Columbia Masterworks; unreadable
+5.4,7.2,Julian Bream,Julian Bream's Greatest Hits,,,,high,
+7.4,8.7,Conway Twitty & Loretta Lynn,,,,,low,title unreadable; handwriting on cover
+8.9,9.7,Julian Bream,The Woods So Wild,,,,high,
+9.9,10.7,,The Big Bossa Nova,,,,low,artist unreadable
+10.9,11.2,Angel Romero,Spanish Virtuoso,,,,low,title guessed
+11.4,12.7,Laurindo Almeida,Duets with the Spanish Guitar,,,,high,
+12.9,13.7,Celedonio Romero,The Poet of the Guitar,,,,high,
+13.9,14.7,Renata Tarragó,Concierto de Aranjuez for Guitar and Orchestra,,,,high,
+14.9,16.2,The Romeros,An Evening with the Romeros,,,,high,Mercury Golden Imports
+16.4,16.7,,Four Centuries of Italian Guitar,,,,low,artist unreadable
+16.9,17.2,,400 Years of the Classical Guitar,,,,low,artist unreadable
+17.4,18.2,,Spanish Music for Voice & Guitar,,,,low,artist unreadable
+18.4,18.7,,Giuliani / Torelli / Carulli Guitar Concertos,,,,low,performers unreadable
+18.9,19.7,Jean-Pierre Rampal,Recorded Live in New York,,,,low,title partly read
+19.9,20.2,Andrés Segovia,My Favorite Works,,,,high,
+20.4,21.7,Manuel Barrueco,Villa-Lobos / Guarnieri / Chávez: Works for Guitar,,,,high,
+21.9,22.7,Arthur Fiedler,An Evening with Arthur Fiedler,,,,low,
+22.9,23.2,,Love Is,,,,low,same cover as in IMG_5926; possibly Richard & Patti Roberts
+24.9,25.7,Arthur Fiedler,50 Years 50 Hits,,,,high,
+25.9,27.7,Ed Ames,My Cup Runneth Over,,,,high,
+27.9,29.2,The Norman Luboff Choir,Great Movie Themes,,,,high,
+29.4,30.2,Jim Reeves,,,,,low,title unreadable
+30.4,31.7,Jim Reeves,The Legendary Jim Reeves,,,,high,
+32.4,33.2,Richard Strauss / Rachmaninoff,Burleske / Piano Concerto No. 1,,,,low,performers unreadable
+33.4,36.2,Rey de la Torre,Plays Spanish Guitar Classics,,,,high,
+36.4,37.7,The Melachrino Strings and Orchestra,You and the Night and the Music,,,,high,
+37.9,38.7,Carlos Montoya,Carlos Montoya and His Flamenco Guitar,,,,high,
+38.9,39.9,Luigi Boccherini,The Guitar Quintets Vol. 1,,,,high,
+40.0,41.2,Erroll Garner,Concert by the Sea,,,,high,
+41.4,43.2,Erroll Garner,,,,,low,title unreadable
+43.4,44.7,Mel Tormé,The Velvet Fog,,,,high,
+44.9,46.2,Christopher Parkening,Romanza,,,,high,
+46.4,47.9,Christopher Parkening,The Christopher Parkening Album,,,,high,
+48.0,51.2,Andrés Segovia,Segovia and the Guitar,,,,high,Decca
+51.4,54.2,Mantovani,Mr. Music... Mantovani,,,,high,$4.19 sticker
+54.4,56.2,Hank Snow,Country Classics,,,,high,billed as Hank Snow the Singing Ranger and His Rainbow Ranch Boys
+56.4,58.7,Burl Ives,,,,,low,Coronet; title unreadable
+58.9,60.2,Charles Rand,Plays the Music of Victor Herbert on the Majestic Pipe Organ,,,,high,
+60.4,62.2,Floyd Cramer,Class of '65,,,,high,
