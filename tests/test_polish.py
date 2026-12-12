@@ -103,3 +103,19 @@ def test_job_title_from_filming_date():
     when = datetime(2026, 12, 11, 11, 54, tzinfo=UTC).timestamp()
     assert title_of(SimpleNamespace(name="IMG_5926.MOV", recorded=when)) == "Dec 11, 11:54 am"
     assert title_of(SimpleNamespace(name="IMG_5926.MOV", recorded=None)) == "IMG_5926.MOV"
+
+
+def test_fold_uses_catalog_credits_when_shown_artists_differ():
+    a = rank.Priced(47.0, "Arthur Fiedler, Boston Pops Orchestra", "Gaite Parisienne",
+                    "master", "865334", value=5.22, conf=0.7)
+    b = rank.Priced(47.9, "Jacques Offenbach", "Gaîté Parisienne", "master", "421598",
+                    value=2.56, conf=1.0)
+    credits = {"865334": "Jacques Offenbach / Gioacchino Rossini - Boston Pops Orchestra, "
+                         "Arthur Fiedler",
+               "421598": "Jacques Offenbach / Giacomo Meyerbeer - Boston Pops Orchestra, "
+                         "Arthur Fiedler"}
+    out = [a, b]
+    rank.fold_neighbours(out, 2.0)
+    assert len(out) == 2  # the names shown alone don't say it's one record
+    rank.fold_neighbours(out, 2.0, lambda p: credits[p.id])
+    assert out == [b]

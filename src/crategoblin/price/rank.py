@@ -219,7 +219,14 @@ def price_run(client: Client, preds: list[dict], cfg: dict, quest_masters: set[s
         m = masters[p.master_of]
         m.conf, m.why = max((m.conf, m.why), (p.conf, p.why), key=lambda cw: cw[0])
         out.remove(p)
-    fold_neighbours(out, cfg.get("fold_seconds", 2.0))
+    def credit(p: Priced) -> str:
+        if con is None or p.kind != "master":
+            return ""
+        row = con.execute("SELECT artist FROM masters WHERE master_id = ?",
+                          (int(p.id),)).fetchone()
+        return row[0] if row else ""
+
+    fold_neighbours(out, cfg.get("fold_seconds", 2.0), credit)
     finalize(out, cfg)
     return out
 
@@ -236,15 +243,21 @@ def _fold_order(p: Priced) -> tuple:
     return (-p.conf, -p.sightings, p.value is None, p.kind != "master", int(p.id))
 
 
-def fold_neighbours(out: list[Priced], seconds: float) -> None:
+def fold_neighbours(out: list[Priced], seconds: float,
+                    credit: Callable[[Priced], str] = lambda p: "") -> None:
     """Two crops a moment apart that named the same album under two catalog entries
-    (Discogs has duplicate masters) are one record; see _fold_order for which stays."""
+    (Discogs has duplicate masters) are one record; see _fold_order for which stays.
+    Artists match on the names shown or on the entries' full catalog credits (one
+    entry may be filed under the composer, the other under the orchestra)."""
     ordered = sorted(out, key=lambda p: p.t)
     for a, b in pairwise(ordered):
         if a not in out or b not in out or b.t - a.t > seconds:
             continue
-        if (fuzz.token_set_ratio(_plain(a.title), _plain(b.title)) >= 85
-                and fuzz.token_set_ratio(_plain(a.artist), _plain(b.artist)) >= 70):
+        if fuzz.token_set_ratio(_plain(a.title), _plain(b.title)) < 85:
+            continue
+        ca, cb = credit(a), credit(b)
+        if (fuzz.token_set_ratio(_plain(a.artist), _plain(b.artist)) >= 70
+                or (ca and cb and fuzz.token_set_ratio(_plain(ca), _plain(cb)) >= 70)):
             _, drop = sorted((a, b), key=_fold_order)
             out.remove(drop)
 
