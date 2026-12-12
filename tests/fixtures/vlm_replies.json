@@ -1,0 +1,9 @@
+{
+ "_comment": "Recorded-style replies from the vision model, keyed by crop and call.",
+ "crop_a.jpg:extract": "```json\n{\"is_record\": true, \"artist\": \"Kitty Wells\", \"title\": \"Singing On Sunday\", \"label\": \"Decca\", \"catalog_number\": \"DL 8858\", \"other_text\": \"\"}\n```",
+ "crop_a.jpg:verify": "{\"choice\": 1}",
+ "crop_b.jpg:extract": "{\"is_record\": true, \"artist\": \"Herb Alpert\", \"title\": \"Whipped Cream\", \"label\": \"\", \"catalog_number\": \"\", \"other_text\": \"\"}",
+ "crop_b.jpg:verify": "{\"choice\": \"none\"}",
+ "crop_c.jpg:extract": "{\"is_record\": false, \"artist\": \"\", \"title\": \"\", \"label\": \"\", \"catalog_number\": \"\", \"other_text\": \"a hand\"}",
+ "crop_d.jpg:extract": "{\"is_record\": true, \"artist\": \"Nobody Known\", \"title\": \"Zzzqx\", \"label\": \"\", \"catalog_number\": \"\", \"other_text\": \"\"}"
+}

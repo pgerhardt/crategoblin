@@ -37,6 +37,16 @@ monthly dumps at https://data.discogs.com/ so lookups don't hit the API rate lim
 (git-ignored; about 11 GB) and run `cg index-discogs`. The newest dumps there are used. The
 releases table keeps vinyl only (`[catalog] vinyl_formats` in config.toml).
 
+`cg identify RUN --vlm` also asks a local vision model about the crops OCR left unnamed: it
+reads the cover as JSON, the catalog is searched with that, and the model then picks one of
+the top candidates or none. Point `[vlm] base_url` and `model` at any OpenAI-compatible server
+on this machine, for example vLLM:
+
+    CUDA_VISIBLE_DEVICES=1 vllm serve Qwen/Qwen3-VL-8B-Instruct --host 127.0.0.1 --port 8000 \
+        --max-model-len 16384 --limit-mm-per-prompt '{"image":1}'
+
+Model replies are cached in `RUN_DIR/vlm_cache/`.
+
 `cg identify` needs the OCR extra: `pip install -e ".[dev,ocr]"`. OCR text is cached per crop
 in `RUN_DIR/ocr_cache.json`, so re-runs only redo the catalog matching. Thresholds are under
 `[identify]` in config.toml.

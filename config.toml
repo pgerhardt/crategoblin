@@ -57,3 +57,16 @@ min_query_chars = 4      # skip crops whose query has fewer letters/digits than 
 min_score = 75           # accept only a winner scoring at least this (0-100) ...
 min_margin = 10          # ... and at least this far ahead of a different runner-up
 # min_score/min_margin picked on IMG_5926 (the only answer key so far) to keep wrong <= 5%.
+
+[vlm]
+enabled = false          # `cg identify --vlm` turns it on for one run
+base_url = "http://127.0.0.1:8000/v1"   # OpenAI-compatible server on this machine
+model = "Qwen/Qwen3-VL-8B-Instruct"
+image_long_side = 768    # crops are resized to this before sending
+max_tokens = 300
+temperature = 0.0
+timeout = 180
+workers = 8              # parallel requests (the server batches them)
+search_candidates = 20   # catalog hits for the model's reading
+verify_candidates = 5    # distinct records shown to the model to pick from
+fts_candidates = 200

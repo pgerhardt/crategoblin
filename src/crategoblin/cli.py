@@ -103,10 +103,22 @@ def cmd_identify(args: argparse.Namespace) -> int:
     con = catalog.connect(Path(args.db or ROOT / cfg["catalog"]["db_path"]))
     t = time.time()
     preds = ocr.identify_run(run, con, cfg["identify"])
-    out = Path(args.out) if args.out else run / "predictions_ocr.json"
+    use_vlm = args.vlm or cfg["vlm"]["enabled"]
+    if use_vlm:
+        from crategoblin.identify import vlm
+
+        vcfg = dict(cfg["vlm"])
+        if args.model:
+            vcfg["model"] = args.model
+        if args.base_url:
+            vcfg["base_url"] = args.base_url
+        preds = vlm.identify_run(run, con, vcfg, preds)
+    default = "predictions_vlm.json" if use_vlm else "predictions_ocr.json"
+    out = Path(args.out) if args.out else run / default
     out.write_text(json.dumps(preds, indent=1))
-    named = sum(1 for p in preds if p.get("method"))
-    print(f"named {named}/{len(preds)} crops in {time.time() - t:.1f}s -> {out}")
+    by = {m: sum(1 for p in preds if p.get("method") == m) for m in ("ocr", "vlm")}
+    print(f"named {sum(by.values())}/{len(preds)} crops (ocr {by['ocr']}, vlm {by['vlm']}) "
+          f"in {time.time() - t:.1f}s -> {out}")
     return 0
 
 
@@ -149,8 +161,11 @@ def main(argv: list[str] | None = None) -> int:
 
     ide = sub.add_parser("identify", help="name the crops of a `cg segment` run")
     ide.add_argument("run_dir")
-    ide.add_argument("--out", help="default: RUN_DIR/predictions_ocr.json")
+    ide.add_argument("--out", help="default: RUN_DIR/predictions_ocr.json (_vlm with --vlm)")
     ide.add_argument("--db")
+    ide.add_argument("--vlm", action="store_true", help="ask the vision model about the rest")
+    ide.add_argument("--model", help="override [vlm] model")
+    ide.add_argument("--base-url", help="override [vlm] base_url")
     ide.set_defaults(fn=cmd_identify)
 
     args = p.parse_args(argv)

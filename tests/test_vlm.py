@@ -1,0 +1,92 @@
+import json
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from crategoblin.identify import catalog, vlm
+
+FIX = Path(__file__).parent / "fixtures"
+REPLIES = json.loads((FIX / "vlm_replies.json").read_text())
+CFG = {"model": "test/model-1", "image_long_side": 64, "workers": 2, "search_candidates": 20,
+       "verify_candidates": 5, "fts_candidates": 200}
+
+
+class Recorded:
+    """Replays fixture replies; records what it was asked."""
+
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, messages, cfg):
+        content = messages[0]["content"]
+        assert content[0]["image_url"]["url"].startswith("data:image/jpeg;base64,")
+        text = content[1]["text"]
+        kind = "extract" if text == vlm.EXTRACT_PROMPT else "verify"
+        self.calls.append((kind, text))
+        crop = self.crop_of[content[0]["image_url"]["url"]]
+        return REPLIES[f"{crop}:{kind}"]
+
+
+@pytest.fixture
+def setup(tmp_path):
+    db = tmp_path / "catalog.db"
+    catalog.build(db, FIX / "discogs_masters.xml", FIX / "discogs_releases.xml",
+                  log=lambda s: None)
+    t = Recorded()
+    t.crop_of = {}
+    for i, name in enumerate(["crop_a.jpg", "crop_b.jpg", "crop_c.jpg", "crop_d.jpg"]):
+        Image.new("RGB", (100, 80), (i * 40, 10, 10)).save(tmp_path / name)
+        t.crop_of[vlm.image_data_url(tmp_path / name, 64)] = name
+    con = catalog.connect(db)
+    yield tmp_path, con, t
+    con.close()
+
+
+def test_parse_json_and_pick():
+    assert vlm.parse_json('```json\n{"a": 1}\n```') == {"a": 1}
+    assert vlm.parse_json("no json here") == {}
+    assert vlm.pick('{"choice": 2}', 3) == 1
+    assert vlm.pick('{"choice": "none"}', 3) is None
+    assert vlm.pick('{"choice": 7}', 3) is None  # out of range is not a pick
+
+
+def test_identify_run(setup):
+    run, con, t = setup
+    entries = [{"t": 1.0, "crop": "crop_a.jpg"},
+               {"t": 2.0, "crop": "crop_b.jpg"},
+               {"t": 3.0, "crop": "crop_c.jpg"},
+               {"t": 4.0, "crop": "crop_d.jpg"},
+               {"t": 5.0, "crop": "crop_e.jpg", "method": "ocr", "artist": "X"},  # settled
+               {"t": 6.0}]
+    out = vlm.identify_run(run, con, CFG, entries, transport=t, log=lambda s: None)
+    a, b, c, d, e, f = out
+    # a: read, found in the catalog, confirmed -> named (a masterless vinyl release)
+    assert (a["method"], a["release_id"], a["title"]) == ("vlm", "5001", "Singing On Sunday")
+    assert any("1. Kitty Wells - Singing On Sunday (1958)" in x for k, x in t.calls
+               if k == "verify")
+    # b: the model's reading is not in the catalog and it rejects the candidates
+    assert "method" not in b and b["vlm_read"]["title"] == "Whipped Cream"
+    # c: not a record -> no verify call
+    assert "method" not in c
+    # d: no catalog candidates at all -> nothing is accepted from free text
+    assert "method" not in d and "artist" not in d
+    assert e == {"t": 5.0, "crop": "crop_e.jpg", "method": "ocr", "artist": "X"}
+    assert f == {"t": 6.0}
+    asked = [k for k, _ in t.calls]
+    assert asked.count("extract") == 4 and asked.count("verify") == 2
+
+    # Re-running replays the on-disk cache without calling the model.
+    def no_calls(messages, cfg):
+        raise AssertionError("should be cached")
+
+    fresh = [{"t": 1.0, "crop": "crop_a.jpg"}]
+    vlm.identify_run(run, con, CFG, fresh, transport=no_calls, log=lambda s: None)
+    assert fresh[0]["method"] == "vlm"
+    assert (run / "vlm_cache" / "test_model_1.json").exists()
+
+
+def test_config_has_vlm_keys():
+    from crategoblin import config
+    cfg = config.load()["vlm"]
+    assert {"base_url", "model"} <= set(cfg) and cfg["base_url"].startswith("http://127.0.0.1")
