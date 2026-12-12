@@ -1,6 +1,9 @@
 """Score a pipeline run against a hand-checked answer key.
 
-Answer key CSV columns: t_start,t_end,artist,title,label,catno,master_id,notes
+Answer key CSV columns: t_start,t_end,artist,title,alt_artist,alt_title,label,catno,master_id,
+confidence,notes and, optionally, exclude: a row marked there (1, yes, true or x) is a record
+nobody has identified yet. It still counts as found, and for duplicates, but a name given for
+it is neither right nor wrong, and it is left out of the right and wrong percentages.
 Predictions JSON: [{"t": seconds, "artist": ..., "title": ..., "master_id": ...}, ...]
 A prediction with no artist/title/master_id is a crop that was found but not named.
 """
@@ -26,6 +29,7 @@ class Truth:
     master_id: str = ""
     alt_artist: str = ""  # another credit the same record goes by ("Rodgers & Hammerstein")
     alt_title: str = ""
+    exclude: bool = False  # not identified yet: names for it are not scored
 
 
 @dataclass
@@ -37,6 +41,7 @@ class Score:
     not_a_record: int = 0     # crops matching no truth record
     right: int = 0            # truth records with a correct identification
     wrong: int = 0            # truth records whose only identifications are wrong
+    excluded: int = 0         # truth records left out of right and wrong (see `exclude`)
 
     def _pct(self, n: int, d: int) -> float:
         return round(100.0 * n / d, 1) if d else 0.0
@@ -47,8 +52,8 @@ class Score:
             found_pct=self._pct(self.found, self.truth_records),
             duplicate_pct=self._pct(self.duplicates, self.predictions),
             not_a_record_pct=self._pct(self.not_a_record, self.predictions),
-            right_pct=self._pct(self.right, self.truth_records),
-            wrong_pct=self._pct(self.wrong, self.truth_records),
+            right_pct=self._pct(self.right, self.truth_records - self.excluded),
+            wrong_pct=self._pct(self.wrong, self.truth_records - self.excluded),
         )
         return d
 
@@ -58,7 +63,8 @@ def load_truth(path: Path) -> list[Truth]:
         return [
             Truth(float(r["t_start"]), float(r["t_end"]), r["artist"].strip(),
                   r["title"].strip(), (r.get("master_id") or "").strip(),
-                  (r.get("alt_artist") or "").strip(), (r.get("alt_title") or "").strip())
+                  (r.get("alt_artist") or "").strip(), (r.get("alt_title") or "").strip(),
+                  (r.get("exclude") or "").strip().lower() in {"1", "yes", "true", "x"})
             for r in csv.DictReader(f)
         ]
 
@@ -172,7 +178,8 @@ def _names_match(t_artist: str, t_title: str, artist: str, title: str,
 
 def score(truth: list[Truth], preds: list[dict], slack: float = 0.5,
           threshold: float = 85) -> Score:
-    s = Score(truth_records=len(truth), predictions=len(preds))
+    s = Score(truth_records=len(truth), predictions=len(preds),
+              excluded=sum(tr.exclude for tr in truth))
     hits: dict[int, list[dict]] = {}
     for p in preds:
         t = float(p["t"])
@@ -189,6 +196,8 @@ def score(truth: list[Truth], preds: list[dict], slack: float = 0.5,
     for i, ps in hits.items():
         s.found += 1
         s.duplicates += len(ps) - 1
+        if truth[i].exclude:
+            continue
         verdicts = [same_record(truth[i], p, threshold) for p in ps]
         if any(v is True for v in verdicts):
             s.right += 1
