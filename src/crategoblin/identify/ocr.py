@@ -256,7 +256,8 @@ def match_lines(con: sqlite3.Connection, lines: list[Line], cfg: dict,
     if len(re.sub(r"\W", "", query)) < cfg["min_query_chars"]:
         return Match(query, [], None, None)
     good = confident_lines(lines, cfg["min_line_conf"], cfg["min_line_chars"])
-    cands = catalog.search(con, query, cfg["candidates"], cfg["fts_candidates"])
+    cands = catalog.search(con, query, cfg["candidates"], cfg["fts_candidates"],
+                           cfg.get("retitle_ratio", 90))
     for c in cands:  # re-rank by how well each explains the whole cover
         c.score = ocr_score(good, c.text, cfg["head_lines"], cfg["token_match_ratio"])
     cands.sort(key=lambda c: (-c.score, c.bm25))

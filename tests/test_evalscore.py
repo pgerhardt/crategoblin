@@ -87,3 +87,24 @@ def test_same_record_credit_variants_and_classical():
     assert not _same("Eddy Arnold", "My World", "Eddy Arnold", "The World Of Eddy Arnold")
     assert not _same("Julian Bream", "Julian Bream's Greatest Hits", "Julian Bream",
                      "Julian Bream's Greatest Hits Volume Two")
+
+
+def test_alt_credit_counts_as_right():
+    tr = Truth(0, 1, "Original Broadway Cast", "Flower Drum Song", "", "Rodgers & Hammerstein")
+    assert same_record(tr, {"artist": "Rodgers & Hammerstein", "title": "Flower Drum Song"})
+    assert same_record(tr, {"artist": "Original Broadway Cast", "title": "Flower Drum Song"})
+    assert not same_record(tr, {"artist": "Rodgers & Hammerstein", "title": "Oklahoma!"})
+    assert not same_record(Truth(0, 1, "Original Broadway Cast", "Flower Drum Song"),
+                           {"artist": "Rodgers & Hammerstein", "title": "Flower Drum Song"})
+
+
+def test_keys_without_alt_columns_still_load(tmp_path):
+    from crategoblin.evalscore import load_truth
+    old = tmp_path / "old.csv"
+    old.write_text("t_start,t_end,artist,title,label,catno,master_id,confidence,notes\n"
+                   "0.0,1.0,Kitty Wells,Dust On The Bible,,,,high,\n")
+    new = tmp_path / "new.csv"
+    new.write_text("t_start,t_end,artist,title,alt_artist,alt_title,label,catno,master_id,"
+                   "confidence,notes\n0.0,1.0,Various,Cotton Patch Gospel,Harry Chapin,,,,,,\n")
+    assert load_truth(old)[0].alt_artist == ""
+    assert load_truth(new)[0].alt_artist == "Harry Chapin"

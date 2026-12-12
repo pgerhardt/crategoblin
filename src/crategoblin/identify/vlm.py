@@ -143,7 +143,8 @@ def candidates_for(con: sqlite3.Connection, d: dict, ocr_cands: list[dict], cfg:
     queries = dict.fromkeys(q for q in (extraction_query(d), str(d.get("title") or "").strip())
                             if q)
     for q in queries:
-        found += catalog.search(con, q, cfg["search_candidates"], cfg["fts_candidates"])
+        found += catalog.search(con, q, cfg["search_candidates"], cfg["fts_candidates"],
+                                cfg.get("retitle_ratio", 90))
     for c in ocr_cands:
         found.append(catalog.Candidate(c["kind"], c["id"], c.get("artist"), c.get("title"),
                                        c.get("year"), 0.0))

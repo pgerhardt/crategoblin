@@ -24,6 +24,8 @@ class Truth:
     artist: str
     title: str
     master_id: str = ""
+    alt_artist: str = ""  # another credit the same record goes by ("Rodgers & Hammerstein")
+    alt_title: str = ""
 
 
 @dataclass
@@ -55,7 +57,8 @@ def load_truth(path: Path) -> list[Truth]:
     with open(path, newline="") as f:
         return [
             Truth(float(r["t_start"]), float(r["t_end"]), r["artist"].strip(),
-                  r["title"].strip(), (r.get("master_id") or "").strip())
+                  r["title"].strip(), (r.get("master_id") or "").strip(),
+                  (r.get("alt_artist") or "").strip(), (r.get("alt_title") or "").strip())
             for r in csv.DictReader(f)
         ]
 
@@ -134,6 +137,19 @@ def same_record(truth: Truth, pred: dict, threshold: float = 85) -> bool | None:
     t_artist, t_title = _norm(truth.artist), _norm(truth.title)
     if not t_artist and not t_title:
         return False  # the key could not name this record, so no name can be confirmed
+    if _names_match(t_artist, t_title, artist, title, threshold):
+        return True
+    # the key may give a second credit for the same record (cast album vs composers, a
+    # translated orchestra name); either one blank in the alternative keeps the primary's
+    if truth.alt_artist or truth.alt_title:
+        a_artist = _norm(truth.alt_artist) if truth.alt_artist else t_artist
+        a_title = _norm(truth.alt_title) if truth.alt_title else t_title
+        return _names_match(a_artist, a_title, artist, title, threshold)
+    return False
+
+
+def _names_match(t_artist: str, t_title: str, artist: str, title: str,
+                 threshold: float) -> bool:
     if not t_title:  # key knows only the artist: the artist must match outright
         return bool(artist) and _artist_ok(t_artist, artist, threshold)
     if _artist_ok(t_artist, artist, threshold) and _title_ok(t_title, title, threshold):

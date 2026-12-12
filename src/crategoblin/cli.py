@@ -90,7 +90,7 @@ def cmd_catalog_search(args: argparse.Namespace) -> int:
     cfg = config.load()["catalog"]
     con = catalog.connect(Path(args.db or ROOT / cfg["db_path"]))
     for c in catalog.search(con, args.text, args.limit or cfg["search_limit"],
-                            cfg["fts_candidates"]):
+                            cfg["fts_candidates"], cfg["retitle_ratio"]):
         print(f"{c.score:5.1f}  {c.kind:7s} {c.id:>9}  {c.year or '':4}  {c.text}")
     return 0
 
@@ -102,12 +102,13 @@ def cmd_identify(args: argparse.Namespace) -> int:
     run = Path(args.run_dir)
     con = catalog.connect(Path(args.db or ROOT / cfg["catalog"]["db_path"]))
     t = time.time()
-    preds = ocr.identify_run(run, con, cfg["identify"])
+    retitle = {"retitle_ratio": cfg["catalog"]["retitle_ratio"]}
+    preds = ocr.identify_run(run, con, {**cfg["identify"], **retitle})
     use_vlm = args.vlm or cfg["vlm"]["enabled"]
     if use_vlm:
         from crategoblin.identify import vlm
 
-        vcfg = dict(cfg["vlm"])
+        vcfg = {**cfg["vlm"], **retitle}
         if args.model:
             vcfg["model"] = args.model
         if args.base_url:

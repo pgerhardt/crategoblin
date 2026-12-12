@@ -38,6 +38,8 @@ batch_size = 5000                     # rows per insert batch while indexing
 progress_every = 250000               # log a progress line every N records parsed
 fts_candidates = 200                  # FTS hits per table re-ranked with rapidfuzz
 search_limit = 10
+# a release hit maps to its master; below this title ratio the pressing keeps its own name
+retitle_ratio = 90
 
 [identify]
 use_cuda = true          # RapidOCR on the GPU via onnxruntime-gpu; falls back to CPU

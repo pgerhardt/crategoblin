@@ -251,7 +251,7 @@ def _fts_queries(text: str) -> list[str]:
 
 
 def search(con: sqlite3.Connection, text: str, limit: int = 10,
-           fts_candidates: int = 200) -> list[Candidate]:
+           fts_candidates: int = 200, retitle_ratio: float = 90) -> list[Candidate]:
     """Candidate masters for free text like "Herb Alpert Tijuana Brass SRO".
 
     All vinyl releases are searched too, since a pressing's title often matches the
@@ -261,7 +261,11 @@ def search(con: sqlite3.Connection, text: str, limit: int = 10,
     than `limit`, any word), then re-ranked by rapidfuzz token_set_ratio against
     "artist title", with the FTS rank breaking ties.
     """
-    found: dict[tuple[str, int], Candidate] = {}
+    found: dict[tuple[str, int, str], Candidate] = {}
+
+    def add(c: Candidate) -> None:
+        found.setdefault((c.kind, c.id, normalize(c.text)), c)
+
     for q in _fts_queries(text):
         rows = con.execute(
             "SELECT m.master_id, m.artist, m.title, m.year, bm25(masters_fts) "
@@ -269,7 +273,7 @@ def search(con: sqlite3.Connection, text: str, limit: int = 10,
             "WHERE masters_fts MATCH ? ORDER BY bm25(masters_fts) LIMIT ?",
             (q, fts_candidates)).fetchall()
         for mid, artist, title, year, rank in rows:
-            found.setdefault(("master", mid), Candidate("master", mid, artist, title, year, rank))
+            add(Candidate("master", mid, artist, title, year, rank))
         rows = con.execute(
             "SELECT r.release_id, r.artist, r.title, r.year, bm25(releases_fts), "
             "m.master_id, m.artist, m.title, m.year "
@@ -278,18 +282,24 @@ def search(con: sqlite3.Connection, text: str, limit: int = 10,
             "WHERE releases_fts MATCH ? ORDER BY bm25(releases_fts) LIMIT ?",
             (q, fts_candidates)).fetchall()
         for rid, artist, title, year, rank, mid, m_artist, m_title, m_year in rows:
-            if mid is not None:
-                found.setdefault(("master", mid),
-                                 Candidate("master", mid, m_artist, m_title, m_year, rank))
+            if mid is None:
+                add(Candidate("release", rid, artist, title, year, rank))
+            elif fuzz.ratio(normalize(title or ""), normalize(m_title or "")) >= retitle_ratio:
+                add(Candidate("master", mid, m_artist, m_title, m_year, rank))
             else:
-                found.setdefault(("release", rid),
-                                 Candidate("release", rid, artist, title, year, rank))
+                # a pressing issued under another title ("An Evening With The Romeros" on
+                # the master "An Evening Of Flamenco Music"): same master, the pressing's name
+                add(Candidate("master", mid, artist, title, year, rank))
         if len(found) >= limit:
             break
     query = normalize(text)
     for c in found.values():
         c.score = fuzz.token_set_ratio(query, normalize(c.text))
-    return sorted(found.values(), key=lambda c: (-c.score, c.bm25))[:limit]
+    # many candidates contain every query word (token_set 100); the closest whole string
+    # wins among those, so "plays spanish guitar classics" puts that exact title first
+    return sorted(found.values(), key=lambda c: (
+        -c.score, -max(fuzz.ratio(query, normalize(c.title or "")),
+                       fuzz.ratio(query, normalize(c.text))), c.bm25))[:limit]
 
 
 def connect(db_path: Path) -> sqlite3.Connection:
