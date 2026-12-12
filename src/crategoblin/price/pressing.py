@@ -1,0 +1,351 @@
+"""The pressing check: is the copy in the crate the common one, or a dearer pressing?
+
+A master is priced as a common copy (rank.common_price), which keeps a $1 reissue from
+showing as $20. The risk the other way is a $50 original priced as a $1 reissue. So for
+each album this looks at its vinyl pressings that collectors want more than most (want
+per owner, from the versions list already fetched) and at their asking prices. When a
+pressing that passes the price-trust rule asks `min_upside` or more above the common
+price, the record goes to a "Check pressing" group with both prices and the one or two
+things that tell the pressings apart at the bin.
+
+The video can settle it: the catalog number, label and mono/stereo banner read from the
+record's frames (OCR, the model's crop reading, and a read of the full-size still by the
+local model) are matched against the pressings. Only positive evidence counts: a
+banner that was not read proves nothing.
+"""
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from rapidfuzz import fuzz
+
+from crategoblin.price.discogs import Client, DiscogsError
+
+# A read of a record's edition print: what the still showed. {"catalog_number", "label",
+# "mono_or_stereo", ...}; {} when nothing could be read.
+Reader = Callable[[object], dict]
+
+
+@dataclass
+class Pressing:
+    id: str
+    label: str
+    catno: str
+    year: int | None
+    country: str
+    fmt: str                      # "LP, Album, Mono"
+    have: int
+    want: int
+    ask: float | None = None
+    for_sale: int | None = None
+    trusted: bool = False
+
+
+@dataclass
+class Verdict:
+    """What the pressing check found for one album."""
+    upside: Pressing | None = None       # the dearer pressing that triggers a check
+    common: Pressing | None = None       # the common pressing the price came from
+    identified: list[Pressing] = field(default_factory=list)  # pressings the video matched
+    how: str = ""                        # "catalog number WGM-8113", ...
+    tells: list[str] = field(default_factory=list)
+
+
+def _money(d) -> float | None:
+    if isinstance(d, dict):
+        d = d.get("value")
+    return float(d) if isinstance(d, (int, float)) else None
+
+
+def _year(s) -> int | None:
+    m = re.match(r"(\d{4})", str(s or ""))
+    return int(m.group(1)) if m and m.group(1) != "0000" else None
+
+
+def vinyl(versions: list[dict]) -> list[Pressing]:
+    from crategoblin.price.rank import _community, _vinyl
+
+    out = []
+    for v in versions:
+        if not _vinyl(v):
+            continue
+        have, want = _community(v)
+        label = re.sub(r"\s*\(\d+\)$", "", v.get("label") or "")  # Discogs' "Splash (4)"
+        catno = (v.get("catno") or "").split(",")[0].strip()       # the first of several
+        out.append(Pressing(str(v.get("id")), label, catno,
+                            _year(v.get("released")), v.get("country") or "",
+                            v.get("format") or "", have, want))
+    return out
+
+
+def candidates(pressings: list[Pressing], common_ids: set[str], cfg: dict) -> list[Pressing]:
+    """Pressings worth pricing as a possible upside: wanted by collectors more than most
+    (wants per owner at least `want_ratio`, and `min_want` wants), the most wanted first;
+    the earliest pressing (often the original) when it is wanted at all. Pressings from
+    after `ignore_after` (modern audiophile reissues: sealed, heavy, and rare in a thrift
+    bin) are left out."""
+    late = cfg.get("ignore_after")
+    rest = [p for p in pressings if p.id not in common_ids
+            and not (late and p.year and p.year > late)]
+    wanted = [p for p in rest if p.want >= cfg["min_want"]
+              and p.want / (p.have + 1) >= cfg["want_ratio"]]
+    wanted.sort(key=lambda p: (-p.want, p.id))
+    dated = [p for p in rest if p.year and p.want >= cfg["min_want"]]
+    if dated:
+        first = min(dated, key=lambda p: (p.year, p.id))
+        if first not in wanted:
+            wanted.append(first)
+    return wanted[: int(cfg["candidates"])]
+
+
+def price(client: Client, p: Pressing, trust: dict) -> None:
+    try:
+        st = client.marketplace_stats(p.id)
+    except DiscogsError:
+        return
+    p.ask, p.for_sale = _money(st.get("lowest_price")), int(st.get("num_for_sale") or 0)
+    # the price-trust rule (rank.price_trust): not one hopeful listing of a pressing
+    # hardly anyone owns
+    p.trusted = p.ask is not None and not (p.have < trust["min_have"]
+                                           and p.for_sale <= trust["max_listings"])
+
+
+# ---- reading the video ---------------------------------------------------------------
+
+def _alnum(s: str) -> str:
+    return re.sub(r"[^A-Z0-9]", "", (s or "").upper())
+
+
+def catno_match(read: str, catno: str, min_ratio: float) -> bool:
+    """A catalog number read off the cover against a pressing's: the same digits, and
+    letters close enough for a misread (WDM-8113 for WGM-8113)."""
+    a, b = _alnum(read), _alnum(catno)
+    if len(b) < 4 or not re.search(r"\d", b):
+        return False
+    if a == b or b in a:
+        return True
+    da, db = re.sub(r"\D", "", a), re.sub(r"\D", "", b)
+    return len(db) >= 3 and da == db and fuzz.ratio(a, b) >= min_ratio
+
+
+def label_match(read: str, label: str, min_ratio: float) -> bool:
+    if not read or not label:
+        return False
+    a, b = re.sub(r"\s+", " ", read.lower()), re.sub(r"\s+", " ", label.lower())
+    a = re.sub(r"\b(records?|series|recording)\b", "", a).strip()
+    b = re.sub(r"\b(records?|series|recording)\b", "", b).strip()
+    return bool(a) and bool(b) and fuzz.token_set_ratio(a, b) >= min_ratio and (
+        len(a.split()) >= len(b.split()) or fuzz.ratio(a, b) >= min_ratio)
+
+
+def _sound(text: str) -> str:
+    t = text.lower()
+    if re.search(r"\bstereo(phonic)?\b", t) and not re.search(r"\bmono(phonic)?\b", t):
+        return "stereo"
+    if re.search(r"\bmono(phonic)?\b", t) and "stereo" not in t:
+        return "mono"
+    return ""
+
+
+def identify(pressings: list[Pressing], reads: list[dict], text: str, cfg: dict
+             ) -> tuple[list[Pressing], str]:
+    """The pressings the video positively points to, and how; ([], "") when it doesn't.
+    A catalog number settles it; failing that a label name narrows to that label's
+    pressings; a mono or stereo banner narrows further. Only what was read counts."""
+    r = cfg.get("catno_ratio", 80)
+    cats = [x.get("catalog_number") or "" for x in reads] + re.findall(
+        r"\b[A-Z]{1,5}[ -]?\d{3,6}\b", text.upper())
+    for c in [c for c in cats if c]:
+        hit = [p for p in pressings if catno_match(c, p.catno, r)]
+        if hit:
+            hit = sorted(hit, key=lambda p: (-p.have, p.id))
+            return _narrow(hit, reads, text), f"catalog number {hit[0].catno}"
+    labels = [x.get("label") or "" for x in reads]
+    for lab in [lab for lab in labels if lab]:
+        hit = [p for p in pressings if label_match(lab, p.label, cfg.get("label_ratio", 85))]
+        if hit and len(hit) < len(pressings):
+            return _narrow(hit, reads, text), f"label {lab.strip()}"
+    return [], ""
+
+
+def _narrow(hit: list[Pressing], reads: list[dict], text: str) -> list[Pressing]:
+    sound = next((s for s in (_sound(x.get("mono_or_stereo") or "") for x in reads) if s),
+                 "") or _sound(text)
+    if sound:
+        same = [p for p in hit if sound in p.fmt.lower()]
+        return same or hit
+    return hit
+
+
+# ---- telling them apart ---------------------------------------------------------------
+
+def _describe(client: Client | None, p: Pressing) -> str:
+    """'Westminster XWN 18428, 1957 US, mono, red label' for one pressing."""
+    bits = [f"{p.label} {p.catno}".strip()]
+    when = " ".join(str(x) for x in (p.year, p.country) if x)
+    if when:
+        bits.append(when)
+    fmt = p.fmt.lower()
+    sound = "mono" if "mono" in fmt else "stereo" if "stereo" in fmt else ""
+    notes = []
+    if client is not None:
+        try:
+            rel = client.release(p.id)
+        except DiscogsError:
+            rel = {}
+        for f in rel.get("formats") or []:
+            ds = [d.lower() for d in f.get("descriptions") or []]
+            if not sound:
+                sound = "mono" if "mono" in ds else "stereo" if "stereo" in ds else ""
+            if f.get("text"):
+                notes.append(f["text"])
+    if sound:
+        bits.append(sound)
+    bits += notes[:1]
+    return ", ".join(b for b in bits if b)
+
+
+def tells(client: Client | None, v: Verdict) -> list[str]:
+    """One or two lines to check at the bin: the dearer pressing, and the copy in hand
+    (what the video showed) or else the common one. Cover and label first."""
+    out = []
+    if v.upside:
+        out.append(f"{'Original' if _is_first(v) else 'Dearer'}: {_describe(client, v.upside)}")
+    if v.identified:
+        out.append(f"Yours looks like: {_describe(client, v.identified[0])}")
+    elif v.common:
+        out.append(f"Common: {_describe(client, v.common)}")
+    return out
+
+
+def _is_first(v: Verdict) -> bool:
+    return bool(v.upside and v.upside.year and v.common and
+                (v.common.year is None or v.upside.year < v.common.year))
+
+
+def if_words(v: Verdict, pressings: list[Pressing]) -> str:
+    """'if 1957 original', 'if 1969 stereo', 'if Westminster pressing'."""
+    u, c = v.upside, v.common
+    # the first pressing in that country is its original (a US original may follow a
+    # Canadian one)
+    first = min((p.year for p in pressings if p.year and p.country == u.country),
+                default=None)
+    fmt = u.fmt.lower()
+    sound = " mono" if "mono" in fmt else " stereo" if "stereo" in fmt else ""
+    if c and u.country and c.country and u.country != c.country:
+        return f"if {u.year or ''} {u.country}{sound}".replace("  ", " ")
+    if u.year and u.year == first and (not c or not c.year or u.year < c.year):
+        return f"if {u.year}{sound} original"
+    if u.year:
+        return f"if {u.year}{sound} {u.label}".replace("  ", " ")
+    return f"if {u.label or 'other'} pressing"
+
+
+# ---- the pass ------------------------------------------------------------------------
+
+EDITION_PROMPT = (
+    "The record cover facing the camera (the one in front, not the ones behind it): copy "
+    "exactly the small print on it that identifies the edition. Reply as JSON: "
+    '{"catalog_number": "...", "label": "...", "mono_or_stereo": "mono|stereo|", '
+    '"other": "..."} Use "" for anything you cannot read. Do not guess.')
+
+
+def still_reader(run, video, vcfg: dict, half: float = 0.5) -> Reader:
+    """Read a record's edition print off its full-size still with the local model.
+    Anything going wrong (no video, model not running) reads as nothing."""
+    from pathlib import Path
+
+    from crategoblin.identify import vlm
+    client = vlm.Client({**vcfg, "image_long_side": vcfg.get("still_long_side", 1280)},
+                        Path(run) / "vlm_cache")
+    if not vcfg.get("base_url"):
+        return lambda p: {}
+
+    def read(p) -> dict:
+        from crategoblin.web import still
+        if not p.crop or video is None:
+            return {}
+        try:
+            path = still.make(Path(video), Path(run), p.crop,
+                              Path(run) / "stills" / p.crop, half)
+            if path is None:
+                return {}
+            d = vlm.parse_json(client.ask(path, EDITION_PROMPT))
+            client.save()
+            return d if isinstance(d, dict) else {}
+        except Exception:  # noqa: BLE001 - no reading is no evidence, never a failure
+            return {}
+
+    return read
+
+
+def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
+          refine: Callable[[object], object]) -> object:
+    """The pressing check for one master record (see the module docstring). `refine`
+    looks a rough record up in full and returns it. Returns the record (maybe new)."""
+    from crategoblin.price.rank import _versions
+
+    try:
+        versions = _versions(client, p.id)
+    except DiscogsError:
+        return p
+    pressings = vinyl(versions)
+    if len(pressings) < 2:
+        return p
+    n = int(cfg.get("common_pressings", 3))
+    common_ids = set(p.common_ids) or {q.id for q in sorted(
+        pressings, key=lambda q: (-q.have, q.id))[:n]}
+    cands = candidates(pressings, common_ids, cfg)
+    if not cands:
+        return p
+    if p.rough:
+        p = refine(p)
+        common_ids = set(p.common_ids) or common_ids
+    if p.value is None:
+        return p
+    for q in cands:
+        price(client, q, trust)
+    up = [q for q in cands if q.trusted and q.ask >= p.value + cfg["min_upside"]]
+    if not up:
+        return p
+    v = Verdict(upside=max(up, key=lambda q: q.ask),
+                common=next((q for q in sorted(pressings, key=lambda q: -q.have)
+                             if q.id in common_ids), None))
+    reads = list(p.reads)
+    text = p.text
+    found, how = identify(pressings, reads, text, cfg)
+    if not found and reader is not None:
+        r = reader(p)
+        if r:
+            reads.append(r)
+            text = " ".join([text, *(str(x) for x in r.values())])
+            found, how = identify(pressings, reads, text, cfg)
+    cap = int(cfg.get("identified_max", 4))
+    if len(found) > cap and not how.startswith("catalog number"):
+        found, how = [], ""  # a label that fits this many pressings settles nothing
+    if found:
+        # a catalog number can be shared by several pressings (repressings, other
+        # countries): price the most-owned of them
+        v.identified, v.how = sorted(found, key=lambda q: (-q.have, q.id))[:cap], how
+        for q in v.identified:
+            if q.ask is None:
+                price(client, q, trust)
+        asks = [q for q in v.identified if q.ask is not None]
+        if asks:
+            cheap = min(asks, key=lambda q: q.ask)
+            p.value, p.price_have = cheap.ask, sum(q.have for q in asks)
+            p.price_for_sale = sum(q.for_sale or 0 for q in asks)
+            p.price_want = sum(q.want for q in asks)
+            p.value_high = max(q.ask for q in asks)
+        p.source = f"lowest asking price, pressing identified from {how}"
+        p.pressing = f"pressing identified from {how}"
+        p.tells = tells(client, v)
+        return p
+    p.check_pressing = True
+    p.value_upside = v.upside.ask
+    p.upside_if = if_words(v, pressings)
+    p.value_high = max(p.value_high or 0, v.upside.ask)
+    p.tells = tells(client, v)
+    return p

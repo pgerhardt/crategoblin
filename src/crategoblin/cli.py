@@ -135,6 +135,7 @@ def rank_config(cfg: dict) -> dict:
                                 "album")}
     rcfg["fold_seconds"] = cfg["ranking"]["fold_seconds"]
     rcfg["two_pass"] = cfg.get("two_pass", {})
+    rcfg["pressing"] = cfg.get("pressing", {})
     # lookups take [album]; the pressings checked per master ride along with it
     rcfg["album"] = {**cfg["album"], **cfg.get("pricing", {})}
     return rcfg
@@ -240,7 +241,14 @@ def cmd_rank(args: argparse.Namespace) -> int:
 
     db = ROOT / cfg["catalog"]["db_path"]
     con = catalog.connect(db) if db.exists() else None
-    out = rank.price_run(client, preds, rcfg, quest,
+    reader = None
+    if args.video and rcfg["pressing"].get("read_still"):
+        from crategoblin.price.pressing import still_reader
+
+        vcfg = {**cfg["vlm"], "still_long_side": rcfg["pressing"].get("still_long_side", 1280)}
+        reader = still_reader(run, Path(args.video), vcfg,
+                              cfg["web"].get("still_window_seconds", 1.0) / 2)
+    out = rank.price_run(client, preds, rcfg, quest, reader=reader,
                          log=lambda s: print(s, flush=True) if args.details else None,
                          con=con, partial=lambda snap: write_partial(run, snap), every=cfg["ranking"].get("partial_every", 10))
     sure = [p for p in out if not p.check]
@@ -272,6 +280,9 @@ def export_ratings(db: Path, out: Path, include_stale: bool = False) -> int:
     rows = [dict(r) for r in con.execute(f"select * from ratings {where} order by at")]
     con.close()
     for r in rows:
+        # wrong, and priced as a common copy: maybe a dearer pressing was missed. Only a
+        # note for later learning; nothing changes because of it
+        r["possible_missed_find"] = int(r["verdict"] == -1 and bool(r.get("priced_common")))
         r["verdict"] = {1: "good", -1: "wrong"}.get(r["verdict"], r["verdict"])
     out.parent.mkdir(parents=True, exist_ok=True)
     out.with_suffix(".jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
@@ -349,6 +360,8 @@ def main(argv: list[str] | None = None) -> int:
     rk.add_argument("--no-guard", action="store_true",
                     help="rank unsure matches by price too (ignore [confidence] guard)")
     rk.add_argument("--limit", type=int, help="show only the top N")
+    rk.add_argument("--video", help="the run's video: lets the pressing check read the "
+                    "catalog number off a record's full-size still")
     rk.set_defaults(fn=cmd_rank)
 
     sv = sub.add_parser("serve", help="run the web app (upload, progress, results)")

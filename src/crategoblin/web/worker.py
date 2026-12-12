@@ -36,7 +36,8 @@ def stages(video: Path, run: Path, cfg: dict) -> list[tuple[str, list[str], Path
         ("Finding records", ["segment", str(video), "--out", str(run)],
          run / "predictions.json"),
         ("Naming them", ident, run / out),
-        ("Pricing", ["rank", str(run), "--predictions", str(run / out), "--details"],
+        ("Pricing", ["rank", str(run), "--predictions", str(run / out), "--details",
+                     "--video", str(video)],
          run / "ranked.json"),
     ]
 

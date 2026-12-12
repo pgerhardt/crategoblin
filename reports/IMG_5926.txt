@@ -41,20 +41,20 @@
  41.     $1  bronze               Robert Merrill – A Tribute To His Metropolitan Opera Anniversary  1:18
  42.     $1  bronze               Danny Davis & The Nashville Brass – Down Homers  1:22
  43.     $1  bronze               The Ames Brothers – The Blend And The Beat  1:57
- 44.     $1  bronze               The Ink Spots – Sincerely Yours  1:08
- 45.     $1  bronze               Ray Conniff – Say It With Music  2:26
- 46.     $1  bronze               Ralph Carmichael And The Young People – For Pete's Sake!  1:42
- 47.     $1  bronze               Russ Morgan – Does Your Heart Beat For Me?  0:31
- 48.     $1  bronze               The Four Aces – The Golden Hits Of The Four Aces  0:14
- 49.     $1  bronze               Julian Bream – Plays Bach  2:00
- 50.     $1  bronze               Various – Galaxy Of Country & Western Golden Hits  1:02  · sells slow
- 51.     $1  bronze               Mario Lanza – The Best Of Mario Lanza  1:16
- 52.     $1  bronze               Julius Wechter And Baja Marimba Band – Greatest Hits  1:23
- 53.     $1  bronze               Richard & Patti Roberts – Richard & Patti  1:54
- 54.     $1  bronze               Various – Hootenanny Party-Pak  1:32  · sells slow
- 55.     $1  bronze               Danny Davis & The Nashville Brass – You Ain't Heard Nothin' Yet  2:05
- 56.     $1  bronze               Eddy Arnold – Welcome To My World  0:34
- 57.     $1  bronze               Living Brass – A Taste Of Honey And Other Favorites  0:00
+ 44.     $1  bronze               Living Brass – A Taste Of Honey And Other Favorites  0:00
+ 45.     $1  bronze               The Ink Spots – Sincerely Yours  1:08
+ 46.     $1  bronze               Julius Wechter And Baja Marimba Band – Greatest Hits  1:23
+ 47.     $1  bronze               Ray Conniff – Say It With Music  2:26
+ 48.     $1  bronze               Ralph Carmichael And The Young People – For Pete's Sake!  1:42
+ 49.     $1  bronze               Russ Morgan – Does Your Heart Beat For Me?  0:31
+ 50.     $1  bronze               The Four Aces – The Golden Hits Of The Four Aces  0:14
+ 51.     $1  bronze               Julian Bream – Plays Bach  2:00
+ 52.     $1  bronze               Various – Galaxy Of Country & Western Golden Hits  1:02  · sells slow
+ 53.     $1  bronze               Mario Lanza – The Best Of Mario Lanza  1:16
+ 54.     $1  bronze               Richard & Patti Roberts – Richard & Patti  1:54
+ 55.     $1  bronze               Various – Hootenanny Party-Pak  1:32  · sells slow
+ 56.     $1  bronze               Danny Davis & The Nashville Brass – You Ain't Heard Nothin' Yet  2:05
+ 57.     $1  bronze               Eddy Arnold – Welcome To My World  0:34
  58.     $1  bronze               Living Strings – Living Strings Plus Two Pianos Play The Most Beautiful Music In The World  0:20
  59.     $1  bronze               The Eddie Maynard Band – A Tribute To The Dorseys  0:22
  60.     $1  bronze               Ferrante & Teicher – The Enchanted World Of Ferrante & Teicher  1:46
@@ -64,39 +64,39 @@
  64.     $1  bronze               Roger Williams – Near You  0:07
  65.     $1  bronze               Eugene Ormandy / The Philadelphia Orchestra – Ritual Fire Dance  0:10
  66.     $1  bronze               Mantovani And His Orchestra – Some Enchanted Evening  0:27
- 67.     $1  bronze               Ray Conniff And The Singers – Bridge Over Troubled Water  0:35
- 68.     $1  bronze               Liberace – Here's Liberace  1:05
- 69.     $1  bronze               Danny Davis & The Nashville Brass – Nashville Brass Turns To Gold  2:32
- 70.     $1  bronze               Guy Lombardo And His Royal Canadians – Dance In The Moonlight...  2:14
- 71.     $1  bronze               Sandler & Young – Sunshine Days  2:27
+ 67.     $1  bronze               Liberace – Here's Liberace  1:05
+ 68.     $1  bronze               Danny Davis & The Nashville Brass – Nashville Brass Turns To Gold  2:32
+ 69.     $1  bronze               Guy Lombardo And His Royal Canadians – Dance In The Moonlight...  2:14
+ 70.     $1  bronze               Sandler & Young – Sunshine Days  2:27
+ 71.     $1  bronze               Paul Anka – Anka  1:25
  72.     $1  bronze               Hugo Winterhalter Orchestra – The Best Of '64  2:24
  73.     $1  bronze               Rodgers & Hammerstein – Flower Drum Song  0:40  · sells slow
  74.     $1  bronze               Al Martino – I Love You Because  1:14  · sells slow
  75.     $1  bronze               Danny Davis & The Nashville Brass – Movin' On  1:17
- 76.     $1  bronze               Kingston Trio – Something Special  2:20
- 77.     $1  bronze               Al Hirt – The Best Of Al Hirt  2:25
- 78.     $1  bronze               The Mills Brothers – 14 Karat Gold  1:56
- 79.     $1  bronze               Orchestra Sinfonica Di Milano, Antonio Fernando – Familiar Favorites From The World's Greatest Ballets  1:17
- 80.     $1  bronze               Paul Anka – Anka  1:25
- 81.     $1  bronze               Various – Hymns Of Gold  1:26
- 82.     $1  bronze               Mario Lanza – Mario Lanza Sings The Hit Songs From The Student Prince  2:22
- 83.     $1  bronze               Herb Alpert & The Tijuana Brass – S.R.O.  1:03
- 84.     $1  bronze               Tony Martin – Live At Carnegie Hall  2:10
- 85.     $1  bronze               Ray Conniff And His Orchestra & Chorus – Memories Are Made Of This  0:28
- 86.     $1  bronze               Mantovani And His Orchestra – Strauss Waltzes  2:01
- 87.     $1  bronze               Cyril Holloway Conducts The Hampshire Philharmonic Symphony Orchestra – Carmen Suite / Ravel's Bolero  2:02
- 88.     $1  bronze               Richard Chamberlain – Richard Chamberlain Sings (TV's Dr. Kildare)  0:25  · sells slow
- 89.     $1  bronze               Ray Conniff – Ray Conniff's Greatest Hits  2:22
+ 76.     $1  bronze               Ray Conniff – Ray Conniff's Greatest Hits  2:22
+ 77.     $1  bronze               The Mills Brothers – 14 Karat Gold  1:56
+ 78.     $1  bronze               Orchestra Sinfonica Di Milano, Antonio Fernando – Familiar Favorites From The World's Greatest Ballets  1:17
+ 79.     $1  bronze               Various – Hymns Of Gold  1:26
+ 80.     $1  bronze               Mario Lanza – Mario Lanza Sings The Hit Songs From The Student Prince  2:22
+ 81.     $1  bronze               Tony Martin – Live At Carnegie Hall  2:10
+ 82.     $1  bronze               Kingston Trio – Something Special  2:20
+ 83.     $1  bronze               Ray Conniff And His Orchestra & Chorus – Memories Are Made Of This  0:28
+ 84.     $1  bronze               Mantovani And His Orchestra – Strauss Waltzes  2:01
+ 85.    <$1  black                Tom Jones – Tom Jones Live In Las Vegas  1:04
+ 86.     $1  bronze               Cyril Holloway Conducts The Hampshire Philharmonic Symphony Orchestra – Carmen Suite / Ravel's Bolero  2:02
+ 87.     $1  bronze               Ray Conniff And The Singers – Bridge Over Troubled Water  0:35
+ 88.    <$1  black                Horst Jankowski – The Genius Of Jankowski!  0:37
+ 89.     $1  bronze               Richard Chamberlain – Richard Chamberlain Sings (TV's Dr. Kildare)  0:25  · sells slow
  90.     $1  bronze               Jimmy Wakely – Country Million Sellers  2:08
  91.     $1  bronze               Enzo Stuarti & Unknown Artist – The World's Great Arias  2:29
- 92.     $1  bronze               Horst Jankowski – The Genius Of Jankowski!  0:37
- 93.     $1  bronze               The Melachrino Strings And Orchestra – The Music Of Rodgers And Hammerstein  1:23
- 94.     $0  black                The DeFranco Family Featuring Tony DeFranco – Save The Last Dance For Me  0:03
- 95.    <$1  black                Rodgers & Hammerstein In Association With Leland Hayward & Joshua Logan Present Mary Martin, Ezio Pinza With "South Pacific" Original Broadway Cast – South Pacific  0:15
- 96.    <$1  black                Tom Jones – Tom Jones Live In Las Vegas  1:04
- 97.    <$1  black                Frankie Carle – A Carle-Load Of Hits  0:11
- 98.    <$1  black                Frankie Carle And His Orchestra – Music For The Cocktail Hour  0:05
- 99.    <$1  black                The Kendalls – Just Like Real People  0:57  · sells slow
+ 92.     $1  bronze               The Melachrino Strings And Orchestra – The Music Of Rodgers And Hammerstein  1:23
+ 93.     $0  black                The DeFranco Family Featuring Tony DeFranco – Save The Last Dance For Me  0:03
+ 94.    <$1  black                Frankie Carle – A Carle-Load Of Hits  0:11
+ 95.    <$1  black                Frankie Carle And His Orchestra – Music For The Cocktail Hour  0:05
+ 96.    <$1  black                The Kendalls – Just Like Real People  0:57  · sells slow
+ 97.    <$1  black                Al Martino – I Love You More And More Every Day / Tears And Roses  1:15
+ 98.    <$1  black                Jack Greene – All The Time  2:30
+ 99.    <$1  black                Al Hirt – The Best Of Al Hirt  2:25
 
 check these
   1.    $80  mythic               Michael – Michael  0:51  · sells fast  · no title read

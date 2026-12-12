@@ -190,6 +190,20 @@ adopt_ownerless = false    # single-person box: the first (and only) person to s
 [pricing]  # the exact pressing in the crate is not known: price what a common copy asks
 common_pressings = 3   # cheapest asking price among this many most-owned vinyl pressings
 
+[pressing]  # "Check pressing": a dearer pressing of the album could be the one in the crate
+enabled = true
+min_upside = 15.0      # a pressing asking this much more than the common copy is worth a look
+want_ratio = 0.3       # pressings priced as possible upsides: collectors' wants per owner ...
+min_want = 5           # ... and at least this many wants (the earliest wanted pressing too)
+candidates = 3         # at most this many priced per album
+ignore_after = 1990    # pressings from after this year are not upsides (modern reissues)
+read_still = true      # read the catalog number off the full-size still (local model)
+still_long_side = 1280 # the still is sent to the model at this size
+catno_ratio = 80       # a misread catalog number still matches (same digits, letters this close)
+label_ratio = 85       # label name read vs. a pressing's label
+identified_max = 4     # a label read fitting more pressings than this proves little (a
+                       # catalog number fitting more: the most-owned this many are priced)
+
 [album]  # price a master over every Discogs master for the same album (median)
 enabled = true
 title_ratio = 90       # same title (accents and punctuation ignored)

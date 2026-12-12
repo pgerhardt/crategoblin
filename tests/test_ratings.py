@@ -68,3 +68,29 @@ def test_someone_elses_job_cannot_be_rated(tmp_path):
     app.state.store.update(job, owner="someone@example.com")
     r = c.post(f"/jobs/{job}/rate", data={"rkey": key(recs[0]), "verdict": 1})
     assert r.status_code == 404
+
+
+def test_check_pressing_group_and_a_thumbs_down_on_a_common_price(tmp_path):
+    app, c, job, _recs = done_job(tmp_path)
+    f = app.state.store.run_dir(job) / "ranked.json"
+    rows = json.loads(f.read_text())
+    a, b = rows[0], rows[1]
+    a.update(kind="master", check=False, check_pressing=True, value=1.0, value_upside=19.95,
+             upside_if="if 1957 original", source="lowest asking price over the 3 "
+             "most-owned pressings", tells=["Original: Westminster XWN 18428, 1957 US",
+                                            "Common: Westminster Gold WGM-8113, 1970 US"])
+    b.update(kind="master", check=False, pressing="pressing identified from catalog "
+             "number WGM-8113", source="lowest asking price, pressing identified from "
+             "catalog number WGM-8113")
+    f.write_text(json.dumps(rows))
+    page = c.get(f"/jobs/{job}/results").text
+    assert "Check pressing" in page and "common · $20 if 1957 original" in page
+    assert "Original: Westminster XWN 18428, 1957 US<br>Common:" in page
+    assert page.index("Check pressing") > page.index(b["title"].replace("'", "&#39;"))
+    for r in (a, b):
+        c.post(f"/jobs/{job}/rate", data={"rkey": key(r), "verdict": -1})
+    out = tmp_path / "export" / "ratings"
+    export_ratings(app.state.store.root / "jobs.db", out)
+    got = {json.loads(x)["rkey"]: json.loads(x)["possible_missed_find"]
+           for x in out.with_suffix(".jsonl").read_text().splitlines()}
+    assert got == {key(a): 1, key(b): 0}   # b's pressing was read off the video

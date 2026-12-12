@@ -105,6 +105,8 @@ class Store:
         self.db.execute(SCHEMA)
         self.db.executescript(PEOPLE)
         self.db.executescript(RATINGS)
+        if "priced_common" not in {r[1] for r in self.db.execute("pragma table_info(ratings)")}:
+            self.db.execute("alter table ratings add column priced_common integer")
         have = {r[1] for r in self.db.execute("pragma table_info(jobs)")}
         for col, kind in ADDED.items():
             if col not in have:

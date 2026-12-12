@@ -7,7 +7,7 @@
     <span class="right">
       <span class="price t-{{ r.tier or 'none' }}">{{ r.value|money }}</span>
       {% if r.quest %}<span class="badge quest">QUEST</span>{% elif r.flip %}<span class="badge flip">FLIP</span>{% endif %}
-      {% if r.big and r.why %}<span class="hint">{{ r.why[0] }}</span>{% elif r.hint %}<span class="hint">{{ r.hint }}</span>{% endif %}
+      {% if r.check_pressing and not r.check %}<span class="hint">common · {{ r.value_upside|money }} {{ r.upside_if }}</span>{% elif r.big and r.why %}<span class="hint">{{ r.why[0] }}</span>{% elif r.hint %}<span class="hint">{{ r.hint }}</span>{% endif %}
     </span>
   </summary>
   {% if r.crop %}<a class="still" href="/jobs/{{ job.id }}/still/{{ r.crop }}" target="_blank"><img data-src="/jobs/{{ job.id }}/still/{{ r.crop }}" alt=""></a>{% endif %}
@@ -17,6 +17,7 @@
     <dt>Wanted / owned</dt><dd>{{ "{:,}".format(r.want) }} / {{ "{:,}".format(r.have) }}</dd>
     <dt>For sale</dt><dd>{{ "{:,}".format(r.for_sale) }}</dd>
     <dt>Price</dt><dd>{{ r.source or "no price" }}{% if r.value_high and (r.value_high|money) != (r.value|money) %} · {{ r.value|money }} to {{ r.value_high|money }} depending on pressing{% endif %}{% if r.trust == 'low' %} · low trust{% endif %}</dd>
+    {% if r.tells %}<dt>Pressing</dt><dd>{% for t in r.tells %}{{ t }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% if r.pressing %}<br>{{ r.pressing }}{% endif %}</dd>{% elif r.pressing %}<dt>Pressing</dt><dd>{{ r.pressing }}</dd>{% endif %}
     <dt>Match</dt><dd>{{ "%.2f"|format(r.conf) }}{% if r.why %} · {{ r.why|join(", ") }}{% endif %}</dd>
   </dl>
   {% set k = "%.1f"|format(r.t) %}{% set v = rated.get(k, 0) %}
@@ -36,6 +37,12 @@
 <div class="list">
 {% for r in sure %}{{ row(r, job, open_id, rated) }}{% endfor %}
 </div>
+{% if pressing %}
+<h2 class="section">Check pressing <span class="count">{{ pressing|length }}</span></h2>
+<div class="list">
+{% for r in pressing %}{{ row(r, job, open_id, rated) }}{% endfor %}
+</div>
+{% endif %}
 {% if check %}
 <details class="check"{% if check_open %} open{% endif %}>
   <summary>Check these <span class="count">{{ check|length }}</span></summary>

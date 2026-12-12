@@ -1,69 +1,71 @@
-  1.    $11  gold                 The Richard Hewson Orchestra – Love Is...  0:23  · sells fast
-       want 631 · have 122 · for sale 37 · lowest asking price over the 3 most-owned pressings ($11 to $23 depending on pressing) · match 1.00 · https://www.discogs.com/master/462288
-  2.     $5  silver               Elizabeth Suderburg – Spanish Music For Voice & Guitar  0:18
+  1.     $5  silver               Elizabeth Suderburg – Spanish Music For Voice & Guitar  0:18
        want 1 · have 11 · for sale 2 · lowest asking price, this pressing · low price trust · match 1.00 · https://www.discogs.com/release/13764801
-  3.     $3  bronze               Mel Tormé – The Velvet Fog  0:44
+  2.     $3  bronze               Mel Tormé – The Velvet Fog  0:44
        want 45 · have 243 · for sale 41 · median lowest asking price over 2 Discogs entries for this album ($3 to $6 depending on pressing) · match 1.00 · https://www.discogs.com/master/1015266
-  4.     $3  bronze               Aaron Copland – Appalachian Spring (Ballet Suite) Billy The Kid (Ballet Suite)  0:03
+  3.     $3  bronze               Aaron Copland – Appalachian Spring (Ballet Suite) Billy The Kid (Ballet Suite)  0:03
        want 22 · have 264 · for sale 22 · lowest asking price over the 3 most-owned pressings ($3 to $8 depending on pressing) · match 1.00 · https://www.discogs.com/master/1205420
-  5.     $4  bronze               Various – Military Gold  0:02
+  4.     $4  bronze               Various – Military Gold  0:02
        want 2 · have 40 · for sale 8 · lowest asking price, most-owned pressing · match 0.70 (weak text match) · https://www.discogs.com/master/1430999
-  6.     $2  bronze               Joaquín Rodrigo, Renata Tarragó – Concierto De Aranjuez For Guitar And Orchestra  0:14
+  5.     $2  bronze               Joaquín Rodrigo, Renata Tarragó – Concierto De Aranjuez For Guitar And Orchestra  0:14
        want 21 · have 236 · for sale 16 · lowest asking price over the 2 most-owned pressings ($2 to $14 depending on pressing) · match 1.00 · https://www.discogs.com/master/1341579
-  7.     $2  bronze               Laurindo Almeida, Marty Ruderman, Salli Terri – Duets With The Spanish Guitar  0:12
+  6.     $2  bronze               Laurindo Almeida, Marty Ruderman, Salli Terri – Duets With The Spanish Guitar  0:12
        want 223 · have 1,379 · for sale 137 · lowest asking price over the 3 most-owned pressings ($2 to $6 depending on pressing) · match 1.00 · https://www.discogs.com/master/360498
-  8.     $2  bronze               Heitor Villa-Lobos, Mozart Camargo Guarnieri, Carlos Chávez, Manuel Barrueco – Works For Guitar  0:21
+  7.     $2  bronze               Heitor Villa-Lobos, Mozart Camargo Guarnieri, Carlos Chávez, Manuel Barrueco – Works For Guitar  0:21
        want 19 · have 241 · for sale 34 · lowest asking price over the 3 most-owned pressings ($2 to $10 depending on pressing) · match 0.80 (weak text match) · https://www.discogs.com/master/1361137
-  9.     $2  bronze               Rey De La Torre – Plays Spanish Guitar Classics  0:35  · sells slow
+  8.     $2  bronze               Rey De La Torre – Plays Spanish Guitar Classics  0:35  · sells slow
        want 6 · have 92 · for sale 31 · lowest asking price over the 2 most-owned pressings ($2 to $8 depending on pressing) · match 0.80 (weak text match) · https://www.discogs.com/master/3295225
- 10.     $2  bronze               Jim Reeves – The Legendary Jim Reeves  0:31
+  9.     $2  bronze               Jim Reeves – The Legendary Jim Reeves  0:31
        want 22 · have 554 · for sale 57 · lowest asking price over the 3 most-owned pressings ($2 to $3 depending on pressing) · match 1.00 · https://www.discogs.com/master/976072
- 11.     $2  bronze               Julian Bream – Julian Bream's Greatest Hits  0:06
+ 10.     $2  bronze               Julian Bream – Julian Bream's Greatest Hits  0:06
        want 19 · have 490 · for sale 35 · lowest asking price over the 3 most-owned pressings ($2 to $4 depending on pressing) · match 1.00 · https://www.discogs.com/master/689976
- 12.     $2  bronze               Jean-Pierre Rampal And Alexandre Lagoya – Rampal And Lagoya In Concert  0:19  · sells slow
+ 11.     $2  bronze               Jean-Pierre Rampal And Alexandre Lagoya – Rampal And Lagoya In Concert  0:19  · sells slow
        want 5 · have 216 · for sale 43 · lowest asking price over the 2 most-owned pressings · match 1.00 · https://www.discogs.com/master/1613188
- 13.     $2  bronze               The Romeros, Celedonio Romero, Pepe Romero, Celin Romero, Angel Romero – An Evening With The Romeros  0:15
+ 12.     $2  bronze               The Romeros, Celedonio Romero, Pepe Romero, Celin Romero, Angel Romero – An Evening With The Romeros  0:15
        want 36 · have 502 · for sale 132 · lowest asking price over the 3 most-owned pressings ($2 to $3 depending on pressing) · match 1.00 · https://www.discogs.com/master/587913
- 14.     $1  bronze               Christopher Parkening – The Christopher Parkening Album  0:47
+ 13.     $1  bronze               Christopher Parkening – The Christopher Parkening Album  0:47
        want 19 · have 636 · for sale 42 · lowest asking price over the 3 most-owned pressings ($1 to $10 depending on pressing) · match 1.00 · https://www.discogs.com/master/1348016
- 15.     $1  bronze               Carlos Montoya – Carlos Montoya And His Flamenco Guitar  0:38
+ 14.     $1  bronze               Carlos Montoya – Carlos Montoya And His Flamenco Guitar  0:38
        want 56 · have 1,022 · for sale 79 · median lowest asking price over 3 Discogs entries for this album ($1 to $4 depending on pressing) · match 1.00 · https://www.discogs.com/master/437511
- 16.     $1  bronze               Julian Bream – The Woods So Wild  0:09
+ 15.     $1  bronze               Julian Bream – The Woods So Wild  0:09
        want 50 · have 603 · for sale 110 · lowest asking price over the 3 most-owned pressings ($1 to $7 depending on pressing) · match 1.00 · https://www.discogs.com/master/288902
- 17.     $1  bronze               Luigi Boccherini, Pepe Romero, Academy Of St. Martin-in-the-Fields Chamber Ensemble – The Guitar Quintets, Vol. I  0:39
+ 16.     $1  bronze               Luigi Boccherini, Pepe Romero, Academy Of St. Martin-in-the-Fields Chamber Ensemble – The Guitar Quintets, Vol. I  0:39
        want 21 · have 259 · for sale 48 · lowest asking price over the 3 most-owned pressings ($1 to $10 depending on pressing) · match 1.00 · https://www.discogs.com/master/830833
- 18.     $1  bronze               Erroll Garner – Concert By The Sea  0:40  · sells fast
+ 17.     $1  bronze               Erroll Garner – Concert By The Sea  0:40  · sells fast
        want 4,917 · have 15,672 · for sale 1,773 · median lowest asking price over 2 Discogs entries for this album ($1 to $2 depending on pressing) · match 1.00 · https://www.discogs.com/master/179454
- 19.     $1  bronze               Floyd Cramer – Class Of '65  1:01
+ 18.     $1  bronze               Floyd Cramer – Class Of '65  1:01
        want 56 · have 673 · for sale 86 · lowest asking price over the 3 most-owned pressings ($1 to $4 depending on pressing) · match 1.00 · https://www.discogs.com/master/409141
- 20.     $1  bronze               Richard Strauss / Sergei Rachmaninoff, Byron Janis, Fritz Reiner, Chicago Symphony Orchestra – Burleske / Concerto No.1  0:32
+ 19.     $1  bronze               Richard Strauss / Sergei Rachmaninoff, Byron Janis, Fritz Reiner, Chicago Symphony Orchestra – Burleske / Concerto No.1  0:32
        want 127 · have 1,129 · for sale 105 · lowest asking price over the 3 most-owned pressings ($1 to $8 depending on pressing) · match 0.70 (weak text match) · https://www.discogs.com/master/442594
- 21.     $1  bronze               Norman Luboff Choir – Great Movie Themes  0:29
+ 20.     $1  bronze               Norman Luboff Choir – Great Movie Themes  0:29
        want 11 · have 323 · for sale 43 · lowest asking price over the 3 most-owned pressings ($1 to $6 depending on pressing) · match 1.00 · https://www.discogs.com/master/613086
- 22.     $1  bronze               Charles Rand – Charles Rand Plays The Music Of Victor Herbert On The Majestic Pipe Organ  0:59
+ 21.     $1  bronze               Charles Rand – Charles Rand Plays The Music Of Victor Herbert On The Majestic Pipe Organ  0:59
        want 3 · have 81 · for sale 11 · lowest asking price over the 3 most-owned pressings ($1 to $10 depending on pressing) · match 1.00 · https://www.discogs.com/master/1718171
- 23.     $1  bronze               Hank Snow And His Rainbow Ranch Boys – Country Classics  0:55
+ 22.     $1  bronze               Hank Snow And His Rainbow Ranch Boys – Country Classics  0:55
        want 9 · have 84 · for sale 11 · lowest asking price, most-owned pressing · match 1.00 · https://www.discogs.com/master/3997672
- 24.     $1  bronze               Arthur Fiedler And Boston Pops Orchestra – An Evening With Arthur Fielder And The Boston Pops  0:22
+ 23.     $1  bronze               Arthur Fiedler And Boston Pops Orchestra – An Evening With Arthur Fielder And The Boston Pops  0:22
        want 35 · have 883 · for sale 86 · lowest asking price over the 3 most-owned pressings ($1 to $3 depending on pressing) · match 1.00 · https://www.discogs.com/master/264287
- 25.     $1  bronze               Angel Romero – Spanish Virtuoso - Romantic Music For Guitar  0:11  · sells slow
+ 24.     $1  bronze               Angel Romero – Spanish Virtuoso - Romantic Music For Guitar  0:11  · sells slow
        want 10 · have 261 · for sale 51 · lowest asking price over the 3 most-owned pressings ($1 to $2 depending on pressing) · match 1.00 · https://www.discogs.com/master/510315
- 26.     $1  bronze               The Melachrino Strings And Orchestra – You And The Night And The Music  0:37
+ 25.     $1  bronze               The Melachrino Strings And Orchestra – You And The Night And The Music  0:37
        want 27 · have 246 · for sale 52 · median lowest asking price over 2 Discogs entries for this album ($1 to $6 depending on pressing) · match 1.00 · https://www.discogs.com/master/634167
- 27.     $1  bronze               Alirio Díaz – 400 Years Of The Classical Guitar  0:17
+ 26.     $1  bronze               Alirio Díaz – 400 Years Of The Classical Guitar  0:17
        want 57 · have 1,069 · for sale 178 · lowest asking price over the 3 most-owned pressings ($1 to $2 depending on pressing) · match 0.70 (weak text match) · https://www.discogs.com/master/843406
- 28.     $1  bronze               Arthur Fiedler – 50 Years, 50 Hits  0:25  · sells slow
+ 27.     $1  bronze               Arthur Fiedler – 50 Years, 50 Hits  0:25  · sells slow
        want 3 · have 321 · for sale 33 · lowest asking price over the 3 most-owned pressings ($1 to $50 depending on pressing) · match 1.00 · https://www.discogs.com/master/2146741
- 29.     $1  bronze               Christopher Parkening – Romanza  0:46
+ 28.     $1  bronze               Christopher Parkening – Romanza  0:46
        want 19 · have 464 · for sale 53 · lowest asking price over the 3 most-owned pressings ($1 to $4 depending on pressing) · match 1.00 · https://www.discogs.com/master/435807
- 30.     $1  bronze               Ed Ames – My Cup Runneth Over  0:28  · sells slow
+ 29.     $1  bronze               Ed Ames – My Cup Runneth Over  0:28  · sells slow
        want 108 · have 2,015 · for sale 312 · median lowest asking price over 5 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/309293
- 31.     $0  black                Andrés Segovia – Segovia And The Guitar (D. Scarlatti, A Scarlatti, Manen, Dowland, Espla, Narvaez)  0:49
+ 30.     $0  black                Andrés Segovia – Segovia And The Guitar (D. Scarlatti, A Scarlatti, Manen, Dowland, Espla, Narvaez)  0:49
        want 137 · have 955 · for sale 97 · lowest asking price over the 3 most-owned pressings ($0 to $7 depending on pressing) · match 1.00 · https://www.discogs.com/master/436934
- 32.     $1  bronze               The Kendalls – Old Fashioned Love  0:00
-       want 0 · have 0 · for sale 70 · rough price: lowest asking price, main pressing (not checked) · match 0.70 (weak text match) · https://www.discogs.com/master/976156
- 33.    <$1  black                Jim Reeves – Songs To Warm The Heart  0:29  · sells slow
+ 31.     $1  bronze               The Kendalls – Old Fashioned Love  0:00
+       want 45 · have 720 · for sale 117 · lowest asking price over the 3 most-owned pressings ($1 to $3 depending on pressing) · match 0.70 (weak text match) · https://www.discogs.com/master/976156
+ 32.    <$1  black                Jim Reeves – Songs To Warm The Heart  0:29  · sells slow
        want 252 · have 3,394 · for sale 498 · median lowest asking price over 2 Discogs entries for this album (<$1 to $1 depending on pressing) · match 1.00 · https://www.discogs.com/master/314796
+ 33.    $11  gold                 The Richard Hewson Orchestra – Love Is...  0:23  · sells fast  · $11 common · $50 if 1977 Japan
+       want 631 · have 122 · for sale 37 · lowest asking price over the 3 most-owned pressings ($11 to $50 depending on pressing) · match 1.00 · https://www.discogs.com/master/462288
+       Dearer: Splash Records UXP-718-BS, 1977 Japan
+       Common: Splash Records CPLP 1002, 1976 UK
 
 check these
   1.     $5  silver               Ernesto Bitetti – Four Centuries Of Italian Guitar  0:16

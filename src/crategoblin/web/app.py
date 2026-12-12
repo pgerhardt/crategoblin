@@ -75,6 +75,13 @@ def title_of(job) -> str:
     return f"{d:%b} {d.day}, {d.hour % 12 or 12}:{d:%M} {'am' if d.hour < 12 else 'pm'}"
 
 
+def priced_common(r: dict) -> bool:
+    """Priced as a common copy: the pressing was not known (a thumbs-down here may be a
+    dearer pressing missed; see `cg ratings export`)."""
+    return r.get("kind") == "master" and not r.get("pressing") and \
+        "most-owned" in (r.get("source") or "")
+
+
 def rkey(r: dict) -> str:
     """A record in a job: its moment in the video (stays put across re-runs)."""
     return f"{float(r['t']):.1f}"
@@ -248,14 +255,15 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         if not f.exists():
             return RedirectResponse(f"/jobs/{job_id}", 303)
         recs = json.loads(f.read_text())
-        sure = [r for r in recs if not r.get("check")]
+        sure = [r for r in recs if not r.get("check") and not r.get("check_pressing")]
+        pressing = [r for r in recs if r.get("check_pressing") and not r.get("check")]
         check = [r for r in recs if r.get("check")]
         # ?open=master-123 opens that record's details (a link to one record)
         priced = f.stat().st_mtime
         rated = store.ratings(request.state.user, job_id,
                               {rkey(r): (r["kind"], str(r["id"])) for r in recs})
         return pages.TemplateResponse(request, "results.html", {
-            "job": job, "sure": sure, "check": check, "open_id": open,
+            "job": job, "sure": sure, "pressing": pressing, "check": check, "open_id": open,
             "check_open": any(f"{r['kind']}-{r['id']}" == open for r in check),
             "rated": rated, "seen": bool(seen), "priced": priced, "poll": web["poll_seconds"], "compact": True,
             "stale": time.time() - priced > stale_days * 86400,
@@ -318,7 +326,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             "tier": r.get("tier"), "flip": int(bool(r.get("flip"))),
             "checked": int(bool(r.get("check"))), "conf": r.get("conf"),
             "why": ", ".join(r.get("why") or []), "method": method_of(job_id, crop),
-            "source": r.get("source"), "crop": str(store.run_dir(job_id) / crop) if crop else "",
+            "source": r.get("source"), "priced_common": int(priced_common(r)), "crop": str(store.run_dir(job_id) / crop) if crop else "",
             "still": str(store.run_dir(job_id) / "stills" / crop) if crop else "",
             "version": VERSION})
         return JSONResponse({"verdict": verdict})

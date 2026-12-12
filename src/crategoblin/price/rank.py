@@ -58,6 +58,15 @@ class Priced:
     conf: float = 1.0                 # match confidence, see confidence.py
     why: list[str] = field(default_factory=list)
     check: bool = False               # shown under "check these", not ranked by price
+    # the pressing check (pressing.py)
+    common_ids: list[str] = field(default_factory=list)  # pressings the price came from
+    reads: list[dict] = field(default_factory=list)  # edition print read off the frames
+    text: str = ""                    # all text read off its frames
+    check_pressing: bool = False      # a dearer pressing exists: "Check pressing" group
+    value_upside: float | None = None # what that pressing asks
+    upside_if: str = ""               # "if 1957 original"
+    tells: list[str] = field(default_factory=list)  # how to tell them apart at the bin
+    pressing: str = ""                # "pressing identified from catalog number WGM-8113"
     big: bool = False                 # an unsure match priced at or above the Flip line
     errors: list[str] = field(default_factory=list)
 
@@ -139,6 +148,7 @@ class Common:
     for_sale: int = 0
     pressings: int = 0
     source: str = ""
+    ids: list[str] = field(default_factory=list)
 
 
 def common_price(client: Client, versions: list[dict], main, n: int) -> Common:
@@ -161,6 +171,7 @@ def common_price(client: Client, versions: list[dict], main, n: int) -> Common:
             continue
         have, want = _community(ver)
         asks.append(price)
+        out.ids.append(str(ver.get("id")))
         out.have, out.want = out.have + have, out.want + want
         out.for_sale += int(st.get("num_for_sale") or 0)
     if main and str(main) not in {str(v.get("id")) for v in pool[:n]} and any(
@@ -214,6 +225,7 @@ def lookup(client: Client, p: Priced, quest_masters: set[str], con=None,
             if c.value is not None:
                 p.value, p.value_high, p.source = c.value, c.high, c.source
                 p.price_have, p.price_want, p.price_for_sale = c.have, c.want, c.for_sale
+                p.common_ids = c.ids
             elif p.value_low is not None:
                 p.value, p.source = p.value_low, "lowest asking price, any pressing"
                 p.price_have, p.price_for_sale = p.have, p.for_sale
@@ -280,6 +292,7 @@ def flip_line(cfg: dict) -> float:
 def _refined(client: Client, p: Priced, quest_masters: set[str], con, acfg) -> Priced:
     q = Priced(p.t, p.artist, p.title, p.kind, p.id)
     q.sightings, q.crop, q.conf, q.why = p.sightings, p.crop, p.conf, list(p.why)
+    q.reads, q.text = p.reads, p.text
     lookup(client, q, quest_masters, con, acfg)
     return q
 
@@ -305,6 +318,12 @@ def records(preds: list[dict], ccfg: dict | None = None) -> list[Priced]:
         p = Priced(float(es[0]["t"]), es[0].get("artist") or "", es[0].get("title") or "", *k)
         p.sightings = len(es)
         p.crop = es[0].get("crop") or ""
+        for e in es:
+            for k in ("vlm_read", "claude_read"):
+                if isinstance(e.get(k), dict):
+                    p.reads.append(e[k])
+        p.text = " ".join(filter(None, [e.get("ocr_text") or "" for e in es] + [
+            str(r.get("other_text") or "") for r in p.reads]))
         if ccfg:
             scored = [(*conf_mod.confidence(e, len(es), ccfg), e) for e in es]
             p.conf, p.why, best = max(scored, key=lambda s: s[0])
@@ -316,7 +335,7 @@ def records(preds: list[dict], ccfg: dict | None = None) -> list[Priced]:
 def price_run(client: Client, preds: list[dict], cfg: dict, quest_masters: set[str],
               log: Callable[[str], None] = lambda s: None, con=None,
               partial: Callable[[list[Priced]], None] | None = None, every: int = 10,
-              refine: bool = True) -> list[Priced]:
+              refine: bool = True, reader=None) -> list[Priced]:
     """Look up every named record and rank them (best first).
 
     Sure matches are priced before unsure ones, and every `every` records `partial` gets
@@ -344,15 +363,44 @@ def price_run(client: Client, preds: list[dict], cfg: dict, quest_masters: set[s
         if partial and n % every == 0 and n < len(out):
             done = {id(q) for q in order[:n]}
             partial(_snapshot([q for q in out if id(q) in done], cfg, con))
-    if not two or not refine:
+    if two and not refine:
         settle(out, cfg, con)
         return out
-    if partial:
-        partial(_snapshot(out, cfg, con))
-    log(f"rough prices for all {len(out)} ({client.requests} requests)")
-    refine_pass(client, out, cfg, quest_masters, con, log, partial, every)
+    if two:
+        if partial:
+            partial(_snapshot(out, cfg, con))
+        log(f"rough prices for all {len(out)} ({client.requests} requests)")
+        refine_pass(client, out, cfg, quest_masters, con, log, partial, every)
+    if (cfg.get("pressing") or {}).get("enabled"):
+        if partial:
+            partial(_snapshot(out, cfg, con))
+        pressing_pass(client, out, cfg, quest_masters, con, log, reader)
     settle(out, cfg, con)
     return out
+
+
+def pressing_pass(client: Client, out: list[Priced], cfg: dict, quest_masters: set[str],
+                  con, log: Callable[[str], None] = lambda s: None, reader=None) -> None:
+    """Pass 3: the pressing check (pressing.py) for every sure master, after the ranking
+    is already shown; a rough record that has a pressing worth checking is looked up in
+    full first."""
+    from crategoblin.price import pressing
+
+    pcfg = {**cfg["pressing"], "common_pressings": (cfg.get("album") or {}).get(
+        "common_pressings", 3)}
+    trust = cfg.get("price_trust") or {"min_have": 0, "max_listings": -1}
+    min_conf = (cfg.get("confidence") or {}).get("min", 0)
+    flagged = found = 0
+    for i, p in enumerate(list(out)):
+        if p.kind != "master" or p.conf < min_conf:
+            continue
+        q = pressing.check(client, p, pcfg, trust, reader,
+                           lambda r: _refined(client, r, quest_masters, con, cfg.get("album")))
+        out[i] = q
+        flagged += q.check_pressing
+        found += bool(q.pressing)
+    log(f"pressing check: {flagged} to check, {found} settled by the video "
+        f"({client.requests} requests)")
 
 
 def refine_pass(client: Client, out: list[Priced], cfg: dict, quest_masters: set[str],
@@ -483,7 +531,12 @@ def finalize(out: list[Priced], cfg: dict) -> None:
             p.score *= ccfg.get("weak_rank", 1.0)
     # Sure matches first; among them Quest first (the user asked for these), then value
     # Unsure matches follow; a possible big find leads them so it is not buried
-    out.sort(key=lambda p: (p.check, not p.big, not p.quest, -p.score))
+    # A record with a dearer pressing to check comes after the sure ones, the biggest
+    # upside first, ahead of the unsure matches
+    out.sort(key=lambda p: (p.check, p.check_pressing and not p.check, not p.big,
+                            not p.quest,
+                            -((p.value_upside or 0) - (p.value or 0)) if p.check_pressing
+                            else -p.score))
 
 
 def price_range(p: Priced) -> str:
@@ -523,6 +576,8 @@ def line(i: int, p: Priced, details: bool = False) -> str:
         text += f"  · {p.hint}"
     if p.big and p.why:
         text += f"  · {p.why[0]}"
+    if p.check_pressing:
+        text += f"  · {money(p.value)} common · {money(p.value_upside)} {p.upside_if}"
     if details:
         text += (f"\n       want {p.want:,} · have {p.have:,} · for sale {p.for_sale:,}"
                  f" · {p.source or 'no price'}"
@@ -530,6 +585,10 @@ def line(i: int, p: Priced, details: bool = False) -> str:
                  + (" · low price trust" if p.trust == "low" else "")
                  + f" · match {p.conf:.2f}" + (f" ({'; '.join(p.why)})" if p.why else "")
                  + f" · {p.url}")
+        for t in p.tells:
+            text += f"\n       {t}"
+        if p.pressing:
+            text += f"\n       {p.pressing}"
         if p.errors:
             text += "\n       " + "; ".join(p.errors)
     return text
