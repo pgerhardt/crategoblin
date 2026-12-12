@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% macro row(r, job) -%}
-<details class="rec">
+{% macro row(r, job, open_id) -%}
+<details class="rec" id="{{ r.kind }}-{{ r.id }}"{% if open_id == r.kind ~ "-" ~ r.id %} open{% endif %}>
   <summary>
     {% if r.crop %}<img class="th" src="/jobs/{{ job.id }}/thumb/{{ r.crop }}" alt="" loading="lazy" width="48" height="48">{% else %}<span class="th"></span>{% endif %}
     <span class="names"><span class="title">{{ r.title }}</span><span class="artist">{{ r.artist }}</span></span>
@@ -25,13 +25,13 @@
 {% block body %}
 <header class="top"><a class="back" href="/" aria-label="Back">‹</a><h1>{{ job.name }}</h1><span class="count">{{ sure|length }}</span></header>
 <div class="list">
-{% for r in sure %}{{ row(r, job) }}{% endfor %}
+{% for r in sure %}{{ row(r, job, open_id) }}{% endfor %}
 </div>
 {% if check %}
-<details class="check">
+<details class="check"{% if check_open %} open{% endif %}>
   <summary>Check these <span class="count">{{ check|length }}</span></summary>
   <div class="list">
-  {% for r in check %}{{ row(r, job) }}{% endfor %}
+  {% for r in check %}{{ row(r, job, open_id) }}{% endfor %}
   </div>
 </details>
 {% endif %}

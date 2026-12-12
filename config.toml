@@ -144,7 +144,7 @@ max_listings = 2       # ... and this many copies or fewer are for sale
 
 [web]  # `cg serve`: phone-first web app on the box
 host = "127.0.0.1"
-port = 8765
+port = 8790
 data_dir = "data/web"      # uploads, job runs and jobs.db
 chunk_mb = 10              # upload chunk size (keeps each request under Cloudflare's 100 MB)
 max_upload_mb = 4000

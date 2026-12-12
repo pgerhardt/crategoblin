@@ -100,7 +100,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True)
         return r
 
     @app.get("/jobs/{job_id}/results", response_class=HTMLResponse)
-    def results(request: Request, job_id: str):
+    def results(request: Request, job_id: str, open: str = ""):
         job = job_or_404(job_id)
         f = store.run_dir(job_id) / "ranked.json"
         if not f.exists():
@@ -108,8 +108,10 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True)
         recs = json.loads(f.read_text())
         sure = [r for r in recs if not r.get("check")]
         check = [r for r in recs if r.get("check")]
+        # ?open=master-123 opens that record's details (a link to one record)
         return pages.TemplateResponse(request, "results.html", {
-            "job": job, "sure": sure, "check": check})
+            "job": job, "sure": sure, "check": check, "open_id": open,
+            "check_open": any(f"{r['kind']}-{r['id']}" == open for r in check)})
 
     @app.get("/jobs/{job_id}/thumb/{name}")
     def thumb(job_id: str, name: str):

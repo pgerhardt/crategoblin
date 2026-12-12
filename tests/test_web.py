@@ -83,6 +83,10 @@ def test_job_runs_and_results_render(tmp_path):
     assert "Love Is..." in page and "FLIP" in page and "Check these" in page
     assert page.index("Love Is...") < page.index("Check these") < page.index("Four Centuries")
     assert "Open on Discogs" in page and "Match" in page
+    assert " open>" not in page                          # everything folded by default
+    opened = c.get(f"/jobs/{job_id}/results?open=master-1146230").text
+    assert "<details class=\"check\" open>" in opened    # opens its group too
+    assert "id=\"master-1146230\" open>" in opened
     r = c.get(f"/jobs/{job_id}/thumb/crop_0001_0001.0s.jpg")
     assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
     assert c.get(f"/jobs/{job_id}/thumb/..%2Fjobs.db").status_code == 404
