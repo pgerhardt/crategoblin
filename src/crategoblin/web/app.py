@@ -8,16 +8,17 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from contextlib import asynccontextmanager
 from datetime import UTC
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from crategoblin.web.store import Store
+from crategoblin.web.store import Store, fingerprint, sha256_of
 from crategoblin.web.worker import Runner, Worker
 
 HERE = Path(__file__).parent
@@ -74,6 +75,11 @@ def title_of(job) -> str:
     return f"{d:%b} {d.day}, {d.hour % 12 or 12}:{d:%M} {'am' if d.hour < 12 else 'pm'}"
 
 
+def day(ts: float | None) -> str:
+    """'Dec 11': a day on this box's clock."""
+    return time.strftime("%b %-d", time.localtime(ts)) if ts else ""
+
+
 def mmss(t: float) -> str:
     m, s = divmod(int(t), 60)
     return f"{m}:{s:02d}"
@@ -100,6 +106,10 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     @asynccontextmanager
     async def lifespan(_app):
         if start_worker:
+            import threading
+
+            threading.Thread(target=store.backfill_hashes, args=(fp_mb,), daemon=True,
+                             name="cg-backfill").start()
             worker.start()
         yield
         worker.stop()
@@ -112,7 +122,10 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     pages.env.filters["money"] = money
     pages.env.filters["mmss"] = mmss
     pages.env.filters["title"] = title_of
+    pages.env.filters["day"] = day
     limit = int(web["max_upload_mb"]) * 1024 * 1024
+    fp_mb = float(web.get("fingerprint_mb", 2))
+    stale_days = float((cfg.get("discogs") or {}).get("cache_days", 7))
 
     known: set[str] = set()  # people already noted in this process
 
@@ -164,12 +177,30 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     @app.get("/", response_class=HTMLResponse)
     def home(request: Request):
         return pages.TemplateResponse(request, "index.html", {
-            "jobs": [dated(j) for j in store.recent(request.state.user)], "chunk": int(web["chunk_mb"]) * 1024 * 1024})
+            "jobs": [dated(j) for j in store.recent(request.state.user)], "chunk": int(web["chunk_mb"]) * 1024 * 1024,
+            "fp_mb": fp_mb})
+
+    def repeat_url(job) -> str:
+        """Where a repeat of `job` (same person, same video) should land."""
+        if job.status == "done":
+            return f"/jobs/{job.id}/results?seen=1"
+        return f"/jobs/{job.id}"
+
+    @app.get("/lookup")
+    def lookup(request: Request, fp: str = ""):
+        """Before uploading: has this person already sent this video? (fingerprint)"""
+        job = store.same_video(request.state.user, fingerprint=fp[:200]) if fp else None
+        return JSONResponse({"url": repeat_url(job)} if job else {})
 
     @app.get("/jobs/{job_id}", response_class=HTMLResponse)
     def job_page(request: Request, job_id: str):
         job = job_or_404(job_id, request)
-        if job.status == "done":
+        if job.same_as:
+            first = store.get(job.same_as)
+            if first and first.owner == job.owner:
+                return RedirectResponse(repeat_url(first), 303)
+        if job.status == "done" or (
+                job.rerun and (store.run_dir(job_id) / "ranked.json").exists()):
             return RedirectResponse(f"/jobs/{job_id}/results", 303)
         return pages.TemplateResponse(request, "job.html", {
             "job": job, "poll": web["poll_seconds"]})
@@ -179,19 +210,20 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         job = job_or_404(job_id, request)
         best = []
         part = store.run_dir(job_id) / "ranked.partial.json"
-        if job.status == "running" and part.exists():
+        if job.status == "running" and not job.rerun and part.exists():
             try:
                 best = [r for r in json.loads(part.read_text()) if not r.get("check")]
             except ValueError:
                 best = []
         r = pages.TemplateResponse(request, "_progress.html", {
-            "job": job, "best": best[: int(web.get("best_so_far", 5))]})
+            "job": job, "best": best[: int(web.get("best_so_far", 5))],
+            "compact": bool(job.rerun)})
         if job.status == "done":
             r.headers["X-Redirect"] = f"/jobs/{job_id}/results"
         return r
 
     @app.get("/jobs/{job_id}/results", response_class=HTMLResponse)
-    def results(request: Request, job_id: str, open: str = ""):
+    def results(request: Request, job_id: str, open: str = "", seen: str = ""):
         job = job_or_404(job_id, request)
         f = store.run_dir(job_id) / "ranked.json"
         if not f.exists():
@@ -200,9 +232,31 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         sure = [r for r in recs if not r.get("check")]
         check = [r for r in recs if r.get("check")]
         # ?open=master-123 opens that record's details (a link to one record)
+        priced = f.stat().st_mtime
         return pages.TemplateResponse(request, "results.html", {
             "job": job, "sure": sure, "check": check, "open_id": open,
-            "check_open": any(f"{r['kind']}-{r['id']}" == open for r in check)})
+            "check_open": any(f"{r['kind']}-{r['id']}" == open for r in check),
+            "seen": bool(seen), "priced": priced, "poll": web["poll_seconds"], "compact": True,
+            "stale": time.time() - priced > stale_days * 86400,
+            "can_redo": job.status == "done" and store.video(job).exists()})
+
+    @app.post("/jobs/{job_id}/rerun")
+    async def rerun(request: Request, job_id: str):
+        """Do a finished video again without uploading it again: 'full' (every stage) or
+        'prices' (pricing only). The results shown stay until the new ones are ready."""
+        job = job_or_404(job_id, request)
+        from urllib.parse import parse_qs  # a one-field form: no form library needed
+
+        what = parse_qs((await request.body()).decode()[:200]).get("what", ["full"])[0]
+        if what not in ("full", "prices"):
+            raise HTTPException(400, "full or prices")
+        if job.status != "done" or job.rerun or not store.video(job).exists():
+            raise HTTPException(409, "not now")
+        if store.active(request.state.user) >= int(web.get("max_active_jobs", 3)):
+            raise HTTPException(429, "finish or wait for the videos already sent")
+        store.update(job.id, status="queued", rerun=what, error="", stage="", detail="")
+        worker.poke()
+        return RedirectResponse(f"/jobs/{job_id}/results", 303)
 
     @app.get("/jobs/{job_id}/thumb/{name}")
     def thumb(request: Request, job_id: str, name: str):
@@ -282,12 +336,22 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         done = got == job.size
         extra = {}
         if done:
+            from starlette.concurrency import run_in_threadpool
+
             from crategoblin.video.decode import recorded
 
-            when, seconds = recorded(path)
-            extra = {"status": "queued", "recorded": when, "seconds": seconds}
+            fp = await run_in_threadpool(fingerprint, path, job.size, fp_mb)
+            sha = await run_in_threadpool(sha256_of, path)
+            first = store.same_video(job.owner, sha256=sha, not_id=job.id)
+            if first:  # the same video again: no second pass, open the first one
+                path.unlink()
+                extra = {"status": "done", "same_as": first.id, "finished": time.time()}
+            else:
+                when, seconds = recorded(path)
+                extra = {"status": "queued", "recorded": when, "seconds": seconds}
+            extra.update(fingerprint=fp, sha256=sha)
         store.update(job.id, received=got, **extra)
-        if done:
+        if done and extra["status"] == "queued":
             worker.poke()
         return Response(status_code=204, headers={**TUS, "Upload-Offset": str(got)})
 

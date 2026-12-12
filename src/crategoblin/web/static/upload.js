@@ -5,6 +5,7 @@
   var sub = document.getElementById("pick-sub");
   var fill = document.getElementById("fill");
   var CHUNK = window.CHUNK || 10 * 1024 * 1024;
+  var FP_MB = window.FP_MB || 2;
   var H = { "Tus-Resumable": "1.0.0" };
 
   function key(f) { return "tus:" + [f.name, f.size, f.lastModified].join(":"); }
@@ -52,9 +53,43 @@
     });
   }
 
+  // The same fingerprint the server keeps (store.fingerprint): size, and SHA-256 of the
+  // first, middle and last MB read one after another. Only a shortcut; the server checks
+  // the whole file after upload.
+  function fingerprint(f) {
+    var n = Math.min(f.size, Math.floor(FP_MB * 1024 * 1024));
+    var mid = Math.floor((f.size - n) / 2);
+    var parts = new Blob([f.slice(0, n), f.slice(mid, mid + n), f.slice(f.size - n, f.size)]);
+    return parts.arrayBuffer().then(function (buf) {
+      return crypto.subtle.digest("SHA-256", buf);
+    }).then(function (d) {
+      return f.size + ":" + Array.from(new Uint8Array(d)).map(function (b) {
+        return b.toString(16).padStart(2, "0");
+      }).join("");
+    });
+  }
+
+  // Already sent this video? Open what we have instead of uploading it again.
+  function seenBefore(f) {
+    if (!(window.crypto && crypto.subtle)) return Promise.resolve(null);
+    sub.textContent = "Checking…";
+    return fingerprint(f).then(function (fp) {
+      return fetch("/lookup?fp=" + encodeURIComponent(fp), { cache: "no-store" });
+    }).then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (j) { return j.url || null; })
+      .catch(function () { return null; });
+  }
+
   input.addEventListener("change", function () {
     var f = input.files[0];
     if (!f) return;
+    seenBefore(f).then(function (url) {
+      if (url) { location.href = url; return; }
+      upload(f);
+    });
+  });
+
+  function upload(f) {
     var saved = localStorage.getItem(key(f));
     var start = saved ? offset(saved).then(function (o) {
       return o >= 0 ? [saved, o] : create(f).then(function (u) { return [u, 0]; });
@@ -64,5 +99,5 @@
       localStorage.removeItem(key(f));
       location.href = "/jobs/" + url.split("/").pop();
     }).catch(function (e) { sub.textContent = "Upload failed: " + e.message; });
-  });
+  }
 })();

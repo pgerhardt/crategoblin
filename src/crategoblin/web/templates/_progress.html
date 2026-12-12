@@ -1,3 +1,5 @@
+{% if compact %}<p class="quiet">{% if job.status == 'queued' %}Re-run waiting for the previous video{% else %}{{ "Refreshing prices" if job.rerun == "prices" else "Re-running" }}: {{ job.detail or job.stage or "starting" }}{% endif %} · these results stay until it is done</p>
+{% else %}
 {% set order = ["Finding records", "Naming them", "Pricing"] %}
 {% set cur = order.index(job.stage) if job.stage in order else (3 if job.status == 'done' else -1) %}
 <ol class="stages">
@@ -20,4 +22,5 @@
 </div></div>
 {% endfor %}
 </div>
+{% endif %}
 {% endif %}

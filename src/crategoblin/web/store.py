@@ -1,6 +1,7 @@
 """Jobs on disk: one SQLite table, one folder per job under [web].data_dir."""
 from __future__ import annotations
 
+import hashlib
 import sqlite3
 import threading
 import time
@@ -32,7 +33,11 @@ create table if not exists people (who text primary key, first_seen real not nul
 create table if not exists flags (name text primary key, value text not null);
 """
 # columns newer than the first jobs.db, added in this order
-ADDED = {"recorded": "real", "seconds": "real", "owner": "text not null default ''"}
+ADDED = {"recorded": "real", "seconds": "real", "owner": "text not null default ''",
+         "fingerprint": "text not null default ''",  # quick check, see fingerprint()
+         "sha256": "text not null default ''",       # the whole video's SHA-256
+         "rerun": "text not null default ''",        # '', 'full' or 'prices' while redoing
+         "same_as": "text not null default ''"}      # a repeat upload: the job it repeats
 
 
 @dataclass
@@ -51,6 +56,31 @@ class Job:
     recorded: float | None = None
     seconds: float | None = None
     owner: str = ""
+    fingerprint: str = ""
+    sha256: str = ""
+    rerun: str = ""
+    same_as: str = ""
+
+
+def fingerprint(path: Path, size: int, mb: float) -> str:
+    """A quick stand-in for the whole-file hash, the same one upload.js computes before
+    sending: the size, and the SHA-256 of the first, middle and last `mb` MB read one
+    after another. Only a shortcut: a repeat is confirmed by the whole-file SHA-256."""
+    n = min(size, int(mb * 1024 * 1024))
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for at in (0, (size - n) // 2, size - n):
+            f.seek(at)
+            h.update(f.read(n))
+    return f"{size}:{h.hexdigest()}"
+
+
+def sha256_of(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
 
 
 class Store:
@@ -101,6 +131,38 @@ class Store:
             self.db.commit()
         return n
 
+    def same_video(self, owner: str, fingerprint: str = "", sha256: str = "",
+                   not_id: str = "") -> Job | None:
+        """This person's latest job for the same video that is finished or under way
+        (a failed one does not count), by whole-file hash or, as a shortcut before
+        uploading, by fingerprint of a job whose whole-file hash is known."""
+        if sha256:
+            where, arg = "sha256 = ?", sha256
+        elif fingerprint:
+            where, arg = "fingerprint = ? and sha256 != ''", fingerprint
+        else:
+            return None
+        with self._lock:
+            row = self.db.execute(
+                f"select * from jobs where owner = ? and {where} and id != ? and same_as = ''"
+                " and status in ('done', 'queued', 'running') order by created desc limit 1",
+                (owner, arg, not_id)).fetchone()
+        return Job(*row) if row else None
+
+    def backfill_hashes(self, mb: float) -> int:
+        """Hashes for videos stored before repeats were caught (one pass, at start)."""
+        with self._lock:
+            rows = self.db.execute("select * from jobs where sha256 = '' and status in "
+                                   "('done', 'queued', 'running', 'failed')").fetchall()
+        n = 0
+        for job in (Job(*r) for r in rows):
+            video = self.video(job)
+            if video.exists() and video.stat().st_size == job.size:
+                self.update(job.id, fingerprint=fingerprint(video, job.size, mb),
+                            sha256=sha256_of(video))
+                n += 1
+        return n
+
     def create(self, name: str, size: int, owner: str = "") -> Job:
         job_id = uuid.uuid4().hex[:12]
         self.dir(job_id).mkdir(parents=True)
@@ -119,7 +181,7 @@ class Store:
     def recent(self, owner: str, n: int = 20) -> list[Job]:
         """This person's latest jobs, never anyone else's."""
         with self._lock:
-            rows = self.db.execute("select * from jobs where owner = ? "
+            rows = self.db.execute("select * from jobs where owner = ? and same_as = '' "
                                    "order by created desc limit ?", (owner, n)).fetchall()
         return [Job(*r) for r in rows]
 

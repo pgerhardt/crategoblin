@@ -7,6 +7,7 @@ which is how a job interrupted by a restart resumes.
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import sys
 import threading
@@ -92,6 +93,9 @@ class Worker:
         job = self.store.next_queued()
         if not job:
             return False
+        if job.rerun:
+            self._redo(job)
+            return True
         s = self.store
         s.update(job.id, status="running", error="")
         run_dir = s.run_dir(job.id)
@@ -104,6 +108,35 @@ class Worker:
             s.update(job.id, status="failed", error=str(e)[:300], usd=claude_usd(run_dir),
                      finished=time.time())
         return True
+
+    def _redo(self, job: Job) -> None:
+        """A re-run of a finished job, in run.next beside the results still shown; they
+        are swapped in only when it finishes ('full': every stage again from the stored
+        video; 'prices': pricing only, on the names already found)."""
+        s = self.store
+        run, nxt, prev = (s.run_dir(job.id), s.dir(job.id) / "run.next",
+                          s.dir(job.id) / "run.prev")
+        s.update(job.id, status="running", error="")
+        try:
+            if not nxt.exists():
+                if job.rerun == "prices":
+                    shutil.copytree(run, nxt, ignore=shutil.ignore_patterns(
+                        "ranked.json", "ranked.partial.json", "covers"))
+                else:
+                    nxt.mkdir(parents=True)
+            self.runner(job, s.video(job), nxt,
+                        lambda stage, detail: s.update(job.id, stage=stage, detail=detail))
+            if prev.exists():
+                shutil.rmtree(prev)
+            run.replace(prev)
+            nxt.replace(run)
+            usd = job.usd + (claude_usd(run) if job.rerun == "full" else 0.0)
+            s.update(job.id, status="done", stage="Done", detail="", rerun="", usd=usd,
+                     finished=time.time())
+        except Exception as e:  # noqa: BLE001 - the old results stay
+            shutil.rmtree(nxt, ignore_errors=True)
+            s.update(job.id, status="done", stage="Done", detail="", rerun="",
+                     error=f"Re-run failed: {str(e)[:250]}")
 
     def _loop(self) -> None:
         while not self._stop.is_set():

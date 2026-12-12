@@ -172,6 +172,8 @@ use_vlm = true             # identify with the local vision model
 use_claude = true          # Claude fallback, under [budget] max_usd_per_video
 thumb_px = 144             # list thumbnail size (square, 3x the 48 px row image)
 best_so_far = 5            # while pricing, the progress view shows this many top finds
+fingerprint_mb = 2         # the same video again: checked before uploading by hashing
+                           # this many MB at its start, middle and end (then in full)
 max_active_jobs = 3        # per person: videos uploading, waiting or running at once
 # Online (see docs/deploy.md): accept only requests signed by Cloudflare Access
 require_access = false

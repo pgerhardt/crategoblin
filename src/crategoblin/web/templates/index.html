@@ -22,6 +22,6 @@
 {% endif %}
 {% endblock %}
 {% block scripts %}
-<script>window.CHUNK = {{ chunk }};</script>
+<script>window.CHUNK = {{ chunk }}; window.FP_MB = {{ fp_mb }};</script>
 <script src="/static/upload.js"></script>
 {% endblock %}

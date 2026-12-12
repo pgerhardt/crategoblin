@@ -24,6 +24,7 @@
 {% block title %}{{ job|title }} · crategoblin{% endblock %}
 {% block body %}
 <header class="top"><a class="back" href="/" aria-label="Back">‹</a><h1>{{ job|title }}</h1><span class="count">{{ sure|length }} records</span></header>
+{% if seen %}<p class="quiet seen">Already processed {{ job.finished|day }}</p>{% endif %}
 <div class="list">
 {% for r in sure %}{{ row(r, job, open_id) }}{% endfor %}
 </div>
@@ -35,5 +36,16 @@
   </div>
 </details>
 {% endif %}
-<p class="foot">{{ job.name }}{% if job.seconds %} · {{ job.seconds|mmss }} video{% endif %}<br>Prices are lowest asking prices on <a href="https://www.discogs.com" target="_blank" rel="noopener">Discogs</a>, not sale prices.</p>
+<div class="foot">
+<p>{{ job.name }}{% if job.seconds %} · {{ job.seconds|mmss }} video{% endif %} · prices from {{ priced|day }}<br>Prices are lowest asking prices on <a href="https://www.discogs.com" target="_blank" rel="noopener">Discogs</a>, not sale prices.</p>
+{% if job.rerun %}
+<div id="progress" data-url="/jobs/{{ job.id }}/progress" data-every="{{ poll }}">{% include "_progress.html" %}</div>
+{% elif can_redo %}
+{% if job.error %}<p class="err">{{ job.error }}</p>{% endif %}
+<form method="post" action="/jobs/{{ job.id }}/rerun" class="redo">
+  {% if stale %}<button name="what" value="prices">Refresh prices</button> · {% endif %}<button name="what" value="full">Re-run</button>
+</form>
+{% endif %}
+</div>
 {% endblock %}
+{% block scripts %}{% if job.rerun %}<script src="/static/poll.js"></script>{% endif %}{% endblock %}
