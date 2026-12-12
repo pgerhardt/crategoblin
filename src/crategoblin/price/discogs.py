@@ -36,6 +36,8 @@ def urllib_fetch(url: str, headers: dict) -> tuple[int, dict, bytes]:
             return r.status, dict(r.headers), r.read()
     except urllib.error.HTTPError as e:
         return e.code, dict(e.headers or {}), e.read() or b""
+    except (urllib.error.URLError, OSError) as e:  # timeout, reset: retried like a 5xx
+        return 599, {}, json.dumps({"message": f"network: {type(e).__name__}"}).encode()
 
 
 class Client:

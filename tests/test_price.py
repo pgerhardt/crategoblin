@@ -275,3 +275,22 @@ def test_unknown_pressing_is_priced_as_a_common_copy_and_a_weak_match_gets_no_fl
     rank.finalize(out, cfg)
     assert out == [sure, weak]                            # weak sits below a sure $20
     assert sure.flip and not weak.flip and not weak.check
+
+
+def test_network_timeout_is_retried_not_fatal(tmp_path, monkeypatch):
+    import urllib.request
+
+    from crategoblin.price import discogs
+    calls = []
+
+    def slow(req, timeout=None):
+        calls.append(1)
+        raise TimeoutError("The read operation timed out")
+
+    monkeypatch.setattr(urllib.request, "urlopen", slow)
+    assert discogs.urllib_fetch("https://example.invalid/x", {})[0] == 599
+    c = client(tmp_path, discogs.urllib_fetch)
+    with pytest.raises(discogs.DiscogsError):
+        c.get("/masters/1")
+    assert len(calls) == 1 + c.cfg["retries"] + 1           # tried again, then given up
+    assert not list(tmp_path.rglob("masters_*.json"))   # a failure is not cached
