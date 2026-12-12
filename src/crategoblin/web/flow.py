@@ -153,7 +153,7 @@ class Flow:
         if not where:
             return ""
         v, c = where
-        return f"Crate {c.n} at {visit_name(v)}, {weekday(v.started)}"
+        return f"Crate {c.n} at {visit_name(v)}" + ("" if v.day else f", {weekday(v.started)}")
 
     # ---- events -----------------------------------------------------------------------
 
