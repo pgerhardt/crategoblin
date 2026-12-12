@@ -63,6 +63,13 @@ def confidence(e: dict, sightings: int, cfg: dict) -> tuple[float, list[str]]:
             drop("artist_fit", "artist differs")
         if self_titled and not (ra and rt):
             drop("self_titled", "name only")
+        # Claude's title is the album it picked, not necessarily one it read: when it
+        # says it is unsure and the local stages read no title either, the album is a
+        # guess among the artist's records (a seascape named by a neighbour's spine)
+        local = e.get("vlm_read") if isinstance(e.get("vlm_read"), dict) else {}
+        if (method.startswith("claude") and rd.get("confident") is False
+                and not (local.get("title") or "").strip()):
+            drop("claude_unsure", "title not read")
     if sightings > 1 or e.get("merged_t"):
         conf += cfg["agree_bonus"]
     return max(0.0, min(1.0, conf)), why

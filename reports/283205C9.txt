@@ -18,26 +18,26 @@
  18.     $2  bronze               Foy Willing & The Riders Of The Purple Sage – Cool, Cool Water  0:00
  19.     $2  bronze               Boston Pops Orchestra, Arthur Fiedler – Jalousie  0:41
  20.     $1  bronze               Richard Harris – The Yard Went On Forever...  0:04
- 21.     $1  bronze               Stanley Polaski And His Orchestra – Beer And Pretzel Polkas  1:03
- 22.     $1  bronze               Patti Page – Today My Way  0:08
- 23.     $1  bronze               Arthur Fiedler / Boston Pops Orchestra – Music From Million Dollar Movies  0:43
- 24.     $1  bronze               Mantovani And His Orchestra – Candlelight  1:08
- 25.     $1  bronze               Rodgers & Hammerstein – Carousel  0:44
- 26.     $1  bronze               Bobby Sherman – Christmas Album  0:17
- 27.     $1  bronze               Kris Kristofferson & Rita Coolidge – Natural Act  1:14
- 28.     $1  bronze               John Gary – Catch A Rising Star  0:36
- 29.     $1  bronze               Neil Diamond – You Don't Bring Me Flowers  0:32
- 30.     $1  bronze               Donna Fargo – All About A Feeling  0:54
- 31.     $1  bronze               Anne Murray – I'll Always Love You  0:18
- 32.     $1  bronze               Mario Lanza – The Student Prince  1:00
- 33.     $1  bronze               Beverly Sills With Artists Of The The Chamber Music Society Of Lincoln Center – Beverly Sills Concert  0:49  · sells slow
- 34.     $1  bronze               Steve & Annie Chapman – Circle Of Two  0:13
- 35.     $1  bronze               Billy Vaughn – Golden Gems  0:09  · sells slow
- 36.     $1  bronze               Roger Williams – More Songs Of The Fabulous Fifties  0:38  · sells slow
- 37.     $1  bronze               Jim Reeves – The Mellow Magic Of Jim Reeves  0:51  · sells slow
- 38.     $1  bronze               Lynn Anderson – The Ways To Love A Man  0:23  · sells slow
- 39.     $0  black                André Kostelanetz – The New Andre Kostelanetz "Wonderland Of Sound" (Today's Great Hits)  0:34
- 40.     $0  black                Ferlin Husky – The Heart And Soul Of Ferlin Husky  0:06
+ 21.     $1  bronze               Patti Page – Today My Way  0:08
+ 22.     $1  bronze               Arthur Fiedler / Boston Pops Orchestra – Music From Million Dollar Movies  0:43
+ 23.     $1  bronze               Rodgers & Hammerstein – Carousel  0:44
+ 24.     $1  bronze               Donna Fargo – All About A Feeling  0:54
+ 25.     $1  bronze               Mario Lanza – The Student Prince  1:00
+ 26.     $1  bronze               Stanley Polaski And His Orchestra – Beer And Pretzel Polkas  1:03
+ 27.     $1  bronze               John Gary – Catch A Rising Star  0:36
+ 28.     $1  bronze               Beverly Sills With Artists Of The The Chamber Music Society Of Lincoln Center – Beverly Sills Concert  0:49  · sells slow
+ 29.     $1  bronze               Mantovani And His Orchestra – Candlelight  1:08
+ 30.     $1  bronze               Roger Williams – More Songs Of The Fabulous Fifties  0:38  · sells slow
+ 31.     $1  bronze               Billy Vaughn – Golden Gems  0:09
+ 32.     $1  bronze               Bobby Sherman – Christmas Album  0:17
+ 33.     $1  bronze               Anne Murray – I'll Always Love You  0:18
+ 34.     $1  bronze               Neil Diamond – You Don't Bring Me Flowers  0:32
+ 35.     $1  bronze               Kris Kristofferson & Rita Coolidge – Natural Act  1:14
+ 36.     $1  bronze               Lynn Anderson – The Ways To Love A Man  0:23  · sells slow
+ 37.     $1  bronze               Jim Reeves – The Mellow Magic Of Jim Reeves  0:51
+ 38.     $1  bronze               Steve & Annie Chapman – Circle Of Two  0:13
+ 39.     $0  black                Ferlin Husky – The Heart And Soul Of Ferlin Husky  0:06
+ 40.     $0  black                André Kostelanetz – The New Andre Kostelanetz "Wonderland Of Sound" (Today's Great Hits)  0:34
  41.    <$1  black                The Lettermen – Hurt So Bad  0:24
  42.    <$1  black                Barbra Streisand – Barbra Streisand's Greatest Hits - Volume 2  0:31
  43.      —                       The Ambassadors Quartet – Solid Gospel  0:21

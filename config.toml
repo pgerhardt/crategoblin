@@ -154,6 +154,7 @@ short_artist = 0.5
 no_title = 0.5
 title_fit = 0.3
 no_artist = 0.5
+claude_unsure = 0.5      # Claude unsure of its pick and no title read locally
 artist_fit = 0.45
 
 [price_trust]  # a price is low trust when the priced pressing is barely owned and barely listed
