@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% macro row(r, job, open_id) -%}
+{% macro row(r, job, open_id, rated) -%}
 <details class="rec" id="{{ r.kind }}-{{ r.id }}"{% if open_id == r.kind ~ "-" ~ r.id %} open{% endif %}>
   <summary>
     {% if r.crop %}<img class="th" src="/jobs/{{ job.id }}/thumb/{{ r.crop }}" alt="" loading="lazy" width="48" height="48">{% else %}<span class="th"></span>{% endif %}
@@ -19,7 +19,14 @@
     <dt>Price</dt><dd>{{ r.source or "no price" }}{% if r.value_high and (r.value_high|money) != (r.value|money) %} · {{ r.value|money }} to {{ r.value_high|money }} depending on pressing{% endif %}{% if r.trust == 'low' %} · low trust{% endif %}</dd>
     <dt>Match</dt><dd>{{ "%.2f"|format(r.conf) }}{% if r.why %} · {{ r.why|join(", ") }}{% endif %}</dd>
   </dl>
-  <a class="discogs" href="https://www.discogs.com/{{ r.kind }}/{{ r.id }}" target="_blank" rel="noopener">Open on Discogs</a>
+  {% set k = "%.1f"|format(r.t) %}{% set v = rated.get(k, 0) %}
+  <div class="act">
+    <a class="discogs" href="https://www.discogs.com/{{ r.kind }}/{{ r.id }}" target="_blank" rel="noopener">Open on Discogs</a>
+    <span class="rate" data-rkey="{{ k }}">
+      <button type="button" data-v="1" aria-label="Good catch" aria-pressed="{{ 'true' if v == 1 else 'false' }}"><svg viewBox="0 0 24 24"><path d="M7 10v11H3V10zm2 11h8.6a2 2 0 0 0 2-1.6l1.3-7A2 2 0 0 0 19 10h-5.3l.8-4.2A2.1 2.1 0 0 0 12.4 3L9 10z"/></svg></button>
+      <button type="button" data-v="-1" aria-label="Wrong" aria-pressed="{{ 'true' if v == -1 else 'false' }}"><svg viewBox="0 0 24 24"><path d="M17 14V3h4v11zm-2-11H6.4a2 2 0 0 0-2 1.6l-1.3 7A2 2 0 0 0 5 14h5.3l-.8 4.2a2.1 2.1 0 0 0 2.1 2.8L15 14z"/></svg></button>
+    </span>
+  </div>
 </details>
 {%- endmacro %}
 {% block title %}{{ job|title }} · crategoblin{% endblock %}
@@ -27,13 +34,13 @@
 <header class="top"><a class="back" href="/" aria-label="Back">‹</a><h1>{{ job|title }}</h1><span class="count">{{ sure|length }} records</span></header>
 {% if seen %}<p class="quiet seen">Already processed {{ job.finished|day }}</p>{% endif %}
 <div class="list">
-{% for r in sure %}{{ row(r, job, open_id) }}{% endfor %}
+{% for r in sure %}{{ row(r, job, open_id, rated) }}{% endfor %}
 </div>
 {% if check %}
 <details class="check"{% if check_open %} open{% endif %}>
   <summary>Check these <span class="count">{{ check|length }}</span></summary>
   <div class="list">
-  {% for r in check %}{{ row(r, job, open_id) }}{% endfor %}
+  {% for r in check %}{{ row(r, job, open_id, rated) }}{% endfor %}
   </div>
 </details>
 {% endif %}
@@ -49,4 +56,4 @@
 {% endif %}
 </div>
 {% endblock %}
-{% block scripts %}<script src="/static/still.js"></script>{% if job.rerun %}<script src="/static/poll.js"></script>{% endif %}{% endblock %}
+{% block scripts %}<script src="/static/still.js"></script><script src="/static/rate.js"></script>{% if job.rerun %}<script src="/static/poll.js"></script>{% endif %}{% endblock %}
