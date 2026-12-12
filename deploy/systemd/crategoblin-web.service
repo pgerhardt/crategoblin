@@ -9,6 +9,8 @@ Wants=crategoblin-vllm.service
 WorkingDirectory=%h/claude-projects/crategoblin
 ExecStart=%h/claude-projects/crategoblin/.venv/bin/cg serve
 Environment=CUDA_VISIBLE_DEVICES=0
+# this box's settings (require_access, team domain, AUD), kept out of git; see docs/deploy.md
+Environment=CG_CONFIG_OVERLAY=%h/.config/crategoblin/site.toml
 Restart=on-failure
 RestartSec=5
 

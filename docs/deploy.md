@@ -71,11 +71,18 @@ In the Cloudflare dashboard, go to Zero Trust, then Access, then Applications.
 
 1. **Add an application** → Self-hosted. Domain: `app.crategoblin.com`.
 2. **Policy**: Action Allow. Include, Emails: `<your email>`. Nothing else.
-3. **Copy two values** into `config.toml` under `[web]`:
-   - the application's **AUD tag** goes into `access_aud`;
-   - your team domain (Settings, Custom Pages; looks like `yourteam.cloudflareaccess.com`)
-     goes into `access_team_domain`.
-4. **Set `require_access = true`** and restart the app:
+3. **Copy two values** into this box's own settings file, `~/.config/crategoblin/site.toml`
+   (merged over `config.toml` by the web unit; not in git):
+   ```toml
+   [web]
+   require_access = true
+   access_team_domain = "<team>.cloudflareaccess.com"
+   access_aud = "<AUD tag>"
+   ```
+   Both show in the login link an unsigned visit to `https://app.crategoblin.com` is
+   sent to: the host is the team domain and `kid=` is the AUD tag. The dashboard also
+   shows the AUD tag on the application's page.
+4. **Restart the app**:
    `systemctl --user restart crategoblin-web` (A) or `docker compose restart` (B).
 
 From then on, every request must carry a token from Access that is signed with the
