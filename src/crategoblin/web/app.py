@@ -6,6 +6,7 @@ survives a flaky connection and stays under per-request size limits.
 """
 from __future__ import annotations
 
+import ipaddress
 import json
 import re
 import time
@@ -154,12 +155,31 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     stale_days = float((cfg.get("discogs") or {}).get("cache_days", 7))
 
     known: set[str] = set()  # people already noted in this process
+    lan = lan_listeners(web)
+    lan_allow = [ipaddress.ip_network(n) for n in web.get("lan_allow", [])]
+    lan_proxies = set(web.get("lan_trusted_proxies", []))
 
     @app.middleware("http")
     async def who(request: Request, call_next):
         """Online, only requests signed by Cloudflare Access get through; the email in
-        the token owns the jobs. Locally (require_access = false) everyone is ''."""
+        the token owns the jobs. Locally (require_access = false) everyone is ''.
+
+        A request that came in on a LAN listener ([web] lan_listen) is decided by where it
+        came from instead: a private or VPN address only, and it acts as the box's one
+        signed-in person. Which listener is the socket's own address, never a header."""
         request.state.user = ""
+        server = request.scope.get("server") or ("", 0)
+        if (str(server[0]), int(server[1] or 0)) in lan:
+            from starlette.responses import PlainTextResponse
+
+            ip = client_ip(request.client.host if request.client else "",
+                           request.headers.get("x-forwarded-for", ""), lan_proxies)
+            if not allowed(ip, lan_allow):
+                return PlainTextResponse("forbidden", status_code=403)
+            request.state.user = store.sole_person()
+            if not request.state.user and access is not None:
+                return PlainTextResponse("sign in online once first", status_code=403)
+            return await call_next(request)
         if access is not None:
             from starlette.concurrency import run_in_threadpool
             from starlette.responses import PlainTextResponse
@@ -445,6 +465,45 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     return app
 
 
+def lan_listeners(web: dict) -> set[tuple[str, int]]:
+    """(address, port) of each LAN listener; none unless [web] lan_listen names some."""
+    return {(h, int(web.get("lan_port", 8797))) for h in web.get("lan_listen") or []}
+
+
+def client_ip(peer: str, forwarded: str, proxies: set[str]) -> str:
+    """Who is asking: the socket's peer, or, only when that peer is a trusted proxy, the
+    last address the proxy added to X-Forwarded-For."""
+    if peer in proxies and forwarded.strip():
+        hops = [h.strip() for h in forwarded.split(",") if h.strip()]
+        for h in reversed(hops):
+            if h not in proxies:
+                return h
+    return peer
+
+
+def allowed(ip: str, nets: list) -> bool:
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    return any(addr in n for n in nets)
+
+
+def _bind(host: str, port: int):
+    import socket
+
+    fam = socket.AF_INET6 if ":" in host else socket.AF_INET
+    sock = socket.socket(fam, socket.SOCK_STREAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    # a LAN or VPN address may not be up yet at boot: bind to it anyway
+    if fam == socket.AF_INET:
+        sock.setsockopt(socket.IPPROTO_IP, getattr(socket, "IP_FREEBIND", 15), 1)
+    sock.bind((host, port))
+    sock.listen(2048)
+    sock.set_inheritable(True)
+    return sock
+
+
 def serve(cfg: dict, root: Path) -> None:
     import uvicorn
 
@@ -452,4 +511,16 @@ def serve(cfg: dict, root: Path) -> None:
 
     web = cfg["web"]
     app = create_app(cfg, root, cli_runner(web))
-    uvicorn.run(app, host=web["host"], port=int(web["port"]), log_level="warning")
+    lan = sorted(lan_listeners(web))
+    if not lan:
+        uvicorn.run(app, host=web["host"], port=int(web["port"]), log_level="warning")
+        return
+    # one process, one job queue: the tunnel's listener and the LAN ones share it
+    sockets = [_bind(web["host"], int(web["port"]))]
+    for host, port in lan:
+        try:
+            sockets.append(_bind(host, port))
+            print(f"also on http://{host}:{port} (LAN, private addresses only)", flush=True)
+        except OSError as e:
+            print(f"LAN listener {host}:{port} not started: {e}", flush=True)
+    uvicorn.Server(uvicorn.Config(app, log_level="warning")).run(sockets=sockets)

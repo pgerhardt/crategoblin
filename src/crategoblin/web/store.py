@@ -130,6 +130,12 @@ class Store:
                                 (who, time.time()))
                 self.db.commit()
 
+    def sole_person(self) -> str:
+        """The one person who has ever signed in, or '' when none or several have."""
+        with self._lock:
+            people = [r[0] for r in self.db.execute("select who from people limit 2")]
+        return people[0] if len(people) == 1 else ""
+
     def adopt_ownerless(self, who: str) -> int:
         """Give jobs with no owner (from before sign-in) to `who`, once, and only while
         `who` is the one person who has ever signed in. Returns how many were adopted."""

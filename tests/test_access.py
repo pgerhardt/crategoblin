@@ -98,3 +98,66 @@ def test_no_adoption_once_two_people_signed_in_or_when_off(tmp_path):
     old = off.state.store.create("IMG_1.MOV", 10).id
     TestClient(off).get("/", headers={HEADER: token("alice@example.com")})
     assert off.state.store.get(old).owner == ""
+
+
+def lan_app(tmp_path, **web):
+    cfg = {"web": {"data_dir": "web", "chunk_mb": 10, "max_upload_mb": 5, "poll_seconds": 2,
+                   "thumb_px": 40, "use_vlm": True, "use_claude": True,
+                   "lan_listen": ["192.168.4.18"], "lan_port": 8797,
+                   "lan_allow": ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16",
+                                 "100.64.0.0/10"], **web}}
+    return create_app(cfg, tmp_path, lambda *a: None, start_worker=False,
+                      access=Access(TEAM, AUD, fetch=certs))
+
+
+def test_lan_listener_skips_access_for_private_sources_as_the_one_person(tmp_path):
+    app = lan_app(tmp_path)
+    online = TestClient(app, base_url="http://127.0.0.1:8790")
+    pmg = {HEADER: token("pmg@example.com")}
+    from test_web import upload
+
+    job = upload(online, name="IMG_1.MOV", headers=pmg)       # signs in once online
+    for peer in ("192.168.4.50", "10.0.0.7", "100.85.36.76"):  # home LAN, VPN (Tailscale)
+        home = TestClient(app, base_url="http://192.168.4.18:8797", client=(peer, 50000))
+        r = home.get("/")
+        assert r.status_code == 200 and "IMG_1" in r.text       # pmg's own videos
+        assert home.get(f"/jobs/{job}").status_code == 200
+
+
+def test_lan_listener_refuses_public_sources_and_forged_forwarding(tmp_path):
+    app = lan_app(tmp_path)
+    TestClient(app, base_url="http://127.0.0.1:8790").get(
+        "/", headers={HEADER: token("pmg@example.com")})
+    for peer in ("8.8.8.8", "2606:4700::1", "testclient"):
+        c = TestClient(app, base_url="http://192.168.4.18:8797", client=(peer, 50000))
+        assert c.get("/").status_code == 403
+    # a forwarded-for header is ignored unless the peer is a trusted proxy
+    c = TestClient(app, base_url="http://192.168.4.18:8797", client=("8.8.8.8", 50000))
+    assert c.get("/", headers={"X-Forwarded-For": "192.168.4.50"}).status_code == 403
+    app2 = lan_app(tmp_path / "b", lan_trusted_proxies=["192.168.4.2"])
+    TestClient(app2, base_url="http://127.0.0.1:8790").get(
+        "/", headers={HEADER: token("pmg@example.com")})
+    via = TestClient(app2, base_url="http://192.168.4.18:8797", client=("192.168.4.2", 1))
+    assert via.get("/", headers={"X-Forwarded-For": "192.168.4.50"}).status_code == 200
+    assert via.get("/", headers={"X-Forwarded-For": "8.8.8.8"}).status_code == 403
+
+
+def test_access_still_enforced_on_loopback_with_lan_mode_on(tmp_path):
+    app = lan_app(tmp_path)
+    for peer in ("127.0.0.1", "192.168.4.50"):  # even from a private address
+        c = TestClient(app, base_url="http://127.0.0.1:8790", client=(peer, 50000))
+        assert c.get("/").status_code == 403
+        assert c.get("/", headers={"X-Forwarded-For": "192.168.4.50"}).status_code == 403
+    # the LAN port on another address is not a LAN listener either
+    c = TestClient(app, base_url="http://127.0.0.1:8797", client=("192.168.4.50", 1))
+    assert c.get("/").status_code == 403
+
+
+def test_lan_listener_needs_one_signed_in_person(tmp_path):
+    app = lan_app(tmp_path)
+    home = TestClient(app, base_url="http://192.168.4.18:8797", client=("192.168.4.50", 1))
+    assert home.get("/").status_code == 403                     # nobody yet
+    online = TestClient(app, base_url="http://127.0.0.1:8790")
+    for who in ("a@example.com", "b@example.com"):
+        online.get("/", headers={HEADER: token(who)})
+    assert home.get("/").status_code == 403                     # two people: whose?
