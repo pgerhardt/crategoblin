@@ -96,6 +96,7 @@ image_long_side = 1024
 timeout = 120
 max_usd_total = 10.0       # stop once all runs together have spent this (data/claude_spend.json)
 ledger = "data/claude_spend.json"
+answer_cache = "data/claude_answers.json"  # shared by all runs: same crop, same answer
 
 [claude.effort]
 claude-haiku-5-5 = "low"
@@ -151,4 +152,11 @@ max_upload_mb = 4000
 poll_seconds = 2           # how often the progress view refreshes
 use_vlm = true             # identify with the local vision model
 use_claude = true          # Claude fallback, under [budget] max_usd_per_video
-thumb_px = 160             # list thumbnail width
+thumb_px = 144             # list thumbnail size (square, 3x the 48 px row image)
+
+[album]  # price a master over every Discogs master for the same album (median)
+enabled = true
+title_ratio = 90       # same title (accents and punctuation ignored)
+artist_overlap = 0.6   # shared words / words of the longer artist credit
+max_entries = 8        # at most this many masters priced together
+fts_candidates = 300

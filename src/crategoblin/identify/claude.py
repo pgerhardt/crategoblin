@@ -139,19 +139,39 @@ class Meter:
 
 
 class Asker:
-    """Claude calls with an on-disk cache (RUN_DIR/claude_cache.json) and the meter."""
+    """Claude calls with an on-disk cache and the meter.
+
+    The models take no sampling settings, so the same question can get a different
+    answer twice. Answers are cached by the image's bytes, the model and the prompt, in
+    one file shared by every run ([claude] answer_cache), so the same video gives the
+    same names however often it is run. Older per-run caches (RUN_DIR/claude_cache.json,
+    keyed by crop file name) are still read.
+    """
 
     def __init__(self, cfg: dict, run_dir: Path, meter: Meter, send: Sender):
         self.cfg, self.meter, self.send = cfg, meter, send
-        self.cache_path = run_dir / "claude_cache.json"
+        shared = cfg.get("answer_cache")
+        self.cache_path = Path(shared) if shared else run_dir / "claude_cache.json"
         self.cache: dict[str, dict] = (json.loads(self.cache_path.read_text())
                                        if self.cache_path.exists() else {})
+        old = run_dir / "claude_cache.json"
+        self.old = (json.loads(old.read_text())
+                    if shared and old.exists() and old != self.cache_path else {})
         self.stopped = False  # the budget ran out
+
+    @staticmethod
+    def key(crop: Path, model: str, prompt: str) -> str:
+        image = hashlib.sha1(crop.read_bytes()).hexdigest()[:16]
+        return f"{image}:{model}:{hashlib.sha1(prompt.encode()).hexdigest()[:12]}"
 
     def ask(self, crop: Path, model: str, prompt: str, escalation: bool = False
             ) -> dict | None:
-        key = f"{crop.name}:{model}:{hashlib.sha1(prompt.encode()).hexdigest()[:12]}"
+        key = self.key(crop, model, prompt)
         if key in self.cache:
+            return self.cache[key]
+        old_key = f"{crop.name}:{model}:{hashlib.sha1(prompt.encode()).hexdigest()[:12]}"
+        if old_key in self.old:
+            self.cache[key] = self.old[old_key]
             return self.cache[key]
         if not self.meter.allows(self.meter.worst_case(
                 model, self.cfg["max_tokens"], self.cfg["est_input_tokens"])):
@@ -176,7 +196,10 @@ class Asker:
         return r
 
     def save(self) -> None:
-        self.cache_path.write_text(json.dumps(self.cache, indent=0))
+        self.cache_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.cache_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.cache, indent=0))
+        tmp.replace(self.cache_path)
 
 
 def prompt_for(cands: list[catalog.Candidate]) -> str:

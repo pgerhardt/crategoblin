@@ -14,7 +14,7 @@
 <ul class="jobs">
   {% for j in jobs %}
   <li><a href="/jobs/{{ j.id }}">
-    <span class="job-name">{{ j.name }}</span>
+    <span class="job-name">{{ j|title }}</span>
     <span class="job-state {{ j.status }}">{% if j.status == 'done' %}ready{% elif j.status == 'uploading' %}{{ (100 * j.received // j.size) }}% uploaded{% else %}{{ j.status }}{% endif %}</span>
   </a></li>
   {% endfor %}

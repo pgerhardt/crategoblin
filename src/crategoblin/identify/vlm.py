@@ -67,6 +67,7 @@ def http_transport(messages: list[dict], cfg: dict) -> str:
     """POST to an OpenAI-compatible /chat/completions endpoint."""
     body = json.dumps({"model": cfg["model"], "messages": messages,
                        "temperature": cfg.get("temperature", 0.0),
+                       "seed": cfg.get("seed", 0),
                        "max_tokens": cfg.get("max_tokens", 300)}).encode()
     req = urllib.request.Request(cfg["base_url"].rstrip("/") + "/chat/completions", body,
                                  {"Content-Type": "application/json"})
@@ -152,7 +153,7 @@ def candidates_for(con: sqlite3.Connection, d: dict, ocr_cands: list[dict], cfg:
     head = 2 if d.get("artist") and d.get("title") else 1
     for c in found:
         c.score = ocr.ocr_score(lines, c.text, head_lines=head) if lines else 0.0
-    found.sort(key=lambda c: -c.score)
+    found.sort(key=lambda c: (-c.score, c.kind, c.id))  # ties broken the same way every run
     seen, out = set(), []
     for c in found:
         k = catalog.normalize(c.text)
@@ -327,7 +328,10 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
     asked = [e for e in entries if e.get("crop") and (check or not e.get("method"))]
     t = time.time()
     with ThreadPoolExecutor(cfg.get("workers", 8)) as ex:
-        list(ex.map(lambda e: client.ask(run_dir / e["crop"], EXTRACT_PROMPT), asked))
+        for n, _ in enumerate(ex.map(lambda e: client.ask(run_dir / e["crop"],
+                                                          EXTRACT_PROMPT), asked), 1):
+            if n % 10 == 0:
+                log(f"vlm: {n}/{len(asked)}")
     client.save()
     if check:  # an OCR name whose title disagrees with what the model reads is dropped
         for e in asked:

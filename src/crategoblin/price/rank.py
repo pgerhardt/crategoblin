@@ -43,7 +43,10 @@ class Priced:
     score: float = 0.0                # what the ranking sorts by
     price_have: int | None = None     # collectors who own the priced pressing
     price_for_sale: int | None = None # copies of the priced pressing listed
-    crop: str = ""                    # the cover crop of its surest sighting
+    crop: str = ""
+    sightings: int = 1                # crops that named this entry
+    value_own: float | None = None    # this entry's own main-pressing price
+    album_entries: int = 1            # Discogs masters priced together for this album                    # the cover crop of its surest sighting
     master_of: str = ""              # a release's master, to fold duplicate sightings
     trust: str = ""                   # "low" when one ambitious listing sets the price
     conf: float = 1.0                 # match confidence, see confidence.py
@@ -106,8 +109,21 @@ def _money(d: dict | float | None) -> float | None:
     return float(d) if isinstance(d, (int, float)) else None
 
 
-def lookup(client: Client, p: Priced, quest_masters: set[str]) -> None:
-    """Fill value, demand and supply for one record from the Discogs API."""
+def _main_price(client: Client, master_id: int | str) -> float | None:
+    m = client.master(master_id)
+    main = m.get("main_release")
+    price = _money(client.marketplace_stats(main).get("lowest_price")) if main else None
+    return price if price is not None else _money(m.get("lowest_price"))
+
+
+def lookup(client: Client, p: Priced, quest_masters: set[str], con=None,
+           acfg: dict | None = None) -> None:
+    """Fill value, demand and supply for one record from the Discogs API.
+
+    A master is priced at its main pressing's lowest asking price. When the local
+    catalog lists other masters for the same album (see album.py), the price is the
+    median over all of them, so it does not swing with which one a run happened to name.
+    """
     try:
         if p.kind == "master":
             m = client.master(p.id)
@@ -131,6 +147,20 @@ def lookup(client: Client, p: Priced, quest_masters: set[str]) -> None:
                 p.value, p.source = p.value_low, "lowest asking price, any pressing"
                 p.price_have, p.price_for_sale = p.have, p.for_sale
             p.quest |= p.id in quest_masters
+            p.value_own = p.value
+            if con is not None and acfg and acfg.get("enabled", True):
+                from statistics import median
+
+                from crategoblin.price.album import siblings
+                ids = siblings(con, p.id, acfg)
+                if len(ids) > 1:
+                    prices = [x for x in [p.value] + [_main_price(client, i) for i in ids[1:]]
+                              if x is not None]
+                    if len(prices) > 1:
+                        p.value = round(median(prices), 2)
+                        p.album_entries = len(prices)
+                        p.source = (f"median lowest asking price over {len(prices)} "
+                                    "Discogs entries for this album")
         else:
             r = client.release(p.id)
             p.master_of = str(r.get("master_id") or "")
@@ -163,6 +193,7 @@ def records(preds: list[dict], ccfg: dict | None = None) -> list[Priced]:
     out = []
     for k, es in groups.items():
         p = Priced(float(es[0]["t"]), es[0].get("artist") or "", es[0].get("title") or "", *k)
+        p.sightings = len(es)
         p.crop = es[0].get("crop") or ""
         if ccfg:
             scored = [(*conf_mod.confidence(e, len(es), ccfg), e) for e in es]
@@ -173,11 +204,11 @@ def records(preds: list[dict], ccfg: dict | None = None) -> list[Priced]:
 
 
 def price_run(client: Client, preds: list[dict], cfg: dict, quest_masters: set[str],
-              log: Callable[[str], None] = lambda s: None) -> list[Priced]:
+              log: Callable[[str], None] = lambda s: None, con=None) -> list[Priced]:
     """Look up every named record and rank them (best first)."""
     out = records(preds, cfg.get("confidence"))
     for n, p in enumerate(out, 1):
-        lookup(client, p, quest_masters)
+        lookup(client, p, quest_masters, con, cfg.get("album"))
         if n % 10 == 0:
             log(f"priced {n}/{len(out)} ({client.requests} requests)")
     # A pressing named in one crop and its master named in another are one record
@@ -197,16 +228,22 @@ def _plain(s: str) -> str:
     return utils.default_process(s)
 
 
+def _fold_order(p: Priced) -> tuple:
+    """Which entry names an album named twice: the surer match, then the one more crops
+    named, then the one with a price, then the lower Discogs id (stable across runs)."""
+    return (-p.conf, -p.sightings, p.value is None, p.kind != "master", int(p.id))
+
+
 def fold_neighbours(out: list[Priced], seconds: float) -> None:
     """Two crops a moment apart that named the same album under two catalog entries
-    (Discogs has duplicate masters) are one record: keep the surer, priced, cheaper one."""
+    (Discogs has duplicate masters) are one record; see _fold_order for which stays."""
     ordered = sorted(out, key=lambda p: p.t)
     for a, b in pairwise(ordered):
         if a not in out or b not in out or b.t - a.t > seconds:
             continue
         if (fuzz.token_set_ratio(_plain(a.title), _plain(b.title)) >= 85
                 and fuzz.token_set_ratio(_plain(a.artist), _plain(b.artist)) >= 70):
-            _, drop = sorted((a, b), key=lambda p: (-p.conf, p.value is None, p.value or 0))
+            _, drop = sorted((a, b), key=_fold_order)
             out.remove(drop)
 
 
@@ -238,10 +275,19 @@ def price_trust(p: Priced, cfg: dict | None) -> str:
     return "ok"
 
 
+def money(v: float | None) -> str:
+    """Whole dollars everywhere ("$6", "$24"): asking prices are rough, and cents only
+    add noise. Under a dollar reads "<$1"; no price reads "—"."""
+    if v is None:
+        return "—"
+    if v < 0.5:
+        return "<$1"
+    return f"${round(v):,}"
+
+
 def line(i: int, p: Priced, details: bool = False) -> str:
     """One short line per record; details only when asked for."""
-    value = ("  —" if p.value is None else
-             f"${p.value:,.2f}" if p.value < 10 else f"${p.value:,.0f}")
+    value = money(p.value)
     badges = " ".join(b for b, on in (("QUEST", p.quest), ("FLIP", p.flip)) if on)
     m, s = divmod(int(p.t), 60)
     text = f"{i:>3}. {value:>6}  {p.tier:<9} {badges:<10} {p.artist} – {p.title}  {m}:{s:02d}"

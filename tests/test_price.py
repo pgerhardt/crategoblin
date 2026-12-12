@@ -124,7 +124,7 @@ def test_price_run_from_recorded_api(tmp_path):
     assert (sro.want, sro.have, sro.hint) == (90, 5800, "sells slow")
     assert sro.quest  # in the user's own want list, per the versions' user stats
     # Quest records come first even when cheaper
-    assert rank.line(1, sro).split()[1] == "$0.99"
+    assert rank.line(1, sro).split()[1] == "$1"
 
 
 def test_line_is_one_short_line_unless_details():

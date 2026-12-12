@@ -15,6 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from crategoblin.web.store import Job, Store
+from crategoblin.web.words import START, plain
 
 # (stage name shown to the user, cg arguments, output file that marks it done)
 Progress = Callable[[str, str], None]           # (stage, detail)
@@ -46,7 +47,7 @@ def cli_runner(cfg: dict) -> Runner:
         for name, args, done in stages(video, run_dir, cfg):
             if done.exists():
                 continue
-            progress(name, "")
+            progress(name, START.get(name, ""))
             with log.open("a") as fh:
                 fh.write(f"== {name}\n")
                 p = subprocess.Popen([sys.executable, "-m", "crategoblin.cli", *args],
@@ -54,9 +55,9 @@ def cli_runner(cfg: dict) -> Runner:
                                      text=True, bufsize=1)
                 for line in p.stdout:
                     fh.write(line)
-                    line = line.strip()
-                    if line and not line.startswith(" "):
-                        progress(name, line[:120])
+                    words = plain(line)
+                    if words:
+                        progress(name, words)
                 if p.wait() != 0:
                     raise RuntimeError(f"{name} failed (see log)")
     return run

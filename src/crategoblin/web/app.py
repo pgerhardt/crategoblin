@@ -40,9 +40,37 @@ def _metadata(header: str) -> dict[str, str]:
 
 
 def money(v: float | None) -> str:
-    if v is None:
-        return "—"
-    return f"${v:,.2f}" if v < 10 else f"${v:,.0f}"
+    from crategoblin.price.rank import money as fmt
+
+    return fmt(v)
+
+
+def cover_thumb(src: Path, dst: Path, px: int) -> None:
+    """A square thumbnail of the front cover: the segmenter's cover band, centre-cropped."""
+    from PIL import Image
+
+    from crategoblin.video.segment import BAND
+
+    im = Image.open(src).convert("RGB")
+    w, h = im.size
+    top, bottom, left, right = BAND
+    box = [left * w, top * h, right * w, bottom * h]
+    side = min(box[2] - box[0], box[3] - box[1])
+    cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    im = im.crop((int(cx - side / 2), int(cy - side / 2), int(cx + side / 2), int(cy + side / 2)))
+    im = im.resize((px, px), Image.LANCZOS)
+    dst.parent.mkdir(exist_ok=True)
+    im.save(dst, quality=82)
+
+
+def title_of(job) -> str:
+    """'Dec 11, 11:54 am' when the video says when it was filmed, else its file name."""
+    if not job.recorded:
+        return job.name
+    from datetime import datetime
+
+    d = datetime.fromtimestamp(job.recorded)
+    return f"{d:%b} {d.day}, {d.hour % 12 or 12}:{d:%M} {'am' if d.hour < 12 else 'pm'}"
 
 
 def mmss(t: float) -> str:
@@ -68,6 +96,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True)
     pages = Jinja2Templates(directory=HERE / "templates")
     pages.env.filters["money"] = money
     pages.env.filters["mmss"] = mmss
+    pages.env.filters["title"] = title_of
     limit = int(web["max_upload_mb"]) * 1024 * 1024
 
     def job_or_404(job_id: str):
@@ -121,15 +150,9 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True)
         src = store.run_dir(job_id) / name
         if not src.exists():
             raise HTTPException(404)
-        small = store.run_dir(job_id) / "thumbs" / name
+        small = store.run_dir(job_id) / "covers" / name
         if not small.exists():
-            from PIL import Image
-
-            small.parent.mkdir(exist_ok=True)
-            im = Image.open(src)
-            w = int(web["thumb_px"])
-            im.thumbnail((w, w * 2))
-            im.save(small, quality=80)
+            cover_thumb(src, small, int(web["thumb_px"]))
         return FileResponse(small, media_type="image/jpeg",
                             headers={"Cache-Control": "max-age=86400"})
 
@@ -184,7 +207,13 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True)
                 fh.write(chunk)
                 got += len(chunk)
         done = got == job.size
-        store.update(job.id, received=got, **({"status": "queued"} if done else {}))
+        extra = {}
+        if done:
+            from crategoblin.video.decode import recorded
+
+            when, seconds = recorded(path)
+            extra = {"status": "queued", "recorded": when, "seconds": seconds}
+        store.update(job.id, received=got, **extra)
         if done:
             worker.poke()
         return Response(status_code=204, headers={**TUS, "Upload-Offset": str(got)})

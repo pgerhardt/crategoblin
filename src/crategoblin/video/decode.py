@@ -112,3 +112,31 @@ def frame_at(path: Path, t: float, width: int | None = None) -> np.ndarray:
     for _, img in frames(path, width=width, start=max(t, 0.0), max_frames=1):
         return img
     raise ValueError(f"no frame at {t}s in {path}")
+
+
+def recorded(path: Path) -> tuple[float | None, float | None]:
+    """When the video was filmed (epoch seconds) and how long it is, from its metadata.
+    The phone's local creation date wins over the container's UTC one."""
+    from datetime import datetime
+
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration:format_tags",
+             "-of", "json", str(path)], check=True, capture_output=True, text=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None, None
+    fmt = json.loads(out).get("format", {})
+    tags = fmt.get("tags", {})
+    when = None
+    for key in ("com.apple.quicktime.creationdate", "creation_time"):
+        if tags.get(key):
+            try:
+                when = datetime.fromisoformat(tags[key]).timestamp()
+                break
+            except ValueError:
+                continue
+    try:
+        seconds = float(fmt["duration"])
+    except (KeyError, ValueError):
+        seconds = None
+    return when, seconds

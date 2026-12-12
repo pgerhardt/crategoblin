@@ -8,4 +8,4 @@
 {% if job.status == 'queued' %}<p class="quiet">Waiting for the previous video to finish.</p>
 {% elif job.status == 'uploading' %}<p class="quiet">Upload not finished. Pick the same video again on this phone to resume.</p>
 {% elif job.status == 'failed' %}<p class="err">{{ job.error }}</p>
-{% elif job.detail %}<p class="quiet mono">{{ job.detail }}</p>{% endif %}
+{% elif job.detail %}<p class="quiet">{{ job.detail }}</p>{% endif %}

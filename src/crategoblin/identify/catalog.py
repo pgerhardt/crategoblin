@@ -299,7 +299,7 @@ def search(con: sqlite3.Connection, text: str, limit: int = 10,
     # wins among those, so "plays spanish guitar classics" puts that exact title first
     return sorted(found.values(), key=lambda c: (
         -c.score, -max(fuzz.ratio(query, normalize(c.title or "")),
-                       fuzz.ratio(query, normalize(c.text))), c.bm25))[:limit]
+                       fuzz.ratio(query, normalize(c.text))), c.bm25, c.kind, c.id))[:limit]
 
 
 def connect(db_path: Path) -> sqlite3.Connection:

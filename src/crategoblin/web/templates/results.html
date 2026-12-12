@@ -21,9 +21,9 @@
   <a class="discogs" href="https://www.discogs.com/{{ r.kind }}/{{ r.id }}" target="_blank" rel="noopener">Open on Discogs</a>
 </details>
 {%- endmacro %}
-{% block title %}{{ job.name }} · crategoblin{% endblock %}
+{% block title %}{{ job|title }} · crategoblin{% endblock %}
 {% block body %}
-<header class="top"><a class="back" href="/" aria-label="Back">‹</a><h1>{{ job.name }}</h1><span class="count">{{ sure|length }}</span></header>
+<header class="top"><a class="back" href="/" aria-label="Back">‹</a><h1>{{ job|title }}</h1><span class="count">{{ sure|length }} records</span></header>
 <div class="list">
 {% for r in sure %}{{ row(r, job, open_id) }}{% endfor %}
 </div>
@@ -35,5 +35,5 @@
   </div>
 </details>
 {% endif %}
-<p class="foot">Prices are lowest asking prices on <a href="https://www.discogs.com" target="_blank" rel="noopener">Discogs</a>, not sale prices.</p>
+<p class="foot">{{ job.name }}{% if job.seconds %} · {{ job.seconds|mmss }} video{% endif %}<br>Prices are lowest asking prices on <a href="https://www.discogs.com" target="_blank" rel="noopener">Discogs</a>, not sale prices.</p>
 {% endblock %}

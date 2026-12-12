@@ -112,3 +112,19 @@ def test_load_env_keeps_existing_values(tmp_path, monkeypatch):
     monkeypatch.delenv("CG_TEST_B", raising=False)
     claude.load_env(env)
     assert os.environ["CG_TEST_A"] == "already" and os.environ["CG_TEST_B"] == "quoted"
+
+
+def test_shared_cache_gives_the_same_answer_in_a_new_run_folder(con, run, tmp_path):
+    cfg = {**CFG, "answer_cache": str(tmp_path / "answers.json")}
+    out, _ = claude.identify_run(run, con, cfg, [entry()], 2.0, Replay("haiku_pick"),
+                                 log=lambda s: None)
+    other = tmp_path / "run2"
+    other.mkdir()
+    (other / "crop_0001.jpg").write_bytes((run / "crop_0001.jpg").read_bytes())
+    again, meter = claude.identify_run(other, con, cfg, [entry()], 2.0, Replay(),
+                                       log=lambda s: None)
+    assert again[0]["release_id"] == out[0]["release_id"] and meter.spent == 0
+    # a different picture under the same file name is asked afresh
+    Image.new("RGB", (64, 64), "black").save(other / "crop_0001.jpg")
+    with pytest.raises(IndexError):
+        claude.identify_run(other, con, cfg, [entry()], 2.0, Replay(), log=lambda s: None)

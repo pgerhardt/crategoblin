@@ -20,9 +20,12 @@ create table if not exists jobs (
   error text not null default '',
   usd real not null default 0,  -- Claude spend for this video
   created real not null,
-  finished real
+  finished real,
+  recorded real,                -- when the video was filmed (epoch seconds), if known
+  seconds real                  -- video length
 )
 """
+ADDED = {"recorded": "real", "seconds": "real"}  # columns newer than the first jobs.db
 
 
 @dataclass
@@ -38,6 +41,8 @@ class Job:
     usd: float
     created: float
     finished: float | None
+    recorded: float | None = None
+    seconds: float | None = None
 
 
 class Store:
@@ -47,6 +52,10 @@ class Store:
         self._lock = threading.Lock()
         self.db = sqlite3.connect(root / "jobs.db", check_same_thread=False)
         self.db.execute(SCHEMA)
+        have = {r[1] for r in self.db.execute("pragma table_info(jobs)")}
+        for col, kind in ADDED.items():
+            if col not in have:
+                self.db.execute(f"alter table jobs add column {col} {kind}")
         self.db.commit()
 
     def dir(self, job_id: str) -> Path:

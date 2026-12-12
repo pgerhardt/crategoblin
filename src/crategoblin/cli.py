@@ -121,6 +121,7 @@ def cmd_identify(args: argparse.Namespace) -> int:
 
         claude.load_env(ROOT / ".env")
         ccfg = {**cfg["vlm"], **retitle, **flip, **cfg["claude"]}
+        ccfg["answer_cache"] = str(ROOT / cfg["claude"]["answer_cache"])
         preds, meter = claude.identify_run(run, con, ccfg, preds,
                                            cfg["budget"]["max_usd_per_video"],
                                            ledger=ROOT / cfg["claude"]["ledger"])
@@ -168,15 +169,21 @@ def cmd_rank(args: argparse.Namespace) -> int:
                  for w in client.wantlist(user)} - {"None", "0"}
     except discogs.DiscogsError as e:
         print(f"want list unavailable ({e.status}); no Quest badges", flush=True)
-    rcfg = {k: cfg[k] for k in ("tiers", "flip", "liquidity", "confidence", "price_trust")}
+    rcfg = {k: cfg[k] for k in ("tiers", "flip", "liquidity", "confidence", "price_trust",
+                                "album")}
     rcfg["fold_seconds"] = cfg["ranking"]["fold_seconds"]
     if args.no_liquidity:
         rcfg["liquidity"] = {**rcfg["liquidity"], "adjust_ranking": False}
     if args.no_guard:
         rcfg["confidence"] = {**rcfg["confidence"], "guard": False}
     preds = json.loads(pred_path.read_text())
+    from crategoblin.identify import catalog
+
+    db = ROOT / cfg["catalog"]["db_path"]
+    con = catalog.connect(db) if db.exists() else None
     out = rank.price_run(client, preds, rcfg, quest,
-                         log=lambda s: print(s, flush=True) if args.details else None)
+                         log=lambda s: print(s, flush=True) if args.details else None,
+                         con=con)
     sure = [p for p in out if not p.check]
     check = [p for p in out if p.check]
     for i, p in enumerate(sure[: args.limit or None], 1):
