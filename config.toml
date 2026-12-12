@@ -188,6 +188,7 @@ still_quality = 92         # the segmenter's pick (JPEG quality)
 fingerprint_mb = 2         # the same video again: checked before uploading by hashing
                            # this many MB at its start, middle and end (then in full)
 max_active_jobs = 3        # per person: videos uploading, waiting or running at once
+upload_wait_seconds = 20   # past that, the next picked video waits on the phone, retrying this often
 # Online (see docs/deploy.md): accept only requests signed by Cloudflare Access
 require_access = false
 lan_listen = []             # extra listeners for the home network or VPN, e.g. ["192.168.4.18"]:

@@ -224,7 +224,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     def home(request: Request):
         return pages.TemplateResponse(request, "index.html", {
             "jobs": [dated(j) for j in store.recent(request.state.user)], "chunk": int(web["chunk_mb"]) * 1024 * 1024,
-            "fp_mb": fp_mb})
+            "fp_mb": fp_mb, "wait_s": float(web.get("upload_wait_seconds", 20))})
 
     def repeat_url(job) -> str:
         """Where a repeat of `job` (same person, same video) should land."""
@@ -233,10 +233,14 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         return f"/jobs/{job.id}"
 
     @app.get("/lookup")
-    def lookup(request: Request, fp: str = ""):
-        """Before uploading: has this person already sent this video? (fingerprint)"""
-        job = store.same_video(request.state.user, fingerprint=fp[:200]) if fp else None
-        return JSONResponse({"url": repeat_url(job)} if job else {})
+    def lookup(request: Request, fp: str = "", name: str = "", size: int = 0):
+        """Before uploading: has this person already sent this video? The one check
+        every upload path uses: by file name and exact size (no reading needed), or by
+        fingerprint (catches a renamed copy). The server confirms by whole-file hash."""
+        user = request.state.user
+        job = (store.same_video(user, fingerprint=fp[:200]) if fp else
+               store.same_video(user, name=Path(name).name[:120], size=size) if name else None)
+        return JSONResponse({"url": repeat_url(job), "status": job.status} if job else {})
 
     @app.get("/jobs/{job_id}", response_class=HTMLResponse)
     def job_page(request: Request, job_id: str):

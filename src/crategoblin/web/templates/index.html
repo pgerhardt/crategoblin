@@ -3,11 +3,12 @@
 <header class="top"><h1>crategoblin</h1></header>
 
 <label class="pick" id="pick">
-  <input type="file" accept="video/*" id="file" hidden>
-  <span class="pick-main">Choose a video</span>
-  <span class="pick-sub" id="pick-sub">Film a crate, then pick the clip</span>
+  <input type="file" accept="video/*" id="file" multiple hidden>
+  <span class="pick-main">Choose videos</span>
+  <span class="pick-sub" id="pick-sub">Film crates, then pick the clips (ones already sent are skipped)</span>
   <span class="bar" hidden><span class="fill" id="fill"></span></span>
 </label>
+<ul class="jobs" id="queue" hidden></ul>
 
 {% if jobs %}
 <h2 class="section">Recent</h2>
@@ -22,6 +23,6 @@
 {% endif %}
 {% endblock %}
 {% block scripts %}
-<script>window.CHUNK = {{ chunk }}; window.FP_MB = {{ fp_mb }};</script>
+<script>window.CHUNK = {{ chunk }}; window.FP_MB = {{ fp_mb }}; window.WAIT_S = {{ wait_s }};</script>
 <script src="/static/upload.js"></script>
 {% endblock %}
