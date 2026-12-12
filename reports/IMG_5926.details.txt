@@ -1,229 +1,222 @@
-  1.    $20  legendary FLIP       Julian Bream – Plays Bach  2:00  · sells fast
-       want 194 · have 935 · for sale 87 · lowest asking price, main pressing · match 0.70 (weak text match) · https://www.discogs.com/master/353424
-  2.    $11  gold                 Rhema Singers And Band – Warmin' Up  1:45
-       want 2 · have 5 · for sale 1 · lowest asking price, main pressing · low price trust · match 1.00 · https://www.discogs.com/master/1385888
-  3.    $11  gold                 Glen Gray & The Casa Loma Orchestra – Sounds Of The Great Bands! - A Tribute In Hi-Fi  1:11
-       want 1 · have 10 · for sale 2 · lowest asking price, main pressing · low price trust · match 1.00 · https://www.discogs.com/master/3813297
-  4.    $10  gold                 Spanky & Our Gang – Spanky's Greatest Hit(s)  1:53
-       want 184 · have 2,359 · for sale 219 · median lowest asking price over 2 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/94670
-  5.    $13  gold                 John Greenleaf Whittier, Ed Begley – The Barefoot Boy And Other Poems By John Greenleaf Whittier  1:41
+  1.    $11  gold                 Rhema Singers And Band – Warmin' Up  1:45
+       want 2 · have 5 · for sale 1 · lowest asking price, most-owned pressing · low price trust · match 1.00 · https://www.discogs.com/master/1385888
+  2.    $11  gold                 Glen Gray & The Casa Loma Orchestra – Sounds Of The Great Bands! - A Tribute In Hi-Fi  1:11
+       want 1 · have 10 · for sale 2 · lowest asking price, most-owned pressing · low price trust · match 1.00 · https://www.discogs.com/master/3813297
+  3.    $13  gold                 John Greenleaf Whittier, Ed Begley – The Barefoot Boy And Other Poems By John Greenleaf Whittier  1:41
        want 0 · have 5 · for sale 3 · lowest asking price, this pressing · match 1.00 · https://www.discogs.com/release/8547301
-  6.     $7  silver               Ray Conniff – Ray Conniff's World Of Hits  1:53
+  4.    $10  gold                 Spanky & Our Gang – Spanky's Greatest Hit(s)  1:53
+       want 184 · have 2,359 · for sale 219 · median lowest asking price over 2 Discogs entries for this album ($10 to $2 depending on pressing) · match 1.00 · https://www.discogs.com/master/94670
+  5.     $7  silver               Ray Conniff – Ray Conniff's World Of Hits  1:53
        want 4 · have 14 · for sale 1 · lowest asking price, this pressing · low price trust · match 1.00 · https://www.discogs.com/release/13896060
-  7.    $10  gold                 Mitch Miller And The Gang – Folk Songs Sing Along With Mitch  0:39
-       want 48 · have 1,498 · for sale 121 · median lowest asking price over 2 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/339846
-  8.     $8  silver               Various – Variety Clubs International Presents 30 Solid Gold Hits  0:08
-       want 59 · have 800 · for sale 50 · lowest asking price, main pressing · match 1.00 · https://www.discogs.com/master/903179
-  9.     $7  silver               Ira Wright And His Orchestra – Gershwin Hits  0:48
+  6.     $7  silver               Ira Wright And His Orchestra – Gershwin Hits  0:48
        want 5 · have 9 · for sale 1 · lowest asking price, this pressing · low price trust · match 1.00 · https://www.discogs.com/release/13448084
- 10.     $9  silver               Hank Snow – The Singing Ranger  2:09
-       want 4 · have 33 · for sale 13 · median lowest asking price over 2 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/1626061
- 11.     $9  silver               Frankie Laine – Frankie Laine's Greatest Hits  1:13  · sells slow
+  7.     $9  silver               Hank Snow – The Singing Ranger  2:09
+       want 4 · have 33 · for sale 13 · median lowest asking price over 2 Discogs entries for this album ($9 to $6 depending on pressing) · match 1.00 · https://www.discogs.com/master/1626061
+  8.     $9  silver               Frankie Laine – Frankie Laine's Greatest Hits  1:13  · sells slow
        want 0 · have 6 · for sale 5 · lowest asking price, this pressing · match 1.00 · https://www.discogs.com/release/18826990
- 12.     $7  silver               Margo Smith – It Only Hurts For A Little While / Don't Break The Heart That Loves You  2:19
+  9.     $7  silver               Margo Smith – It Only Hurts For A Little While / Don't Break The Heart That Loves You  2:19
        want 0 · have 5 · for sale 1 · lowest asking price, this pressing · low price trust · match 1.00 · https://www.discogs.com/release/5681834
- 13.     $5  silver               Sandy Nelson – Golden Hits  0:25  · sells fast
-       want 96 · have 345 · for sale 40 · lowest asking price, main pressing · match 1.00 · https://www.discogs.com/master/445779
- 14.     $5  silver               Hank Thompson – The Best Of Hank Thompson  2:08
-       want 4 · have 8 · for sale 3 · lowest asking price, main pressing · low price trust · match 1.00 · https://www.discogs.com/master/2599457
- 15.     $4  bronze               Grady Martin And The Slew Foot Five – Swingin' Down The River  2:18
-       want 37 · have 139 · for sale 19 · lowest asking price, main pressing · match 1.00 · https://www.discogs.com/master/557399
- 16.     $4  bronze               Franz Liszt – The Music Of Franz Liszt  2:04
+ 10.     $5  silver               Hank Thompson – The Best Of Hank Thompson  2:08
+       want 4 · have 8 · for sale 3 · lowest asking price over the 2 most-owned pressings ($5 to $48 depending on pressing) · match 1.00 · https://www.discogs.com/master/2599457
+ 11.     $4  bronze               Franz Liszt – The Music Of Franz Liszt  2:04
        want 13 · have 58 · for sale 14 · lowest asking price, this pressing · match 1.00 · https://www.discogs.com/release/5834170
- 17.     $4  bronze               Botti-Endor Quartet – Golden Hits Of Italy  1:24
-       want 7 · have 113 · for sale 13 · lowest asking price, main pressing · match 1.00 · https://www.discogs.com/master/509017
- 18.     $4  bronze               Various – The Great Country Stars Sing Their Great Country Hits  0:54
-       want 8 · have 94 · for sale 22 · lowest asking price, main pressing · match 1.00 · https://www.discogs.com/master/1011044
- 19.     $3  bronze               Skeeter Davis & Bobby Bare – Tunes For Two  2:05
-       want 259 · have 1,010 · for sale 179 · lowest asking price, main pressing · match 1.00 · https://www.discogs.com/master/325992
- 20.     $3  bronze               Imperials – Side By Side  1:57
-       want 40 · have 232 · for sale 18 · lowest asking price, main pressing · match 1.00 · https://www.discogs.com/master/1173617
- 21.     $3  bronze               Billy Daniels – A Swingin' Affair  0:15
+ 12.     $4  bronze               The Sons Of The Pioneers – Down Memory Trail With The Sons Of The Pioneers  0:58
+       want 25 · have 221 · for sale 28 · median lowest asking price over 2 Discogs entries for this album ($4 to $10 depending on pressing) · match 1.00 · https://www.discogs.com/master/598037
+ 13.     $3  bronze               Billy Daniels – A Swingin' Affair  0:15
        want 5 · have 73 · for sale 9 · lowest asking price, this pressing · match 1.00 · https://www.discogs.com/release/3844449
- 22.     $3  bronze               The Ames Brothers – The Blend And The Beat  1:57
-       want 34 · have 314 · for sale 51 · lowest asking price, main pressing · low price trust · match 1.00 · https://www.discogs.com/master/603313
- 23.     $3  bronze               The Sons Of The Pioneers – Down Memory Trail With The Sons Of The Pioneers  0:58
-       want 25 · have 221 · for sale 28 · median lowest asking price over 2 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/598037
- 24.     $3  bronze               Jean Shepard – Heartaches And Tears  1:01
-       want 57 · have 253 · for sale 50 · lowest asking price, main pressing · match 1.00 · https://www.discogs.com/master/522958
- 25.     $3  bronze               Guy Lombardo And His Royal Canadians – Dance In The Moonlight...  2:14
-       want 25 · have 352 · for sale 44 · lowest asking price, main pressing · match 1.00 · https://www.discogs.com/master/788308
- 26.     $3  bronze               Engelbert Humperdinck – After The Lovin'  2:13
-       want 288 · have 3,686 · for sale 369 · median lowest asking price over 4 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/235339
- 27.     $3  bronze               Emmerich Kálmán – "Countess Maritza"  1:46
-       want 17 · have 98 · for sale 36 · median lowest asking price over 2 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/617391
- 28.     $4  bronze               Various – Hootenanny Party-Pak  1:32  · sells slow
-       want 0 · have 76 · for sale 12 · lowest asking price, main pressing · low price trust · match 1.00 · https://www.discogs.com/master/835819
- 29.     $3  bronze               Rodgers & Hammerstein – Flower Drum Song  0:40
-       want 36 · have 825 · for sale 112 · lowest asking price, main pressing · match 1.00 · https://www.discogs.com/master/786635
- 30.     $4  bronze               Gilbert & Sullivan – The Best Of Gilbert & Sullivan  1:21  · sells slow
+ 14.     $3  bronze               Imperials – Side By Side  1:57
+       want 40 · have 232 · for sale 18 · lowest asking price, most-owned pressing · match 1.00 · https://www.discogs.com/master/1173617
+ 15.     $4  bronze               Mitch Miller And The Gang – Folk Songs Sing Along With Mitch  0:39
+       want 48 · have 1,498 · for sale 121 · median lowest asking price over 2 Discogs entries for this album ($4 to $5 depending on pressing) · match 1.00 · https://www.discogs.com/master/339846
+ 16.     $3  bronze               Various – The Great Country Stars Sing Their Great Country Hits  0:54
+       want 8 · have 94 · for sale 22 · lowest asking price over the 2 most-owned pressings ($3 to $4 depending on pressing) · match 1.00 · https://www.discogs.com/master/1011044
+ 17.     $3  bronze               Emmerich Kálmán – "Countess Maritza"  1:46
+       want 17 · have 98 · for sale 36 · median lowest asking price over 2 Discogs entries for this album ($3 to $2 depending on pressing) · match 1.00 · https://www.discogs.com/master/617391
+ 18.     $2  bronze               Jean Shepard – Heartaches And Tears  1:01
+       want 57 · have 253 · for sale 50 · lowest asking price over the 3 most-owned pressings ($2 to $4 depending on pressing) · match 1.00 · https://www.discogs.com/master/522958
+ 19.     $4  bronze               Gilbert & Sullivan – The Best Of Gilbert & Sullivan  1:21  · sells slow
        want 0 · have 15 · for sale 7 · lowest asking price, this pressing · match 1.00 · https://www.discogs.com/release/8718033
- 31.     $4  bronze               Roger Williams – Country Style  0:04  · sells slow
-       want 3 · have 695 · for sale 96 · lowest asking price, main pressing · match 1.00 · https://www.discogs.com/master/576756
- 32.     $2  bronze               The Young Folk – Purpose (A Contemporary Musical For Youth)  1:49
+ 20.     $2  bronze               The Young Folk – Purpose (A Contemporary Musical For Youth)  1:49
        want 6 · have 1 · for sale 2 · lowest asking price, this pressing · low price trust · match 1.00 · https://www.discogs.com/release/7481126
- 33.     $3  bronze               Jacques Offenbach – Gaîté Parisienne  0:47
-       want 37 · have 805 · for sale 92 · median lowest asking price over 2 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/421598
- 34.     $2  bronze               Hank Thompson – Breakin' In Another Heart  0:55
+ 21.     $2  bronze               Hank Thompson – Breakin' In Another Heart  0:55
        want 5 · have 12 · for sale 3 · lowest asking price, this pressing · match 1.00 · https://www.discogs.com/release/4916107
- 35.     $3  bronze               Don Wyrtzen, Derric Johnson – Sunday Night Live I  1:40  · sells slow
+ 22.     $2  bronze               Grady Martin And The Slew Foot Five – Swingin' Down The River  2:18
+       want 37 · have 139 · for sale 19 · lowest asking price over the 3 most-owned pressings ($2 to $4 depending on pressing) · match 1.00 · https://www.discogs.com/master/557399
+ 23.     $2  bronze               Various – Variety Clubs International Presents 30 Solid Gold Hits  0:08
+       want 59 · have 800 · for sale 50 · lowest asking price over the 3 most-owned pressings ($2 to $13 depending on pressing) · match 1.00 · https://www.discogs.com/master/903179
+ 24.     $2  bronze               Jacques Offenbach – Gaîté Parisienne  0:47
+       want 37 · have 805 · for sale 92 · median lowest asking price over 2 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/421598
+ 25.     $3  bronze               Living Voices – Music From The Broadway Musical "George M!"  2:27  · sells slow
+       want 0 · have 36 · for sale 9 · lowest asking price over the 2 most-owned pressings ($3 to $8 depending on pressing) · match 1.00 · https://www.discogs.com/master/1317142
+ 26.     $3  bronze               Don Wyrtzen, Derric Johnson – Sunday Night Live I  1:40  · sells slow
        want 0 · have 5 · for sale 8 · lowest asking price, this pressing · match 1.00 · https://www.discogs.com/release/18989935
- 36.     $2  bronze               The Otis Skillings Singers – Young World  1:38
+ 27.     $2  bronze               Kitty Wells – Singing On Sunday  1:00
+       want 37 · have 247 · for sale 33 · lowest asking price over the 3 most-owned pressings ($2 to $5 depending on pressing) · match 1.00 · https://www.discogs.com/master/575367
+ 28.     $2  bronze               The Otis Skillings Singers – Young World  1:38
        want 5 · have 20 · for sale 6 · lowest asking price, this pressing · match 1.00 · https://www.discogs.com/release/14648089
- 37.     $3  bronze               Living Voices – Music From The Broadway Musical "George M!"  2:27  · sells slow
-       want 0 · have 36 · for sale 9 · lowest asking price, main pressing · match 1.00 · https://www.discogs.com/master/1317142
- 38.     $2  bronze               Earl Grant – Earl Grant's Greatest Hits  1:09
-       want 86 · have 1,322 · for sale 154 · median lowest asking price over 2 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/232377
- 39.     $2  bronze               Bert Kaempfert & His Orchestra – Strangers In The Night  2:32
-       want 263 · have 2,565 · for sale 396 · median lowest asking price over 5 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/177101
- 40.     $2  bronze               Frankie Laine – Rockin'  0:32
-       want 3 · have 13 · for sale 10 · median lowest asking price over 2 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/1037062
- 41.     $1  bronze               Percy Faith – American Serenade  2:23
-       want 46 · have 303 · for sale 21 · median lowest asking price over 2 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/741542
- 42.     $2  bronze               The Manhattan Pops Orchestra – Mexico  1:20
-       want 0 · have 0 · for sale 9 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/2909851
- 43.     $2  bronze               Ray Conniff – Say It With Music  2:26
-       want 0 · have 0 · for sale 16 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/206985
- 44.     $2  bronze               Kitty Wells – Singing On Sunday  1:00
-       want 0 · have 0 · for sale 11 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/575367
- 45.     $2  bronze               Various – Galaxy Of Country & Western Golden Hits  1:02
-       want 0 · have 0 · for sale 16 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/459998
- 46.     $2  bronze               Hugo Montenegro – Great Songs From Motion Pictures Vol. 2 (1938 - 1944)  0:05
-       want 0 · have 0 · for sale 19 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/749296
- 47.     $2  bronze               Russ Morgan – Does Your Heart Beat For Me?  0:31
-       want 2 · have 46 · for sale 12 · median lowest asking price over 4 Discogs entries for this album · low price trust · match 1.00 · https://www.discogs.com/master/552727
- 48.     $2  bronze               Hugo Winterhalter Orchestra – The Best Of '64  2:24
-       want 0 · have 0 · for sale 7 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/954414
- 49.     $1  bronze               Jack Greene – All The Time  2:30
-       want 29 · have 487 · for sale 93 · median lowest asking price over 2 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/703584
- 50.     $2  bronze               Pyotr Ilyich Tchaikovsky / Antal Dorati, Minneapolis Symphony Orchestra, University Of Minnesota Brass Band, Deems Taylor – 1812 Festival Overture, Op. 49 (Original Scoring) / Capriccio Italien  1:41
-       want 0 · have 0 · for sale 10 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/236994
- 51.     $1  bronze               Rick Powell – Sing A Song Of Love  0:33
+ 29.     $2  bronze               Hugo Montenegro – Great Songs From Motion Pictures Vol. 2 (1938 - 1944)  0:05
+       want 26 · have 134 · for sale 24 · lowest asking price over the 3 most-owned pressings ($2 to $11 depending on pressing) · match 1.00 · https://www.discogs.com/master/749296
+ 30.     $2  bronze               Engelbert Humperdinck – After The Lovin'  2:13
+       want 288 · have 3,686 · for sale 369 · median lowest asking price over 4 Discogs entries for this album ($2 to $1 depending on pressing) · match 1.00 · https://www.discogs.com/master/235339
+ 31.     $2  bronze               Earl Grant – Earl Grant's Greatest Hits  1:09
+       want 86 · have 1,322 · for sale 154 · median lowest asking price over 2 Discogs entries for this album ($2 to $4 depending on pressing) · match 1.00 · https://www.discogs.com/master/232377
+ 32.     $2  bronze               Botti-Endor Quartet – Golden Hits Of Italy  1:24
+       want 7 · have 113 · for sale 13 · lowest asking price over the 2 most-owned pressings ($2 to $4 depending on pressing) · match 1.00 · https://www.discogs.com/master/509017
+ 33.     $2  bronze               Bert Kaempfert & His Orchestra – Strangers In The Night  2:32
+       want 263 · have 2,565 · for sale 396 · median lowest asking price over 5 Discogs entries for this album ($2 to $1 depending on pressing) · match 1.00 · https://www.discogs.com/master/177101
+ 34.     $2  bronze               Frankie Laine – Rockin'  0:32
+       want 3 · have 13 · for sale 10 · median lowest asking price over 2 Discogs entries for this album ($2 to $3 depending on pressing) · match 1.00 · https://www.discogs.com/master/1037062
+ 35.     $2  bronze               The Manhattan Pops Orchestra – Mexico  1:20  · sells slow
+       want 0 · have 41 · for sale 10 · lowest asking price over the 2 most-owned pressings ($2 to $10 depending on pressing) · match 1.00 · https://www.discogs.com/master/2909851
+ 36.     $1  bronze               Percy Faith – American Serenade  2:23
+       want 46 · have 303 · for sale 21 · median lowest asking price over 2 Discogs entries for this album ($1 to $2 depending on pressing) · match 1.00 · https://www.discogs.com/master/741542
+ 37.     $1  bronze               Pyotr Ilyich Tchaikovsky / Antal Dorati, Minneapolis Symphony Orchestra, University Of Minnesota Brass Band, Deems Taylor – 1812 Festival Overture, Op. 49 (Original Scoring) / Capriccio Italien  1:41
+       want 556 · have 4,802 · for sale 279 · lowest asking price over the 3 most-owned pressings ($1 to $2 depending on pressing) · match 1.00 · https://www.discogs.com/master/236994
+ 38.     $1  bronze               Sandy Nelson – Golden Hits  0:25
+       want 96 · have 345 · for sale 40 · lowest asking price over the 3 most-owned pressings ($1 to $7 depending on pressing) · match 1.00 · https://www.discogs.com/master/445779
+ 39.     $1  bronze               Rick Powell – Sing A Song Of Love  0:33
        want 4 · have 7 · for sale 5 · lowest asking price, this pressing · match 1.00 · https://www.discogs.com/release/6139009
- 52.     $1  bronze               The Ink Spots – Sincerely Yours  1:08
-       want 97 · have 1,388 · for sale 74 · median lowest asking price over 2 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/451978
- 53.     $1  bronze               Robert Merrill – A Tribute To His Metropolitan Opera Anniversary  1:18
+ 40.     $1  bronze               Skeeter Davis & Bobby Bare – Tunes For Two  2:05
+       want 259 · have 1,010 · for sale 179 · lowest asking price over the 3 most-owned pressings ($1 to $4 depending on pressing) · match 1.00 · https://www.discogs.com/master/325992
+ 41.     $1  bronze               Robert Merrill – A Tribute To His Metropolitan Opera Anniversary  1:18
        want 0 · have 0 · for sale 8 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/1012715
- 54.     $1  bronze               Danny Davis & The Nashville Brass – Down Homers  1:22
+ 42.     $1  bronze               Danny Davis & The Nashville Brass – Down Homers  1:22
        want 0 · have 0 · for sale 21 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/918569
- 55.     $1  bronze               Ferde Grofé, Eugene Ormandy / The Philadelphia Orchestra – Grand Canyon Suite  2:03
-       want 49 · have 661 · for sale 98 · median lowest asking price over 2 Discogs entries for this album · match 0.70 (weak text match) · https://www.discogs.com/master/3346840
- 56.     $1  bronze               Ralph Carmichael And The Young People – For Pete's Sake!  1:42
-       want 10 · have 83 · for sale 28 · lowest asking price, any pressing · match 1.00 · https://www.discogs.com/master/907627
- 57.     $1  bronze               The Four Aces – The Golden Hits Of The Four Aces  0:14
-       want 8 · have 288 · for sale 38 · median lowest asking price over 2 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/739977
- 58.     $1  bronze               Al Martino – I Love You Because  1:14  · sells slow
-       want 20 · have 568 · for sale 198 · median lowest asking price over 4 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/297798
- 59.     $1  bronze               Orchestra Sinfonica Di Milano, Antonio Fernando – Familiar Favorites From The World's Greatest Ballets  1:17
-       want 1 · have 35 · for sale 3 · lowest asking price, any pressing · match 0.70 (weak text match) · https://www.discogs.com/master/1572565
- 60.     $1  bronze               Mario Lanza – The Best Of Mario Lanza  1:16
+ 43.     $1  bronze               The Ames Brothers – The Blend And The Beat  1:57
+       want 34 · have 314 · for sale 51 · lowest asking price over the 3 most-owned pressings ($1 to $3 depending on pressing) · match 1.00 · https://www.discogs.com/master/603313
+ 44.     $1  bronze               The Ink Spots – Sincerely Yours  1:08
+       want 97 · have 1,388 · for sale 74 · median lowest asking price over 2 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/451978
+ 45.     $1  bronze               Ray Conniff – Say It With Music  2:26
+       want 648 · have 3,789 · for sale 554 · lowest asking price over the 3 most-owned pressings ($1 to $2 depending on pressing) · match 1.00 · https://www.discogs.com/master/206985
+ 46.     $1  bronze               Ralph Carmichael And The Young People – For Pete's Sake!  1:42
+       want 10 · have 83 · for sale 28 · lowest asking price over the 2 most-owned pressings ($1 to $5 depending on pressing) · match 1.00 · https://www.discogs.com/master/907627
+ 47.     $1  bronze               Russ Morgan – Does Your Heart Beat For Me?  0:31
+       want 2 · have 46 · for sale 12 · median lowest asking price over 4 Discogs entries for this album ($1 to $3 depending on pressing) · match 1.00 · https://www.discogs.com/master/552727
+ 48.     $1  bronze               The Four Aces – The Golden Hits Of The Four Aces  0:14
+       want 8 · have 288 · for sale 38 · median lowest asking price over 2 Discogs entries for this album ($1 to $5 depending on pressing) · match 1.00 · https://www.discogs.com/master/739977
+ 49.     $1  bronze               Julian Bream – Plays Bach  2:00
+       want 194 · have 935 · for sale 87 · lowest asking price over the 3 most-owned pressings ($1 to $20 depending on pressing) · match 0.70 (weak text match) · https://www.discogs.com/master/353424
+ 50.     $1  bronze               Various – Galaxy Of Country & Western Golden Hits  1:02  · sells slow
+       want 7 · have 248 · for sale 37 · lowest asking price over the 2 most-owned pressings ($1 to $2 depending on pressing) · match 1.00 · https://www.discogs.com/master/459998
+ 51.     $1  bronze               Mario Lanza – The Best Of Mario Lanza  1:16
        want 0 · have 0 · for sale 42 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/564103
- 61.     $1  bronze               Julius Wechter And Baja Marimba Band – Greatest Hits  1:23
+ 52.     $1  bronze               Julius Wechter And Baja Marimba Band – Greatest Hits  1:23
        want 0 · have 0 · for sale 23 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/476922
- 62.     $1  bronze               Richard & Patti Roberts – Richard & Patti  1:54
+ 53.     $1  bronze               Richard & Patti Roberts – Richard & Patti  1:54
        want 0 · have 0 · for sale 16 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/1497430
- 63.     $1  bronze               Al Martino – I Love You More And More Every Day / Tears And Roses  1:15
-       want 40 · have 747 · for sale 108 · median lowest asking price over 2 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/307924
- 64.     $1  bronze               Eddy Arnold – Welcome To My World  0:34
-       want 29 · have 348 · for sale 49 · median lowest asking price over 3 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/815982
- 65.     $1  bronze               Danny Davis & The Nashville Brass – You Ain't Heard Nothin' Yet  2:05
+ 54.     $1  bronze               Various – Hootenanny Party-Pak  1:32  · sells slow
+       want 0 · have 76 · for sale 12 · lowest asking price over the 3 most-owned pressings ($1 to $5 depending on pressing) · match 1.00 · https://www.discogs.com/master/835819
+ 55.     $1  bronze               Danny Davis & The Nashville Brass – You Ain't Heard Nothin' Yet  2:05
        want 0 · have 0 · for sale 63 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/1063574
- 66.     $1  bronze               Living Brass – A Taste Of Honey And Other Favorites  0:00
+ 56.     $1  bronze               Eddy Arnold – Welcome To My World  0:34
+       want 29 · have 348 · for sale 49 · median lowest asking price over 3 Discogs entries for this album ($1 to $7 depending on pressing) · match 1.00 · https://www.discogs.com/master/815982
+ 57.     $1  bronze               Living Brass – A Taste Of Honey And Other Favorites  0:00
        want 0 · have 0 · for sale 10 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/392868
- 67.     $1  bronze               Living Strings – Living Strings Plus Two Pianos Play The Most Beautiful Music In The World  0:20
+ 58.     $1  bronze               Living Strings – Living Strings Plus Two Pianos Play The Most Beautiful Music In The World  0:20
        want 0 · have 0 · for sale 8 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/701872
- 68.     $1  bronze               The Eddie Maynard Band – A Tribute To The Dorseys  0:22
+ 59.     $1  bronze               The Eddie Maynard Band – A Tribute To The Dorseys  0:22
        want 0 · have 0 · for sale 8 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/1054171
- 69.     $1  bronze               Paul Anka – Anka  1:25
-       want 0 · have 0 · for sale 111 · rough price: lowest asking price, main pressing (not checked) · match 0.70 (weak text match) · https://www.discogs.com/master/252343
- 70.     $1  bronze               Ferrante & Teicher – The Enchanted World Of Ferrante & Teicher  1:46
+ 60.     $1  bronze               Ferrante & Teicher – The Enchanted World Of Ferrante & Teicher  1:46
        want 0 · have 0 · for sale 25 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/318526
- 71.     $1  bronze               Roger Williams – Mr. Piano  0:02
+ 61.     $1  bronze               Ferde Grofé, Eugene Ormandy / The Philadelphia Orchestra – Grand Canyon Suite  2:03
+       want 49 · have 661 · for sale 98 · median lowest asking price over 2 Discogs entries for this album ($1 to $7 depending on pressing) · match 0.70 (weak text match) · https://www.discogs.com/master/3346840
+ 62.     $1  bronze               Roger Williams – Mr. Piano  0:02
        want 0 · have 0 · for sale 22 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/518518
- 72.     $1  bronze               Roger Williams – Near You  0:07
+ 63.     $1  bronze               Roger Williams – Country Style  0:04  · sells slow
+       want 3 · have 695 · for sale 96 · lowest asking price over the 3 most-owned pressings ($1 to $4 depending on pressing) · match 1.00 · https://www.discogs.com/master/576756
+ 64.     $1  bronze               Roger Williams – Near You  0:07
        want 0 · have 0 · for sale 30 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/467093
- 73.     $1  bronze               Eugene Ormandy / The Philadelphia Orchestra – Ritual Fire Dance  0:10
+ 65.     $1  bronze               Eugene Ormandy / The Philadelphia Orchestra – Ritual Fire Dance  0:10
        want 0 · have 0 · for sale 27 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/742704
- 74.     $1  bronze               Mantovani And His Orchestra – Some Enchanted Evening  0:27
+ 66.     $1  bronze               Mantovani And His Orchestra – Some Enchanted Evening  0:27
        want 0 · have 0 · for sale 14 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/270724
- 75.     $1  bronze               Ray Conniff And The Singers – Bridge Over Troubled Water  0:35
+ 67.     $1  bronze               Ray Conniff And The Singers – Bridge Over Troubled Water  0:35
        want 0 · have 0 · for sale 42 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/372910
- 76.     $1  bronze               Herb Alpert & The Tijuana Brass – S.R.O.  1:03
-       want 0 · have 0 · for sale 80 · rough price: lowest asking price, main pressing (not checked) · match 0.70 (title differs) · https://www.discogs.com/master/131541
- 77.     $1  bronze               Liberace – Here's Liberace  1:05
+ 68.     $1  bronze               Liberace – Here's Liberace  1:05
        want 0 · have 0 · for sale 14 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/650724
- 78.     $1  bronze               Tony Martin – Live At Carnegie Hall  2:10
-       want 0 · have 0 · for sale 23 · rough price: lowest asking price, main pressing (not checked) · match 0.70 (weak text match) · https://www.discogs.com/master/1140514
- 79.     $1  bronze               Danny Davis & The Nashville Brass – Nashville Brass Turns To Gold  2:32
+ 69.     $1  bronze               Danny Davis & The Nashville Brass – Nashville Brass Turns To Gold  2:32
        want 0 · have 0 · for sale 54 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/1751888
- 80.     $1  bronze               Sandler & Young – Sunshine Days  2:27
+ 70.     $1  bronze               Guy Lombardo And His Royal Canadians – Dance In The Moonlight...  2:14
+       want 25 · have 352 · for sale 44 · lowest asking price over the 3 most-owned pressings ($1 to $4 depending on pressing) · match 1.00 · https://www.discogs.com/master/788308
+ 71.     $1  bronze               Sandler & Young – Sunshine Days  2:27
        want 0 · have 0 · for sale 41 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/976177
- 81.     $1  bronze               Mantovani And His Orchestra – Strauss Waltzes  2:01
-       want 0 · have 0 · for sale 5 · rough price: lowest asking price, main pressing (not checked) · match 0.70 (weak text match) · https://www.discogs.com/master/846522
- 82.     $1  bronze               Danny Davis & The Nashville Brass – Movin' On  1:17
+ 72.     $1  bronze               Hugo Winterhalter Orchestra – The Best Of '64  2:24
+       want 14 · have 268 · for sale 32 · lowest asking price over the 3 most-owned pressings ($1 to $2 depending on pressing) · match 1.00 · https://www.discogs.com/master/954414
+ 73.     $1  bronze               Rodgers & Hammerstein – Flower Drum Song  0:40  · sells slow
+       want 36 · have 825 · for sale 112 · lowest asking price over the 3 most-owned pressings ($1 to $3 depending on pressing) · match 1.00 · https://www.discogs.com/master/786635
+ 74.     $1  bronze               Al Martino – I Love You Because  1:14  · sells slow
+       want 20 · have 568 · for sale 198 · median lowest asking price over 4 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/297798
+ 75.     $1  bronze               Danny Davis & The Nashville Brass – Movin' On  1:17
        want 0 · have 0 · for sale 63 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/733124
- 83.     $1  bronze               Kingston Trio – Something Special  2:20
+ 76.     $1  bronze               Kingston Trio – Something Special  2:20
        want 0 · have 0 · for sale 18 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/243810
- 84.     $1  bronze               Al Hirt – The Best Of Al Hirt  2:25
+ 77.     $1  bronze               Al Hirt – The Best Of Al Hirt  2:25
        want 0 · have 0 · for sale 32 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/325189
- 85.     $1  bronze               The Mills Brothers – 14 Karat Gold  1:56
+ 78.     $1  bronze               The Mills Brothers – 14 Karat Gold  1:56
        want 0 · have 0 · for sale 99 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/836786
- 86.     $1  bronze               Ray Conniff And His Orchestra & Chorus – Memories Are Made Of This  0:28
-       want 217 · have 3,249 · for sale 388 · median lowest asking price over 3 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/235309
- 87.     $1  bronze               Various – Hymns Of Gold  1:26
+ 79.     $1  bronze               Orchestra Sinfonica Di Milano, Antonio Fernando – Familiar Favorites From The World's Greatest Ballets  1:17
+       want 1 · have 35 · for sale 3 · lowest asking price, most-owned pressing · match 0.70 (weak text match) · https://www.discogs.com/master/1572565
+ 80.     $1  bronze               Paul Anka – Anka  1:25
+       want 0 · have 0 · for sale 111 · rough price: lowest asking price, main pressing (not checked) · match 0.70 (weak text match) · https://www.discogs.com/master/252343
+ 81.     $1  bronze               Various – Hymns Of Gold  1:26
        want 0 · have 0 · for sale 64 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/2191918
- 88.     $1  bronze               Mario Lanza – Mario Lanza Sings The Hit Songs From The Student Prince  2:22
+ 82.     $1  bronze               Mario Lanza – Mario Lanza Sings The Hit Songs From The Student Prince  2:22
        want 0 · have 0 · for sale 32 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/565893
- 89.     $1  bronze               Enzo Stuarti & Unknown Artist – The World's Great Arias  2:29
-       want 0 · have 0 · for sale 51 · rough price: lowest asking price, main pressing (not checked) · match 0.70 (weak text match) · https://www.discogs.com/master/1293689
- 90.     $1  bronze               Richard Chamberlain – Richard Chamberlain Sings (TV's Dr. Kildare)  0:25
-       want 82 · have 1,024 · for sale 213 · median lowest asking price over 2 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/522719
- 91.     $1  bronze               Cyril Holloway Conducts The Hampshire Philharmonic Symphony Orchestra – Carmen Suite / Ravel's Bolero  2:02
+ 83.     $1  bronze               Herb Alpert & The Tijuana Brass – S.R.O.  1:03
+       want 0 · have 0 · for sale 80 · rough price: lowest asking price, main pressing (not checked) · match 0.70 (title differs) · https://www.discogs.com/master/131541
+ 84.     $1  bronze               Tony Martin – Live At Carnegie Hall  2:10
+       want 0 · have 0 · for sale 23 · rough price: lowest asking price, main pressing (not checked) · match 0.70 (weak text match) · https://www.discogs.com/master/1140514
+ 85.     $1  bronze               Ray Conniff And His Orchestra & Chorus – Memories Are Made Of This  0:28
+       want 217 · have 3,249 · for sale 388 · median lowest asking price over 3 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/235309
+ 86.     $1  bronze               Mantovani And His Orchestra – Strauss Waltzes  2:01
+       want 0 · have 0 · for sale 5 · rough price: lowest asking price, main pressing (not checked) · match 0.70 (weak text match) · https://www.discogs.com/master/846522
+ 87.     $1  bronze               Cyril Holloway Conducts The Hampshire Philharmonic Symphony Orchestra – Carmen Suite / Ravel's Bolero  2:02
        want 0 · have 0 · for sale 11 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/1487114
- 92.     $1  bronze               Ray Conniff – Ray Conniff's Greatest Hits  2:22
+ 88.     $1  bronze               Richard Chamberlain – Richard Chamberlain Sings (TV's Dr. Kildare)  0:25  · sells slow
+       want 82 · have 1,024 · for sale 213 · median lowest asking price over 2 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/522719
+ 89.     $1  bronze               Ray Conniff – Ray Conniff's Greatest Hits  2:22
        want 0 · have 0 · for sale 68 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/211651
- 93.     $1  bronze               Jimmy Wakely – Country Million Sellers  2:08
+ 90.     $1  bronze               Jimmy Wakely – Country Million Sellers  2:08
        want 0 · have 0 · for sale 14 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/1160864
- 94.     $1  bronze               Horst Jankowski – The Genius Of Jankowski!  0:37
+ 91.     $1  bronze               Enzo Stuarti & Unknown Artist – The World's Great Arias  2:29
+       want 0 · have 0 · for sale 51 · rough price: lowest asking price, main pressing (not checked) · match 0.70 (weak text match) · https://www.discogs.com/master/1293689
+ 92.     $1  bronze               Horst Jankowski – The Genius Of Jankowski!  0:37
        want 0 · have 0 · for sale 39 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/614234
- 95.     $1  bronze               The Melachrino Strings And Orchestra – The Music Of Rodgers And Hammerstein  1:23
+ 93.     $1  bronze               The Melachrino Strings And Orchestra – The Music Of Rodgers And Hammerstein  1:23
        want 0 · have 0 · for sale 27 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/1022109
- 96.     $0  black                The DeFranco Family Featuring Tony DeFranco – Save The Last Dance For Me  0:03
+ 94.     $0  black                The DeFranco Family Featuring Tony DeFranco – Save The Last Dance For Me  0:03
        want 0 · have 0 · for sale 89 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/489244
- 97.    <$1  black                Rodgers & Hammerstein In Association With Leland Hayward & Joshua Logan Present Mary Martin, Ezio Pinza With "South Pacific" Original Broadway Cast – South Pacific  0:15
+ 95.    <$1  black                Rodgers & Hammerstein In Association With Leland Hayward & Joshua Logan Present Mary Martin, Ezio Pinza With "South Pacific" Original Broadway Cast – South Pacific  0:15
        want 0 · have 0 · for sale 31 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/320989
- 98.    <$1  black                Tom Jones – Tom Jones Live In Las Vegas  1:04
+ 96.    <$1  black                Tom Jones – Tom Jones Live In Las Vegas  1:04
        want 0 · have 0 · for sale 85 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/133732
- 99.    <$1  black                Frankie Carle – A Carle-Load Of Hits  0:11
+ 97.    <$1  black                Frankie Carle – A Carle-Load Of Hits  0:11
        want 0 · have 0 · for sale 33 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/519055
-100.    <$1  black                Frankie Carle And His Orchestra – Music For The Cocktail Hour  0:05
+ 98.    <$1  black                Frankie Carle And His Orchestra – Music For The Cocktail Hour  0:05
        want 0 · have 0 · for sale 14 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/1194904
-101.    <$1  black                The Kendalls – Just Like Real People  0:57  · sells slow
-       want 3 · have 70 · for sale 46 · median lowest asking price over 3 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/576842
-102.    <$1  black                Al Hirt – They're Playing Our Song  0:28
+ 99.    <$1  black                The Kendalls – Just Like Real People  0:57  · sells slow
+       want 3 · have 70 · for sale 46 · median lowest asking price over 3 Discogs entries for this album (<$1 to $2 depending on pressing) · match 1.00 · https://www.discogs.com/master/576842
+       want 40 · have 747 · for sale 108 · median lowest asking price over 2 Discogs entries for this album (<$1 to $1 depending on pressing) · match 1.00 · https://www.discogs.com/master/307924
+       want 29 · have 487 · for sale 93 · median lowest asking price over 2 Discogs entries for this album (<$1 to $3 depending on pressing) · match 1.00 · https://www.discogs.com/master/703584
        want 0 · have 0 · for sale 81 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/300238
-103.      —                       Roger Williams – Academy Award Winners & Other Great Film Themes  0:02
-       want 0 · have 0 · for sale 0 · lowest asking price, this pressing · match 1.00 · https://www.discogs.com/release/35432005
-104.      —                       Johnny Maddox – When You're Smiling / California, Here I Come  0:12
-       want 0 · have 3 · for sale 0 · lowest asking price, this pressing · match 1.00 · https://www.discogs.com/release/27481374
-105.      —                       Bill Justis – Alley Cat / Green Onions - Bill Justis Plays 12 Big Instrumental Hits  0:43
        want 4 · have 1 · for sale 0 · lowest asking price, this pressing · match 0.70 (weak text match) · https://www.discogs.com/release/35075393
-106.      —                       Unknown Artist – Down In The Valley  1:43
+       want 0 · have 0 · for sale 0 · lowest asking price, this pressing · match 1.00 · https://www.discogs.com/release/35432005
+       want 0 · have 3 · for sale 0 · lowest asking price, this pressing · match 1.00 · https://www.discogs.com/release/27481374
        want 0 · have 0 · for sale 0 · lowest asking price, this pressing · match 1.00 · https://www.discogs.com/release/33539550
 
 check these
-  1.    $80  mythic    FLIP       Michael – Michael  0:51  · sells fast  · no title read
+  1.    $80  mythic               Michael – Michael  0:51  · sells fast  · no title read
        want 232 · have 41 · for sale 1 · lowest asking price, this pressing · match 0.00 (no title read; name only) · https://www.discogs.com/release/11681891
-  2.    $45  legendary FLIP       I Believe – I Believe  1:12  · sells fast  · name only
-       want 1,365 · have 126 · for sale 5 · lowest asking price, main pressing · match 0.50 (name only) · https://www.discogs.com/master/1033741
-  3.    $20  legendary FLIP       Tempo – Tempo  1:50  · sells fast  · name only
+  2.    $39  legendary            I Believe – I Believe  1:12  · sells fast  · name only
+       want 1,365 · have 126 · for sale 5 · lowest asking price over the 3 most-owned pressings ($39 to $538 depending on pressing) · match 0.50 (name only) · https://www.discogs.com/master/1033741
+  3.    $20  legendary            Tempo – Tempo  1:50  · sells fast  · name only
        want 86 · have 78 · for sale 16 · lowest asking price, this pressing · match 0.50 (name only) · https://www.discogs.com/release/1437854
   4.    $13  gold                 Music Treasures Philharmonic Symphony – Music Treasures Of The World  1:30
        want 0 · have 10 · for sale 3 · lowest asking price, this pressing · match 0.60 (no artist read) · https://www.discogs.com/release/11135371
-  5.     $5  silver               The Brothers Four – The Brothers Four  1:55
-       want 299 · have 1,797 · for sale 205 · median lowest asking price over 3 Discogs entries for this album · low price trust · match 0.00 (no title read; name only) · https://www.discogs.com/master/279807
-  6.     $8  silver               The Randy Newman Orchestra – Peyton Place (Original Music From The Hit Television Show)  0:36
+  5.     $8  silver               The Randy Newman Orchestra – Peyton Place (Original Music From The Hit Television Show)  0:36
        want 0 · have 0 · for sale 8 · rough price: lowest asking price, main pressing (not checked) · match 0.55 (artist differs) · https://www.discogs.com/master/615112
+  6.     $4  bronze               The Brothers Four – The Brothers Four  1:55
+       want 299 · have 1,797 · for sale 205 · median lowest asking price over 3 Discogs entries for this album ($4 to $5 depending on pressing) · match 0.00 (no title read; name only) · https://www.discogs.com/master/279807
   7.     $4  bronze               The Statesmen Quartet – Sing Brother Sing  1:51
        want 0 · have 0 · for sale 6 · rough price: lowest asking price, main pressing (not checked) · match 0.05 (no title read; artist differs) · https://www.discogs.com/master/1681007
   8.     $3  bronze               Georg Friedrich Händel – Cantata: Nel Dolce Dell' Oblio / Sonatas In D Minor & C Major / Trio Sonata In F Major  0:46
@@ -235,7 +228,7 @@ check these
  11.     $2  bronze               Percy Faith & His Orchestra – Jealousy  0:18
        want 0 · have 0 · for sale 24 · rough price: lowest asking price, main pressing (not checked) · match 0.50 (title not read) · https://www.discogs.com/master/325859
  12.     $1  bronze               Hank Locklin And Danny Davis & The Nashville Brass – Hank Locklin & Danny Davis & The Nashville Brass  2:15
-       want 14 · have 122 · for sale 25 · lowest asking price, main pressing · match 0.50 (name only) · https://www.discogs.com/master/834997
+       want 14 · have 122 · for sale 25 · lowest asking price over the 3 most-owned pressings ($1 to $12 depending on pressing) · match 0.50 (name only) · https://www.discogs.com/master/834997
  13.     $2  bronze               M – Join The Party  1:31
        want 0 · have 0 · for sale 13 · rough price: lowest asking price, main pressing (not checked) · match 0.20 (weak text match; odd artist) · https://www.discogs.com/master/1023918
  14.     $1  bronze               Philharmonisches Staatsorchester Hamburg – Symphony For Tommy  0:07
@@ -248,5 +241,5 @@ check these
        want 0 · have 0 · for sale 11 · rough price: lowest asking price, main pressing (not checked) · match 0.55 (artist differs) · https://www.discogs.com/master/654529
  18.    <$1  black                Steve & Eydie – It's Us Again  0:41
        want 0 · have 0 · for sale 155 · rough price: lowest asking price, main pressing (not checked) · match 0.55 (artist differs) · https://www.discogs.com/master/1545888
- 19.    <$1  black                "My Fair Lady" Original Broadway Cast – My Fair Lady  0:37  · sells slow
-       want 6 · have 168 · for sale 37 · median lowest asking price over 2 Discogs entries for this album · match 0.50 (no artist read) · https://www.discogs.com/master/527348
+ 19.    <$1  black                "My Fair Lady" Original Broadway Cast – My Fair Lady  0:37
+       want 6 · have 168 · for sale 37 · median lowest asking price over 2 Discogs entries for this album (<$1 to $3 depending on pressing) · match 0.50 (no artist read) · https://www.discogs.com/master/527348

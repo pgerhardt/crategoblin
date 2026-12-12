@@ -467,7 +467,7 @@ def finalize(out: list[Priced], cfg: dict) -> None:
         p.trust = price_trust(p, cfg.get("price_trust"))
         profit = flip_profit(p.value, cfg["flip"])
         ccfg = cfg.get("confidence") or {}
-        sure = p.conf >= ccfg.get("flip_min", 0.0)
+        sure = round(p.conf, 6) >= ccfg.get("flip_min", 0.0)  # 0.7999999 is 0.8
         p.flip = (profit is not None and profit > 0 and p.trust != "low" and not p.rough
                   and sure)
         p.check = bool(ccfg) and ccfg.get("guard", True) and p.conf < ccfg["min"]
