@@ -258,6 +258,40 @@ def cmd_rank(args: argparse.Namespace) -> int:
     return 0
 
 
+def export_ratings(db: Path, out: Path, include_stale: bool = False) -> int:
+    """Write every thumbs up / down to out.jsonl and out.csv; returns the count. Rows
+    carry what was shown when rated (name, price, match confidence, stage, price source),
+    where the crop and full still are, and the code version, for later use as eval rows,
+    guard tuning or training data. Nothing here touches the answer keys."""
+    import csv
+    import sqlite3
+
+    con = sqlite3.connect(db)
+    con.row_factory = sqlite3.Row
+    where = "" if include_stale else "where stale = 0"
+    rows = [dict(r) for r in con.execute(f"select * from ratings {where} order by at")]
+    con.close()
+    for r in rows:
+        r["verdict"] = {1: "good", -1: "wrong"}.get(r["verdict"], r["verdict"])
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.with_suffix(".jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    with out.with_suffix(".csv").open("w", newline="") as fh:
+        if rows:
+            w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+            w.writeheader()
+            w.writerows(rows)
+    return len(rows)
+
+
+def cmd_ratings(args: argparse.Namespace) -> int:
+    cfg = config.load()
+    db = ROOT / cfg["web"]["data_dir"] / "jobs.db"
+    out = Path(args.out) if args.out else ROOT / "data" / "ratings" / "ratings"
+    n = export_ratings(db, out, args.stale)
+    print(f"{n} ratings -> {out.with_suffix('.jsonl')} and .csv")
+    return 0
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     from crategoblin.web.app import serve
 
@@ -320,6 +354,14 @@ def main(argv: list[str] | None = None) -> int:
     sv = sub.add_parser("serve", help="run the web app (upload, progress, results)")
     sv.add_argument("--port", type=int, help="default: [web] port")
     sv.set_defaults(fn=cmd_serve)
+
+    ra = sub.add_parser("ratings", help="thumbs up / down given in the web app")
+    ra_sub = ra.add_subparsers(dest="what", required=True)
+    ex = ra_sub.add_parser("export", help="write them to data/ratings/ratings.jsonl and .csv")
+    ex.add_argument("--out", help="path without extension (default data/ratings/ratings)")
+    ex.add_argument("--stale", action="store_true",
+                    help="include ratings of matches a re-run has since changed")
+    ex.set_defaults(fn=cmd_ratings)
 
     ide = sub.add_parser("identify", help="name the crops of a `cg segment` run")
     ide.add_argument("run_dir")

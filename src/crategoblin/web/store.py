@@ -32,6 +32,19 @@ PEOPLE = """
 create table if not exists people (who text primary key, first_seen real not null);
 create table if not exists flags (name text primary key, value text not null);
 """
+# thumbs up / down on a record, kept for later review (see `cg ratings export`). A record
+# is the job plus the moment of video (rkey); kind and id say which match was rated, and a
+# re-run that names that moment differently leaves the rating marked stale.
+RATINGS = """
+create table if not exists ratings (
+    owner text not null, job text not null, rkey text not null,
+    verdict integer not null,            -- 1 good catch, -1 false positive
+    kind text not null, id text not null, t real not null,
+    artist text, title text, value real, tier text, flip integer, checked integer,
+    conf real, why text, method text, source text, crop text, still text,
+    version text, at real not null, stale integer not null default 0,
+    primary key (owner, job, rkey));
+"""
 # columns newer than the first jobs.db, added in this order
 ADDED = {"recorded": "real", "seconds": "real", "owner": "text not null default ''",
          "fingerprint": "text not null default ''",  # quick check, see fingerprint()
@@ -91,6 +104,7 @@ class Store:
         self.db = sqlite3.connect(root / "jobs.db", check_same_thread=False)
         self.db.execute(SCHEMA)
         self.db.executescript(PEOPLE)
+        self.db.executescript(RATINGS)
         have = {r[1] for r in self.db.execute("pragma table_info(jobs)")}
         for col, kind in ADDED.items():
             if col not in have:
@@ -162,6 +176,37 @@ class Store:
                             sha256=sha256_of(video))
                 n += 1
         return n
+
+    def rate(self, owner: str, job: str, rkey: str, verdict: int, row: dict) -> None:
+        """Set (1 / -1) or clear (0) this person's rating of one record."""
+        with self._lock:
+            if verdict == 0:
+                self.db.execute("delete from ratings where owner = ? and job = ? and rkey = ?",
+                                (owner, job, rkey))
+            else:
+                cols = ["owner", "job", "rkey", "verdict", "at", "stale", *row]
+                self.db.execute(
+                    f"insert or replace into ratings ({', '.join(cols)}) values "
+                    f"({', '.join('?' * len(cols))})",
+                    (owner, job, rkey, verdict, time.time(), 0, *row.values()))
+            self.db.commit()
+
+    def ratings(self, owner: str, job: str, current: dict[str, tuple[str, str]]) -> dict:
+        """rkey -> verdict for this job's records as named now; a rating of a moment that
+        is named differently now (a re-run changed the match) is marked stale."""
+        with self._lock:
+            rows = self.db.execute("select rkey, verdict, kind, id, stale from ratings "
+                                   "where owner = ? and job = ?", (owner, job)).fetchall()
+            out = {}
+            for rkey, verdict, kind, id_, stale in rows:
+                same = current.get(rkey) == (kind, id_)
+                if same:
+                    out[rkey] = verdict
+                if stale != (not same):
+                    self.db.execute("update ratings set stale = ? where owner = ? and job = ? "
+                                    "and rkey = ?", (int(not same), owner, job, rkey))
+            self.db.commit()
+        return out
 
     def create(self, name: str, size: int, owner: str = "") -> Job:
         job_id = uuid.uuid4().hex[:12]

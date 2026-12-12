@@ -75,6 +75,25 @@ def title_of(job) -> str:
     return f"{d:%b} {d.day}, {d.hour % 12 or 12}:{d:%M} {'am' if d.hour < 12 else 'pm'}"
 
 
+def rkey(r: dict) -> str:
+    """A record in a job: its moment in the video (stays put across re-runs)."""
+    return f"{float(r['t']):.1f}"
+
+
+def _version() -> str:
+    """The code's git commit, kept with each rating."""
+    import subprocess
+
+    try:
+        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=HERE, check=False,
+                              capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+VERSION = _version()
+
+
 def day(ts: float | None) -> str:
     """'Dec 11': a day on this box's clock."""
     return time.strftime("%b %-d", time.localtime(ts)) if ts else ""
@@ -233,10 +252,12 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         check = [r for r in recs if r.get("check")]
         # ?open=master-123 opens that record's details (a link to one record)
         priced = f.stat().st_mtime
+        rated = store.ratings(request.state.user, job_id,
+                              {rkey(r): (r["kind"], str(r["id"])) for r in recs})
         return pages.TemplateResponse(request, "results.html", {
             "job": job, "sure": sure, "check": check, "open_id": open,
             "check_open": any(f"{r['kind']}-{r['id']}" == open for r in check),
-            "seen": bool(seen), "priced": priced, "poll": web["poll_seconds"], "compact": True,
+            "rated": rated, "seen": bool(seen), "priced": priced, "poll": web["poll_seconds"], "compact": True,
             "stale": time.time() - priced > stale_days * 86400,
             "can_redo": job.status == "done" and store.video(job).exists()})
 
@@ -270,6 +291,64 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         if not small.exists():
             cover_thumb(src, small, int(web["thumb_px"]))
         return FileResponse(small, media_type="image/jpeg",
+                            headers={"Cache-Control": "max-age=86400"})
+
+    @app.post("/jobs/{job_id}/rate")
+    async def rate(request: Request, job_id: str):
+        """Thumbs up (1), down (-1) or cleared (0) on one record, with what was shown."""
+        from urllib.parse import parse_qs
+
+        job = job_or_404(job_id, request)
+        form = {k: v[0] for k, v in parse_qs((await request.body()).decode()[:500]).items()}
+        try:
+            verdict = int(form.get("verdict", ""))
+        except ValueError:
+            raise HTTPException(400, "verdict 1, -1 or 0") from None
+        if verdict not in (1, -1, 0):
+            raise HTTPException(400, "verdict 1, -1 or 0")
+        f = store.run_dir(job_id) / "ranked.json"
+        recs = json.loads(f.read_text()) if f.exists() else []
+        r = next((r for r in recs if rkey(r) == form.get("rkey")), None)
+        if r is None:
+            raise HTTPException(404, "no such record")
+        crop = r.get("crop") or ""
+        store.rate(request.state.user, job.id, rkey(r), verdict, {
+            "kind": r["kind"], "id": str(r["id"]), "t": float(r["t"]),
+            "artist": r.get("artist"), "title": r.get("title"), "value": r.get("value"),
+            "tier": r.get("tier"), "flip": int(bool(r.get("flip"))),
+            "checked": int(bool(r.get("check"))), "conf": r.get("conf"),
+            "why": ", ".join(r.get("why") or []), "method": method_of(job_id, crop),
+            "source": r.get("source"), "crop": str(store.run_dir(job_id) / crop) if crop else "",
+            "still": str(store.run_dir(job_id) / "stills" / crop) if crop else "",
+            "version": VERSION})
+        return JSONResponse({"verdict": verdict})
+
+    def method_of(job_id: str, crop: str) -> str:
+        """Which stage named this crop (ocr, vlm, claude-...), from the run's predictions."""
+        run = store.run_dir(job_id)
+        for name in ("predictions_claude.json", "predictions_vlm.json", "predictions_ocr.json"):
+            f = run / name
+            if crop and f.exists():
+                hit = next((e for e in json.loads(f.read_text()) if e.get("crop") == crop), None)
+                if hit:
+                    return str(hit.get("method") or "")
+        return ""
+
+    @app.get("/jobs/{job_id}/still/{name}")
+    def still(request: Request, job_id: str, name: str):
+        """The sharpest full-size frame of a record's stretch of video (made once)."""
+        from crategoblin.web import still as still_mod
+
+        job = job_or_404(job_id, request)
+        if not SAFE_NAME.fullmatch(name):
+            raise HTTPException(404)
+        run = store.run_dir(job_id)
+        out = still_mod.make(store.video(job), run, name, run / "stills" / name,
+                             float(web.get("still_window_seconds", 1.0)) / 2,
+                             int(web.get("still_quality", 92)))
+        if out is None:
+            raise HTTPException(404)
+        return FileResponse(out, media_type="image/jpeg",
                             headers={"Cache-Control": "max-age=86400"})
 
     # ---- tus resumable upload ---------------------------------------------------------
