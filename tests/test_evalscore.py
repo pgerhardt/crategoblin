@@ -38,3 +38,52 @@ def test_boundary_prediction_goes_to_the_record_it_names():
 
 def test_same_record_none_when_nothing_named():
     assert same_record(TRUTH[0], {"t": 0.5}) is None
+
+
+def _same(artist, title, p_artist, p_title):
+    return same_record(Truth(0, 1, artist, title), {"artist": p_artist, "title": p_title})
+
+
+def test_same_record_ignores_case_accents_punctuation():
+    assert _same("Wayne King", "Let's Dance!", "Wayne King And His Orchestra", "Let's Dance")
+    assert _same("Emmerich Kalman", "Countess Maritza", "Emmerich Kálmán", "COUNTESS MARITZA")
+    assert _same("Glen Gray and the Casa Loma Orchestra", "Sounds of the Great Bands!",
+                 "Glen Gray & The Casa Loma Orchestra", "Sounds Of The Great Bands")
+
+
+def test_same_record_artist_variants():
+    assert _same("Boston Pops, Arthur Fiedler", "Gaite Parisienne",
+                 "Jacques Offenbach - Arthur Fiedler, Boston Pops Orchestra", "Gaîté Parisienne")
+    assert _same("Living Voices", "George M!", "Living Voices",
+                 'Music From The Broadway Musical "George M!"')
+    assert not _same("Roger Williams", "Near You", "Andy Williams", "Near You")
+    assert not _same("Various", "The Pick of the Country", "Roy Drusky",
+                     "The Pick Of The Country")
+    assert not _same("Lynn Anderson", "The Ways to Love a Man", "Vikki Carr",
+                     "The Ways To Love A Man")
+
+
+def test_same_record_different_albums_by_one_artist_differ():
+    assert not _same("Ray Conniff", "Ray Conniff's Greatest Hits", "Ray Conniff",
+                     "Ray Conniff's Greatest Hits Vol. 2")
+    assert not _same("Frankie Laine", "Rockin'", "Frankie Laine", "Frankie Laine")
+    assert not _same("Billy Daniels", "A Swingin' Affair", "Billy Daniels", "Smile")
+    assert not _same("Sandy Nelson", "Golden Hits", "Sandy Nelson", "Golden Hits Volume 2")
+
+
+def test_same_record_blank_key_fields():
+    assert _same("", "Down in the Valley", "The Raftsmen", "Down In The Valley")
+    assert _same("Handel", "", "Georg Friedrich Händel, Handel", "Handel")
+    assert _same("Handel", "", "Handel", "Water Music")
+    assert not _same("", "", "Anyone", "Anything")
+
+
+def test_same_record_credit_variants_and_classical():
+    assert _same("Steve Lawrence, Eydie Gorme", "It's Us Again", "Steve & Eydie", "It's Us Again")
+    assert _same("Minneapolis Symphony Orchestra, Antal Dorati",
+                 "Tchaikovsky: 1812 Festival Overture / Capriccio Italien",
+                 "Pyotr Ilyich Tchaikovsky / Antal Dorati, Minneapolis Symphony Orchestra",
+                 "1812 Festival Overture, Op. 49 (Original Scoring) / Capriccio Italien")
+    assert not _same("Eddy Arnold", "My World", "Eddy Arnold", "The World Of Eddy Arnold")
+    assert not _same("Julian Bream", "Julian Bream's Greatest Hits", "Julian Bream",
+                     "Julian Bream's Greatest Hits Volume Two")

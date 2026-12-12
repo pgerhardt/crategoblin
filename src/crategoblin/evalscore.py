@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import csv
 import json
+import re
+import unicodedata
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -62,19 +64,87 @@ def load_predictions(path: Path) -> list[dict]:
     return json.loads(Path(path).read_text())
 
 
+_EDITION = re.compile(r"\b(?:vol|volume|part|pt|ii|iii|iv|[1-9])\b")
+_FILLER = {"and", "the", "his", "her", "their", "with", "of"}
+_VARIOUS = {"various", "various artists", "va"}
+
+
 def _norm(s: str) -> str:
-    return " ".join(str(s or "").lower().split())
+    """Lowercase, accents and punctuation dropped, "&" read as "and"."""
+    s = unicodedata.normalize("NFKD", str(s or "")).encode("ascii", "ignore").decode()
+    s = s.lower().replace("&", " and ").replace("'", "")
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", s).split())
+
+
+def _artist_ok(truth: str, pred: str, threshold: float) -> bool:
+    """Artist credits match when one names the other's people: "Wayne King" vs "Wayne King
+    And His Orchestra", "Boston Pops, Arthur Fiedler" vs "Offenbach - Arthur Fiedler, Boston
+    Pops Orchestra". "Various" only matches "Various"."""
+    if not truth:
+        return True
+    if not pred:
+        return False
+    if truth in _VARIOUS or pred in _VARIOUS:
+        return (truth in _VARIOUS) == (pred in _VARIOUS)
+    if fuzz.token_set_ratio(truth, pred) >= threshold:
+        return True
+    # "Steve & Eydie" vs "Steve Lawrence, Eydie Gorme": every name word of the shorter
+    # credit appears in the longer one (two words at least, so a lone surname is not enough)
+    t, p = set(truth.split()) - _FILLER, set(pred.split()) - _FILLER
+    small, big = (t, p) if len(t) <= len(p) else (p, t)
+    return len(small) >= 2 and small <= big
+
+
+def _numbers(s: str) -> set[str]:
+    return set(re.findall(r"\d+", s))
+
+
+def _title_ok(truth: str, pred: str, threshold: float) -> bool:
+    """Titles match when close, or when one contains the other, unless the difference names
+    another edition: "George M!" matches "Music From The Broadway Musical George M!", but
+    "Greatest Hits" does not match "Greatest Hits Vol. 2", nor "30 Solid Gold Hits" "20 ...".
+    """
+    if not truth:
+        return True
+    if not pred:
+        return False
+    t, p = set(truth.split()), set(pred.split())
+    tn, pn = _numbers(truth), _numbers(pred)
+    if tn and pn and not (tn <= pn or pn <= tn):
+        return False
+    if _EDITION.search(" ".join(t ^ p)):
+        return False
+    if max(fuzz.ratio(truth, pred), fuzz.token_sort_ratio(truth, pred)) >= threshold:
+        return True
+    return fuzz.token_set_ratio(truth, pred) >= max(threshold, 95)
 
 
 def same_record(truth: Truth, pred: dict, threshold: float = 85) -> bool | None:
-    """True/False if the prediction names a record; None if it names nothing."""
+    """True/False if the prediction names a record; None if it names nothing.
+
+    Master IDs decide when both sides have one. Otherwise artist and title are compared
+    separately, ignoring case, accents and punctuation; a side the answer key leaves blank
+    is not checked, but one the prediction leaves blank fails."""
     pid = str(pred.get("master_id") or "").strip()
     artist, title = _norm(pred.get("artist")), _norm(pred.get("title"))
     if not pid and not (artist or title):
         return None
     if pid and truth.master_id:
         return pid == truth.master_id
-    return fuzz.token_set_ratio(f"{artist} {title}", _norm(f"{truth.artist} {truth.title}")) >= threshold
+    t_artist, t_title = _norm(truth.artist), _norm(truth.title)
+    if not t_artist and not t_title:
+        return False  # the key could not name this record, so no name can be confirmed
+    if not t_title:  # key knows only the artist: the artist must match outright
+        return bool(artist) and _artist_ok(t_artist, artist, threshold)
+    if _artist_ok(t_artist, artist, threshold) and _title_ok(t_title, title, threshold):
+        return True
+    # Classical credits move the composer between artist and title ("Tchaikovsky: 1812 ..."
+    # vs artist "Pyotr Ilyich Tchaikovsky / Antal Dorati ..."): accept when every word of the
+    # key's artist and title appears in the prediction's and no other edition is named.
+    t_all = set(f"{t_artist} {t_title}".split())
+    p_all = set(f"{artist} {title}".split())
+    return t_all <= p_all and _title_ok(t_title, title, 0) and _artist_ok(
+        t_artist, artist, threshold)
 
 
 def score(truth: list[Truth], preds: list[dict], slack: float = 0.5,

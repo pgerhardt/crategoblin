@@ -14,3 +14,6 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-11 20:45 | m2-ocr-vlm-large | 140 | 97.1 | 11.6 | 0.6 | 72.9 | 9.3 | Qwen3-VL-32B AWQ 4-bit (QuantTrio, vLLM, GPU1, 2 seqs, eager): same pipeline as vlm8b; 4.3 s/crop |
 | 2026-12-11 20:49 | m2-ocr-vlm8b-IMG_5922 | 43 | 100.0 | 25.4 | 1.7 | 62.8 | 7.0 | untuned: IMG_5926 settings, Qwen3-VL-8B; IMG_5922 total 94s |
 | 2026-12-11 20:51 | m2-ocr-vlm8b-283205C9 | 59 | 98.3 | 22.7 | 0.0 | 54.2 | 15.3 | untuned: IMG_5926 settings, Qwen3-VL-8B; 283205C9-C4E9-4468-8DDC-AF2A35B9F1DC total 140s |
+| 2026-12-11 20:54 | m2-evalv2-IMG_5926 | 140 | 97.9 | 11.0 | 0.6 | 71.4 | 7.1 | re-score of the m2-ocr-vlm8b runs with stricter, punctuation/accent-insensitive artist+title matching |
+| 2026-12-11 20:54 | m2-evalv2-IMG_5922 | 43 | 100.0 | 25.4 | 1.7 | 60.5 | 9.3 | re-score of the m2-ocr-vlm8b runs with stricter, punctuation/accent-insensitive artist+title matching |
+| 2026-12-11 20:54 | m2-evalv2-283205C9 | 59 | 98.3 | 22.7 | 0.0 | 55.9 | 13.6 | re-score of the m2-ocr-vlm8b runs with stricter, punctuation/accent-insensitive artist+title matching |
