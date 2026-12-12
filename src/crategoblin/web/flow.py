@@ -324,6 +324,13 @@ class Flow:
                     rows.append({"r": r, "job": job, "v": v, "n": c.n, "badge": badge(r)})
             key = "good_listen" if listen else "value"
             rows.sort(key=lambda x: -(x["r"].get(key) or 0))
+            seen, once = set(), []
+            for x in rows:  # an album seen in two crates (or twice in one) is listed once
+                k = (x["v"].id, x["r"].get("kind"), x["r"].get("id"))
+                if k not in seen:
+                    seen.add(k)
+                    once.append(x)
+            rows = once
             v = visits.get(visit) if visit else None
             return pages.TemplateResponse(request, "finds.html", {
                 "tab": "finds", "rows": rows[:300], "f": f, "filters": FILTERS,
