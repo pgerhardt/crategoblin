@@ -165,6 +165,10 @@ artist_fit = 0.45
 min_have = 20          # fewer collectors than this own it ...
 max_listings = 2       # ... and this many copies or fewer are for sale
 
+[price_guard]  # a high price must be backed: by more than one ambitious listing, and a sure match
+min_value = 25         # USD; at or above this, a low-trust price or an unsure match goes to "check these"
+rank = 0.25            # ... and a low-trust one ranks as if worth this fraction
+
 [cover]  # `cg covers`: list thumbnails straightened from the cover's corners (display only)
 straight_thumbs = true     # off: the list shows the plain centre crop
 min_area = 0.12            # corners enclosing less of the frame than this are not a cover
@@ -187,7 +191,7 @@ still_window_seconds = 1.0 # a record's still: the sharpest full-size frame this
 still_quality = 92         # the segmenter's pick (JPEG quality)
 fingerprint_mb = 2         # the same video again: checked before uploading by hashing
                            # this many MB at its start, middle and end (then in full)
-max_active_jobs = 3        # per person: videos uploading, waiting or running at once
+max_active_jobs = 12       # per person: videos uploading, waiting or running at once (GPU: one at a time)
 min_clip_seconds = 5       # shorter videos are accidental taps: kept, not run, hidden
 visit_hours = 8            # a visit left open longer than this is over
 first_frame_px = 120       # width of a crate's first-frame picture (to tell clips apart)
@@ -239,4 +243,5 @@ enabled = true
 title_ratio = 90       # same title (accents and punctuation ignored)
 artist_overlap = 0.6   # shared words / words of the longer artist credit
 max_entries = 8        # at most this many masters priced together
+own_min_listings = 10  # an entry with this many copies for sale is never priced up by the others
 fts_candidates = 300

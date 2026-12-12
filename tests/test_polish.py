@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 from crategoblin.price import rank
 from crategoblin.price.album import same_title, siblings
-from crategoblin.web.app import title_of
+from crategoblin.web.app import listed_as, title_of
 from crategoblin.web.words import plain
 
 CFG = {"title_ratio": 90, "artist_overlap": 0.6, "max_entries": 8, "fts_candidates": 300}
@@ -103,6 +103,8 @@ def test_job_title_from_filming_date():
     when = datetime(2026, 12, 11, 11, 54, tzinfo=UTC).timestamp()
     assert title_of(SimpleNamespace(name="IMG_5926.MOV", recorded=when)) == "Dec 11, 11:54 am"
     assert title_of(SimpleNamespace(name="IMG_5926.MOV", recorded=None)) == "IMG_5926.MOV"
+    assert listed_as(SimpleNamespace(name="IMG_5926.MOV", recorded=when)) == "IMG_5926 · Dec 11, 11:54 am"
+    assert listed_as(SimpleNamespace(name="IMG_5926.MOV", recorded=None)) == "IMG_5926"
 
 
 def test_fold_uses_catalog_credits_when_shown_artists_differ():
@@ -119,3 +121,10 @@ def test_fold_uses_catalog_credits_when_shown_artists_differ():
     assert len(out) == 2  # the names shown alone don't say it's one record
     rank.fold_neighbours(out, 2.0, lambda p: credits[p.id])
     assert out == [b]
+
+
+def test_a_two_album_set_is_not_another_copy_of_one_album():
+    con = _catalog([(23658, "The Monkees", "More Of The Monkees"),
+                    (1644335, "The Monkees", "More Of The Monkees"),
+                    (2415742, "The Monkees", "The Monkees / More Of The Monkees")])
+    assert set(siblings(con, 23658, CFG)) == {23658, 1644335}
