@@ -1,4 +1,4 @@
-from crategoblin.evalscore import Truth, same_record, score
+from crategoblin.evalscore import Truth, load_truth, same_record, score
 
 TRUTH = [
     Truth(0.0, 1.0, "Roger Williams", "Mr. Piano", "111"),
@@ -121,3 +121,22 @@ def test_roman_volume_numbers_read_as_digits():
     # a lone "I" or "V" that is a word, not a number, is left alone
     assert _same("Frankie Laine", "I Believe", "Frankie Laine", "I Believe")
     assert not _same("Various", "Hits Vol. V", "Various", "Hits Vol. 4")
+
+
+def test_excluded_row_is_found_but_never_right_or_wrong():
+    truth = [*TRUTH, Truth(4.0, 5.0, "", "", exclude=True)]
+    preds = [{"t": 0.5, "master_id": "111"},                       # right
+             {"t": 4.5, "artist": "Percy Faith", "title": "Jealousy"},  # on the excluded row
+             {"t": 4.7, "artist": "Percy Faith", "title": "Jealousy"}]  # its duplicate
+    s = score(truth, preds)
+    assert (s.found, s.duplicates, s.right, s.wrong, s.excluded) == (2, 1, 1, 0, 1)
+    assert s.summary()["right_pct"] == round(100 / 3, 1)  # 3 scored rows, not 4
+
+
+def test_exclude_column_is_optional(tmp_path):
+    old = tmp_path / "old.csv"
+    old.write_text("t_start,t_end,artist,title\n0,1,A,B\n")
+    assert load_truth(old)[0].exclude is False
+    new = tmp_path / "new.csv"
+    new.write_text("t_start,t_end,artist,title,exclude\n0,1,A,B,\n2,3,,,yes\n")
+    assert [t.exclude for t in load_truth(new)] == [False, True]
