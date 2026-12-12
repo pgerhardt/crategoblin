@@ -39,7 +39,8 @@ def stages(video: Path, run: Path, cfg: dict) -> list[tuple[str, list[str], Path
         ("Pricing", ["rank", str(run), "--predictions", str(run / out), "--details",
                      "--video", str(video)],
          run / "ranked.json"),
-    ]
+    ] + ([("Cover pictures", ["covers", str(run), "--vlm"], run / "covers" / "index.json")]
+         if cfg.get("use_vlm") else [])
 
 
 def cli_runner(cfg: dict) -> Runner:

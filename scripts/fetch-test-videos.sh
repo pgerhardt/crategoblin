@@ -16,6 +16,11 @@ for sum in "$tmp"/tv/videos/*/*.sha256; do
     echo "ok (already present): $file"
     continue
   fi
+  if ! compgen -G "$dir/$file.part*" > /dev/null; then
+    # local-only (4K clips are too big to keep in git): only the checksum is on the branch
+    echo "local-only, not in git: $file (copy it into $out from the box)" >&2
+    continue
+  fi
   cat "$dir/$file".part* > "$out/$file"
   got="$(sha256sum "$out/$file" | cut -d' ' -f1)"
   if [ "$got" != "$want" ]; then

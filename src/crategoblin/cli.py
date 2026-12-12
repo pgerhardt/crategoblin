@@ -294,6 +294,31 @@ def export_ratings(db: Path, out: Path, include_stale: bool = False) -> int:
     return len(rows)
 
 
+def cmd_covers(args: argparse.Namespace) -> int:
+    """Straightened cover thumbnails for the web app's list (display only)."""
+    from crategoblin.identify import cover, vlm
+
+    cfg = config.load()
+    run = Path(args.run_dir)
+    out = run / "covers"
+    if not cfg["cover"]["straight_thumbs"] or not cfg["vlm"]["enabled"] and not args.vlm:
+        out.mkdir(exist_ok=True)
+        (out / "index.json").write_text("{}")
+        print("covers: plain crops")
+        return 0
+    vcfg = dict(cfg["vlm"])
+    if vcfg.get("answer_cache"):
+        vcfg["answer_cache"] = str(ROOT / vcfg["answer_cache"])
+    client = vlm.Client(vcfg, run / "vlm_cache")
+    try:
+        done = cover.make_thumbs(run, client.ask, int(cfg["web"]["thumb_px"]), cfg["cover"])
+    finally:
+        client.save()
+    n = sum(v == "straight" for v in done.values())
+    print(f"covers: {n} of {len(done)} straightened")
+    return 0
+
+
 def cmd_ratings(args: argparse.Namespace) -> int:
     cfg = config.load()
     db = ROOT / cfg["web"]["data_dir"] / "jobs.db"
@@ -367,6 +392,11 @@ def main(argv: list[str] | None = None) -> int:
     sv = sub.add_parser("serve", help="run the web app (upload, progress, results)")
     sv.add_argument("--port", type=int, help="default: [web] port")
     sv.set_defaults(fn=cmd_serve)
+
+    co = sub.add_parser("covers", help="straightened cover thumbnails for the web list")
+    co.add_argument("run_dir")
+    co.add_argument("--vlm", action="store_true", help="use the local model even if off")
+    co.set_defaults(fn=cmd_covers)
 
     ra = sub.add_parser("ratings", help="thumbs up / down given in the web app")
     ra_sub = ra.add_subparsers(dest="what", required=True)

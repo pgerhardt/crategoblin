@@ -62,7 +62,7 @@ def cover_thumb(src: Path, dst: Path, px: int) -> None:
     cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
     im = im.crop((int(cx - side / 2), int(cy - side / 2), int(cx + side / 2), int(cy + side / 2)))
     im = im.resize((px, px), Image.LANCZOS)
-    dst.parent.mkdir(exist_ok=True)
+    dst.parent.mkdir(parents=True, exist_ok=True)
     im.save(dst, quality=82)
 
 
@@ -315,11 +315,15 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         src = store.run_dir(job_id) / name
         if not src.exists():
             raise HTTPException(404)
-        small = store.run_dir(job_id) / "covers" / name
+        straight = store.run_dir(job_id) / "covers" / name  # `cg covers`, when it found one
+        if straight.exists():
+            return FileResponse(straight, media_type="image/jpeg",
+                                headers={"Cache-Control": "max-age=86400"})
+        small = store.run_dir(job_id) / "covers" / "plain" / name
         if not small.exists():
             cover_thumb(src, small, int(web["thumb_px"]))
-        return FileResponse(small, media_type="image/jpeg",
-                            headers={"Cache-Control": "max-age=86400"})
+        # not cached by the browser: a straightened one may replace it when the job ends
+        return FileResponse(small, media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
 
     @app.post("/jobs/{job_id}/rate")
     async def rate(request: Request, job_id: str):

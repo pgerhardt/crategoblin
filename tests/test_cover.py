@@ -56,3 +56,25 @@ def test_straighten_frame_only_for_a_tilted_sane_quadrilateral():
     assert cover.straighten_frame(img, box, {}) is None              # nothing to straighten
     bent = np.array([(100, 600), (800, 600), (450, 650), (100, 1300)], np.float32)
     assert cover.straighten_frame(img, bent, {}) is None             # not a cover outline
+
+
+def test_make_thumbs_straightens_good_corners_and_leaves_the_rest_plain(tmp_path):
+    import json
+
+    img = frame([(120, 620), (800, 660), (780, 1330), (100, 1300)])
+    for n in ("crop_a.jpg", "crop_b.jpg"):
+        cv2.imwrite(str(tmp_path / n), img)
+    (tmp_path / "ranked.json").write_text(json.dumps(
+        [{"crop": "crop_a.jpg"}, {"crop": "crop_b.jpg"}, {"crop": "crop_a.jpg"}, {}]))
+    good = '{"corners": [[133, 388], [889, 413], [867, 831], [111, 813]]}'
+
+    def ask(path, prompt):
+        assert prompt == cover.CORNERS_PROMPT
+        return good if path.name == "crop_a.jpg" else '{"corners": []}'
+
+    done = cover.make_thumbs(tmp_path, ask, 48, {})
+    assert done == {"crop_a.jpg": "straight", "crop_b.jpg": "plain"}
+    th = cv2.imread(str(tmp_path / "covers" / "crop_a.jpg"))
+    assert th.shape == (48, 48, 3) and abs(int(th[24, 4][2]) - 200) < 30   # cover to the edge
+    assert not (tmp_path / "covers" / "crop_b.jpg").exists()
+    assert json.loads((tmp_path / "covers" / "index.json").read_text()) == done

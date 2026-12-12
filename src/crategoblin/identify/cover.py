@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -162,3 +163,35 @@ def straighten_frame(img: np.ndarray, q: np.ndarray, cfg: dict) -> np.ndarray | 
     if is_rectangle(q) or not _angles_ok(_order(q), *cfg.get("angles", (60.0, 120.0))):
         return None
     return straighten(img, q, int(cfg.get("max_side", 2048)))
+
+
+def thumbnail(img: np.ndarray, q: np.ndarray | None, px: int, cfg: dict) -> np.ndarray | None:
+    """A px-square picture of the cover, straightened from its corners; None when the
+    corners are missing or not a sane cover outline (the caller keeps its plain crop)."""
+    if q is None or not _angles_ok(_order(q), *cfg.get("angles", (60.0, 120.0))):
+        return None
+    sq = straighten(img, q, int(cfg.get("max_side", 2048)))
+    return cv2.resize(sq, (px, px), interpolation=cv2.INTER_AREA)
+
+
+def make_thumbs(run: Path, ask, px: int, cfg: dict) -> dict:
+    """Straightened thumbnails, covers/<crop>, for every record ranked in a run.
+
+    `ask(crop_path, prompt)` is the local model. Returns {crop: "straight" | "plain"};
+    a crop marked plain gets no file here, so the web app falls back to its plain crop."""
+    out = run / "covers"
+    out.mkdir(exist_ok=True)
+    ranked = json.loads((run / "ranked.json").read_text())
+    done: dict = {}
+    for crop in dict.fromkeys(r["crop"] for r in ranked if r.get("crop")):
+        src = run / crop
+        img = cv2.imread(str(src)) if src.exists() else None
+        if img is None:
+            continue
+        q = corners_from_answer(ask(src, CORNERS_PROMPT), img.shape, cfg)
+        th = thumbnail(img, q, px, cfg)
+        done[crop] = "plain" if th is None else "straight"
+        if th is not None:
+            cv2.imwrite(str(out / crop), th, [cv2.IMWRITE_JPEG_QUALITY, 82])
+    (out / "index.json").write_text(json.dumps(done, indent=1))
+    return done

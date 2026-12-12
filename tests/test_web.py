@@ -110,6 +110,11 @@ def test_job_runs_and_results_render(tmp_path):
     assert "id=\"master-1146230\" open>" in opened
     r = c.get(f"/jobs/{job_id}/thumb/crop_0001_0001.0s.jpg")
     assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
+    assert r.headers["cache-control"] == "no-cache"           # plain crop: may be replaced
+    straight = app.state.store.run_dir(job_id) / "covers" / "crop_0001_0001.0s.jpg"
+    straight.write_bytes(b"\xff\xd8straight")
+    r = c.get(f"/jobs/{job_id}/thumb/crop_0001_0001.0s.jpg")
+    assert r.content == b"\xff\xd8straight" and "max-age" in r.headers["cache-control"]
     assert c.get(f"/jobs/{job_id}/thumb/..%2Fjobs.db").status_code == 404
     assert c.get("/jobs/zzz/results").status_code == 404
     # the list is reopened from disk by a fresh app
@@ -130,8 +135,10 @@ def test_failed_job_shows_error_and_restart_requeues(tmp_path):
 
 def test_stages_follow_config(tmp_path):
     s = stages(tmp_path / "v.mov", tmp_path / "run", {"use_vlm": True, "use_claude": False})
-    assert [n for n, _, _ in s] == ["Finding records", "Naming them", "Pricing"]
+    assert [n for n, _, _ in s] == ["Finding records", "Naming them", "Pricing", "Cover pictures"]
     assert s[1][1][-1] == "--vlm" and s[1][2].name == "predictions_vlm.json"
+    s = stages(tmp_path / "v.mov", tmp_path / "run", {"use_vlm": False})
+    assert [n for n, _, _ in s] == ["Finding records", "Naming them", "Pricing"]
 
 
 def test_progress_shows_best_so_far_while_running(tmp_path):

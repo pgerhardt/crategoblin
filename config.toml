@@ -165,6 +165,13 @@ artist_fit = 0.45
 min_have = 20          # fewer collectors than this own it ...
 max_listings = 2       # ... and this many copies or fewer are for sale
 
+[cover]  # `cg covers`: list thumbnails straightened from the cover's corners (display only)
+straight_thumbs = true     # off: the list shows the plain centre crop
+min_area = 0.12            # corners enclosing less of the frame than this are not a cover
+aspect = [0.5, 2.4]        # width / height of the corners' box a cover can have on screen
+angles = [60.0, 120.0]     # every corner angle within this, else the plain crop is kept
+max_side = 2048            # straightened cover size before shrinking to [web] thumb_px
+
 [web]  # `cg serve`: phone-first web app on the box
 host = "127.0.0.1"
 port = 8790
