@@ -68,3 +68,6 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-11 23:06 | m2-roman-claude-IMG_5926 | 140 | 97.9 | 4.8 | 0.7 | 85.0 | 5.0 | scorer reads Roman volume numbers as digits; with Claude fallback, no rerun |
 | 2026-12-11 23:06 | m2-roman-claude-IMG_5922 | 43 | 100.0 | 2.2 | 2.2 | 88.4 | 2.3 | scorer reads Roman volume numbers as digits; with Claude fallback, no rerun |
 | 2026-12-11 23:06 | m2-roman-claude-283205C9 | 59 | 98.3 | 10.8 | 0.0 | 74.6 | 8.5 | scorer reads Roman volume numbers as digits; with Claude fallback, no rerun |
+| 2026-12-11 23:27 | m4-web-IMG_5926 | 140 | 97.9 | 4.8 | 0.7 | 85.0 | 3.6 | web app run (upload, segment, identify + Claude, rank), fresh run dir |
+| 2026-12-11 23:27 | m4-web-IMG_5922 | 43 | 100.0 | 2.2 | 2.2 | 86.0 | 2.3 | web app run (upload, segment, identify + Claude, rank), fresh run dir |
+| 2026-12-11 23:27 | m4-web-283205C9 | 59 | 98.3 | 10.8 | 0.0 | 78.0 | 8.5 | web app run (upload, segment, identify + Claude, rank), fresh run dir |

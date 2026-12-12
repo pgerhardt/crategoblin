@@ -118,3 +118,18 @@ Reads the run's newest predictions file and looks each record up on the Discogs 
   price earns no FLIP.
 - **Sells fast / sells slow** is a placeholder from community wants per copy for sale. It
   nudges the ranking by up to ±35%; tune or switch it off under `[liquidity]`.
+
+## Web app (first slice)
+
+```
+pip install -e ".[web]"
+cg serve            # http://127.0.0.1:8790 (host and port under [web] in config.toml)
+```
+
+Pick a video on the phone; it uploads in 10 MB chunks over the tus protocol and resumes
+if the connection drops (pick the same file again). One video runs at a time through
+`cg segment`, `cg identify --vlm --claude` and `cg rank`; jobs and results live under
+`data/web/` and survive a restart. The results list shows one row per record; tap a row
+for details. Unsure matches sit folded under "check these". No login yet: keep it on
+127.0.0.1 until the tunnel and access control from milestone 5 are in place.
+Screenshots at phone width: `reports/screens/`.
