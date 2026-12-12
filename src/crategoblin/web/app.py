@@ -76,6 +76,15 @@ def title_of(job) -> str:
     return f"{d:%b} {d.day}, {d.hour % 12 or 12}:{d:%M} {'am' if d.hour < 12 else 'pm'}"
 
 
+def listed_as(job) -> str:
+    """The Recent list: the camera's file name and when it was filmed ('IMG_5962 · 10:36 am'),
+    so a video can be found in the camera roll."""
+    stem = Path(job.name).stem
+    if not job.recorded:
+        return stem
+    return f"{stem} · {title_of(job)}"
+
+
 def priced_common(r: dict) -> bool:
     """Priced as a common copy: the pressing was not known (a thumbs-down here may be a
     dearer pressing missed; see `cg ratings export`)."""
@@ -149,6 +158,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     pages.env.filters["money"] = money
     pages.env.filters["mmss"] = mmss
     pages.env.filters["title"] = title_of
+    pages.env.filters["listed"] = listed_as
     pages.env.filters["day"] = day
     limit = int(web["max_upload_mb"]) * 1024 * 1024
     fp_mb = float(web.get("fingerprint_mb", 2))

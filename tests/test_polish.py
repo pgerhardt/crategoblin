@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 from crategoblin.price import rank
 from crategoblin.price.album import same_title, siblings
-from crategoblin.web.app import title_of
+from crategoblin.web.app import listed_as, title_of
 from crategoblin.web.words import plain
 
 CFG = {"title_ratio": 90, "artist_overlap": 0.6, "max_entries": 8, "fts_candidates": 300}
@@ -103,6 +103,8 @@ def test_job_title_from_filming_date():
     when = datetime(2026, 12, 11, 11, 54, tzinfo=UTC).timestamp()
     assert title_of(SimpleNamespace(name="IMG_5926.MOV", recorded=when)) == "Dec 11, 11:54 am"
     assert title_of(SimpleNamespace(name="IMG_5926.MOV", recorded=None)) == "IMG_5926.MOV"
+    assert listed_as(SimpleNamespace(name="IMG_5926.MOV", recorded=when)) == "IMG_5926 · Dec 11, 11:54 am"
+    assert listed_as(SimpleNamespace(name="IMG_5926.MOV", recorded=None)) == "IMG_5926"
 
 
 def test_fold_uses_catalog_credits_when_shown_artists_differ():
