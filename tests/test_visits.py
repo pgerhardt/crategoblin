@@ -210,3 +210,28 @@ def test_short_clips_sent_before_the_rule_are_hidden_too(tmp_path, filmed):
     vid = app.state.store.db.execute("select id from visits").fetchone()[0]
     assert "1 short clip hidden" in c.get(f"/visits/{vid}").text
     assert c.get("/finds").text.count("Love Is...") == 1
+
+
+def test_old_repeat_uploads_are_one_crate(tmp_path, filmed):
+    app, c, _ = make(tmp_path)
+    filmed[1] = (1_765_500_000.0, 60.0)
+    a = upload(c, video(1))
+    b = upload(c, video(1), "IMG_1 copy.MOV")
+    app.state.store.update(b, same_as="")        # sent before repeats were caught
+    while app.state.worker.run_one():
+        pass
+    vid = app.state.store.db.execute("select id from visits").fetchone()[0]
+    crates = c.get(f"/visits/{vid}/crates").text
+    assert f"/jobs/{a}" in crates and f"/jobs/{b}" not in crates
+
+
+def test_a_busy_map_server_is_asked_again_not_remembered_as_empty(monkeypatch):
+    calls = []
+
+    def busy(url, body, timeout):
+        calls.append(1)
+        raise OSError("502")
+    monkeypatch.setattr("crategoblin.web.places.time.sleep", lambda s: None)
+    p = Places({"provider": "osm"}, fetch=busy)
+    assert p.near(30.27, -97.75) == [] and p.near(30.27, -97.75) == []
+    assert len(calls) == 4                     # two tries each time, nothing cached

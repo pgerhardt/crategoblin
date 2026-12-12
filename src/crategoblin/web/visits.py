@@ -163,8 +163,15 @@ class Visits:
             rows = self.db.execute(
                 f"select j.*, c.label from crates c join jobs j on j.id = c.job "
                 f"where c.visit = ? and not ({self.hide})", (vid,)).fetchall()
-        crates = [(Job(*r[:-1]), r[-1]) for r in rows]
-        crates.sort(key=lambda jl: wall(jl[0]))
+        crates = sorted(((Job(*r[:-1]), r[-1]) for r in rows), key=lambda jl: wall(jl[0]))
+        seen, kept = set(), []
+        for job, label in crates:  # the same video sent again before repeats were caught
+            same = job.sha256 or job.fingerprint
+            if same and same in seen:
+                continue
+            seen.add(same)
+            kept.append((job, label))
+        crates = kept
         return [Crate(j, i + 1, label) for i, (j, label) in enumerate(crates)]
 
     def hidden(self, vid: str) -> list[Job]:

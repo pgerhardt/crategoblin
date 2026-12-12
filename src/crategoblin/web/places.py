@@ -85,12 +85,21 @@ class Places:
         r = int(self.cfg.get("radius_m", 150))
         for radius in (r, int(self.cfg.get("wider_m", 4 * r))):  # GPS indoors drifts
             body = urllib.parse.urlencode({"data": query(lat, lon, radius)}).encode()
+            raw = None
+            for wait in (0, 3):  # the public server is often busy: one more try
+                time.sleep(wait)
+                try:
+                    raw = self.fetch(self.cfg.get("overpass_url",
+                                                  "https://overpass-api.de/api/interpreter"),
+                                     body, float(self.cfg.get("timeout_s", 6)))
+                    break
+                except OSError:
+                    continue
+            if raw is None:
+                return []  # unreachable or busy: not cached, asked again later
             try:
-                raw = self.fetch(self.cfg.get("overpass_url",
-                                              "https://overpass-api.de/api/interpreter"),
-                                 body, float(self.cfg.get("timeout_s", 6)))
                 found = parse(raw, lat, lon, int(self.cfg.get("results", 5)))
-            except (OSError, ValueError):
+            except ValueError:
                 return []
             if found:
                 break
