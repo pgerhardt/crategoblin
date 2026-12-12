@@ -115,6 +115,19 @@ def cmd_identify(args: argparse.Namespace) -> int:
         if args.base_url:
             vcfg["base_url"] = args.base_url
         preds = vlm.identify_run(run, con, vcfg, preds)
+    use_claude = getattr(args, "claude", False) or cfg["claude"]["enabled"]
+    if use_claude:
+        from crategoblin.identify import claude
+
+        claude.load_env(ROOT / ".env")
+        ccfg = {**cfg["vlm"], **retitle, **flip, **cfg["claude"]}
+        preds, meter = claude.identify_run(run, con, ccfg, preds,
+                                           cfg["budget"]["max_usd_per_video"],
+                                           ledger=ROOT / cfg["claude"]["ledger"])
+        cost = {"usd_this_run": round(meter.spent, 4), "calls": meter.calls,
+                "usd_by_model": {k: round(v, 4) for k, v in meter.by_model.items()}}
+        (run / "claude_cost.json").write_text(json.dumps(cost))
+        print(f"claude cost: ${meter.spent:.4f}", flush=True)
     if cfg["identify"].get("merge_duplicates"):
         from crategoblin.identify import merge
 
@@ -122,7 +135,8 @@ def cmd_identify(args: argparse.Namespace) -> int:
         preds = merge.merge_adjacent(preds, cfg["identify"]["merge_max_gap_seconds"],
                                      cfg["identify"]["merge_absorb_unnamed"])
         print(f"merged {n - len(preds)} duplicate crops", flush=True)
-    default = "predictions_vlm.json" if use_vlm else "predictions_ocr.json"
+    default = ("predictions_claude.json" if use_claude else
+               "predictions_vlm.json" if use_vlm else "predictions_ocr.json")
     out = Path(args.out) if args.out else run / default
     out.write_text(json.dumps(preds, indent=1))
     by = {m: sum(1 for p in preds if p.get("method") == m) for m in ("ocr", "vlm")}
@@ -173,6 +187,8 @@ def main(argv: list[str] | None = None) -> int:
     ide.add_argument("--out", help="default: RUN_DIR/predictions_ocr.json (_vlm with --vlm)")
     ide.add_argument("--db")
     ide.add_argument("--vlm", action="store_true", help="ask the vision model about the rest")
+    ide.add_argument("--claude", action="store_true",
+                     help="ask the Claude API about crops still unnamed (budget in config.toml)")
     ide.add_argument("--model", help="override [vlm] model")
     ide.add_argument("--base-url", help="override [vlm] base_url")
     ide.set_defaults(fn=cmd_identify)

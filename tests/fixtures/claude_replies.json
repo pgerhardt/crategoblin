@@ -1,0 +1,7 @@
+{
+  "haiku_pick": {"text": "{\"is_record\": true, \"artist\": \"KITTY WELLS\", \"title\": \"Singing On Sunday\", \"choice\": 1, \"confident\": true}", "stop_reason": "end_turn", "model": "claude-haiku-5-5", "input_tokens": 1180, "output_tokens": 210},
+  "haiku_unsure": {"text": "{\"is_record\": true, \"artist\": \"KITTY WELLS\", \"title\": \"Singing On Sunday\", \"choice\": 0, \"confident\": false}", "stop_reason": "end_turn", "model": "claude-haiku-5-5", "input_tokens": 1180, "output_tokens": 240},
+  "sonnet_pick": {"text": "{\"is_record\": true, \"artist\": \"Kitty Wells\", \"title\": \"Singing On Sunday\", \"choice\": 1, \"confident\": true}", "stop_reason": "end_turn", "model": "claude-sonnet-5-5", "input_tokens": 1190, "output_tokens": 380},
+  "haiku_wrong_artist": {"text": "{\"is_record\": true, \"artist\": \"Patsy Cline\", \"title\": \"Singing On Sunday\", \"choice\": 1, \"confident\": true}", "stop_reason": "end_turn", "model": "claude-haiku-5-5", "input_tokens": 1180, "output_tokens": 200},
+  "refusal": {"text": "", "stop_reason": "refusal", "model": "claude-haiku-5-5", "input_tokens": 1180, "output_tokens": 3}
+}

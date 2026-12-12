@@ -1,0 +1,114 @@
+"""Claude fallback, replayed from recorded replies (no network)."""
+import json
+import os
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from crategoblin.identify import catalog, claude
+
+FIX = Path(__file__).parent / "fixtures"
+REPLIES = json.loads((FIX / "claude_replies.json").read_text())
+CFG = {
+    "model": "claude-haiku-5-5", "escalate_model": "claude-sonnet-5-5",
+    "max_tokens": 2000, "est_input_tokens": 2500, "image_long_side": 256,
+    "effort": {"claude-haiku-5-5": "low", "claude-sonnet-5-5": "medium"},
+    "prices": {"claude-haiku-5-5": {"input": 0.10, "output": 0.50},
+               "claude-sonnet-5-5": {"input": 2.0, "output": 10.0}},
+    "search_candidates": 20, "verify_candidates": 5, "fts_candidates": 200,
+    "min_title_ratio": 85, "min_artist_ratio": 85, "min_artist_name_len": 5,
+    "min_candidate_score": 30, "retitle_ratio": 90,
+}
+
+
+class Replay:
+    def __init__(self, *names):
+        self.replies = [REPLIES[n] for n in names]
+        self.calls: list[tuple[str, dict]] = []
+
+    def __call__(self, model, kwargs):
+        self.calls.append((model, kwargs))
+        return self.replies.pop(0)
+
+
+@pytest.fixture
+def con(tmp_path):
+    db = tmp_path / "catalog.db"
+    catalog.build(db, FIX / "discogs_masters.xml", FIX / "discogs_releases.xml",
+                  log=lambda s: None)
+    c = catalog.connect(db)
+    yield c
+    c.close()
+
+
+@pytest.fixture
+def run(tmp_path):
+    d = tmp_path / "run"
+    d.mkdir()
+    Image.new("RGB", (64, 64), "white").save(d / "crop_0001.jpg")
+    return d
+
+
+def entry():
+    return {"t": 1.0, "crop": "crop_0001.jpg", "candidates": [],
+            "vlm_read": {"is_record": True, "artist": "Kitty Wells", "title": "Singing On Sunday"}}
+
+
+def test_haiku_names_the_crop_and_is_metered(con, run):
+    send = Replay("haiku_pick")
+    out, meter = claude.identify_run(run, con, CFG, [entry()], 2.0, send, log=lambda s: None)
+    e = out[0]
+    assert (e["method"], e["release_id"]) == ("claude-haiku-5-5", "5001")
+    assert meter.spent == pytest.approx((1180 * 0.10 + 210 * 0.50) / 1e6)
+    model, kwargs = send.calls[0]
+    assert model == "claude-haiku-5-5"
+    assert "temperature" not in kwargs and "top_p" not in kwargs and "thinking" not in kwargs
+    assert kwargs["output_config"]["effort"] == "low"
+    # cached: a second run makes no call and costs nothing
+    out, meter = claude.identify_run(run, con, CFG, [entry()], 2.0, Replay(), log=lambda s: None)
+    assert out[0]["method"] == "claude-haiku-5-5" and meter.spent == 0
+
+
+def test_unsure_haiku_escalates_to_sonnet(con, run):
+    send = Replay("haiku_unsure", "sonnet_pick")
+    out, meter = claude.identify_run(run, con, CFG, [entry()], 2.0, send, log=lambda s: None)
+    assert [m for m, _ in send.calls] == ["claude-haiku-5-5", "claude-sonnet-5-5"]
+    assert out[0]["method"] == "claude-sonnet-5-5"
+    assert set(meter.by_model) == {"claude-haiku-5-5", "claude-sonnet-5-5"}
+
+
+def test_gates_apply_to_claudes_answer(con, run):
+    out, _ = claude.identify_run(run, con, CFG, [entry()], 2.0, Replay("haiku_wrong_artist"),
+                                 log=lambda s: None)
+    assert "method" not in out[0] and out[0]["claude_read"]["rejected"]
+
+
+def test_refusal_names_nothing(con, run):
+    out, _ = claude.identify_run(run, con, CFG, [entry()], 2.0, Replay("refusal"),
+                                 log=lambda s: None)
+    assert "method" not in out[0]
+
+
+def test_budget_stops_before_calling(con, run):
+    send = Replay("haiku_pick")
+    out, meter = claude.identify_run(run, con, CFG, [entry()], 0.0001, send, log=lambda s: None)
+    assert send.calls == [] and meter.spent == 0 and "method" not in out[0]
+
+
+def test_ledger_caps_all_runs_together(con, run, tmp_path):
+    ledger = tmp_path / "spend.json"
+    ledger.write_text(json.dumps({"usd": 9.9999, "calls": 1}))
+    send = Replay("haiku_pick")
+    claude.identify_run(run, con, {**CFG, "max_usd_total": 10.0}, [entry()], 2.0, send,
+                        ledger=ledger, log=lambda s: None)
+    assert send.calls == []
+
+
+def test_load_env_keeps_existing_values(tmp_path, monkeypatch):
+    env = tmp_path / ".env"
+    env.write_text("# c\nCG_TEST_A=from_file\nexport CG_TEST_B='quoted'\n")
+    monkeypatch.setenv("CG_TEST_A", "already")
+    monkeypatch.delenv("CG_TEST_B", raising=False)
+    claude.load_env(env)
+    assert os.environ["CG_TEST_A"] == "already" and os.environ["CG_TEST_B"] == "quoted"

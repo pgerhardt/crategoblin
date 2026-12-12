@@ -1,0 +1,271 @@
+"""Claude API fallback for crops the local pipeline leaves unnamed.
+
+Claude reads the upright cover and picks one of the gated catalog candidates, or none.
+Haiku goes first; Sonnet is asked only when Haiku says it is unsure. The same title and
+artist gates as the local model apply to the answer, and every call is metered from
+`response.usage` against the per-video cap in config.toml ([budget] max_usd_per_video)
+and a running total kept in data/ ([claude] max_usd_total).
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import io
+import json
+import os
+import sqlite3
+import sys
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+from crategoblin.identify import catalog, ocr, vlm
+
+# send(model, request kwargs) -> {"text", "stop_reason", "input_tokens", "output_tokens"}
+Sender = Callable[[str, dict], dict]
+
+PROMPT = """You are looking at a photo of records in a thrift-store crate. Identify the \
+large cover standing upright in the crate, facing the camera. Ignore covers flipped \
+forward toward the camera, covers behind it, text printed upside down, record backs, \
+signs and dividers.
+
+Read its artist and title as printed on the cover. Then say which of these catalog \
+entries is that record, by number, or 0 if none of them is:
+{choices}
+
+Set confident to false if you cannot tell which record it is or cannot read the cover \
+well. Answer with JSON only."""
+
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "is_record": {"type": "boolean"},
+        "artist": {"type": "string"},
+        "title": {"type": "string"},
+        "choice": {"type": "integer"},
+        "confident": {"type": "boolean"},
+    },
+    "required": ["is_record", "artist", "title", "choice", "confident"],
+    "additionalProperties": False,
+}
+
+
+def load_env(path: Path) -> None:
+    """Put NAME=value lines from a .env file into os.environ (existing values win).
+    Values are never printed or logged."""
+    if not path.exists():
+        return
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        name, value = line.split("=", 1)
+        name = name.strip().removeprefix("export ").strip()
+        os.environ.setdefault(name, value.strip().strip("'\""))
+
+
+def sdk_sender(cfg: dict) -> Sender:
+    """A sender backed by the official anthropic SDK (key from ANTHROPIC_API_KEY)."""
+    import anthropic
+
+    client = anthropic.Anthropic(timeout=cfg.get("timeout", 120))
+
+    def send(model: str, kwargs: dict) -> dict:
+        params = {k: v for k, v in kwargs.items() if k != "_escalation"}
+        if kwargs.get("_escalation") and cfg.get("server_fallbacks"):
+            # a refused request is re-run server-side on the default fallback model
+            r = client.beta.messages.create(model=model, betas=["server-side-fallback-2026-07-01"],
+                                            fallbacks="default", **params)
+        else:
+            r = client.messages.create(model=model, **params)
+        text = "".join(b.text for b in r.content if b.type == "text")
+        return {"text": text if r.stop_reason in ("end_turn", "stop_sequence") else "",
+                "stop_reason": r.stop_reason, "model": r.model,
+                "input_tokens": r.usage.input_tokens or 0,
+                "output_tokens": r.usage.output_tokens or 0}
+
+    return send
+
+
+def image_b64(path: Path, long_side: int) -> str:
+    from PIL import Image
+
+    img = Image.open(path).convert("RGB")
+    img.thumbnail((long_side, long_side))
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=88)
+    return base64.standard_b64encode(buf.getvalue()).decode()
+
+
+class Meter:
+    """Dollars spent, from token usage and the per-MTok prices in config.toml."""
+
+    def __init__(self, cfg: dict, cap_usd: float, ledger: Path | None = None):
+        self.prices = cfg["prices"]
+        self.cap = cap_usd
+        self.ledger = ledger
+        self.total_cap = cfg.get("max_usd_total", float("inf"))
+        self.spent = 0.0          # this video, new calls only
+        self.calls = 0
+        self.by_model: dict[str, float] = {}
+
+    def cost(self, model: str, input_tokens: int, output_tokens: int) -> float:
+        p = self.prices[model]
+        return (input_tokens * p["input"] + output_tokens * p["output"]) / 1e6
+
+    def worst_case(self, model: str, max_tokens: int, input_tokens: int) -> float:
+        return self.cost(model, input_tokens, max_tokens)
+
+    def _ledger_total(self) -> float:
+        if self.ledger and self.ledger.exists():
+            return json.loads(self.ledger.read_text()).get("usd", 0.0)
+        return 0.0
+
+    def allows(self, usd: float) -> bool:
+        return (self.spent + usd <= self.cap
+                and self._ledger_total() + usd <= self.total_cap)
+
+    def add(self, model: str, usd: float) -> None:
+        self.spent += usd
+        self.calls += 1
+        self.by_model[model] = self.by_model.get(model, 0.0) + usd
+        if self.ledger:
+            d = (json.loads(self.ledger.read_text()) if self.ledger.exists()
+                 else {"usd": 0.0, "calls": 0})
+            d["usd"] = round(d["usd"] + usd, 6)
+            d["calls"] += 1
+            self.ledger.parent.mkdir(parents=True, exist_ok=True)
+            self.ledger.write_text(json.dumps(d))
+
+
+class Asker:
+    """Claude calls with an on-disk cache (RUN_DIR/claude_cache.json) and the meter."""
+
+    def __init__(self, cfg: dict, run_dir: Path, meter: Meter, send: Sender):
+        self.cfg, self.meter, self.send = cfg, meter, send
+        self.cache_path = run_dir / "claude_cache.json"
+        self.cache: dict[str, dict] = (json.loads(self.cache_path.read_text())
+                                       if self.cache_path.exists() else {})
+        self.stopped = False  # the budget ran out
+
+    def ask(self, crop: Path, model: str, prompt: str, escalation: bool = False
+            ) -> dict | None:
+        key = f"{crop.name}:{model}:{hashlib.sha1(prompt.encode()).hexdigest()[:12]}"
+        if key in self.cache:
+            return self.cache[key]
+        if not self.meter.allows(self.meter.worst_case(
+                model, self.cfg["max_tokens"], self.cfg["est_input_tokens"])):
+            self.stopped = True
+            return None
+        kwargs = {
+            "max_tokens": self.cfg["max_tokens"],
+            "output_config": {"effort": self.cfg["effort"][model],
+                              "format": {"type": "json_schema", "schema": SCHEMA}},
+            "messages": [{"role": "user", "content": [
+                {"type": "image", "source": {
+                    "type": "base64", "media_type": "image/jpeg",
+                    "data": image_b64(crop, self.cfg.get("image_long_side", 1024))}},
+                {"type": "text", "text": prompt}]}],
+            "_escalation": escalation,
+        }
+        r = self.send(model, kwargs)
+        usd = self.meter.cost(model, r["input_tokens"], r["output_tokens"])
+        self.meter.add(model, usd)
+        r = {**r, "usd": round(usd, 6)}
+        self.cache[key] = r
+        return r
+
+    def save(self) -> None:
+        self.cache_path.write_text(json.dumps(self.cache, indent=0))
+
+
+def prompt_for(cands: list[catalog.Candidate]) -> str:
+    lines = [f"{i}. {c.artist or '?'} - {c.title or '?'}" + (f" ({c.year})" if c.year else "")
+             for i, c in enumerate(cands, 1)]
+    return PROMPT.format(choices="\n".join(lines) or "(no entries)")
+
+
+def answer(r: dict | None) -> dict:
+    if not r or r.get("stop_reason") != "end_turn":
+        return {}
+    return vlm.parse_json(r.get("text", ""))
+
+
+def _cands(con: sqlite3.Connection, read: dict, entry: dict, cfg: dict
+           ) -> list[catalog.Candidate]:
+    if vlm.readable(read):
+        return vlm.candidates_for(con, read, entry.get("candidates", []), cfg)
+    # nothing read: OCR's own candidates, best first
+    return [catalog.Candidate(c["kind"], c["id"], c.get("artist"), c.get("title"),
+                              c.get("year"), 0.0, c.get("score", 0.0))
+            for c in entry.get("candidates", [])[:cfg["verify_candidates"]]]
+
+
+def _same_read(a: dict, b: dict) -> bool:
+    return (vlm._fold(str(a.get("artist") or "")) == vlm._fold(str(b.get("artist") or ""))
+            and vlm._fold(str(a.get("title") or "")) == vlm._fold(str(b.get("title") or "")))
+
+
+def try_model(asker: Asker, con: sqlite3.Connection, crop: Path, entry: dict, cfg: dict,
+              model: str, lines: list[ocr.Line], escalation: bool = False
+              ) -> tuple[catalog.Candidate | None, dict]:
+    """One model's verdict: up to two calls, the second with candidates for its own
+    reading when the first list held nothing it recognised."""
+    read = entry.get("vlm_read") or {}
+    cands = _cands(con, read, entry, cfg)
+    d: dict = {}
+    for attempt in range(2):
+        d = answer(asker.ask(crop, model, prompt_for(cands), escalation))
+        if not d or d.get("is_record") is False:
+            return None, d
+        if vlm.read_upside_down(d, lines, cfg.get("max_upside_down_conf", 1.01)):
+            return None, {**d, "confident": True, "upside_down": True}
+        i = d.get("choice")
+        if isinstance(i, int) and 1 <= i <= len(cands):
+            c = cands[i - 1]
+            if vlm.title_fits(d, c, cfg.get("min_title_ratio", 0)) and vlm.artist_fits(
+                    d, c, cfg.get("min_artist_ratio", 0), cfg.get("min_artist_name_len", 5)):
+                return c, d
+            return None, {**d, "rejected": c.text}
+        if attempt or not vlm.readable(d) or (vlm.readable(read) and _same_read(d, read)):
+            return None, d
+        cands = vlm.candidates_for(con, d, entry.get("candidates", []), cfg)
+        if not cands:
+            return None, d
+    return None, d
+
+
+def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: list[dict],
+                 cap_usd: float, send: Sender | None = None, ledger: Path | None = None,
+                 log: Callable[[str], None] | None = None) -> tuple[list[dict], Meter]:
+    """Ask Claude about every crop still unnamed. Returns the entries and the meter."""
+    log = log or (lambda s: print(s, file=sys.stderr, flush=True))
+    meter = Meter(cfg, cap_usd, ledger)
+    asker = Asker(cfg, run_dir, meter, send or sdk_sender(cfg))
+    lines = ocr._load_cache(run_dir / ocr.CACHE_NAME)
+    first, second = cfg["model"], cfg.get("escalate_model")
+    todo = [e for e in entries if e.get("crop") and not e.get("method")]
+    t = time.time()
+    try:
+        for e in todo:
+            crop = run_dir / e["crop"]
+            c, d = try_model(asker, con, crop, e, cfg, first, lines.get(e["crop"], []))
+            used = first
+            if c is None and second and d and not d.get("confident", True):
+                c, d = try_model(asker, con, crop, e, cfg, second, lines.get(e["crop"], []),
+                                 escalation=True)
+                used = second
+            e["claude_read"] = {k: d.get(k) for k in ("artist", "title", "choice",
+                                                      "confident", "rejected")} if d else None
+            if c is not None:
+                ocr.name_entry(e, c, "claude-" + used.removeprefix("claude-"))
+            if asker.stopped:
+                log(f"claude: budget reached (${meter.spent:.4f} of ${cap_usd:.2f}); "
+                    "stopping")
+                break
+    finally:
+        asker.save()
+    named = sum(1 for e in todo if (e.get("method") or "").startswith("claude"))
+    log(f"claude: {len(todo)} unnamed crops, {meter.calls} new calls, ${meter.spent:.4f} "
+        f"this run, named {named} in {time.time() - t:.1f}s")
+    return entries, meter

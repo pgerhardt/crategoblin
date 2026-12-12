@@ -80,3 +80,13 @@ Videos, crops and the Discogs dump live in `data/`, which git ignores.
 
 Discogs data is used under the Discogs API Terms of Use. This project is not affiliated with or
 endorsed by Discogs.
+
+### Claude fallback
+
+`cg identify RUN_DIR --vlm --claude` asks the Claude API about crops the local pipeline
+leaves unnamed: Claude Haiku 5.5 first, Claude Sonnet 5.5 only when Haiku says it is unsure.
+It needs `pip install -e '.[claude]'` and `ANTHROPIC_API_KEY` in `.env` (see `.env.example`).
+Spend is metered from each response's token usage against `[budget] max_usd_per_video`, and
+all runs together against `[claude] max_usd_total` (running total in `data/claude_spend.json`).
+Answers are cached per crop in `RUN_DIR/claude_cache.json`, so re-runs cost nothing. Output:
+`RUN_DIR/predictions_claude.json` and `RUN_DIR/claude_cost.json`.

@@ -81,3 +81,23 @@ min_artist_ratio = 85    # ... and its artist the artist read (compilations exem
 min_artist_name_len = 5  # ... or share one name this long ("Steve & Eydie" / "Steve Lawrence")
 min_candidate_score = 30  # ... each explaining at least this much of what it read (0-100)
 fts_candidates = 200
+
+[claude]  # API fallback for crops the local pipeline leaves unnamed (key from .env)
+enabled = false
+model = "claude-haiku-5-5"            # asked first
+escalate_model = "claude-sonnet-5-5"  # asked only when the first says it is unsure
+server_fallbacks = true    # on a refusal, the API re-runs the escalation request elsewhere
+max_tokens = 2000          # thinking plus the JSON answer
+est_input_tokens = 2500    # worst-case input per call, for the budget check before calling
+image_long_side = 1024
+timeout = 120
+max_usd_total = 10.0       # stop once all runs together have spent this (data/claude_spend.json)
+ledger = "data/claude_spend.json"
+
+[claude.effort]
+claude-haiku-5-5 = "low"
+claude-sonnet-5-5 = "medium"
+
+[claude.prices]  # USD per million tokens
+claude-haiku-5-5 = {input = 0.10, output = 0.50}
+claude-sonnet-5-5 = {input = 2.0, output = 10.0}

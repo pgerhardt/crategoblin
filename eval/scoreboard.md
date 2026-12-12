@@ -59,3 +59,6 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-11 22:25 | m2-upsidedown-vlm2-IMG_5926 | 140 | 97.9 | 6.1 | 0.7 | 75.7 | 4.3 | R4 step4: as m2-upsidedown-vlm, ignoring upside-down OCR lines under half the title's length |
 | 2026-12-11 22:26 | m2-upsidedown-vlm2-IMG_5922 | 43 | 100.0 | 8.3 | 2.1 | 79.1 | 2.3 | R4 step4: as m2-upsidedown-vlm, ignoring upside-down OCR lines under half the title's length |
 | 2026-12-11 22:28 | m2-upsidedown-vlm2-283205C9 | 59 | 98.3 | 10.8 | 0.0 | 66.1 | 6.8 | R4 step4: as m2-upsidedown-vlm, ignoring upside-down OCR lines under half the title's length |
+| 2026-12-11 22:44 | m2-claude-IMG_5926 | 140 | 97.9 | 4.8 | 0.7 | 85.0 | 5.0 | R4 part A: + Claude fallback on unnamed crops (Haiku 5.5, Sonnet 5.5 if unsure), gates as local; $0.0744 |
+| 2026-12-11 22:44 | m2-claude-IMG_5922 | 43 | 100.0 | 2.2 | 2.2 | 86.0 | 4.7 | R4 part A: + Claude fallback on unnamed crops (Haiku 5.5, Sonnet 5.5 if unsure), gates as local; $0.0129 |
+| 2026-12-11 22:44 | m2-claude-283205C9 | 59 | 98.3 | 10.8 | 0.0 | 74.6 | 8.5 | R4 part A: + Claude fallback on unnamed crops (Haiku 5.5, Sonnet 5.5 if unsure), gates as local; $0.0424 |
