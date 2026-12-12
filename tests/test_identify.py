@@ -133,3 +133,12 @@ def test_clean_lines_band():
     crops = {"c": [_line("COVER"), _line("FLOOR", (0.3, 0.95, 0.7, 0.99))]}
     cfg = {"background_max_crops": 0, "band_only": True, "band_margin": 0.05}
     assert [ln["text"] for ln in ocr.clean_lines(crops, cfg)["c"]] == ["COVER"]
+
+
+def test_clean_lines_drops_text_read_upside_down():
+    flipped = {**_line("Mac Davis I Believe In Music"), "upside_down": 1.0}
+    unsure = {**_line("SPIRIT OF GOD"), "upside_down": 0.56}
+    crops = {"c": [_line("Joy is like the Rain"), flipped, unsure]}
+    cfg = {"background_max_crops": 0, "band_only": False, "max_upside_down_conf": 0.95}
+    assert [ln["text"] for ln in ocr.clean_lines(crops, cfg)["c"]] == [
+        "Joy is like the Rain", "SPIRIT OF GOD"]

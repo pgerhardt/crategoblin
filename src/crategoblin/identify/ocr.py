@@ -26,7 +26,7 @@ from crategoblin.identify import catalog
 Line = dict
 OcrFn = Callable[[Path], list[Line]]
 
-CACHE_NAME = "ocr_cache.json"
+CACHE_NAME = "ocr_cache_v2.json"  # v2 lines carry "upside_down"
 
 
 def rapidocr_engine(use_cuda: bool = True, device_id: int = 0) -> OcrFn:
@@ -45,16 +45,23 @@ def rapidocr_engine(use_cuda: bool = True, device_id: int = 0) -> OcrFn:
 
     def run(path: Path) -> list[Line]:
         import cv2
+        import numpy as np
+        from rapidocr.utils.process_img import get_rotate_crop_image
 
         img = cv2.imread(str(path))
         h, w = img.shape[:2]
         r = engine(img)
         if r.txts is None:
             return []
+        # The text classifier says which lines read upside down: the cover flipped forward
+        # toward the camera, not the upright one being shown.
+        crops = [get_rotate_crop_image(img, np.array(b, dtype=np.float32)) for b in r.boxes]
+        turned = engine._load_cls_model()(crops).cls_res or [("0", 0.0)] * len(crops)
         lines = []
-        for text, conf, box in zip(r.txts, r.scores, r.boxes):
+        for text, conf, box, (label, cls_conf) in zip(r.txts, r.scores, r.boxes, turned):
             xs, ys = [p[0] for p in box], [p[1] for p in box]
             lines.append({"text": text, "conf": round(float(conf), 3),
+                          "upside_down": round(float(cls_conf), 3) if "180" in label else 0.0,
                           "height": round(float(max(ys) - min(ys)), 1),
                           "box": [round(float(min(xs)) / w, 4), round(float(min(ys)) / h, 4),
                                   round(float(max(xs)) / w, 4), round(float(max(ys)) / h, 4)]})
@@ -225,7 +232,8 @@ def in_band(line: Line, band: tuple[float, float, float, float], margin: float =
 
 def clean_lines(lines_by_crop: dict[str, list[Line]], cfg: dict,
                 times: dict[str, float] | None = None) -> dict[str, list[Line]]:
-    """Drop background text and, if configured, text outside the cover band."""
+    """Drop background text, text the classifier is sure reads upside down (a cover flipped
+    toward the camera) and, if configured, text outside the cover band."""
     from crategoblin.video.segment import BAND
 
     bg = (background_lines(lines_by_crop, cfg["background_max_crops"], times,
@@ -235,6 +243,7 @@ def clean_lines(lines_by_crop: dict[str, list[Line]], cfg: dict,
     for crop, lines in lines_by_crop.items():
         out[crop] = [ln for i, ln in enumerate(lines)
                      if (crop, i) not in bg
+                     and ln.get("upside_down", 0.0) < cfg.get("max_upside_down_conf", 1.01)
                      and (not cfg.get("band_only") or in_band(ln, BAND, cfg["band_margin"]))]
     return out
 

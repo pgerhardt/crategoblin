@@ -50,3 +50,12 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-11 22:02 | m2-keyfix2-IMG_5926 | 140 | 97.9 | 6.1 | 0.7 | 75.7 | 4.3 | same predictions as m2-relsearch-retitle; keys: pmg's 5 rulings + master_id only where no near-duplicate master exists |
 | 2026-12-11 22:02 | m2-keyfix2-IMG_5922 | 43 | 100.0 | 8.3 | 2.1 | 79.1 | 2.3 | same predictions as m2-relsearch-retitle; keys: pmg's 5 rulings + master_id only where no near-duplicate master exists |
 | 2026-12-11 22:02 | m2-keyfix2-283205C9 | 59 | 96.6 | 10.9 | 0.0 | 66.1 | 6.8 | same predictions as m2-relsearch-retitle; keys: pmg's 5 rulings + master_id only where no near-duplicate master exists |
+| 2026-12-11 22:09 | m2-upsidedown-IMG_5926 | 140 | 97.9 | 6.1 | 0.7 | 75.7 | 4.3 | R4 step4: drop OCR lines the text classifier is >=0.95 sure read upside down (flipped-forward cover); keys as m2-keyfix2 |
+| 2026-12-11 22:10 | m2-upsidedown-IMG_5922 | 43 | 100.0 | 8.3 | 2.1 | 79.1 | 2.3 | R4 step4: drop OCR lines the text classifier is >=0.95 sure read upside down (flipped-forward cover); keys as m2-keyfix2 |
+| 2026-12-11 22:12 | m2-upsidedown-283205C9 | 59 | 96.6 | 10.9 | 0.0 | 66.1 | 8.5 | R4 step4: drop OCR lines the text classifier is >=0.95 sure read upside down (flipped-forward cover); keys as m2-keyfix2 |
+| 2026-12-11 22:18 | m2-upsidedown-vlm-IMG_5926 | 140 | 97.9 | 6.1 | 0.7 | 75.7 | 4.3 | R4 step4: + a VLM title found only in OCR's upside-down text is a flipped cover, not named |
+| 2026-12-11 22:19 | m2-upsidedown-vlm-IMG_5922 | 43 | 100.0 | 8.3 | 2.1 | 76.7 | 2.3 | R4 step4: + a VLM title found only in OCR's upside-down text is a flipped cover, not named |
+| 2026-12-11 22:21 | m2-upsidedown-vlm-283205C9 | 59 | 98.3 | 10.8 | 0.0 | 67.8 | 6.8 | R4 step4: + a VLM title found only in OCR's upside-down text is a flipped cover, not named |
+| 2026-12-11 22:25 | m2-upsidedown-vlm2-IMG_5926 | 140 | 97.9 | 6.1 | 0.7 | 75.7 | 4.3 | R4 step4: as m2-upsidedown-vlm, ignoring upside-down OCR lines under half the title's length |
+| 2026-12-11 22:26 | m2-upsidedown-vlm2-IMG_5922 | 43 | 100.0 | 8.3 | 2.1 | 79.1 | 2.3 | R4 step4: as m2-upsidedown-vlm, ignoring upside-down OCR lines under half the title's length |
+| 2026-12-11 22:28 | m2-upsidedown-vlm2-283205C9 | 59 | 98.3 | 10.8 | 0.0 | 66.1 | 6.8 | R4 step4: as m2-upsidedown-vlm, ignoring upside-down OCR lines under half the title's length |

@@ -181,13 +181,17 @@ def pick(reply: str, n: int) -> int | None:
     return i - 1 if 1 <= i <= n else None
 
 
-def name_crop(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, cfg: dict
-              ) -> None:
-    """Fill in entry from the model, if it settles the crop."""
+def name_crop(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, cfg: dict,
+              lines: list[ocr.Line] | None = None) -> None:
+    """Fill in entry from the model, if it settles the crop. `lines` are the crop's OCR
+    lines, used to catch a reading of the cover flipped toward the camera."""
     d = parse_json(client.ask(crop, EXTRACT_PROMPT))
     entry["vlm_read"] = {k: d.get(k) for k in ("is_record", "artist", "title", "label",
                                                "catalog_number", "other_text")}
     if not readable(d):
+        return
+    if read_upside_down(d, lines or [], cfg.get("max_upside_down_conf", 1.01)):
+        entry["vlm_upside_down"] = True
         return
     cands = candidates_for(con, d, entry.get("candidates", []), cfg)
     if not cands:
@@ -204,6 +208,25 @@ def name_crop(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, 
         entry["vlm_rejected"] = cands[i].text
         return
     ocr.name_entry(entry, cands[i], "vlm")
+
+
+def read_upside_down(d: dict, lines: list[ocr.Line], min_conf: float,
+                     min_ratio: float = 85) -> bool:
+    """The title the model read is in the OCR's upside-down text and not in its upright
+    text: it read the cover flipped forward ("Mac Davis" printed upside down below "Joy Is
+    Like The Rain"), not the one standing in the crate."""
+    title = _fold(str(d.get("title") or ""))
+    if len(title) < 4:
+        return False
+
+    def seen(ls: list[ocr.Line]) -> bool:
+        # a line much shorter than the title ("o") would match any title partially
+        return any(fuzz.partial_ratio(title, t) >= min_ratio
+                   for t in (_fold(ln["text"]) for ln in ls) if len(t) >= len(title) / 2)
+
+    flipped = [ln for ln in lines if ln.get("upside_down", 0.0) >= min_conf]
+    upright = [ln for ln in lines if ln.get("upside_down", 0.0) < min_conf]
+    return seen(flipped) and not seen(upright)
 
 
 def passes_gates(d: dict, c: catalog.Candidate, cfg: dict) -> bool:
@@ -317,18 +340,21 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
                 for k in ("artist", "title", "year", "method", "master_id", "release_id"):
                     e.pop(k, None)
     todo = [e for e in entries if e.get("crop") and not e.get("method")]
+    ocr_lines = ocr._load_cache(run_dir / ocr.CACHE_NAME)
+    flip_conf = cfg.get("max_upside_down_conf", 1.01)
     # Verify prompts depend on catalog searches: build them, then call in parallel.
     prompts = []
     for e in todo:
         d = parse_json(client.ask(run_dir / e["crop"], EXTRACT_PROMPT))
-        cands = candidates_for(con, d, e.get("candidates", []), cfg) if readable(d) else []
+        ok = readable(d) and not read_upside_down(d, ocr_lines.get(e["crop"], []), flip_conf)
+        cands = candidates_for(con, d, e.get("candidates", []), cfg) if ok else []
         if cands:
             prompts.append((run_dir / e["crop"], verify_prompt(cands)))
     with ThreadPoolExecutor(cfg.get("workers", 8)) as ex:
         list(ex.map(lambda a: client.ask(*a), prompts))
     client.save()
     for e in todo:
-        name_crop(client, con, run_dir / e["crop"], e, cfg)
+        name_crop(client, con, run_dir / e["crop"], e, cfg, ocr_lines.get(e["crop"]))
     dt = time.time() - t
     log(f"vlm: {len(todo)} crops, {client.calls} model calls in {dt:.1f}s"
         + (f" ({dt / len(todo):.2f}s per crop)" if todo else ""))

@@ -126,3 +126,14 @@ def test_config_has_vlm_keys():
     from crategoblin import config
     cfg = config.load()["vlm"]
     assert {"base_url", "model"} <= set(cfg) and cfg["base_url"].startswith("http://127.0.0.1")
+
+
+def test_read_upside_down():
+    lines = [{"text": "Joy is like the Rain", "upside_down": 0.0},
+             {"text": "Mac Davis I Believe In Music", "upside_down": 1.0}]
+    assert vlm.read_upside_down({"artist": "Mac Davis", "title": "I Believe In Music"},
+                                lines, 0.95)
+    assert not vlm.read_upside_down({"title": "Joy Is Like The Rain"}, lines, 0.95)
+    assert not vlm.read_upside_down({"title": "Something Else"}, lines, 0.95)
+    assert not vlm.read_upside_down({"title": "My Favorite Works"},
+                                    [{"text": "o", "upside_down": 0.98}], 0.95)

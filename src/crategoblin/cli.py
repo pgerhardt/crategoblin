@@ -103,12 +103,13 @@ def cmd_identify(args: argparse.Namespace) -> int:
     con = catalog.connect(Path(args.db or ROOT / cfg["catalog"]["db_path"]))
     t = time.time()
     retitle = {"retitle_ratio": cfg["catalog"]["retitle_ratio"]}
+    flip = {"max_upside_down_conf": cfg["identify"].get("max_upside_down_conf", 1.01)}
     preds = ocr.identify_run(run, con, {**cfg["identify"], **retitle})
     use_vlm = args.vlm or cfg["vlm"]["enabled"]
     if use_vlm:
         from crategoblin.identify import vlm
 
-        vcfg = {**cfg["vlm"], **retitle}
+        vcfg = {**cfg["vlm"], **retitle, **flip}
         if args.model:
             vcfg["model"] = args.model
         if args.base_url:

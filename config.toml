@@ -54,6 +54,7 @@ background_max_crops = 6  # drop OCR lines whose text recurs in more crops than 
 background_min_span = 10.0  # ... and those crops span more than this many seconds
 band_only = true         # keep only OCR lines centred in the segmenter's cover band ...
 band_margin = 0.05       # ... widened by this share of the frame
+max_upside_down_conf = 0.95  # drop OCR lines the text classifier is this sure read upside down
 split_words = true       # split run-together words ("WORLDOFHITS") with catalog vocabulary
 min_query_chars = 4      # skip crops whose query has fewer letters/digits than this
 min_score = 75           # accept only a winner scoring at least this (0-100) ...
