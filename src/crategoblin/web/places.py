@@ -81,15 +81,19 @@ class Places:
             hit = self._cache.get(key)
         if hit and time.time() - hit[0] < 86400:
             return hit[1]
-        body = urllib.parse.urlencode({"data": query(lat, lon, int(self.cfg.get(
-            "radius_m", 150)))}).encode()
-        try:
-            raw = self.fetch(self.cfg.get("overpass_url",
-                                          "https://overpass-api.de/api/interpreter"),
-                             body, float(self.cfg.get("timeout_s", 6)))
-            found = parse(raw, lat, lon, int(self.cfg.get("results", 5)))
-        except (OSError, ValueError):
-            return []
+        found: list[dict] = []
+        r = int(self.cfg.get("radius_m", 150))
+        for radius in (r, int(self.cfg.get("wider_m", 4 * r))):  # GPS indoors drifts
+            body = urllib.parse.urlencode({"data": query(lat, lon, radius)}).encode()
+            try:
+                raw = self.fetch(self.cfg.get("overpass_url",
+                                              "https://overpass-api.de/api/interpreter"),
+                                 body, float(self.cfg.get("timeout_s", 6)))
+                found = parse(raw, lat, lon, int(self.cfg.get("results", 5)))
+            except (OSError, ValueError):
+                return []
+            if found:
+                break
         with self._lock:
             self._cache[key] = (time.time(), found)
         return found

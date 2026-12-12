@@ -89,7 +89,7 @@ class Flow:
         self.min_tier = (cfg.get("push") or {}).get("min_tier", "gold")
         self.hours = float(self.web.get("visit_hours", 8))
         self._ranked: dict[Path, tuple[float, list[dict]]] = {}
-        self._named: set[str] = set()  # visits already looked up by their video's GPS
+        self._named: dict[str, float] = {}  # visit -> when its store was last looked up
         self._lock = threading.Lock()
         pages.env.filters["when"] = when
         pages.env.filters["weekday"] = weekday
@@ -138,7 +138,12 @@ class Flow:
         recs = [(c.job, r) for c in self.visits.crates(v.id) for r in self.ranked(c.job)
                 if not r.get("check")]
         recs.sort(key=lambda jr: -(jr[1].get("value") or 0))
-        covers = [f"/jobs/{j.id}/thumb/{r['crop']}" for j, r in recs if r.get("crop")][:6]
+        covers, seen = [], set()
+        for j, r in recs:  # the visit's best records, each album once
+            if r.get("crop") and (r.get("kind"), r.get("id")) not in seen:
+                seen.add((r.get("kind"), r.get("id")))
+                covers.append(f"/jobs/{j.id}/thumb/{r['crop']}")
+        covers = covers[:6]
         best = recs[0] if recs else None
         return {"v": v, "rows": rows, "covers": covers,
                 "records": sum(r["records"] for r in rows),
@@ -175,9 +180,9 @@ class Flow:
             self.name_soon(where[0], job)
 
     def name_soon(self, v: Visit, job) -> None:
-        if v.name or v.id in self._named or not self.places.on:
+        if v.name or not self.places.on or time.time() - self._named.get(v.id, 0) < 600:
             return
-        self._named.add(v.id)
+        self._named[v.id] = time.time()  # at most one try per visit every 10 minutes
 
         def look():
             from crategoblin.video.decode import located
