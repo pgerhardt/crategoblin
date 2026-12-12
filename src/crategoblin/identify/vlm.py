@@ -225,6 +225,7 @@ def name_crop(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, 
     entry["vlm_candidates"] = [c.text for c in cands]
     if i is None:
         return
+
     if not title_fits(d, cands[i], cfg.get("min_title_ratio", 0)):
         entry["vlm_rejected"] = cands[i].text
         return
@@ -276,7 +277,8 @@ def title_fits(d: dict, c: catalog.Candidate, min_ratio: float) -> bool:
     - the difference may not name another edition ("Greatest Hits Volume Two");
     - the titles must be close (ratio or token_sort_ratio >= min_ratio), or the title read
       (two words at least) must appear whole inside the candidate's ("George M!" in
-      "Music From The Broadway Musical George M!").
+      "Music From The Broadway Musical George M!"), or three words or more of it must
+      appear in order ("More Fabulous Fifties" in "More Songs Of The Fabulous Fifties").
     """
     read = _fold(str(d.get("title") or ""))
     if not read or not min_ratio:
@@ -290,7 +292,16 @@ def title_fits(d: dict, c: catalog.Candidate, min_ratio: float) -> bool:
         return False
     if max(fuzz.ratio(read, cand), fuzz.token_sort_ratio(read, cand)) >= min_ratio:
         return True
-    return len(r) >= 2 and f" {read} " in f" {cand} "
+    if len(r) >= 2 and f" {read} " in f" {cand} ":
+        return True
+    # three words or more read in order, with words skipped between them: a cover's
+    # headline drops filler ("More Fabulous Fifties" is "More Songs Of The Fabulous Fifties")
+    return len(read.split()) >= 3 and _in_order(read.split(), cand.split())
+
+
+def _in_order(words: list[str], within: list[str]) -> bool:
+    it = iter(within)
+    return all(w in it for w in words)
 
 
 _COMPILATION = {"various", "various artists", "unknown artist"}

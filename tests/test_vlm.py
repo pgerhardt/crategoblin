@@ -148,3 +148,13 @@ def test_read_upside_down():
     assert not vlm.read_upside_down({"title": "Something Else"}, lines, 0.95)
     assert not vlm.read_upside_down({"title": "My Favorite Works"},
                                     [{"text": "o", "upside_down": 0.98}], 0.95)
+
+
+def test_title_read_with_words_skipped_still_fits():
+    c = catalog.Candidate("master", 1, "Roger Williams", "More Songs Of The Fabulous Fifties",
+                          1959, 0.0)
+    assert vlm.title_fits({"title": "More Fabulous Fifties"}, c, 85)
+    assert not vlm.title_fits({"title": "Fabulous More Fifties"}, c, 85)  # order matters
+    assert not vlm.title_fits({"title": "Fabulous Fifties"}, catalog.Candidate(
+        "master", 2, "Roger Williams", "Songs Of The Fabulous Fifties Vol 2", None, 0.0), 85)
+
