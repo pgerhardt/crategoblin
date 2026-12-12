@@ -89,3 +89,6 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-12 08:08 | m7-names2-IMG_5926 | 140 | 97.9 | 5.5 | 0.7 | 84.9 | 4.3 | first-name artist gate + sticker song is no album title |
 | 2026-12-12 08:08 | m7-names2-IMG_5922 | 43 | 100.0 | 2.2 | 2.2 | 90.7 | 0.0 | first-name artist gate + sticker song is no album title |
 | 2026-12-12 08:08 | m7-names2-283205C9 | 59 | 96.6 | 8.1 | 0.0 | 76.3 | 5.1 | first-name artist gate + sticker song is no album title |
+| 2026-12-12 08:34 | m7-keyfix3-IMG_5926 | 140 | 97.9 | 4.8 | 0.7 | 84.9 | 3.6 | Love Is ruling (pmg); name-only OCR picks go to the vision model |
+| 2026-12-12 08:34 | m7-keyfix3-IMG_5922 | 43 | 100.0 | 2.2 | 2.2 | 90.7 | 0.0 | Love Is ruling (pmg); name-only OCR picks go to the vision model |
+| 2026-12-12 08:34 | m7-keyfix3-283205C9 | 59 | 96.6 | 8.1 | 0.0 | 76.3 | 5.1 | Love Is ruling (pmg); name-only OCR picks go to the vision model |

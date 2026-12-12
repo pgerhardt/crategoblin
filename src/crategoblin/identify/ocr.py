@@ -281,7 +281,18 @@ def match_lines(con: sqlite3.Connection, lines: list[Line], cfg: dict,
     best, runner = choose(cands, cfg["min_score"], cfg["min_margin"])
     if best is not None and sticker_track(read, best.title or "", cfg.get("sticker_ratio", 85)):
         best = runner = None  # leave it to the vision model, which sees the real title
+    if best is not None and cfg.get("name_only_to_vlm", True) and name_only(best):
+        best = runner = None  # names alone ("RICHARD ROBERTS / PATTI ROBERTS") fit any of
+        # the artist's albums titled with their names; the vision model reads the title
     return Match(query, cands, best, runner)
+
+
+def name_only(c: catalog.Candidate) -> bool:
+    """The title is made only of the artist's own words: "Richard & Patti" by Richard &
+    Patti Roberts, "Tempo" by Tempo. An OCR read of the names matches it perfectly
+    whatever the cover's real title is."""
+    words = set(_norm(c.title or "").split()) - {"and", "the"}
+    return bool(words) and words <= set(_norm(c.artist or "").split())
 
 
 def sticker_track(lines: list[Line], title: str, min_ratio: float = 85) -> bool:

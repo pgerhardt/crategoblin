@@ -1,15 +1,15 @@
-  1.    $10  gold                 Lenny Dee – In Hollywood  0:29
-       want 1 · have 5 · for sale 1 · lowest asking price, this pressing · low price trust · match 1.00 · https://www.discogs.com/release/8580104
-  2.     $9  silver               Pat Boone – Pat's Great Hits  0:10
+  1.     $9  silver               Pat Boone – Pat's Great Hits  0:10
        want 2 · have 7 · for sale 3 · lowest asking price, this pressing · match 0.70 (weak text match) · https://www.discogs.com/release/15935904
-  3.     $4  bronze               Earl Schmidt Orchestra – Greatest Hits  0:58
+  2.     $4  bronze               Earl Schmidt Orchestra – Greatest Hits  0:58
        want 0 · have 18 · for sale 3 · lowest asking price over the 2 most-owned pressings ($4 to $22 depending on pressing) · match 1.00 · https://www.discogs.com/master/1393097
-  4.     $3  bronze               Jack Jones With Billy May And His Orchestra – Shall We Dance?  1:05
+  3.     $3  bronze               Jack Jones With Billy May And His Orchestra – Shall We Dance?  1:05
        want 35 · have 132 · for sale 14 · lowest asking price over the 3 most-owned pressings ($3 to $10 depending on pressing) · match 1.00 · https://www.discogs.com/master/1053511
-  5.     $3  bronze               Helen Reddy – Helen Reddy's Greatest Hits  0:28  · sells slow
+  4.     $3  bronze               Helen Reddy – Helen Reddy's Greatest Hits  0:28  · sells slow
        want 493 · have 10,304 · for sale 1,000 · median lowest asking price over 2 Discogs entries for this album ($3 to $1 depending on pressing) · match 1.00 · https://www.discogs.com/master/232628
-  6.     $2  bronze               Leonid Hambro, Jascha Zayde – Magnificent Two-Piano Performances  0:50
+  5.     $2  bronze               Leonid Hambro, Jascha Zayde – Magnificent Two-Piano Performances  0:50
        want 21 · have 164 · for sale 15 · lowest asking price over the 2 most-owned pressings ($2 to $3 depending on pressing) · match 0.80 (weak text match) · https://www.discogs.com/master/1583331
+  6.     $2  bronze               Lenny Dee – Lenny Dee In Hollywood  0:30
+       want 17 · have 132 · for sale 19 · lowest asking price over the 3 most-owned pressings ($2 to $23 depending on pressing) · match 1.00 · https://www.discogs.com/master/951926
   7.     $2  bronze               Various – Munich's 800 Years: Authentic Music Of Bavaria  1:07
        want 12 · have 184 · for sale 30 · lowest asking price over the 3 most-owned pressings ($2 to $9 depending on pressing) · match 1.00 · https://www.discogs.com/master/838327
   8.     $2  bronze               Cynthia Clawson – The Way I Feel  0:53
@@ -92,9 +92,7 @@ check these
        want 0 · have 0 · for sale 4 · rough price: lowest asking price, main pressing (not checked) · match 0.50 (no title read) · https://www.discogs.com/master/978020
   3.     $1  bronze               Allan Sherman – The Best Of Allan Sherman  0:26
        want 16 · have 93 · for sale 27 · median lowest asking price over 3 Discogs entries for this album ($1 to $3 depending on pressing) · match 0.50 (no title read) · https://www.discogs.com/master/1030021
-  4.      —                       Hollywood – Hollywood  0:30
-       want 21 · have 16 · for sale 0 · no price · match 0.20 (weak text match; name only) · https://www.discogs.com/master/3682998
-  5.      —                       Marni Nixon, Donald Murphy – The Best in Children's Literature...February Days  0:32
+  4.      —                       Marni Nixon, Donald Murphy – The Best in Children's Literature...February Days  0:32
        want 0 · have 1 · for sale 0 · lowest asking price, this pressing · match 0.50 (no artist read) · https://www.discogs.com/release/33048288
-  6.      —                       Bill Michael – Bill Michael In Concert  1:13
+  5.      —                       Bill Michael – Bill Michael In Concert  1:13
        want 0 · have 3 · for sale 0 · lowest asking price, this pressing · match 0.50 (no title read) · https://www.discogs.com/release/30492499

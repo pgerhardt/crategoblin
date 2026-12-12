@@ -1,9 +1,9 @@
-  1.    $10  gold                 Lenny Dee – In Hollywood  0:29
-  2.     $9  silver               Pat Boone – Pat's Great Hits  0:10
-  3.     $4  bronze               Earl Schmidt Orchestra – Greatest Hits  0:58
-  4.     $3  bronze               Jack Jones With Billy May And His Orchestra – Shall We Dance?  1:05
-  5.     $3  bronze               Helen Reddy – Helen Reddy's Greatest Hits  0:28  · sells slow
-  6.     $2  bronze               Leonid Hambro, Jascha Zayde – Magnificent Two-Piano Performances  0:50
+  1.     $9  silver               Pat Boone – Pat's Great Hits  0:10
+  2.     $4  bronze               Earl Schmidt Orchestra – Greatest Hits  0:58
+  3.     $3  bronze               Jack Jones With Billy May And His Orchestra – Shall We Dance?  1:05
+  4.     $3  bronze               Helen Reddy – Helen Reddy's Greatest Hits  0:28  · sells slow
+  5.     $2  bronze               Leonid Hambro, Jascha Zayde – Magnificent Two-Piano Performances  0:50
+  6.     $2  bronze               Lenny Dee – Lenny Dee In Hollywood  0:30
   7.     $2  bronze               Various – Munich's 800 Years: Authentic Music Of Bavaria  1:07
   8.     $2  bronze               Cynthia Clawson – The Way I Feel  0:53
   9.     $2  bronze               Mike Nichols & Elaine May – An Evening With Mike Nichols & Elaine May  1:01
@@ -46,6 +46,5 @@ check these
   1.    $25  legendary            Richard Wagner – Wagner  0:02  · no title read
   2.     $3  bronze               Mike St. Shaw Trio – Take This Hammer / What's That I Hear  1:16
   3.     $1  bronze               Allan Sherman – The Best Of Allan Sherman  0:26
-  4.      —                       Hollywood – Hollywood  0:30
-  5.      —                       Marni Nixon, Donald Murphy – The Best in Children's Literature...February Days  0:32
-  6.      —                       Bill Michael – Bill Michael In Concert  1:13
+  4.      —                       Marni Nixon, Donald Murphy – The Best in Children's Literature...February Days  0:32
+  5.      —                       Bill Michael – Bill Michael In Concert  1:13

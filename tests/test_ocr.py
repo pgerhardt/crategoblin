@@ -12,3 +12,14 @@ def test_sticker_track_is_not_the_album_title():
     defranco = lines("FEATURING", "THE DeFRANCO FAMILY", '"SAVE THE', "TONY DeFRANO",
                      "LAST DANCE", 'FOR ME"')
     assert not ocr.sticker_track(defranco, "Save The Last Dance For Me")
+
+
+def test_name_only_titles():
+    from crategoblin.identify import catalog
+
+    def c(artist, title):
+        return catalog.Candidate("master", 1, artist, title, None, 0.0)
+    assert ocr.name_only(c("Richard & Patti Roberts", "Richard & Patti"))
+    assert ocr.name_only(c("Tempo", "Tempo"))
+    assert not ocr.name_only(c("Richard Roberts, Patti Roberts", "Love Is..."))
+    assert not ocr.name_only(c("Lenny Dee", "Lenny Dee In Hollywood"))
