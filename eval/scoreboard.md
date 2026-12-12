@@ -29,3 +29,9 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-11 21:11 | m2-gatedcands-IMG_5926 | 140 | 97.9 | 11.0 | 0.6 | 68.6 | 5.0 | only candidates passing the title/artist checks are shown for verification |
 | 2026-12-11 21:11 | m2-gatedcands-IMG_5922 | 43 | 100.0 | 25.4 | 1.7 | 65.1 | 2.3 | only candidates passing the title/artist checks are shown for verification |
 | 2026-12-11 21:12 | m2-gatedcands-283205C9 | 59 | 98.3 | 22.7 | 0.0 | 55.9 | 6.8 | only candidates passing the title/artist checks are shown for verification |
+| 2026-12-11 21:16 | m2-mergedups-IMG_5926 | 140 | 96.4 | 6.2 | 0.7 | 67.9 | 5.0 | fold neighbouring crops naming the same record (gap 3 s, unnamed between absorbed) |
+| 2026-12-11 21:17 | m2-mergedups-IMG_5922 | 43 | 97.7 | 12.2 | 2.0 | 62.8 | 2.3 | fold neighbouring crops naming the same record (gap 3 s, unnamed between absorbed) |
+| 2026-12-11 21:18 | m2-mergedups-283205C9 | 59 | 96.6 | 8.1 | 0.0 | 55.9 | 5.1 | fold neighbouring crops naming the same record (gap 3 s, unnamed between absorbed) |
+| 2026-12-11 21:22 | m2-mergedups-named-IMG_5926 | 140 | 97.9 | 6.1 | 0.7 | 68.6 | 5.0 | fold only neighbouring crops that name the same record (gap 3 s), timed at the middle crop |
+| 2026-12-11 21:23 | m2-mergedups-named-IMG_5922 | 43 | 100.0 | 10.2 | 2.0 | 65.1 | 2.3 | fold only neighbouring crops that name the same record (gap 3 s), timed at the middle crop |
+| 2026-12-11 21:23 | m2-mergedups-named-283205C9 | 59 | 96.6 | 8.1 | 0.0 | 54.2 | 6.8 | fold only neighbouring crops that name the same record (gap 3 s), timed at the middle crop |

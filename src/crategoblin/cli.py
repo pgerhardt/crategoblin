@@ -113,6 +113,13 @@ def cmd_identify(args: argparse.Namespace) -> int:
         if args.base_url:
             vcfg["base_url"] = args.base_url
         preds = vlm.identify_run(run, con, vcfg, preds)
+    if cfg["identify"].get("merge_duplicates"):
+        from crategoblin.identify import merge
+
+        n = len(preds)
+        preds = merge.merge_adjacent(preds, cfg["identify"]["merge_max_gap_seconds"],
+                                     cfg["identify"]["merge_absorb_unnamed"])
+        print(f"merged {n - len(preds)} duplicate crops", flush=True)
     default = "predictions_vlm.json" if use_vlm else "predictions_ocr.json"
     out = Path(args.out) if args.out else run / default
     out.write_text(json.dumps(preds, indent=1))
