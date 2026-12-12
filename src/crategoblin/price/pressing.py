@@ -64,12 +64,12 @@ def _year(s) -> int | None:
     return int(m.group(1)) if m and m.group(1) != "0000" else None
 
 
-def vinyl(versions: list[dict]) -> list[Pressing]:
+def vinyl(versions: list[dict], fcfg: dict | None = None) -> list[Pressing]:
     from crategoblin.price.rank import _community, _vinyl
 
     out = []
     for v in versions:
-        if not _vinyl(v):
+        if not _vinyl(v, fcfg):
             continue
         have, want = _community(v)
         label = re.sub(r"\s*\(\d+\)$", "", v.get("label") or "")  # Discogs' "Splash (4)"
@@ -291,7 +291,7 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
         versions = _versions(client, p.id)
     except DiscogsError:
         return p
-    pressings = vinyl(versions)
+    pressings = vinyl(versions, cfg.get("formats"))
     if len(pressings) < 2:
         return p
     n = int(cfg.get("common_pressings", 3))

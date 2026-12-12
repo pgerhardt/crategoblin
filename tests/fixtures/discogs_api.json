@@ -1,9 +1,9 @@
 {
   "/masters/100": [200, {"id": 100, "title": "S.R.O.", "main_release": 1001, "lowest_price": 0.25, "num_for_sale": 1182, "year": 1966}],
   "/masters/100/versions": [200, {"pagination": {"page": 1, "pages": 1}, "versions": [
-    {"id": 1001, "title": "S.R.O.", "stats": {"community": {"in_wantlist": 59, "in_collection": 3567}, "user": {"in_wantlist": 1, "in_collection": 0}}},
-    {"id": 1003, "title": "Mame And Other Hits", "stats": {"community": {"in_wantlist": 31, "in_collection": 2233}, "user": {"in_wantlist": 0, "in_collection": 0}}}]}],
+    {"id": 1001, "format": "LP, Album", "major_formats": ["Vinyl"], "title": "S.R.O.", "stats": {"community": {"in_wantlist": 59, "in_collection": 3567}, "user": {"in_wantlist": 1, "in_collection": 0}}},
+    {"id": 1003, "format": "LP, Album", "major_formats": ["Vinyl"], "title": "Mame And Other Hits", "stats": {"community": {"in_wantlist": 31, "in_collection": 2233}, "user": {"in_wantlist": 0, "in_collection": 0}}}]}],
   "/marketplace/stats/1001": [200, {"num_for_sale": 80, "lowest_price": {"value": 0.99, "currency": "USD"}, "blocked_from_sale": false}],
   "/marketplace/price_suggestions/1001": [404, {"message": "You must fill out your seller settings first."}],
-  "/releases/5001": [200, {"id": 5001, "title": "Singing On Sunday", "community": {"have": 300, "want": 150}, "num_for_sale": 12, "lowest_price": 24.0}]
+  "/releases/5001": [200, {"id": 5001, "title": "Singing On Sunday", "community": {"have": 300, "want": 150}, "num_for_sale": 12, "lowest_price": 24.0, "formats": [{"name": "Vinyl", "qty": "1", "descriptions": ["LP", "Album"]}]}]
 }

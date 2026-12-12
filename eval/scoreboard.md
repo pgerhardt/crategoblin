@@ -116,3 +116,13 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-12 12:36 | m8-c-warp-IMG_5922 | 43 | 100.0 | 2.2 | 2.2 | 90.7 | 4.7 | cover straightened when tilted, else cut; OCR and model on the cover, model at 1024 px |
 | 2026-12-12 12:37 | m8-c-warp-283205C9 | 59 | 94.9 | 11.1 | 0.0 | 67.8 | 3.4 | cover straightened when tilted, else cut; OCR and model on the cover, model at 1024 px |
 | 2026-12-12 12:39 | m8-c-warp-IMG_5954 | 45 | 95.6 | 6.5 | 0.0 | 88.9 | 2.2 | cover straightened when tilted, else cut; OCR and model on the cover, model at 1024 px |
+| 2026-12-12 15:09 | vinyl-before-IMG_5926 | 140 | 88.6 | 0.8 | 0.0 | 84.9 | 3.6 | m5-deploy 66ab61f, old catalog (any vinyl, CD fallbacks) |
+| 2026-12-12 15:09 | vinyl-before-IMG_5922 | 43 | 93.0 | 0.0 | 0.0 | 93.0 | 0.0 | m5-deploy 66ab61f, old catalog (any vinyl, CD fallbacks) |
+| 2026-12-12 15:09 | vinyl-before-283205C9 | 59 | 76.3 | 2.2 | 0.0 | 72.9 | 3.4 | m5-deploy 66ab61f, old catalog (any vinyl, CD fallbacks) |
+| 2026-12-12 15:09 | vinyl-before-IMG_5954 | 45 | 86.7 | 2.5 | 0.0 | 86.7 | 0.0 | m5-deploy 66ab61f, old catalog (any vinyl, CD fallbacks) |
+| 2026-12-12 15:09 | vinyl-before-IMG_5955 | 68 | 91.2 | 0.0 | 0.0 | 91.0 | 0.0 | m5-deploy 66ab61f, old catalog (any vinyl, CD fallbacks) |
+| 2026-12-12 15:09 | vinyl-after-IMG_5926 | 140 | 85.7 | 0.8 | 0.0 | 84.9 | 1.4 | LP only: [formats] allowed=[LP], catalog with vinyl kinds |
+| 2026-12-12 15:09 | vinyl-after-IMG_5922 | 43 | 97.7 | 0.0 | 0.0 | 95.3 | 2.3 | LP only: [formats] allowed=[LP], catalog with vinyl kinds |
+| 2026-12-12 15:09 | vinyl-after-283205C9 | 59 | 76.3 | 2.2 | 0.0 | 74.6 | 1.7 | LP only: [formats] allowed=[LP], catalog with vinyl kinds |
+| 2026-12-12 15:09 | vinyl-after-IMG_5954 | 45 | 84.4 | 2.6 | 0.0 | 84.4 | 0.0 | LP only: [formats] allowed=[LP], catalog with vinyl kinds |
+| 2026-12-12 15:09 | vinyl-after-IMG_5955 | 68 | 92.6 | 0.0 | 0.0 | 92.5 | 0.0 | LP only: [formats] allowed=[LP], catalog with vinyl kinds |
