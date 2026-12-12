@@ -1,0 +1,109 @@
+"""Web app, offline: the pipeline is stubbed with a recorded ranked list."""
+import base64
+import shutil
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("fastapi")
+from fastapi.testclient import TestClient
+
+from crategoblin.web.app import create_app
+from crategoblin.web.worker import Worker, stages
+
+FIX = Path(__file__).parent / "fixtures"
+CFG = {"web": {"data_dir": "web", "chunk_mb": 10, "max_upload_mb": 5, "poll_seconds": 2,
+               "thumb_px": 40, "use_vlm": True, "use_claude": True}}
+T = {"Tus-Resumable": "1.0.0"}
+
+
+def stub_runner(job, video, run_dir, progress):
+    assert video.read_bytes() == b"0123456789"
+    progress("Finding records", "3 segments")
+    run_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy(FIX / "web_ranked.json", run_dir / "ranked.json")
+    shutil.copy(FIX / "web_crop.jpg", run_dir / "crop_0001_0001.0s.jpg")
+    (run_dir / "claude_cost.json").write_text('{"usd_this_run": 0.0123}')
+
+
+def failing_runner(job, video, run_dir, progress):
+    raise RuntimeError("Naming them failed (see log)")
+
+
+def make(tmp_path, runner=stub_runner):
+    app = create_app(CFG, tmp_path, runner, start_worker=False)
+    return app, TestClient(app)
+
+
+def upload(c, data=b"0123456789", name="IMG_1.MOV", chunks=(4, 6)):
+    meta = "filename " + base64.b64encode(name.encode()).decode()
+    r = c.post("/files", headers={**T, "Upload-Length": str(len(data)), "Upload-Metadata": meta})
+    assert r.status_code == 201, r.text
+    url, at = r.headers["Location"], 0
+    for n in chunks:
+        r = c.patch(url, content=data[at:at + n], headers={
+            **T, "Content-Type": "application/offset+octet-stream", "Upload-Offset": str(at)})
+        assert r.status_code == 204
+        at = int(r.headers["Upload-Offset"])
+    return url.split("/")[-1]
+
+
+def test_upload_in_chunks_resumes_and_queues(tmp_path):
+    app, c = make(tmp_path)
+    job_id = upload(c, chunks=(4,))
+    assert c.head(f"/files/{job_id}").headers["Upload-Offset"] == "4"
+    # a chunk sent at the wrong offset is refused with the right one
+    r = c.patch(f"/files/{job_id}", content=b"xx", headers={
+        **T, "Content-Type": "application/offset+octet-stream", "Upload-Offset": "0"})
+    assert r.status_code == 409 and r.headers["Upload-Offset"] == "4"
+    r = c.patch(f"/files/{job_id}", content=b"456789", headers={
+        **T, "Content-Type": "application/offset+octet-stream", "Upload-Offset": "4"})
+    assert r.status_code == 204
+    assert app.state.store.get(job_id).status == "queued"
+
+
+def test_upload_limits(tmp_path):
+    _, c = make(tmp_path)
+    meta = "filename " + base64.b64encode(b"notes.txt").decode()
+    assert c.post("/files", headers={**T, "Upload-Length": "10",
+                                     "Upload-Metadata": meta}).status_code == 415
+    assert c.post("/files", headers={**T, "Upload-Length": str(6 * 1024 * 1024)}
+                  ).status_code == 413
+
+
+def test_job_runs_and_results_render(tmp_path):
+    app, c = make(tmp_path)
+    job_id = upload(c)
+    assert "Waiting" in c.get(f"/jobs/{job_id}").text
+    assert Worker(app.state.store, stub_runner).run_one()
+    job = app.state.store.get(job_id)
+    assert job.status == "done" and job.usd == pytest.approx(0.0123)
+    assert c.get(f"/jobs/{job_id}/progress").headers["X-Redirect"].endswith("/results")
+    page = c.get(f"/jobs/{job_id}/results").text
+    assert "Love Is..." in page and "FLIP" in page and "Check these" in page
+    assert page.index("Love Is...") < page.index("Check these") < page.index("Four Centuries")
+    assert "Open on Discogs" in page and "Match" in page
+    r = c.get(f"/jobs/{job_id}/thumb/crop_0001_0001.0s.jpg")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
+    assert c.get(f"/jobs/{job_id}/thumb/..%2Fjobs.db").status_code == 404
+    assert c.get("/jobs/zzz/results").status_code == 404
+    # the list is reopened from disk by a fresh app
+    _, c2 = make(tmp_path)
+    assert "Love Is..." in c2.get(f"/jobs/{job_id}/results").text
+    assert "ready" in c2.get("/").text
+
+
+def test_failed_job_shows_error_and_restart_requeues(tmp_path):
+    app, c = make(tmp_path, failing_runner)
+    job_id = upload(c)
+    Worker(app.state.store, failing_runner).run_one()
+    assert "Naming them failed" in c.get(f"/jobs/{job_id}").text
+    app.state.store.update(job_id, status="running")
+    assert app.state.store.requeue_interrupted() == 1
+    assert app.state.store.get(job_id).status == "queued"
+
+
+def test_stages_follow_config(tmp_path):
+    s = stages(tmp_path / "v.mov", tmp_path / "run", {"use_vlm": True, "use_claude": False})
+    assert [n for n, _, _ in s] == ["Finding records", "Naming them", "Pricing"]
+    assert s[1][1][-1] == "--vlm" and s[1][2].name == "predictions_vlm.json"

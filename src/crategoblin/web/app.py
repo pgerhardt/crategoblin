@@ -1,0 +1,200 @@
+"""crategoblin web app: upload a crate video from the phone, watch it run, read the list.
+
+Server-rendered pages, a few lines of plain JavaScript, no build step. Uploads use the
+tus 1.0 resumable protocol (create, then PATCH chunks, HEAD to resume), so a long video
+survives a flaky connection and stays under per-request size limits.
+"""
+from __future__ import annotations
+
+import json
+import re
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+from crategoblin.web.store import Store
+from crategoblin.web.worker import Runner, Worker
+
+HERE = Path(__file__).parent
+TUS = {"Tus-Resumable": "1.0.0"}
+VIDEO_TYPES = {".mov", ".mp4", ".m4v", ".hevc", ".mkv", ".webm"}
+SAFE_NAME = re.compile(r"^[A-Za-z0-9_.-]+\.jpe?g$")
+
+
+def _metadata(header: str) -> dict[str, str]:
+    """tus Upload-Metadata: comma-separated 'key base64value' pairs."""
+    import base64
+
+    out = {}
+    for part in filter(None, (p.strip() for p in header.split(","))):
+        key, _, val = part.partition(" ")
+        try:
+            out[key] = base64.b64decode(val).decode("utf-8", "replace") if val else ""
+        except ValueError:
+            out[key] = ""
+    return out
+
+
+def money(v: float | None) -> str:
+    if v is None:
+        return "—"
+    return f"${v:,.2f}" if v < 10 else f"${v:,.0f}"
+
+
+def mmss(t: float) -> str:
+    m, s = divmod(int(t), 60)
+    return f"{m}:{s:02d}"
+
+
+def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True) -> FastAPI:
+    web = cfg["web"]
+    store = Store(root / web["data_dir"])
+    worker = Worker(store, runner)
+    @asynccontextmanager
+    async def lifespan(_app):
+        if start_worker:
+            worker.start()
+        yield
+        worker.stop()
+
+    app = FastAPI(title="crategoblin", docs_url=None, redoc_url=None, openapi_url=None,
+                  lifespan=lifespan)
+    app.state.store, app.state.worker = store, worker
+    app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+    pages = Jinja2Templates(directory=HERE / "templates")
+    pages.env.filters["money"] = money
+    pages.env.filters["mmss"] = mmss
+    limit = int(web["max_upload_mb"]) * 1024 * 1024
+
+    def job_or_404(job_id: str):
+        job = store.get(job_id) if re.fullmatch(r"[0-9a-f]{12}", job_id) else None
+        if not job:
+            raise HTTPException(404, "no such job")
+        return job
+
+    # ---- pages ----------------------------------------------------------------------
+
+    @app.get("/", response_class=HTMLResponse)
+    def home(request: Request):
+        return pages.TemplateResponse(request, "index.html", {
+            "jobs": store.recent(), "chunk": int(web["chunk_mb"]) * 1024 * 1024})
+
+    @app.get("/jobs/{job_id}", response_class=HTMLResponse)
+    def job_page(request: Request, job_id: str):
+        job = job_or_404(job_id)
+        if job.status == "done":
+            return RedirectResponse(f"/jobs/{job_id}/results", 303)
+        return pages.TemplateResponse(request, "job.html", {
+            "job": job, "poll": web["poll_seconds"]})
+
+    @app.get("/jobs/{job_id}/progress", response_class=HTMLResponse)
+    def progress(request: Request, job_id: str):
+        job = job_or_404(job_id)
+        r = pages.TemplateResponse(request, "_progress.html", {"job": job})
+        if job.status == "done":
+            r.headers["X-Redirect"] = f"/jobs/{job_id}/results"
+        return r
+
+    @app.get("/jobs/{job_id}/results", response_class=HTMLResponse)
+    def results(request: Request, job_id: str):
+        job = job_or_404(job_id)
+        f = store.run_dir(job_id) / "ranked.json"
+        if not f.exists():
+            return RedirectResponse(f"/jobs/{job_id}", 303)
+        recs = json.loads(f.read_text())
+        sure = [r for r in recs if not r.get("check")]
+        check = [r for r in recs if r.get("check")]
+        return pages.TemplateResponse(request, "results.html", {
+            "job": job, "sure": sure, "check": check})
+
+    @app.get("/jobs/{job_id}/thumb/{name}")
+    def thumb(job_id: str, name: str):
+        job_or_404(job_id)
+        if not SAFE_NAME.fullmatch(name):
+            raise HTTPException(404)
+        src = store.run_dir(job_id) / name
+        if not src.exists():
+            raise HTTPException(404)
+        small = store.run_dir(job_id) / "thumbs" / name
+        if not small.exists():
+            from PIL import Image
+
+            small.parent.mkdir(exist_ok=True)
+            im = Image.open(src)
+            w = int(web["thumb_px"])
+            im.thumbnail((w, w * 2))
+            im.save(small, quality=80)
+        return FileResponse(small, media_type="image/jpeg",
+                            headers={"Cache-Control": "max-age=86400"})
+
+    # ---- tus resumable upload ---------------------------------------------------------
+
+    @app.options("/files")
+    def tus_options():
+        return Response(status_code=204, headers={
+            **TUS, "Tus-Version": "1.0.0", "Tus-Extension": "creation",
+            "Tus-Max-Size": str(limit)})
+
+    @app.post("/files")
+    def tus_create(request: Request):
+        h = request.headers
+        try:
+            size = int(h.get("Upload-Length", ""))
+        except ValueError:
+            raise HTTPException(400, "Upload-Length required") from None
+        if not 0 < size <= limit:
+            raise HTTPException(413, "video too large")
+        name = _metadata(h.get("Upload-Metadata", "")).get("filename", "video.mov")
+        name = Path(name).name[:120] or "video.mov"
+        if Path(name).suffix.lower() not in VIDEO_TYPES:
+            raise HTTPException(415, "not a video file")
+        job = store.create(name, size)
+        store.video(job).touch()
+        return Response(status_code=201, headers={
+            **TUS, "Location": f"/files/{job.id}", "X-Job": job.id})
+
+    @app.head("/files/{job_id}")
+    def tus_head(job_id: str):
+        job = job_or_404(job_id)
+        return Response(status_code=200, headers={
+            **TUS, "Upload-Offset": str(job.received), "Upload-Length": str(job.size),
+            "Cache-Control": "no-store"})
+
+    @app.patch("/files/{job_id}")
+    async def tus_patch(job_id: str, request: Request):
+        job = job_or_404(job_id)
+        if job.status != "uploading":
+            raise HTTPException(409, "upload already complete")
+        if request.headers.get("Content-Type") != "application/offset+octet-stream":
+            raise HTTPException(415, "Content-Type must be application/offset+octet-stream")
+        if int(request.headers.get("Upload-Offset", -1)) != job.received:
+            return Response(status_code=409, headers={**TUS, "Upload-Offset": str(job.received)})
+        path, got = store.video(job), job.received
+        with path.open("r+b") as fh:
+            fh.seek(got)
+            async for chunk in request.stream():
+                if got + len(chunk) > job.size:
+                    raise HTTPException(413, "more bytes than Upload-Length")
+                fh.write(chunk)
+                got += len(chunk)
+        done = got == job.size
+        store.update(job.id, received=got, **({"status": "queued"} if done else {}))
+        if done:
+            worker.poke()
+        return Response(status_code=204, headers={**TUS, "Upload-Offset": str(got)})
+
+    return app
+
+
+def serve(cfg: dict, root: Path) -> None:
+    import uvicorn
+
+    from crategoblin.web.worker import cli_runner
+
+    web = cfg["web"]
+    app = create_app(cfg, root, cli_runner(web))
+    uvicorn.run(app, host=web["host"], port=int(web["port"]), log_level="warning")

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% macro row(r, job) -%}
+<details class="rec">
+  <summary>
+    {% if r.crop %}<img class="th" src="/jobs/{{ job.id }}/thumb/{{ r.crop }}" alt="" loading="lazy" width="48" height="48">{% else %}<span class="th"></span>{% endif %}
+    <span class="names"><span class="title">{{ r.title }}</span><span class="artist">{{ r.artist }}</span></span>
+    <span class="right">
+      <span class="price t-{{ r.tier or 'none' }}">{{ r.value|money }}</span>
+      {% if r.quest %}<span class="badge quest">QUEST</span>{% elif r.flip %}<span class="badge flip">FLIP</span>{% endif %}
+      {% if r.big and r.why %}<span class="hint">{{ r.why[0] }}</span>{% elif r.hint %}<span class="hint">{{ r.hint }}</span>{% endif %}
+    </span>
+  </summary>
+  <dl class="more">
+    <dt>In the video</dt><dd>{{ r.t|mmss }}</dd>
+    <dt>Tier</dt><dd>{{ r.tier or "—" }}</dd>
+    <dt>Wanted / owned</dt><dd>{{ "{:,}".format(r.want) }} / {{ "{:,}".format(r.have) }}</dd>
+    <dt>For sale</dt><dd>{{ "{:,}".format(r.for_sale) }}</dd>
+    <dt>Price</dt><dd>{{ r.source or "no price" }}{% if r.trust == 'low' %} · low trust{% endif %}</dd>
+    <dt>Match</dt><dd>{{ "%.2f"|format(r.conf) }}{% if r.why %} · {{ r.why|join(", ") }}{% endif %}</dd>
+  </dl>
+  <a class="discogs" href="https://www.discogs.com/{{ r.kind }}/{{ r.id }}" target="_blank" rel="noopener">Open on Discogs</a>
+</details>
+{%- endmacro %}
+{% block title %}{{ job.name }} · crategoblin{% endblock %}
+{% block body %}
+<header class="top"><a class="back" href="/" aria-label="Back">‹</a><h1>{{ job.name }}</h1><span class="count">{{ sure|length }}</span></header>
+<div class="list">
+{% for r in sure %}{{ row(r, job) }}{% endfor %}
+</div>
+{% if check %}
+<details class="check">
+  <summary>Check these <span class="count">{{ check|length }}</span></summary>
+  <div class="list">
+  {% for r in check %}{{ row(r, job) }}{% endfor %}
+  </div>
+</details>
+{% endif %}
+<p class="foot">Prices are lowest asking prices on <a href="https://www.discogs.com" target="_blank" rel="noopener">Discogs</a>, not sale prices.</p>
+{% endblock %}

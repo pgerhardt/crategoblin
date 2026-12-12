@@ -1,0 +1,11 @@
+{% set order = ["Finding records", "Naming them", "Pricing"] %}
+{% set cur = order.index(job.stage) if job.stage in order else (3 if job.status == 'done' else -1) %}
+<ol class="stages">
+  {% for s in order %}
+  <li class="{% if loop.index0 < cur %}done{% elif loop.index0 == cur and job.status == 'running' %}now{% elif loop.index0 == cur and job.status == 'failed' %}fail{% endif %}">{{ s }}</li>
+  {% endfor %}
+</ol>
+{% if job.status == 'queued' %}<p class="quiet">Waiting for the previous video to finish.</p>
+{% elif job.status == 'uploading' %}<p class="quiet">Upload not finished. Pick the same video again on this phone to resume.</p>
+{% elif job.status == 'failed' %}<p class="err">{{ job.error }}</p>
+{% elif job.detail %}<p class="quiet mono">{{ job.detail }}</p>{% endif %}

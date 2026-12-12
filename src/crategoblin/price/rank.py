@@ -43,6 +43,7 @@ class Priced:
     score: float = 0.0                # what the ranking sorts by
     price_have: int | None = None     # collectors who own the priced pressing
     price_for_sale: int | None = None # copies of the priced pressing listed
+    crop: str = ""                    # the cover crop of its surest sighting
     master_of: str = ""              # a release's master, to fold duplicate sightings
     trust: str = ""                   # "low" when one ambitious listing sets the price
     conf: float = 1.0                 # match confidence, see confidence.py
@@ -162,9 +163,11 @@ def records(preds: list[dict], ccfg: dict | None = None) -> list[Priced]:
     out = []
     for k, es in groups.items():
         p = Priced(float(es[0]["t"]), es[0].get("artist") or "", es[0].get("title") or "", *k)
+        p.crop = es[0].get("crop") or ""
         if ccfg:
-            p.conf, p.why = max((conf_mod.confidence(e, len(es), ccfg) for e in es),
-                                key=lambda cw: cw[0])
+            scored = [(*conf_mod.confidence(e, len(es), ccfg), e) for e in es]
+            p.conf, p.why, best = max(scored, key=lambda s: s[0])
+            p.crop = best.get("crop") or p.crop
         out.append(p)
     return out
 

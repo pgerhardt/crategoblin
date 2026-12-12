@@ -141,3 +141,14 @@ artist_fit = 0.45
 [price_trust]  # a price is low trust when the priced pressing is barely owned and barely listed
 min_have = 20          # fewer collectors than this own it ...
 max_listings = 2       # ... and this many copies or fewer are for sale
+
+[web]  # `cg serve`: phone-first web app on the box
+host = "127.0.0.1"
+port = 8765
+data_dir = "data/web"      # uploads, job runs and jobs.db
+chunk_mb = 10              # upload chunk size (keeps each request under Cloudflare's 100 MB)
+max_upload_mb = 4000
+poll_seconds = 2           # how often the progress view refreshes
+use_vlm = true             # identify with the local vision model
+use_claude = true          # Claude fallback, under [budget] max_usd_per_video
+thumb_px = 160             # list thumbnail width

@@ -191,6 +191,17 @@ def cmd_rank(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_serve(args: argparse.Namespace) -> int:
+    from crategoblin.web.app import serve
+
+    cfg = config.load()
+    if args.port:
+        cfg["web"]["port"] = args.port
+    print(f"crategoblin on http://{cfg['web']['host']}:{cfg['web']['port']}", flush=True)
+    serve(cfg, ROOT)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="cg", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -238,6 +249,10 @@ def main(argv: list[str] | None = None) -> int:
                     help="rank unsure matches by price too (ignore [confidence] guard)")
     rk.add_argument("--limit", type=int, help="show only the top N")
     rk.set_defaults(fn=cmd_rank)
+
+    sv = sub.add_parser("serve", help="run the web app (upload, progress, results)")
+    sv.add_argument("--port", type=int, help="default: [web] port")
+    sv.set_defaults(fn=cmd_serve)
 
     ide = sub.add_parser("identify", help="name the crops of a `cg segment` run")
     ide.add_argument("run_dir")
