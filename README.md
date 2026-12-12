@@ -23,7 +23,18 @@ Needs Python 3.12+ and ffmpeg (built with zscale, for HDR iPhone video).
     cg eval                              # score an empty run against eval/truth/IMG_5926.csv
     cg eval --predictions out.json --name my-run --note "what changed"
 
+    cg index-discogs                     # build data/discogs/catalog.db from the Discogs dumps
+    cg catalog-search "Herb Alpert SRO"  # candidate masters from the local catalog
+
 `cg eval --name` appends a line to `eval/scoreboard.md`.
+
+## Discogs catalog
+
+Milestone 2 names records against a local copy of the Discogs catalog, built from the CC0
+monthly dumps at https://data.discogs.com/ so lookups don't hit the API rate limit. Put
+`discogs_YYYYMMDD_masters.xml.gz` and `discogs_YYYYMMDD_releases.xml.gz` in `data/discogs/`
+(git-ignored; about 11 GB) and run `cg index-discogs`. The newest dumps there are used. The
+releases table keeps vinyl only (`[catalog] vinyl_formats` in config.toml).
 
 ## Answer key
 

@@ -1,0 +1,6 @@
+<masters>
+<master id="100"><main_release>1001</main_release><artists><artist><id>1</id><name>Herb Alpert</name><join>&amp;</join></artist><artist><id>2</id><name>The Tijuana Brass</name><join>,</join></artist></artists><genres><genre>Jazz</genre></genres><year>1967</year><title>S.R.O.</title><data_quality>Correct</data_quality><videos><video src="x" duration="1" embed="true"><title>t</title><description>d</description></video></videos></master>
+<master id="200"><main_release>2001</main_release><artists><artist><id>3</id><name>Roger Williams (2)</name><join>,</join></artist></artists><year>1955</year><title>Roger Williams Plays The Wonderful Music Of The Masters</title></master>
+<master id="300"><main_release>3001</main_release><artists><artist><id>4</id><name>Julian Bream</name></artist></artists><year>0</year><title>Julian Bream Plays Bach</title></master>
+<master id="400"><main_release>4001</main_release><artists><artist><id>5</id><name>Kitty Wells</name></artist></artists><year>1959</year><title>Dust On The Bible</title></master>
+</masters>

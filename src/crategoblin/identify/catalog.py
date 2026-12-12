@@ -1,0 +1,284 @@
+"""Local Discogs catalog: build a SQLite index from the monthly XML dumps, and search it.
+
+The dumps (data.discogs.com, CC0) are tens of GB of XML once unzipped, so they are
+stream-parsed: each <master> / <release> element is read, turned into a row and cleared.
+
+Tables in the database:
+  masters(master_id, artist, title, year, main_release_id)
+  releases(release_id, master_id, artist, title, label, catno, country, year)  -- vinyl only
+  masters_fts(artist, title), releases_fts(artist, title, label, catno)       -- FTS5
+  meta(key, value)                                                             -- build info
+"""
+
+from __future__ import annotations
+
+import gzip
+import os
+import re
+import sqlite3
+import sys
+import time
+import xml.etree.ElementTree as ET
+from collections.abc import Callable, Iterable, Iterator
+from dataclasses import dataclass
+from pathlib import Path
+
+from rapidfuzz import fuzz, utils
+
+TOKENIZER = "unicode61 remove_diacritics 2"
+_DISAMBIG = re.compile(r"\s+\(\d+\)$")  # Discogs adds " (2)" to tell same-named artists apart
+_WORD = re.compile(r"\w+", re.UNICODE)
+_STOPWORDS = {"a", "an", "and", "the", "of", "on", "in", "to", "for", "with", "by", "at", "de"}
+
+SCHEMA = f"""
+CREATE TABLE masters (
+    master_id INTEGER PRIMARY KEY, artist TEXT, title TEXT, year INTEGER,
+    main_release_id INTEGER);
+CREATE TABLE releases (
+    release_id INTEGER PRIMARY KEY, master_id INTEGER, artist TEXT, title TEXT, label TEXT,
+    catno TEXT, country TEXT, year INTEGER);
+CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
+CREATE VIRTUAL TABLE masters_fts USING fts5(
+    artist, title, content='masters', content_rowid='master_id', tokenize='{TOKENIZER}');
+CREATE VIRTUAL TABLE releases_fts USING fts5(
+    artist, title, label, catno, content='releases', content_rowid='release_id',
+    tokenize='{TOKENIZER}');
+"""
+
+
+# ---------------------------------------------------------------- parsing
+
+
+def _open(path: Path):
+    return gzip.open(path, "rb") if str(path).endswith(".gz") else open(path, "rb")
+
+
+def _records(path: Path, tag: str) -> Iterator[ET.Element]:
+    """Yield each top-level <tag> element of a dump, clearing it once the caller is done."""
+    with _open(path) as f:
+        depth = 0
+        root = None
+        for event, elem in ET.iterparse(f, events=("start", "end")):
+            if event == "start":
+                if root is None:
+                    root = elem
+                depth += 1
+                continue
+            depth -= 1
+            if depth == 1 and elem.tag == tag:
+                yield elem
+                root.clear()  # drops this record and anything before it
+
+
+def _text(elem: ET.Element, path: str) -> str | None:
+    t = elem.findtext(path)
+    t = t.strip() if t else None
+    return t or None
+
+
+def _year(s: str | None) -> int | None:
+    if s and len(s) >= 4 and s[:4].isdigit() and s[:4] != "0000":
+        return int(s[:4])
+    return None
+
+
+def _int(s: str | None) -> int | None:
+    try:
+        return int(s) if s else None
+    except ValueError:
+        return None
+
+
+def artist_credit(artists: ET.Element | None) -> str | None:
+    """'Herb Alpert & The Tijuana Brass' from an <artists> element."""
+    if artists is None:
+        return None
+    parts = []
+    names = artists.findall("artist")
+    for i, a in enumerate(names):
+        name = _DISAMBIG.sub("", (a.findtext("name") or "").strip())
+        if not name:
+            continue
+        parts.append(name)
+        join = (a.findtext("join") or "").strip()
+        if i < len(names) - 1:
+            parts.append(", " if join in ("", ",") else f" {join} ")
+    return "".join(parts).strip() or None
+
+
+def parse_masters(path: Path) -> Iterator[tuple]:
+    """(master_id, artist, title, year, main_release_id) for every master in a dump."""
+    for m in _records(path, "master"):
+        yield (int(m.get("id")), artist_credit(m.find("artists")), _text(m, "title"),
+               _year(_text(m, "year")), _int(_text(m, "main_release")))
+
+
+def parse_releases(path: Path, formats: Iterable[str] = ("Vinyl",)) -> Iterator[tuple]:
+    """(release_id, master_id, artist, title, label, catno, country, year) for every release
+    with at least one format named in `formats`; other releases are skipped."""
+    keep = set(formats)
+    for r in _records(path, "release"):
+        if not any(f.get("name") in keep for f in r.iterfind("formats/format")):
+            continue
+        label = r.find("labels/label")
+        lname = catno = None
+        if label is not None:
+            lname = _DISAMBIG.sub("", label.get("name") or "").strip() or None
+            catno = (label.get("catno") or "").strip() or None
+        yield (int(r.get("id")), _int(_text(r, "master_id")), artist_credit(r.find("artists")),
+               _text(r, "title"), lname, catno, _text(r, "country"),
+               _year(_text(r, "released")))
+
+
+# ---------------------------------------------------------------- building
+
+
+def _batched(rows: Iterable[tuple], n: int) -> Iterator[list[tuple]]:
+    batch = []
+    for row in rows:
+        batch.append(row)
+        if len(batch) >= n:
+            yield batch
+            batch = []
+    if batch:
+        yield batch
+
+
+def _load(con: sqlite3.Connection, sql: str, rows: Iterable[tuple], batch_size: int,
+          progress_every: int, label: str, log: Callable[[str], None]) -> int:
+    count, next_report, t0 = 0, progress_every, time.time()
+    for batch in _batched(rows, batch_size):
+        con.executemany(sql, batch)
+        count += len(batch)
+        if count >= next_report:
+            log(f"{label}: {count:,} rows, {count / (time.time() - t0):,.0f}/s")
+            next_report += progress_every
+    con.commit()
+    log(f"{label}: done, {count:,} rows in {time.time() - t0:,.0f}s")
+    return count
+
+
+def build(db_path: Path, masters: Path | None, releases: Path | None,
+          vinyl_formats: Iterable[str] = ("Vinyl",), batch_size: int = 5000,
+          progress_every: int = 250_000, log: Callable[[str], None] | None = None) -> dict:
+    """Build the catalog database at db_path from dump files (either may be None).
+
+    Writes to a temporary file and moves it into place at the end, so an interrupted build
+    never leaves a half-built catalog behind. Returns the row counts.
+    """
+    log = log or (lambda s: print(s, file=sys.stderr, flush=True))
+    db_path = Path(db_path)
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = db_path.with_name(db_path.name + ".tmp")
+    tmp.unlink(missing_ok=True)
+    t0 = time.time()
+    con = sqlite3.connect(tmp)
+    con.executescript("PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF; "
+                      "PRAGMA cache_size=-1000000;" + SCHEMA)
+    counts = {"masters": 0, "releases": 0}
+    if masters:
+        counts["masters"] = _load(con, "INSERT INTO masters VALUES (?,?,?,?,?)",
+                                  parse_masters(masters), batch_size, progress_every,
+                                  "masters", log)
+    if releases:
+        counts["releases"] = _load(con, "INSERT INTO releases VALUES (?,?,?,?,?,?,?,?)",
+                                   parse_releases(releases, vinyl_formats), batch_size,
+                                   progress_every, "vinyl releases", log)
+    log("building search indexes")
+    con.execute("CREATE INDEX releases_master ON releases(master_id)")
+    con.execute("INSERT INTO masters_fts(masters_fts) VALUES('rebuild')")
+    con.execute("INSERT INTO releases_fts(releases_fts) VALUES('rebuild')")
+    meta = {"masters_dump": masters.name if masters else "",
+            "releases_dump": releases.name if releases else "",
+            "vinyl_formats": ",".join(vinyl_formats),
+            "built_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            "build_seconds": f"{time.time() - t0:.0f}",
+            **{f"{k}_rows": str(v) for k, v in counts.items()}}
+    con.executemany("INSERT INTO meta VALUES (?,?)", meta.items())
+    con.commit()
+    log("optimizing")
+    con.execute("INSERT INTO masters_fts(masters_fts) VALUES('optimize')")
+    con.execute("INSERT INTO releases_fts(releases_fts) VALUES('optimize')")
+    con.commit()
+    con.close()
+    os.replace(tmp, db_path)
+    log(f"catalog built at {db_path} in {time.time() - t0:,.0f}s")
+    return counts
+
+
+def latest_dump(dump_dir: Path, kind: str) -> Path | None:
+    """Newest discogs_YYYYMMDD_<kind>.xml.gz in dump_dir."""
+    found = sorted(Path(dump_dir).glob(f"discogs_*_{kind}.xml.gz"))
+    return found[-1] if found else None
+
+
+# ---------------------------------------------------------------- searching
+
+
+@dataclass
+class Candidate:
+    kind: str            # "master", or "release" for a vinyl release with no master
+    id: int
+    artist: str | None
+    title: str | None
+    year: int | None
+    bm25: float          # FTS5 rank: lower is better
+    score: float = 0.0   # rapidfuzz token_set_ratio against "artist title", 0-100
+
+    @property
+    def text(self) -> str:
+        return f"{self.artist or ''} {self.title or ''}".strip()
+
+
+def _fts_queries(text: str) -> list[str]:
+    """An all-words query, then an any-word fallback without stopwords."""
+    words = [w.lower() for w in _WORD.findall(text)]
+    if not words:
+        return []
+    quoted = [f'"{w}"' for w in words]
+    keep = [f'"{w}"' for w in dict.fromkeys(words) if w not in _STOPWORDS and len(w) > 1]
+    queries = [" ".join(quoted)]
+    if keep:
+        queries.append(" OR ".join(keep))
+    return queries
+
+
+def search(con: sqlite3.Connection, text: str, limit: int = 10,
+           fts_candidates: int = 200) -> list[Candidate]:
+    """Candidate masters for free text like "Herb Alpert Tijuana Brass SRO".
+
+    Vinyl releases that belong to no master are included as kind="release", since many
+    older records have no master on Discogs. Candidates are found with FTS5 (all words;
+    if that finds fewer than `limit`, any word), then re-ranked by rapidfuzz token_set_ratio
+    against "artist title", with the FTS rank breaking ties.
+    """
+    found: dict[tuple[str, int], Candidate] = {}
+    for q in _fts_queries(text):
+        rows = con.execute(
+            "SELECT m.master_id, m.artist, m.title, m.year, bm25(masters_fts) "
+            "FROM masters_fts JOIN masters m ON m.master_id = masters_fts.rowid "
+            "WHERE masters_fts MATCH ? ORDER BY bm25(masters_fts) LIMIT ?",
+            (q, fts_candidates)).fetchall()
+        for mid, artist, title, year, rank in rows:
+            found.setdefault(("master", mid), Candidate("master", mid, artist, title, year, rank))
+        rows = con.execute(
+            "SELECT r.release_id, r.artist, r.title, r.year, bm25(releases_fts) "
+            "FROM releases_fts JOIN releases r ON r.release_id = releases_fts.rowid "
+            "WHERE releases_fts MATCH ? AND r.master_id IS NULL "
+            "ORDER BY bm25(releases_fts) LIMIT ?",
+            (q, fts_candidates)).fetchall()
+        for rid, artist, title, year, rank in rows:
+            found.setdefault(("release", rid),
+                             Candidate("release", rid, artist, title, year, rank))
+        if len(found) >= limit:
+            break
+    query = utils.default_process(text)
+    for c in found.values():
+        c.score = fuzz.token_set_ratio(query, utils.default_process(c.text))
+    return sorted(found.values(), key=lambda c: (-c.score, c.bm25))[:limit]
+
+
+def connect(db_path: Path) -> sqlite3.Connection:
+    if not Path(db_path).exists():
+        raise FileNotFoundError(f"no catalog at {db_path}; run `cg index-discogs` first")
+    return sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)

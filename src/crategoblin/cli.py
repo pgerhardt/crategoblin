@@ -63,6 +63,37 @@ def cmd_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_index_discogs(args: argparse.Namespace) -> int:
+    from crategoblin.identify import catalog
+
+    cfg = config.load()["catalog"]
+    dump_dir = ROOT / cfg["dump_dir"]
+    masters = Path(args.masters) if args.masters else catalog.latest_dump(dump_dir, "masters")
+    releases = None
+    if not args.no_releases:
+        releases = (Path(args.releases) if args.releases
+                    else catalog.latest_dump(dump_dir, "releases"))
+    if not masters and not releases:
+        print(f"no dumps found in {dump_dir}")
+        return 1
+    print(f"masters: {masters}\nreleases: {releases}", flush=True)
+    counts = catalog.build(Path(args.db or ROOT / cfg["db_path"]), masters, releases,
+                           cfg["vinyl_formats"], cfg["batch_size"], cfg["progress_every"])
+    print(json.dumps(counts))
+    return 0
+
+
+def cmd_catalog_search(args: argparse.Namespace) -> int:
+    from crategoblin.identify import catalog
+
+    cfg = config.load()["catalog"]
+    con = catalog.connect(Path(args.db or ROOT / cfg["db_path"]))
+    for c in catalog.search(con, args.text, args.limit or cfg["search_limit"],
+                            cfg["fts_candidates"]):
+        print(f"{c.score:5.1f}  {c.kind:7s} {c.id:>9}  {c.year or '':4}  {c.text}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="cg", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -86,6 +117,19 @@ def main(argv: list[str] | None = None) -> int:
     ev.add_argument("--note", default="")
     ev.add_argument("--scoreboard", default=str(ROOT / "eval/scoreboard.md"))
     ev.set_defaults(fn=cmd_eval)
+
+    idx = sub.add_parser("index-discogs", help="build the local Discogs catalog from dumps")
+    idx.add_argument("--masters", help="masters dump; default: newest in the dump dir")
+    idx.add_argument("--releases", help="releases dump; default: newest in the dump dir")
+    idx.add_argument("--no-releases", action="store_true", help="index masters only")
+    idx.add_argument("--db", help="output database; default from config.toml")
+    idx.set_defaults(fn=cmd_index_discogs)
+
+    cs = sub.add_parser("catalog-search", help="search the local Discogs catalog")
+    cs.add_argument("text")
+    cs.add_argument("--limit", type=int)
+    cs.add_argument("--db")
+    cs.set_defaults(fn=cmd_catalog_search)
 
     args = p.parse_args(argv)
     return args.fn(args)
