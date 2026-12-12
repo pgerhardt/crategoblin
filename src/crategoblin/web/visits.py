@@ -33,7 +33,10 @@ create table if not exists crates (
 """
 
 # jobs that are not crates of their own: a repeat upload, or a clip too short to be one
-HIDDEN = "j.same_as != '' or j.status = 'short'"
+# (marked 'short' on arrival; older ones by their length)
+HIDDEN = ("j.same_as != '' or j.status = 'short' or (j.seconds is not null and "
+          "j.seconds < {min_clip})")
+SHORT = "j.same_as = '' and (j.status = 'short' or (j.seconds is not null and j.seconds < {min_clip}))"
 
 
 @dataclass
@@ -69,8 +72,10 @@ def day_of(job: Job) -> str:
 
 
 class Visits:
-    def __init__(self, store: Store):
-        self.s = store
+    def __init__(self, store: Store, min_clip: float = 5.0):
+        self.s, self.min_clip = store, float(min_clip)
+        self.hide = HIDDEN.format(min_clip=self.min_clip)
+        self.short = SHORT.format(min_clip=self.min_clip)
         self.db, self._lock = store.db, store._lock
         with self._lock:
             self.db.executescript(SCHEMA)
@@ -157,7 +162,7 @@ class Visits:
         with self._lock:
             rows = self.db.execute(
                 f"select j.*, c.label from crates c join jobs j on j.id = c.job "
-                f"where c.visit = ? and not ({HIDDEN})", (vid,)).fetchall()
+                f"where c.visit = ? and not ({self.hide})", (vid,)).fetchall()
         crates = [(Job(*r[:-1]), r[-1]) for r in rows]
         crates.sort(key=lambda jl: wall(jl[0]))
         return [Crate(j, i + 1, label) for i, (j, label) in enumerate(crates)]
@@ -167,7 +172,7 @@ class Visits:
         with self._lock:
             rows = self.db.execute(
                 "select j.* from crates c join jobs j on j.id = c.job where c.visit = ? "
-                "and j.status = 'short' order by j.created", (vid,)).fetchall()
+                f"and {self.short} order by j.created", (vid,)).fetchall()
         return [Job(*r) for r in rows]
 
     def crate_of(self, job: Job) -> tuple[Visit, Crate] | None:

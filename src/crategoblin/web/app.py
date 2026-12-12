@@ -137,7 +137,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     true and none is given (tests pass one with a fake key server)."""
     web = cfg["web"]
     store = Store(root / web["data_dir"])
-    visits = Visits(store)
+    visits = Visits(store, float(web.get("min_clip_seconds", 5)))
     places = Places(cfg.get("places") or {}, fetch=places_fetch)
     push = Push(store, cfg.get("push") or {}, send=push_send)
     worker = Worker(store, runner, on_done=lambda job: crate_done(job))

@@ -194,3 +194,19 @@ def test_app_module_keeps_old_upload_page(tmp_path):
     _app, c, _ = make(tmp_path)
     assert "Choose videos" in c.get("/upload").text
     assert app_mod.create_app is create_app
+
+
+def test_short_clips_sent_before_the_rule_are_hidden_too(tmp_path, filmed):
+    app, c, _ = make(tmp_path)
+    filmed[1] = (1_765_500_000.0, 60.0)
+    filmed[2] = (1_765_500_100.0, 60.0)
+    upload(c, video(1))
+    old = upload(c, video(2), "IMG_5956.MOV")
+    while app.state.worker.run_one():
+        pass
+    app.state.store.update(old, seconds=1.4)       # an accidental tap, already run
+    page = c.get("/visits").text
+    assert "1 crate " in page or "1 crate ·" in page
+    vid = app.state.store.db.execute("select id from visits").fetchone()[0]
+    assert "1 short clip hidden" in c.get(f"/visits/{vid}").text
+    assert c.get("/finds").text.count("Love Is...") == 1
