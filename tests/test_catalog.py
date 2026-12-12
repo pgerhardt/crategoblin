@@ -59,7 +59,12 @@ def test_search_finds_master(con):
 def test_search_falls_back_to_any_word(con):
     # "SRO" never matches "S.R.O." word for word; the any-word query still finds the artist.
     top = catalog.search(con, "Herb Alpert Tijuana Brass SRO", limit=3)[0]
-    assert (top.kind, top.id) == ("master", 100)
+    assert (top.kind, top.id, top.score) == ("master", 100, 100)
+
+
+def test_normalize_closes_dotted_acronyms():
+    assert catalog.normalize("S.R.O.") == "sro"
+    assert catalog.normalize("Mr. Piano") == "mr piano"
 
 
 def test_search_includes_masterless_vinyl(con):

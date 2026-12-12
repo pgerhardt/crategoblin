@@ -28,6 +28,7 @@ from rapidfuzz import fuzz, utils
 TOKENIZER = "unicode61 remove_diacritics 2"
 _DISAMBIG = re.compile(r"\s+\(\d+\)$")  # Discogs adds " (2)" to tell same-named artists apart
 _WORD = re.compile(r"\w+", re.UNICODE)
+_ACRONYM = re.compile(r"\b(?:\w\.){2,}")  # "S.R.O." -> "SRO", so it can match a typed "SRO"
 _STOPWORDS = {"a", "an", "and", "the", "of", "on", "in", "to", "for", "with", "by", "at", "de"}
 
 SCHEMA = f"""
@@ -230,6 +231,12 @@ class Candidate:
         return f"{self.artist or ''} {self.title or ''}".strip()
 
 
+def normalize(text: str) -> str:
+    """Lowercase, punctuation to spaces, dotted acronyms closed up ("S.R.O." -> "sro")."""
+    text = _ACRONYM.sub(lambda m: m.group(0).replace(".", ""), text)
+    return " ".join(utils.default_process(text).split())
+
+
 def _fts_queries(text: str) -> list[str]:
     """An all-words query, then an any-word fallback without stopwords."""
     words = [w.lower() for w in _WORD.findall(text)]
@@ -272,9 +279,9 @@ def search(con: sqlite3.Connection, text: str, limit: int = 10,
                              Candidate("release", rid, artist, title, year, rank))
         if len(found) >= limit:
             break
-    query = utils.default_process(text)
+    query = normalize(text)
     for c in found.values():
-        c.score = fuzz.token_set_ratio(query, utils.default_process(c.text))
+        c.score = fuzz.token_set_ratio(query, normalize(c.text))
     return sorted(found.values(), key=lambda c: (-c.score, c.bm25))[:limit]
 
 
