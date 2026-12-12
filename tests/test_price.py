@@ -324,3 +324,7 @@ def test_a_dear_price_from_one_listing_or_an_unsure_match_waits_in_check():
     assert unsure.check and "unsure match" in unsure.why
     assert not solid.check and not cheap.check
     assert out[0] is solid
+
+
+def test_half_a_dollar_is_not_zero():
+    assert rank.money(0.5) == "$1" and rank.money(0.49) == "<$1"

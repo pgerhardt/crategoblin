@@ -579,7 +579,7 @@ def money(v: float | None) -> str:
         return "—"
     if v < 0.5:
         return "<$1"
-    return f"${round(v):,}"
+    return f"${max(1, round(v)):,}"  # round() makes 0.5 "$0"
 
 
 def line(i: int, p: Priced, details: bool = False) -> str:
