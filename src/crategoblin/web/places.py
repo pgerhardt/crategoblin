@@ -70,7 +70,7 @@ class Places:
 
     @property
     def on(self) -> bool:
-        return self.cfg.get("provider", "osm") == "osm"
+        return self.cfg.get("provider", "none") == "osm"
 
     def near(self, lat: float, lon: float) -> list[dict]:
         """Up to [places] results shops near (lat, lon); [] when off or unreachable."""

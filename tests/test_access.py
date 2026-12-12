@@ -161,3 +161,35 @@ def test_lan_listener_needs_one_signed_in_person(tmp_path):
     for who in ("a@example.com", "b@example.com"):
         online.get("/", headers={HEADER: token(who)})
     assert home.get("/").status_code == 403                     # two people: whose?
+
+
+def every_route(app):
+    """Each route of the app with made-up path values (a new route is covered as added)."""
+    from starlette.routing import Mount, Route
+
+    out = []
+    for r in app.routes:
+        if isinstance(r, Mount):
+            out.append(("GET", r.path + "/app.css"))
+        elif isinstance(r, Route):
+            path = r.path.replace("{job_id}", "0123456789ab").replace("{vid}", "0123456789ab")
+            path = path.replace("{name}", "x.jpg")
+            for m in sorted(r.methods or {"GET"}):
+                out.append((m, path))
+    return out
+
+
+def test_no_route_is_open_without_access_or_from_outside_the_lan(tmp_path):
+    app = lan_app(tmp_path)
+    TestClient(app, base_url="http://127.0.0.1:8790").get(
+        "/", headers={HEADER: token("pmg@example.com")})          # one person signed in
+    routes = every_route(app)
+    paths = {p for _, p in routes}
+    for p in ("/", "/visits", "/finds", "/places", "/jobs/0123456789ab/first.jpg",
+              "/push/key", "/push/subscribe", "/sw.js", "/manifest.webmanifest"):
+        assert p in paths, p
+    loopback = TestClient(app, base_url="http://127.0.0.1:8790")
+    outside = TestClient(app, base_url="http://192.168.4.18:8797", client=("8.8.8.8", 1))
+    for c in (loopback, outside):
+        for method, path in routes:
+            assert c.request(method, path).status_code == 403, (method, path)
