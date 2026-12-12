@@ -60,18 +60,29 @@ def overlap(a: str, b: str) -> float:
 
 def siblings(con: sqlite3.Connection, master_id: int | str, cfg: dict) -> list[int]:
     """The album's masters: this one first, then the others by id (a stable order), at
-    most cfg['max_entries'] in all."""
+    most cfg['max_entries'] in all. Matches of matches count too, so naming any one of
+    them gives the same group (the artist rule alone is not symmetric enough)."""
     me = int(master_id)
+    group, todo = {me}, [me]
+    while todo and len(group) < cfg["max_entries"]:
+        for other in sorted(_direct(con, todo.pop(0), cfg) - group):
+            group.add(other)
+            todo.append(other)
+    return [me, *sorted(group - {me})[: cfg["max_entries"] - 1]]
+
+
+def _direct(con: sqlite3.Connection, master_id: int, cfg: dict) -> set[int]:
+    """Masters with the same title and mostly the same artist credit."""
     row = con.execute("SELECT artist, title FROM masters WHERE master_id = ?",
-                      (me,)).fetchone()
+                      (master_id,)).fetchone()
     if not row:
-        return [me]
+        return set()
     artist, title = plain(row[0]), plain(row[1])
     if artist in COMPILATION:  # "Various – Carousel" says nothing about which album
-        return [me]
+        return set()
     words = [w for w in dict.fromkeys(_WORD.findall(title)) if len(w) > 2 and w not in FILLER]
     if not words:
-        return [me]
+        return set()
     query = " OR ".join(f'"{w}"' for w in words)
     found = set()
     for mid, a, t in con.execute(
@@ -80,7 +91,7 @@ def siblings(con: sqlite3.Connection, master_id: int | str, cfg: dict) -> list[i
             "ORDER BY bm25(masters_fts), m.master_id LIMIT ?",
             (query, cfg["fts_candidates"])):
         a, t = plain(a), plain(t)
-        if (mid != me and overlap(artist, a) >= cfg["artist_overlap"]
+        if (mid != master_id and overlap(artist, a) >= cfg["artist_overlap"]
                 and same_title(title, t, artist, a, cfg)):
             found.add(int(mid))
-    return [me, *sorted(found)[: cfg["max_entries"] - 1]]
+    return found

@@ -88,20 +88,35 @@ def parse_json(text: str) -> dict:
 
 
 class Client:
-    """Model calls with an on-disk cache keyed by crop, model and prompt."""
+    """Model calls with an on-disk cache.
+
+    Even at temperature 0 with a fixed seed, a batching server can answer the same
+    question two ways. Answers are therefore cached by the image's bytes and the prompt
+    in one file shared by every run ([vlm] answer_cache), so the same video gets the
+    same readings however often it is run. A run's own older cache (keyed by crop file
+    name) is still read.
+    """
 
     def __init__(self, cfg: dict, cache_dir: Path, transport: Transport | None = None):
         self.cfg, self.transport = cfg, transport or http_transport
         slug = re.sub(r"\W+", "_", cfg["model"]).strip("_")
         cache_dir.mkdir(parents=True, exist_ok=True)
-        self.cache_path = cache_dir / f"{slug}.json"
+        old = cache_dir / f"{slug}.json"
+        shared = cfg.get("answer_cache")
+        self.cache_path = Path(shared) / f"{slug}.json" if shared else old
         self.cache: dict[str, str] = (json.loads(self.cache_path.read_text())
                                       if self.cache_path.exists() else {})
+        self.old: dict[str, str] = (json.loads(old.read_text())
+                                    if old.exists() and old != self.cache_path else {})
         self.calls = 0
         self.seconds = 0.0
 
     def ask(self, crop: Path, prompt: str) -> str:
-        key = f"{crop.name}:{hashlib.sha1(prompt.encode()).hexdigest()[:12]}"
+        p = hashlib.sha1(prompt.encode()).hexdigest()[:12]
+        key = f"{hashlib.sha1(crop.read_bytes()).hexdigest()[:16]}:{p}"
+        for k in (key, f"{crop.name}:{p}"):  # a run's own cache, new or old keys
+            if key not in self.cache and k in self.old:
+                self.cache[key] = self.old[k]
         if key not in self.cache:
             url = image_data_url(crop, self.cfg.get("image_long_side", 768))
             messages = [{"role": "user", "content": [
@@ -114,7 +129,12 @@ class Client:
         return self.cache[key]
 
     def save(self) -> None:
-        self.cache_path.write_text(json.dumps(self.cache, indent=0))
+        """Merge with what other runs saved meanwhile, then replace the file whole."""
+        self.cache_path.parent.mkdir(parents=True, exist_ok=True)
+        disk = json.loads(self.cache_path.read_text()) if self.cache_path.exists() else {}
+        tmp = self.cache_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps({**self.cache, **disk}, indent=0))
+        tmp.replace(self.cache_path)
 
 
 def extraction_query(d: dict) -> str:

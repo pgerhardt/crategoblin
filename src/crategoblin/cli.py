@@ -117,6 +117,7 @@ def cmd_identify(args: argparse.Namespace) -> int:
         from crategoblin.identify import vlm
 
         vcfg = {**cfg["vlm"], **retitle, **flip}
+        vcfg["answer_cache"] = str(ROOT / cfg["vlm"]["answer_cache"])
         if args.model:
             vcfg["model"] = args.model
         if args.base_url:

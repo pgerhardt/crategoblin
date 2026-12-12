@@ -46,7 +46,8 @@ on this machine, for example vLLM:
         --max-model-len 4096 --max-num-seqs 16 --gpu-memory-utilization 0.92 \
         --limit-mm-per-prompt '{"image":1}'
 
-Model replies are cached in `RUN_DIR/vlm_cache/`.
+Model replies are cached by image and prompt in `data/vlm_answers/`, shared by all runs, so
+the same video gets the same readings every time (`[vlm] answer_cache`).
 
 `cg identify` needs the OCR extra: `pip install -e ".[dev,ocr]"`. OCR text is cached per crop
 in `RUN_DIR/ocr_cache.json`, so re-runs only redo the catalog matching. Thresholds are under
@@ -88,7 +89,8 @@ leaves unnamed: Claude Haiku 5.5 first, Claude Sonnet 5.5 only when Haiku says i
 It needs `pip install -e '.[claude]'` and `ANTHROPIC_API_KEY` in `.env` (see `.env.example`).
 Spend is metered from each response's token usage against `[budget] max_usd_per_video`, and
 all runs together against `[claude] max_usd_total` (running total in `data/claude_spend.json`).
-Answers are cached per crop in `RUN_DIR/claude_cache.json`, so re-runs cost nothing. Output:
+Answers are cached by image and prompt in `data/claude_answers.json`, shared by all runs, so
+re-runs and re-uploads cost nothing and name the same records. Output:
 `RUN_DIR/predictions_claude.json` and `RUN_DIR/claude_cost.json`.
 
 ## Prices and ranking
@@ -107,6 +109,13 @@ Reads the run's newest predictions file and looks each record up on the Discogs 
 
 - **Price** is the lowest asking price of the master's main pressing (Discogs' price
   suggestions need seller settings). It is an asking price, not a sale price: a rough floor.
+  Shown in whole dollars.
+- **One price per album.** Discogs often has several masters for one album (Fiedler's
+  "Gaîté Parisienne" has four). A cover can't say which, so a master is priced at the
+  median over all of them: same title (accents, punctuation, "excerpts" and composer names
+  aside), same numbers and volumes, mostly the same artist; never for "Various" (`[album]`).
+- **Two entries for one record** (named within 2 s, same title and artist): the surer
+  match stays, then the one more crops named, then the priced one, then the lower id.
 - **Tier** and **FLIP** come from `[tiers]` and `[flip]` in `config.toml`.
 - **QUEST** marks records on your Discogs want list (`DISCOGS_USER`, or the token's own
   account). Quest records rank first.

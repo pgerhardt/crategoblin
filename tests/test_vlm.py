@@ -51,7 +51,7 @@ def test_parse_json_and_pick():
     assert vlm.pick('{"choice": 7}', 3) is None  # out of range is not a pick
 
 
-def test_identify_run(setup):
+def test_identify_run(setup, tmp_path):
     run, con, t = setup
     entries = [{"t": 1.0, "crop": "crop_a.jpg"},
                {"t": 2.0, "crop": "crop_b.jpg"},
@@ -84,6 +84,17 @@ def test_identify_run(setup):
     vlm.identify_run(run, con, CFG, fresh, transport=no_calls, log=lambda s: None)
     assert fresh[0]["method"] == "vlm"
     assert (run / "vlm_cache" / "test_model_1.json").exists()
+
+    # With a shared cache, the same image in another run folder needs no model call.
+    shared = {**CFG, "answer_cache": str(tmp_path / "shared")}
+    first = [{"t": 1.0, "crop": "crop_a.jpg"}]
+    vlm.identify_run(run, con, shared, first, transport=no_calls, log=lambda s: None)
+    other = tmp_path / "other_run"
+    other.mkdir()
+    (other / "crop_0001.jpg").write_bytes((run / "crop_a.jpg").read_bytes())
+    again = [{"t": 9.0, "crop": "crop_0001.jpg"}]
+    vlm.identify_run(other, con, shared, again, transport=no_calls, log=lambda s: None)
+    assert again[0]["method"] == "vlm" and again[0]["artist"] == first[0]["artist"]
 
 
 def test_title_fits_rejects_other_editions_and_albums():
