@@ -85,7 +85,9 @@ def test_no_token_means_no_request(tmp_path):
 
 def test_tier_and_flip():
     assert rank.tier(None, TIERS) == ""
-    assert rank.tier(0.99, TIERS) == "black"
+    assert rank.tier(0.45, TIERS) == "black"
+    assert rank.tier(0.99, TIERS) == "bronze"  # shown as $1
+    assert rank.tier(9.6, TIERS) == "gold"  # shown as $10
     assert rank.tier(10, TIERS) == "gold"
     assert rank.tier(75, TIERS) == "mythic"
     # $15 of labour + $1 shelf: a $20 record nets 17.40 - 16 > 0, an $18 one does not

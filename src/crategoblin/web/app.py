@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 from contextlib import asynccontextmanager
+from datetime import UTC
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -69,7 +70,7 @@ def title_of(job) -> str:
         return job.name
     from datetime import datetime
 
-    d = datetime.fromtimestamp(job.recorded)
+    d = datetime.fromtimestamp(job.recorded, UTC)  # wall time where filmed
     return f"{d:%b} {d.day}, {d.hour % 12 or 12}:{d:%M} {'am' if d.hour < 12 else 'pm'}"
 
 

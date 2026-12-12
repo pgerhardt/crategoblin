@@ -61,9 +61,11 @@ class Priced:
 
 
 def tier(value: float | None, tiers: dict[str, float]) -> str:
-    """The highest tier whose lower bound the value reaches."""
+    """The highest tier whose lower bound the value reaches, judged on the whole-dollar
+    price shown, so a "$10" is always gold."""
     if value is None:
         return ""
+    value = round(value)
     best = ""
     for name, low in sorted(tiers.items(), key=lambda kv: kv[1]):
         if value >= low:

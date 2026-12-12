@@ -11,6 +11,7 @@ import json
 import subprocess
 from collections.abc import Iterator
 from dataclasses import dataclass
+from datetime import UTC
 from pathlib import Path
 
 import numpy as np
@@ -115,8 +116,13 @@ def frame_at(path: Path, t: float, width: int | None = None) -> np.ndarray:
 
 
 def recorded(path: Path) -> tuple[float | None, float | None]:
-    """When the video was filmed (epoch seconds) and how long it is, from its metadata.
-    The phone's local creation date wins over the container's UTC one."""
+    """When the video was filmed and how long it is, from its metadata.
+
+    The time is the clock on the wall where it was filmed (the phone's own creation date
+    carries its UTC offset), returned as seconds since the epoch as if that wall time
+    were UTC: read it back with datetime.fromtimestamp(t, timezone.utc). Videos with only
+    the container's UTC time fall back to this machine's local time.
+    """
     from datetime import datetime
 
     try:
@@ -129,12 +135,16 @@ def recorded(path: Path) -> tuple[float | None, float | None]:
     tags = fmt.get("tags", {})
     when = None
     for key in ("com.apple.quicktime.creationdate", "creation_time"):
-        if tags.get(key):
-            try:
-                when = datetime.fromisoformat(tags[key]).timestamp()
-                break
-            except ValueError:
-                continue
+        if not tags.get(key):
+            continue
+        try:
+            d = datetime.fromisoformat(tags[key])
+        except ValueError:
+            continue
+        if key == "creation_time" and d.tzinfo:
+            d = d.astimezone()  # UTC in the file; this machine's zone is the best guess
+        when = d.replace(tzinfo=UTC).timestamp()
+        break
     try:
         seconds = float(fmt["duration"])
     except (KeyError, ValueError):

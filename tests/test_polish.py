@@ -1,5 +1,6 @@
 """Album grouping, price format, plain progress words and job titles."""
 import sqlite3
+from datetime import UTC
 from types import SimpleNamespace
 
 from crategoblin.price import rank
@@ -99,6 +100,6 @@ def test_progress_lines_in_plain_words():
 def test_job_title_from_filming_date():
     from datetime import datetime
 
-    when = datetime(2026, 12, 11, 11, 54).timestamp()
+    when = datetime(2026, 12, 11, 11, 54, tzinfo=UTC).timestamp()
     assert title_of(SimpleNamespace(name="IMG_5926.MOV", recorded=when)) == "Dec 11, 11:54 am"
     assert title_of(SimpleNamespace(name="IMG_5926.MOV", recorded=None)) == "IMG_5926.MOV"
