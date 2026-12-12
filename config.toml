@@ -15,6 +15,11 @@ minutes_per_record = 30
 fee_rate = 0.13          # eBay / Discogs all-in
 default_shelf_price = 1.0
 
+[two_pass]  # price in two passes to save Discogs requests (see rank.price_run)
+enabled = true
+top = 20      # look up in full every record that could reach the top this many sure records ...
+slack = 1.0   # ... or the Flip line, judged on rough price x this (raise for more margin)
+
 [ranking]
 partial_first = 5         # the first best-so-far list once this many records are priced ...
 partial_every = 10        # ... then an update every N records
