@@ -151,6 +151,12 @@ def read_lines(d: dict) -> list[ocr.Line]:
     return lines
 
 
+def search_queries(d: dict) -> list[str]:
+    """Catalog queries for a reading: artist + title, then the title alone."""
+    return list(dict.fromkeys(q for q in (extraction_query(d), str(d.get("title") or "").strip())
+                              if q))
+
+
 def candidates_for(con: sqlite3.Connection, d: dict, ocr_cands: list[dict], cfg: dict
                    ) -> list[catalog.Candidate]:
     """Distinct catalog records for the model's reading, topped up with OCR's candidates.
@@ -161,9 +167,7 @@ def candidates_for(con: sqlite3.Connection, d: dict, ocr_cands: list[dict], cfg:
     Candidates that fail the title or artist check are not shown to the model at all.
     """
     found: list[catalog.Candidate] = []
-    queries = dict.fromkeys(q for q in (extraction_query(d), str(d.get("title") or "").strip())
-                            if q)
-    for q in queries:
+    for q in search_queries(d):
         found += catalog.search(con, q, cfg["search_candidates"], cfg["fts_candidates"],
                                 cfg.get("retitle_ratio", 90))
     for c in ocr_cands:
@@ -221,6 +225,7 @@ def name_crop(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, 
     entry["vlm_candidates"] = [c.text for c in cands]
     if i is None:
         return
+
     if not title_fits(d, cands[i], cfg.get("min_title_ratio", 0)):
         entry["vlm_rejected"] = cands[i].text
         return
@@ -272,7 +277,8 @@ def title_fits(d: dict, c: catalog.Candidate, min_ratio: float) -> bool:
     - the difference may not name another edition ("Greatest Hits Volume Two");
     - the titles must be close (ratio or token_sort_ratio >= min_ratio), or the title read
       (two words at least) must appear whole inside the candidate's ("George M!" in
-      "Music From The Broadway Musical George M!").
+      "Music From The Broadway Musical George M!"), or three words or more of it must
+      appear in order ("More Fabulous Fifties" in "More Songs Of The Fabulous Fifties").
     """
     read = _fold(str(d.get("title") or ""))
     if not read or not min_ratio:
@@ -286,7 +292,16 @@ def title_fits(d: dict, c: catalog.Candidate, min_ratio: float) -> bool:
         return False
     if max(fuzz.ratio(read, cand), fuzz.token_sort_ratio(read, cand)) >= min_ratio:
         return True
-    return len(r) >= 2 and f" {read} " in f" {cand} "
+    if len(r) >= 2 and f" {read} " in f" {cand} ":
+        return True
+    # three words or more read in order, with words skipped between them: a cover's
+    # headline drops filler ("More Fabulous Fifties" is "More Songs Of The Fabulous Fifties")
+    return len(read.split()) >= 3 and _in_order(read.split(), cand.split())
+
+
+def _in_order(words: list[str], within: list[str]) -> bool:
+    it = iter(within)
+    return all(w in it for w in words)
 
 
 _COMPILATION = {"various", "various artists", "unknown artist"}
@@ -366,6 +381,11 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
     todo = [e for e in entries if e.get("crop") and not e.get("method")]
     ocr_lines = ocr._load_cache(run_dir / ocr.CACHE_NAME)
     flip_conf = cfg.get("max_upside_down_conf", 1.01)
+    if hasattr(con, "prefetch"):  # this step's catalog searches, side by side
+        reads = [parse_json(client.ask(run_dir / e["crop"], EXTRACT_PROMPT)) for e in todo]
+        con.prefetch((q for d in reads if readable(d) for q in search_queries(d)),
+                     cfg["search_candidates"], cfg["fts_candidates"],
+                     cfg.get("retitle_ratio", 90), cfg.get("search_workers", 8))
     # Verify prompts depend on catalog searches: build them, then call in parallel.
     prompts = []
     for e in todo:

@@ -256,12 +256,19 @@ class Match:
     runner_up: float | None
 
 
+def query_of(lines: list[Line], cfg: dict, splitter: WordSplitter | None = None
+             ) -> tuple[list[Line], str]:
+    """The cover's lines (words split apart if configured) and its catalog query."""
+    if splitter:
+        lines = [{**ln, "text": splitter.split(ln["text"])} for ln in lines]
+    return lines, build_query(lines, cfg["min_line_conf"], cfg["query_lines"],
+                              cfg["min_line_chars"])
+
+
 def match_lines(con: sqlite3.Connection, lines: list[Line], cfg: dict,
                 splitter: WordSplitter | None = None) -> Match:
     """Search the catalog with a cover's OCR lines and pick a clear winner, if any."""
-    if splitter:
-        lines = [{**ln, "text": splitter.split(ln["text"])} for ln in lines]
-    query = build_query(lines, cfg["min_line_conf"], cfg["query_lines"], cfg["min_line_chars"])
+    lines, query = query_of(lines, cfg, splitter)
     if len(re.sub(r"\W", "", query)) < cfg["min_query_chars"]:
         return Match(query, [], None, None)
     good = confident_lines(lines, cfg["min_line_conf"], cfg["min_line_chars"])
@@ -287,17 +294,38 @@ def _load_cache(path: Path) -> dict:
 
 
 def ocr_crops(run_dir: Path, preds: list[dict], ocr: OcrFn | None = None,
-              use_cuda: bool = True, log: Callable[[str], None] = print
+              use_cuda: bool = True, log: Callable[[str], None] = print, workers: int = 1
               ) -> dict[str, list[Line]]:
-    """OCR lines for every crop in a run, from RUN_DIR/ocr_cache.json where already done."""
+    """OCR lines for every crop in a run, from RUN_DIR/ocr_cache.json where already done.
+    With workers > 1 (and no `ocr` given), covers are read side by side, one engine per
+    thread; each cover's lines are the same as when read alone."""
     cache_path = run_dir / CACHE_NAME
     cache = _load_cache(cache_path)
     todo = [p["crop"] for p in preds if p.get("crop") and p["crop"] not in cache]
     t = time.time()
-    for n, crop in enumerate(todo, 1):
-        if ocr is None:
-            ocr = rapidocr_engine(use_cuda)
-        cache[crop] = ocr(run_dir / crop)
+    if ocr is None and workers > 1 and len(todo) > 1:
+        import threading
+        from concurrent.futures import ThreadPoolExecutor
+
+        local = threading.local()
+
+        def read(crop: str) -> list[Line]:
+            if not hasattr(local, "engine"):
+                local.engine = rapidocr_engine(use_cuda)
+            return local.engine(run_dir / crop)
+
+        with ThreadPoolExecutor(workers) as ex:
+            results = ex.map(read, todo)
+    else:
+        def lazy():
+            nonlocal ocr
+            for crop in todo:
+                if ocr is None:
+                    ocr = rapidocr_engine(use_cuda)
+                yield ocr(run_dir / crop)
+        results = lazy()
+    for n, (crop, got) in enumerate(zip(todo, results), 1):
+        cache[crop] = got
         if n % 25 == 0:
             cache_path.write_text(json.dumps(cache))
             log(f"ocr: {n}/{len(todo)}")
@@ -317,9 +345,15 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict,
     """
     log = log or (lambda s: print(s, file=sys.stderr, flush=True))
     preds = json.loads((run_dir / "predictions.json").read_text())
-    raw = ocr_crops(run_dir, preds, ocr, cfg.get("use_cuda", True), log)
+    raw = ocr_crops(run_dir, preds, ocr, cfg.get("use_cuda", True), log,
+                    cfg.get("ocr_workers", 1))
     lines_by_crop = clean_lines(raw, cfg, {p["crop"]: p["t"] for p in preds if p.get("crop")})
     splitter = WordSplitter.from_catalog(con) if cfg.get("split_words") else None
+    if hasattr(con, "prefetch"):  # run this step's catalog searches side by side first
+        con.prefetch((query_of(lines_by_crop[p["crop"]], cfg, splitter)[1]
+                      for p in preds if p.get("crop")),
+                     cfg["candidates"], cfg["fts_candidates"], cfg.get("retitle_ratio", 90),
+                     cfg.get("search_workers", 8))
     out = []
     for p in preds:
         entry = {k: v for k, v in p.items() if k not in ("artist", "title", "master_id")}

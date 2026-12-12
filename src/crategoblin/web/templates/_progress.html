@@ -9,3 +9,15 @@
 {% elif job.status == 'uploading' %}<p class="quiet">Upload not finished. Pick the same video again on this phone to resume.</p>
 {% elif job.status == 'failed' %}<p class="err">{{ job.error }}</p>
 {% elif job.detail %}<p class="quiet">{{ job.detail }}</p>{% endif %}
+{% if best %}
+<h2 class="sub">Best so far</h2>
+<div class="list">
+{% for r in best %}
+<div class="rec"><div class="sum">
+  {% if r.crop %}<img class="th" src="/jobs/{{ job.id }}/thumb/{{ r.crop }}" alt="" width="48" height="48">{% else %}<span class="th"></span>{% endif %}
+  <span class="names"><span class="title">{{ r.title }}</span><span class="artist">{{ r.artist }}</span></span>
+  <span class="right"><span class="price t-{{ r.tier or 'none' }}">{{ r.value|money }}</span>{% if r.quest %}<span class="badge quest">QUEST</span>{% elif r.flip %}<span class="badge flip">FLIP</span>{% endif %}</span>
+</div></div>
+{% endfor %}
+</div>
+{% endif %}

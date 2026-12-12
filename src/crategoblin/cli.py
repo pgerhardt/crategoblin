@@ -45,10 +45,17 @@ def cmd_segment(args: argparse.Namespace) -> int:
         entry = {"t": round(s.t_best, 2), "t_start": round(s.t_start, 2),
                  "t_end": round(s.t_end, 2), "sharpness": round(s.sharpness, 1)}
         if not args.no_crops:
-            name = f"crop_{i:04d}_{s.t_best:06.1f}s.jpg"
-            Image.fromarray(decode.frame_at(video, s.t_best)).save(out / name, quality=92)
-            entry["crop"] = name
+            entry["crop"] = f"crop_{i:04d}_{s.t_best:06.1f}s.jpg"
         preds.append(entry)
+    if not args.no_crops:  # one full-size frame per record, several decoded at once
+        from concurrent.futures import ThreadPoolExecutor
+
+        def save(job):
+            e, t_best = job
+            Image.fromarray(decode.frame_at(video, t_best)).save(out / e["crop"], quality=92)
+
+        with ThreadPoolExecutor(cfg.get("crop_workers", 8)) as ex:
+            list(ex.map(save, zip(preds, (s.t_best for s in segs))))
     (out / "predictions.json").write_text(json.dumps(preds, indent=1))
     print(f"{len(segs)} segments -> {out / 'predictions.json'}")
     return 0
@@ -102,6 +109,42 @@ def cmd_catalog_search(args: argparse.Namespace) -> int:
     return 0
 
 
+def _price_warmer(cfg: dict, con, run: Path):
+    """Start fetching Discogs prices for named records while naming goes on, if allowed
+    ([discogs] warm_while_naming) and a token is set; else None."""
+    import os
+
+    if not cfg["discogs"].get("warm_while_naming"):
+        return None
+    from crategoblin.identify.claude import load_env
+    from crategoblin.price import discogs
+    from crategoblin.price.warm import Warmer
+
+    load_env(ROOT / ".env")
+    if not os.environ.get("DISCOGS_TOKEN"):
+        return None
+    client = discogs.Client(cfg["discogs"], ROOT / cfg["discogs"]["cache_dir"])
+    return Warmer(client, con, cfg.get("album"), log=lambda s: print(s, flush=True),
+                  partial=lambda snap: write_partial(run, snap), rank_cfg=rank_config(cfg),
+                  every=cfg["ranking"].get("partial_every", 10),
+                  first=cfg["ranking"].get("partial_first", 5)).start()
+
+
+def rank_config(cfg: dict) -> dict:
+    rcfg = {k: cfg[k] for k in ("tiers", "flip", "liquidity", "confidence", "price_trust",
+                                "album")}
+    rcfg["fold_seconds"] = cfg["ranking"]["fold_seconds"]
+    return rcfg
+
+
+def write_partial(run: Path, snap) -> None:
+    """The best finds so far, for the web page while the run goes on."""
+    path = run / "ranked.partial.json"
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps([p.__dict__ for p in snap]))
+    tmp.replace(path)
+
+
 def cmd_identify(args: argparse.Namespace) -> int:
     from crategoblin.identify import catalog, ocr
 
@@ -112,6 +155,9 @@ def cmd_identify(args: argparse.Namespace) -> int:
     retitle = {"retitle_ratio": cfg["catalog"]["retitle_ratio"]}
     flip = {"max_upside_down_conf": cfg["identify"].get("max_upside_down_conf", 1.01)}
     preds = ocr.identify_run(run, con, {**cfg["identify"], **retitle})
+    warmer = _price_warmer(cfg, con, run)
+    if warmer:
+        warmer.add(preds)
     use_vlm = args.vlm or cfg["vlm"]["enabled"]
     if use_vlm:
         from crategoblin.identify import vlm
@@ -123,6 +169,8 @@ def cmd_identify(args: argparse.Namespace) -> int:
         if args.base_url:
             vcfg["base_url"] = args.base_url
         preds = vlm.identify_run(run, con, vcfg, preds)
+        if warmer:
+            warmer.add(preds)
     use_claude = getattr(args, "claude", False) or cfg["claude"]["enabled"]
     if use_claude:
         from crategoblin.identify import claude
@@ -137,6 +185,8 @@ def cmd_identify(args: argparse.Namespace) -> int:
                 "usd_by_model": {k: round(v, 4) for k, v in meter.by_model.items()}}
         (run / "claude_cost.json").write_text(json.dumps(cost))
         print(f"claude cost: ${meter.spent:.4f}", flush=True)
+    if warmer:
+        warmer.stop()
     if cfg["identify"].get("merge_duplicates"):
         from crategoblin.identify import merge
 
@@ -177,9 +227,7 @@ def cmd_rank(args: argparse.Namespace) -> int:
                  for w in client.wantlist(user)} - {"None", "0"}
     except discogs.DiscogsError as e:
         print(f"want list unavailable ({e.status}); no Quest badges", flush=True)
-    rcfg = {k: cfg[k] for k in ("tiers", "flip", "liquidity", "confidence", "price_trust",
-                                "album")}
-    rcfg["fold_seconds"] = cfg["ranking"]["fold_seconds"]
+    rcfg = rank_config(cfg)
     if args.no_liquidity:
         rcfg["liquidity"] = {**rcfg["liquidity"], "adjust_ranking": False}
     if args.no_guard:
@@ -191,7 +239,7 @@ def cmd_rank(args: argparse.Namespace) -> int:
     con = catalog.connect(db) if db.exists() else None
     out = rank.price_run(client, preds, rcfg, quest,
                          log=lambda s: print(s, flush=True) if args.details else None,
-                         con=con)
+                         con=con, partial=lambda snap: write_partial(run, snap), every=cfg["ranking"].get("partial_every", 10))
     sure = [p for p in out if not p.check]
     check = [p for p in out if p.check]
     for i, p in enumerate(sure[: args.limit or None], 1):
@@ -201,6 +249,7 @@ def cmd_rank(args: argparse.Namespace) -> int:
         for i, p in enumerate(check, 1):
             print(rank.line(i, p, args.details))
     (run / "ranked.json").write_text(json.dumps([p.__dict__ for p in out], indent=1))
+    (run / "ranked.partial.json").unlink(missing_ok=True)
     if args.details:
         print(f"{client.requests} Discogs requests, {client.cache_hits} from cache")
     return 0

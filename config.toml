@@ -16,12 +16,15 @@ fee_rate = 0.13          # eBay / Discogs all-in
 default_shelf_price = 1.0
 
 [ranking]
+partial_first = 5         # the first best-so-far list once this many records are priced ...
+partial_every = 10        # ... then an update every N records
 fold_seconds = 2.0      # two crops this close naming the same album are one record
 
 [budget]
 max_usd_per_video = 2.0
 
 [video]
+crop_workers = 8         # full-size record frames decoded side by side
 analysis_fps = 10
 analysis_width = 320
 min_segment_seconds = 0.3
@@ -50,6 +53,8 @@ min_line_conf = 0.6      # OCR lines below this confidence are left out of the q
 min_line_chars = 2       # ...and so are lines with fewer letters/digits than this
 query_lines = 6          # the tallest N lines make the catalog query
 candidates = 30          # catalog candidates re-ranked per crop
+search_workers = 8       # catalog searches run side by side
+ocr_workers = 1            # covers read side by side (1: ONNX Runtime already uses every core; 4 was slower)
 head_lines = 3           # the tallest N lines are the cover's headline (artist, title)
 token_match_ratio = 80   # rapidfuzz ratio for an OCR word to count as a candidate word
 fts_candidates = 200
@@ -77,7 +82,8 @@ temperature = 0.0
 seed = 0                 # fixed, with temperature 0, for repeatable answers
 answer_cache = "data/vlm_answers"   # answers by image and prompt, shared by all runs
 timeout = 180
-workers = 8              # parallel requests (the server batches them)
+workers = 16             # parallel requests (vLLM batches up to --max-num-seqs 16)
+search_workers = 8       # catalog searches run side by side
 search_candidates = 20   # catalog hits for the model's reading
 verify_candidates = 5    # distinct records shown to the model to pick from
 check_ocr = true         # also read OCR-named crops; drop the OCR name if the titles disagree
@@ -99,6 +105,7 @@ timeout = 120
 max_usd_total = 10.0       # stop once all runs together have spent this (data/claude_spend.json)
 ledger = "data/claude_spend.json"
 answer_cache = "data/claude_answers.json"  # shared by all runs: same crop, same answer
+workers = 4               # crops asked side by side (the budget check holds for all of them)
 
 [claude.effort]
 claude-haiku-5-5 = "low"
@@ -109,10 +116,13 @@ claude-haiku-5-5 = {input = 0.10, output = 0.50}
 claude-sonnet-5-5 = {input = 2.0, output = 10.0}
 
 [discogs]  # read-only API client; token from DISCOGS_TOKEN in .env
+warm_while_naming = true  # fetch prices for named records while the rest are named
 cache_dir = "data/discogs_api"
 cache_days = 7             # reuse cached answers this long
 requests_per_minute = 55   # Discogs allows 60 per minute with a token
 min_remaining = 3          # when the rate-limit header says this few are left ...
+burst_above = 15          # while more than this many requests remain in Discogs' window,
+burst_gap_seconds = 0.25  # ... space requests this closely (the window still caps at 60/min)
 backoff_seconds = 10.0     # ... wait this long (also the base wait after a 429 or 5xx)
 retries = 3
 
@@ -155,6 +165,7 @@ poll_seconds = 2           # how often the progress view refreshes
 use_vlm = true             # identify with the local vision model
 use_claude = true          # Claude fallback, under [budget] max_usd_per_video
 thumb_px = 144             # list thumbnail size (square, 3x the 48 px row image)
+best_so_far = 5            # while pricing, the progress view shows this many top finds
 max_active_jobs = 3        # per person: videos uploading, waiting or running at once
 # Online (see docs/deploy.md): accept only requests signed by Cloudflare Access
 require_access = false

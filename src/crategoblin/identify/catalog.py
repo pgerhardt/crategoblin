@@ -12,11 +12,13 @@ Tables in the database:
 
 from __future__ import annotations
 
+import dataclasses
 import gzip
 import os
 import re
 import sqlite3
 import sys
+import threading
 import time
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Iterable, Iterator
@@ -250,8 +252,16 @@ def _fts_queries(text: str) -> list[str]:
     return queries
 
 
-def search(con: sqlite3.Connection, text: str, limit: int = 10,
+def search(con: sqlite3.Connection | Catalog, text: str, limit: int = 10,
            fts_candidates: int = 200, retitle_ratio: float = 90) -> list[Candidate]:
+    """Candidate masters for free text, remembered per Catalog (see Catalog)."""
+    if isinstance(con, Catalog):
+        return con.search(text, limit, fts_candidates, retitle_ratio)
+    return _search(con, text, limit, fts_candidates, retitle_ratio)
+
+
+def _search(con, text: str, limit: int = 10,
+            fts_candidates: int = 200, retitle_ratio: float = 90) -> list[Candidate]:
     """Candidate masters for free text like "Herb Alpert Tijuana Brass SRO".
 
     All vinyl releases are searched too, since a pressing's title often matches the
@@ -302,7 +312,59 @@ def search(con: sqlite3.Connection, text: str, limit: int = 10,
                        fuzz.ratio(query, normalize(c.text))), c.bm25, c.kind, c.id))[:limit]
 
 
-def connect(db_path: Path) -> sqlite3.Connection:
+class Catalog:
+    """The read-only catalog for one run, safe to use from many threads.
+
+    Each thread gets its own SQLite connection (`execute` goes to it), and search results
+    are remembered, so the same query asked by the OCR, model and Claude steps runs once.
+    `prefetch` runs many searches at once on a thread pool; the pipeline then reads them
+    back in its usual order, so the answers are exactly those of a one-thread run.
+    """
+
+    def __init__(self, db_path: Path):
+        self.uri = f"file:{db_path}?mode=ro"
+        self._local = threading.local()
+        self._memo: dict[tuple, list[Candidate]] = {}
+        self._lock = threading.Lock()
+
+    def _con(self) -> sqlite3.Connection:
+        con = getattr(self._local, "con", None)
+        if con is None:
+            con = self._local.con = sqlite3.connect(self.uri, uri=True)
+        return con
+
+    def execute(self, *args):
+        return self._con().execute(*args)
+
+    def close(self) -> None:
+        """Close this thread's connection (others close when their threads end)."""
+        con = getattr(self._local, "con", None)
+        if con is not None:
+            con.close()
+            self._local.con = None
+
+    def search(self, text: str, limit: int = 10, fts_candidates: int = 200,
+               retitle_ratio: float = 90) -> list[Candidate]:
+        key = (text, limit, fts_candidates, retitle_ratio)
+        with self._lock:
+            hit = self._memo.get(key)
+        if hit is None:
+            hit = _search(self._con(), *key)
+            with self._lock:
+                hit = self._memo.setdefault(key, hit)
+        return [dataclasses.replace(c) for c in hit]  # callers re-score their copies
+
+    def prefetch(self, texts: Iterable[str], limit: int, fts_candidates: int,
+                 retitle_ratio: float, workers: int = 8) -> None:
+        from concurrent.futures import ThreadPoolExecutor
+
+        todo = [t for t in dict.fromkeys(texts)
+                if t and (t, limit, fts_candidates, retitle_ratio) not in self._memo]
+        with ThreadPoolExecutor(workers) as ex:
+            list(ex.map(lambda t: self.search(t, limit, fts_candidates, retitle_ratio), todo))
+
+
+def connect(db_path: Path) -> Catalog:
     if not Path(db_path).exists():
         raise FileNotFoundError(f"no catalog at {db_path}; run `cg index-discogs` first")
-    return sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    return Catalog(db_path)

@@ -168,7 +168,15 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     @app.get("/jobs/{job_id}/progress", response_class=HTMLResponse)
     def progress(request: Request, job_id: str):
         job = job_or_404(job_id, request)
-        r = pages.TemplateResponse(request, "_progress.html", {"job": job})
+        best = []
+        part = store.run_dir(job_id) / "ranked.partial.json"
+        if job.status == "running" and part.exists():
+            try:
+                best = [r for r in json.loads(part.read_text()) if not r.get("check")]
+            except ValueError:
+                best = []
+        r = pages.TemplateResponse(request, "_progress.html", {
+            "job": job, "best": best[: int(web.get("best_so_far", 5))]})
         if job.status == "done":
             r.headers["X-Redirect"] = f"/jobs/{job_id}/results"
         return r

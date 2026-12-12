@@ -56,9 +56,13 @@ class Client:
         return self.cache_dir / f"{path.strip('/').split('/')[0]}_{h}.json"
 
     def _wait(self) -> None:
-        """Keep under the limit: a fixed gap between requests, and a pause when the
-        X-Discogs-Ratelimit-Remaining header says the window is nearly used."""
+        """Keep under the limit: a fixed gap between requests, a shorter one while the
+        X-Discogs-Ratelimit-Remaining header shows plenty of room in the moving window,
+        and a pause when it says the window is nearly used."""
         gap = 60.0 / self.cfg["requests_per_minute"]
+        burst = self.cfg.get("burst_above")
+        if burst and self._remaining is not None and self._remaining > burst:
+            gap = self.cfg.get("burst_gap_seconds", 0.25)  # the window has room: go faster
         if self._remaining is not None and self._remaining <= self.cfg["min_remaining"]:
             gap = max(gap, self.cfg["backoff_seconds"])
         wait = self._last + gap - time.monotonic()

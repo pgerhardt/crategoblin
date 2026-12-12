@@ -1,3 +1,5 @@
+import json
+
 """Web app, offline: the pipeline is stubbed with a recorded ranked list."""
 import base64
 import shutil
@@ -130,3 +132,21 @@ def test_stages_follow_config(tmp_path):
     s = stages(tmp_path / "v.mov", tmp_path / "run", {"use_vlm": True, "use_claude": False})
     assert [n for n, _, _ in s] == ["Finding records", "Naming them", "Pricing"]
     assert s[1][1][-1] == "--vlm" and s[1][2].name == "predictions_vlm.json"
+
+
+def test_progress_shows_best_so_far_while_running(tmp_path):
+    app, c = make(tmp_path)
+    job_id = upload(c)
+    store = app.state.store
+    store.update(job_id, status="running", stage="Pricing")
+    rows = json.loads((FIX / "web_ranked.json").read_text())
+    run = store.run_dir(job_id)
+    run.mkdir(parents=True, exist_ok=True)
+    (run / "ranked.partial.json").write_text(json.dumps(rows))
+    page = c.get(f"/jobs/{job_id}/progress").text
+    sure = [r for r in rows if not r["check"]]
+    assert "Best so far" in page and sure[0]["title"] in page
+    assert all(r["title"] not in page for r in rows if r["check"])
+    store.update(job_id, status="done")
+    (run / "ranked.json").write_text(json.dumps(rows))
+    assert "Best so far" not in c.get(f"/jobs/{job_id}/progress").text
