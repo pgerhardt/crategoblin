@@ -8,18 +8,21 @@ on the cover, and names the crop only when one record is a clear winner.
 from __future__ import annotations
 
 import json
+import math
 import re
 import sqlite3
 import sys
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
-from rapidfuzz import fuzz, utils
+from rapidfuzz import fuzz, process, utils
 
 from crategoblin.identify import catalog
 
-# One OCR'd line: {"text": str, "conf": float, "height": float (box height in pixels)}
+# One OCR'd line: {"text": str, "conf": float, "height": float (box height in pixels),
+#                  "box": [x0, y0, x1, y1] as fractions of the image}
 Line = dict
 OcrFn = Callable[[Path], list[Line]]
 
@@ -41,14 +44,20 @@ def rapidocr_engine(use_cuda: bool = True, device_id: int = 0) -> OcrFn:
         engine = RapidOCR(params=params)
 
     def run(path: Path) -> list[Line]:
-        r = engine(str(path))
+        import cv2
+
+        img = cv2.imread(str(path))
+        h, w = img.shape[:2]
+        r = engine(img)
         if r.txts is None:
             return []
         lines = []
         for text, conf, box in zip(r.txts, r.scores, r.boxes):
-            ys = [p[1] for p in box]
+            xs, ys = [p[0] for p in box], [p[1] for p in box]
             lines.append({"text": text, "conf": round(float(conf), 3),
-                          "height": round(float(max(ys) - min(ys)), 1)})
+                          "height": round(float(max(ys) - min(ys)), 1),
+                          "box": [round(float(min(xs)) / w, 4), round(float(min(ys)) / h, 4),
+                                  round(float(max(xs)) / w, 4), round(float(max(ys)) / h, 4)]})
         return lines
 
     return run
@@ -126,66 +135,197 @@ def choose(cands: list[catalog.Candidate], min_score: float, min_margin: float,
     return best, runner
 
 
+class WordSplitter:
+    """Split words OCR ran together ("WORLDOFHITS" -> "WORLD OF HITS") using word
+    frequencies from the catalog, by the usual minimum-cost segmentation."""
+
+    def __init__(self, counts: dict[str, int], min_len: int = 7, max_word: int = 20):
+        total = sum(counts.values()) or 1
+        self.cost = {w: math.log(total / c) for w, c in counts.items()}
+        self.min_len, self.max_word = min_len, max_word
+
+    @classmethod
+    def from_catalog(cls, con: sqlite3.Connection, min_docs: int = 3, **kw) -> WordSplitter:
+        con.execute("CREATE VIRTUAL TABLE IF NOT EXISTS temp.masters_vocab "
+                    "USING fts5vocab(main, masters_fts, row)")
+        rows = con.execute("SELECT term, doc FROM temp.masters_vocab WHERE doc >= ?",
+                           (min_docs,))
+        return cls({t: d for t, d in rows if t.isascii() and t.isalpha()}, **kw)
+
+    def split_word(self, word: str) -> str:
+        w = word.lower()
+        if len(w) < self.min_len or not w.isascii() or not w.isalpha() or w in self.cost:
+            return word
+        n, inf = len(w), float("inf")
+        best: list[tuple[float, int]] = [(0.0, 0)] + [(inf, 0)] * n
+        for i in range(1, n + 1):
+            for j in range(max(0, i - self.max_word), i):
+                piece = w[j:i]
+                c = self.cost.get(piece)
+                if c is None or (len(piece) == 1 and piece not in "ai"):
+                    continue
+                if best[j][0] + c < best[i][0]:
+                    best[i] = (best[j][0] + c, j)
+        if best[n][0] == inf:
+            return word
+        pieces, i = [], n
+        while i > 0:
+            j = best[i][1]
+            pieces.append(w[j:i])
+            i = j
+        return " ".join(reversed(pieces)).upper() if word.isupper() else " ".join(reversed(pieces))
+
+    def split(self, text: str) -> str:
+        return _WORD.sub(lambda m: self.split_word(m.group(0)), text)
+
+
+_WORD = re.compile(r"[^\W\d_]+")
+
+
+def background_lines(lines_by_crop: dict[str, list[Line]], max_crops: int,
+                     times: dict[str, float] | None = None, min_span: float = 0.0,
+                     similarity: float = 85, min_chars: int = 4) -> set[tuple[str, int]]:
+    """(crop, line index) of lines whose text shows up in more than `max_crops` crops of the
+    same video: text that stays put while records are flipped is scenery (a sign, a divider,
+    "STEREO"), not the cover.
+
+    With `times`, the crops must also span more than `min_span` seconds, so one record
+    segmented several times in a row is not mistaken for scenery."""
+    keys, owners = [], []
+    for crop, lines in lines_by_crop.items():
+        for i, ln in enumerate(lines):
+            k = re.sub(r"\W", "", ln["text"].lower())
+            if len(k) >= min_chars:
+                keys.append(k)
+                owners.append((crop, i))
+    if not keys:
+        return set()
+    sim = process.cdist(keys, keys, scorer=fuzz.ratio, score_cutoff=similarity, workers=-1)
+    out = set()
+    for a in range(len(keys)):
+        crops = {owners[b][0] for b in sim[a].nonzero()[0]}
+        if len(crops) <= max_crops:
+            continue
+        if times and min_span and max(times[c] for c in crops) - min(
+                times[c] for c in crops) <= min_span:
+            continue
+        out.add(owners[a])
+    return out
+
+
+def in_band(line: Line, band: tuple[float, float, float, float], margin: float = 0.0) -> bool:
+    """Whether a line's centre lies in the cover band (top, bottom, left, right fractions)."""
+    if "box" not in line:
+        return True
+    x0, y0, x1, y1 = line["box"]
+    top, bottom, left, right = band
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    return (top - margin <= cy <= bottom + margin) and (left - margin <= cx <= right + margin)
+
+
+def clean_lines(lines_by_crop: dict[str, list[Line]], cfg: dict,
+                times: dict[str, float] | None = None) -> dict[str, list[Line]]:
+    """Drop background text and, if configured, text outside the cover band."""
+    from crategoblin.video.segment import BAND
+
+    bg = (background_lines(lines_by_crop, cfg["background_max_crops"], times,
+                           cfg.get("background_min_span", 0.0))
+          if cfg.get("background_max_crops") else set())
+    out = {}
+    for crop, lines in lines_by_crop.items():
+        out[crop] = [ln for i, ln in enumerate(lines)
+                     if (crop, i) not in bg
+                     and (not cfg.get("band_only") or in_band(ln, BAND, cfg["band_margin"]))]
+    return out
+
+
+@dataclass
+class Match:
+    query: str
+    candidates: list[catalog.Candidate]
+    best: catalog.Candidate | None
+    runner_up: float | None
+
+
+def match_lines(con: sqlite3.Connection, lines: list[Line], cfg: dict,
+                splitter: WordSplitter | None = None) -> Match:
+    """Search the catalog with a cover's OCR lines and pick a clear winner, if any."""
+    if splitter:
+        lines = [{**ln, "text": splitter.split(ln["text"])} for ln in lines]
+    query = build_query(lines, cfg["min_line_conf"], cfg["query_lines"], cfg["min_line_chars"])
+    if len(re.sub(r"\W", "", query)) < cfg["min_query_chars"]:
+        return Match(query, [], None, None)
+    good = confident_lines(lines, cfg["min_line_conf"], cfg["min_line_chars"])
+    cands = catalog.search(con, query, cfg["candidates"], cfg["fts_candidates"])
+    for c in cands:  # re-rank by how well each explains the whole cover
+        c.score = ocr_score(good, c.text, cfg["head_lines"], cfg["token_match_ratio"])
+    cands.sort(key=lambda c: (-c.score, c.bm25))
+    best, runner = choose(cands, cfg["min_score"], cfg["min_margin"])
+    return Match(query, cands, best, runner)
+
+
+def name_entry(entry: dict, c: catalog.Candidate, method: str) -> None:
+    entry.update(artist=c.artist, title=c.title, year=c.year, method=method)
+    if c.kind == "master":
+        entry["master_id"] = str(c.id)
+    else:
+        entry["release_id"] = str(c.id)
+
+
 def _load_cache(path: Path) -> dict:
     return json.loads(path.read_text()) if path.exists() else {}
+
+
+def ocr_crops(run_dir: Path, preds: list[dict], ocr: OcrFn | None = None,
+              use_cuda: bool = True, log: Callable[[str], None] = print
+              ) -> dict[str, list[Line]]:
+    """OCR lines for every crop in a run, from RUN_DIR/ocr_cache.json where already done."""
+    cache_path = run_dir / CACHE_NAME
+    cache = _load_cache(cache_path)
+    todo = [p["crop"] for p in preds if p.get("crop") and p["crop"] not in cache]
+    t = time.time()
+    for n, crop in enumerate(todo, 1):
+        if ocr is None:
+            ocr = rapidocr_engine(use_cuda)
+        cache[crop] = ocr(run_dir / crop)
+        if n % 25 == 0:
+            cache_path.write_text(json.dumps(cache))
+            log(f"ocr: {n}/{len(todo)}")
+    if todo:
+        cache_path.write_text(json.dumps(cache))
+        dt = time.time() - t
+        log(f"ocr: {len(todo)} crops in {dt:.1f}s ({dt / len(todo):.2f}s per crop)")
+    return {p["crop"]: cache[p["crop"]] for p in preds if p.get("crop")}
 
 
 def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict,
                  ocr: OcrFn | None = None, log: Callable[[str], None] | None = None
                  ) -> list[dict]:
-    """Name each crop in run_dir/predictions.json. Returns the new prediction entries.
+    """Name each crop in run_dir/predictions.json with OCR. Returns the new entries.
 
     `ocr` is only called for crops that are not in the cache, and is created lazily.
     """
     log = log or (lambda s: print(s, file=sys.stderr, flush=True))
     preds = json.loads((run_dir / "predictions.json").read_text())
-    cache_path = run_dir / CACHE_NAME
-    cache = _load_cache(cache_path)
-    out, ocr_seconds, ocr_count = [], 0.0, 0
-    for i, p in enumerate(preds):
+    raw = ocr_crops(run_dir, preds, ocr, cfg.get("use_cuda", True), log)
+    lines_by_crop = clean_lines(raw, cfg, {p["crop"]: p["t"] for p in preds if p.get("crop")})
+    splitter = WordSplitter.from_catalog(con) if cfg.get("split_words") else None
+    out = []
+    for p in preds:
         entry = {k: v for k, v in p.items() if k not in ("artist", "title", "master_id")}
         crop = p.get("crop")
-        if not crop:
-            out.append(entry)
-            continue
-        if crop not in cache:
-            if ocr is None:
-                ocr = rapidocr_engine(cfg.get("use_cuda", True))
-            t = time.time()
-            cache[crop] = ocr(run_dir / crop)
-            ocr_seconds += time.time() - t
-            ocr_count += 1
-            if ocr_count % 25 == 0:
-                cache_path.write_text(json.dumps(cache))
-                log(f"ocr: {i + 1}/{len(preds)}")
-        lines = cache[crop]
-        query = build_query(lines, cfg["min_line_conf"], cfg["query_lines"],
-                            cfg["min_line_chars"])
-        entry["ocr_text"] = " | ".join(ln["text"] for ln in lines)
-        entry["query"] = query
-        if len(re.sub(r"\W", "", query)) >= cfg["min_query_chars"]:
-            good = confident_lines(lines, cfg["min_line_conf"], cfg["min_line_chars"])
-            cands = catalog.search(con, query, cfg["candidates"], cfg["fts_candidates"])
-            for c in cands:  # re-rank by how well each explains the whole cover
-                c.score = ocr_score(good, c.text, cfg["head_lines"], cfg["token_match_ratio"])
-            cands.sort(key=lambda c: (-c.score, c.bm25))
-            best, runner = choose(cands, cfg["min_score"], cfg["min_margin"])
-            entry["candidates"] = [
-                {"kind": c.kind, "id": c.id, "text": c.text, "score": round(c.score, 1)}
-                for c in cands[:3]]
-            if cands:
-                entry["score"] = round(cands[0].score, 1)
-                entry["runner_up_score"] = None if runner is None else round(runner, 1)
-            if best:
-                entry.update(artist=best.artist, title=best.title, year=best.year,
-                             method="ocr")
-                if best.kind == "master":
-                    entry["master_id"] = str(best.id)
-                else:
-                    entry["release_id"] = str(best.id)
+        if crop:
+            lines = lines_by_crop[crop]
+            entry["ocr_text"] = " | ".join(ln["text"] for ln in raw[crop])
+            m = match_lines(con, lines, cfg, splitter)
+            entry["query"] = m.query
+            if m.candidates:
+                entry["candidates"] = [
+                    {"kind": c.kind, "id": c.id, "artist": c.artist, "title": c.title,
+                     "year": c.year, "score": round(c.score, 1)} for c in m.candidates[:5]]
+                entry["score"] = round(m.candidates[0].score, 1)
+                entry["runner_up_score"] = None if m.runner_up is None else round(m.runner_up, 1)
+            if m.best:
+                name_entry(entry, m.best, "ocr")
         out.append(entry)
-    cache_path.write_text(json.dumps(cache))
-    if ocr_count:
-        log(f"ocr: {ocr_count} crops in {ocr_seconds:.1f}s "
-            f"({ocr_seconds / ocr_count:.2f}s per crop)")
     return out

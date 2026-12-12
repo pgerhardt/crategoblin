@@ -24,6 +24,7 @@ analysis_width = 320
 min_segment_seconds = 0.3
 still_threshold = 12.0   # max signature change between frames of one cover
 merge_threshold = 14.0   # max signature difference between runs of one cover
+best_frame_trim = 0.2     # ignore this share of each segment's ends when picking its frame
 
 [eval]
 time_slack_seconds = 0.5
@@ -47,6 +48,11 @@ candidates = 30          # catalog candidates re-ranked per crop
 head_lines = 3           # the tallest N lines are the cover's headline (artist, title)
 token_match_ratio = 80   # rapidfuzz ratio for an OCR word to count as a candidate word
 fts_candidates = 200
+background_max_crops = 6  # drop OCR lines whose text recurs in more crops than this (0: off)
+background_min_span = 10.0  # ... and those crops span more than this many seconds
+band_only = true         # keep only OCR lines centred in the segmenter's cover band ...
+band_margin = 0.05       # ... widened by this share of the frame
+split_words = true       # split run-together words ("WORLDOFHITS") with catalog vocabulary
 min_query_chars = 4      # skip crops whose query has fewer letters/digits than this
 min_score = 75           # accept only a winner scoring at least this (0-100) ...
 min_margin = 10          # ... and at least this far ahead of a different runner-up

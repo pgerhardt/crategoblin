@@ -32,7 +32,7 @@ def cmd_segment(args: argparse.Namespace) -> int:
     ts, sigs, sharp = segment.analyse(
         decode.frames(video, fps=cfg["analysis_fps"], width=cfg["analysis_width"]))
     segs = segment.segments(ts, sigs, sharp, cfg["still_threshold"], cfg["merge_threshold"],
-                            cfg["min_segment_seconds"])
+                            cfg["min_segment_seconds"], cfg.get("best_frame_trim", 0.0))
     preds = []
     for i, s in enumerate(segs):
         entry = {"t": round(s.t_best, 2), "t_start": round(s.t_start, 2),

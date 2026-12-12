@@ -55,9 +55,12 @@ def analyse(frames: Iterable[tuple[float, np.ndarray]]) -> tuple[np.ndarray, np.
 def segments(
     ts: np.ndarray, sigs: np.ndarray, sharp: np.ndarray,
     still_threshold: float = 8.0, merge_threshold: float = 14.0, min_seconds: float = 0.3,
+    best_frame_trim: float = 0.0,
 ) -> list[Segment]:
     """still_threshold: max mean signature change between frames of the same cover.
-    merge_threshold: max mean signature difference between two runs of the same cover."""
+    merge_threshold: max mean signature difference between two runs of the same cover.
+    best_frame_trim: share of the segment at each end not considered for the best frame
+    (frames near a flip can already show part of the next cover)."""
     if len(ts) < 2:
         return []
     step = float(ts[1] - ts[0])
@@ -90,7 +93,9 @@ def segments(
     for run in merged:
         if (len(run)) * step < min_seconds:
             continue
-        best = max(run, key=lambda i: sharp[i])
+        k = int(len(run) * best_frame_trim)
+        middle = run[k:len(run) - k] or run
+        best = max(middle, key=lambda i: sharp[i])
         out.append(Segment(float(ts[run[0]]), float(ts[run[-1]]) + step, float(ts[best]),
                            float(sharp[best])))
     return out

@@ -101,3 +101,35 @@ def test_identify_run_ocrs_uncached_crops_once(run):
     ocr.identify_run(run_dir, con, CFG, ocr=fake, log=lambda s: None)
     assert sorted(calls) == sorted(LINES)
     ocr.identify_run(run_dir, con, CFG, ocr=_no_ocr, log=lambda s: None)  # now cached
+
+
+def test_word_splitter():
+    sp = ocr.WordSplitter({"world": 50, "of": 500, "hits": 40, "i": 300, "love": 90, "you": 200,
+                           "because": 30, "worldo": 1})
+    assert sp.split("RAY CONNIFF'S WORLDOFHITS") == "RAY CONNIFF'S WORLD OF HITS"
+    assert sp.split("iloveyoubecause") == "i love you because"
+    assert sp.split("Xqzzyplorf") == "Xqzzyplorf"  # no split found: unchanged
+    assert sp.split("hits") == "hits"              # short and known words stay
+
+
+def _line(text, box=(0.3, 0.5, 0.7, 0.6)):
+    return {"text": text, "conf": 0.9, "height": 20.0, "box": list(box)}
+
+
+def test_background_lines_need_many_crops_over_time():
+    crops = {f"c{i}": [_line("SOFT LIGHTS WARM MOOD"), _line(f"Title {i}")] for i in range(8)}
+    times = {f"c{i}": 10.0 * i for i in range(8)}
+    bg = ocr.background_lines(crops, 6, times, 10)
+    assert bg == {(f"c{i}", 0) for i in range(8)}
+    # the same 8 crops within 7 s are one record segmented repeatedly, not scenery
+    close = {f"c{i}": 1.0 * i for i in range(8)}
+    assert ocr.background_lines(crops, 6, close, 10) == set()
+    # OCR variants of the same text still count together
+    crops["c0"][0]["text"] = "SOFTLIGHTS WARM M00D"
+    assert ("c0", 0) in ocr.background_lines(crops, 6, times, 10)
+
+
+def test_clean_lines_band():
+    crops = {"c": [_line("COVER"), _line("FLOOR", (0.3, 0.95, 0.7, 0.99))]}
+    cfg = {"background_max_crops": 0, "band_only": True, "band_margin": 0.05}
+    assert [ln["text"] for ln in ocr.clean_lines(crops, cfg)["c"]] == ["COVER"]
