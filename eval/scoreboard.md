@@ -116,3 +116,4 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-12 12:36 | m8-c-warp-IMG_5922 | 43 | 100.0 | 2.2 | 2.2 | 90.7 | 4.7 | cover straightened when tilted, else cut; OCR and model on the cover, model at 1024 px |
 | 2026-12-12 12:37 | m8-c-warp-283205C9 | 59 | 94.9 | 11.1 | 0.0 | 67.8 | 3.4 | cover straightened when tilted, else cut; OCR and model on the cover, model at 1024 px |
 | 2026-12-12 12:39 | m8-c-warp-IMG_5954 | 45 | 95.6 | 6.5 | 0.0 | 88.9 | 2.2 | cover straightened when tilted, else cut; OCR and model on the cover, model at 1024 px |
+| 2026-12-12 13:42 | m8-base-IMG_5955 | 68 | 98.5 | 5.6 | 1.4 | 94.0 | 0.0 | crate 2 as processed live (1024 px) |
