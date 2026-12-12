@@ -20,3 +20,12 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-11 20:59 | m2-artistgate-IMG_5926 | 140 | 97.9 | 11.0 | 0.6 | 69.3 | 7.1 | VLM pick must match the artist read: token_set >= 85, or a shared name of 5+ letters, or artist/title swapped; compilations exempt |
 | 2026-12-11 20:59 | m2-artistgate-IMG_5922 | 43 | 100.0 | 25.4 | 1.7 | 58.1 | 9.3 | VLM pick must match the artist read: token_set >= 85, or a shared name of 5+ letters, or artist/title swapped; compilations exempt |
 | 2026-12-11 21:00 | m2-artistgate-283205C9 | 59 | 98.3 | 22.7 | 0.0 | 55.9 | 10.2 | VLM pick must match the artist read: token_set >= 85, or a shared name of 5+ letters, or artist/title swapped; compilations exempt |
+| 2026-12-11 21:03 | m2-uprightprompt-IMG_5926 | 140 | 97.9 | 11.0 | 0.6 | 70.0 | 10.0 | prompts name the upright cover; ignore flipped-forward, behind, upside-down, signs |
+| 2026-12-11 21:04 | m2-uprightprompt-IMG_5922 | 43 | 100.0 | 25.4 | 1.7 | 67.4 | 11.6 | prompts name the upright cover; ignore flipped-forward, behind, upside-down, signs |
+| 2026-12-11 21:06 | m2-uprightprompt-283205C9 | 59 | 98.3 | 22.7 | 0.0 | 61.0 | 6.8 | prompts name the upright cover; ignore flipped-forward, behind, upside-down, signs |
+| 2026-12-11 21:07 | m2-titlegate-IMG_5926 | 140 | 97.9 | 11.0 | 0.6 | 66.4 | 5.0 | upright prompts + strict title gate (numbers, editions, ratio 85 or whole title contained) |
+| 2026-12-11 21:08 | m2-titlegate-IMG_5922 | 43 | 100.0 | 25.4 | 1.7 | 65.1 | 0.0 | upright prompts + strict title gate (numbers, editions, ratio 85 or whole title contained) |
+| 2026-12-11 21:09 | m2-titlegate-283205C9 | 59 | 98.3 | 22.7 | 0.0 | 52.5 | 5.1 | upright prompts + strict title gate (numbers, editions, ratio 85 or whole title contained) |
+| 2026-12-11 21:11 | m2-gatedcands-IMG_5926 | 140 | 97.9 | 11.0 | 0.6 | 68.6 | 5.0 | only candidates passing the title/artist checks are shown for verification |
+| 2026-12-11 21:11 | m2-gatedcands-IMG_5922 | 43 | 100.0 | 25.4 | 1.7 | 65.1 | 2.3 | only candidates passing the title/artist checks are shown for verification |
+| 2026-12-11 21:12 | m2-gatedcands-283205C9 | 59 | 98.3 | 22.7 | 0.0 | 55.9 | 6.8 | only candidates passing the title/artist checks are shown for verification |

@@ -86,6 +86,21 @@ def test_identify_run(setup):
     assert (run / "vlm_cache" / "test_model_1.json").exists()
 
 
+def test_title_fits_rejects_other_editions_and_albums():
+    def fits(read, title):
+        c = catalog.Candidate("master", 1, "A", title, None, 0.0)
+        return vlm.title_fits({"title": read}, c, 85)
+
+    assert fits("GEORGE M!", 'Music From The Broadway Musical "George M!"')
+    assert fits("Let's Dance!", "Let's Dance")
+    assert fits("COUNTLESS MARITZA", "Countess Maritza")
+    assert not fits("30 SOLID GOLD HITS", "Solid Gold Hits 36")
+    assert not fits("GREATEST HITS", "Julian Bream's Greatest Hits Volume Two")
+    assert not fits("THE TREASURY OF THE GOLDEN WEST", "The Golden Treasury Of 500 Melodies")
+    assert not fits("plays Spanish Guitar Classics", "Spanish Music For The Classic Guitar")
+    assert not fits("WORLD", "The World Of Eddy Arnold")
+
+
 def test_artist_fits():
     read = {"artist": "LYNN ANDERSON", "title": "The Ways To Love A Man"}
 

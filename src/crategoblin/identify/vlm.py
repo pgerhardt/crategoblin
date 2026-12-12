@@ -35,15 +35,19 @@ from crategoblin.identify import catalog, ocr
 # (messages, cfg) -> the assistant's reply text
 Transport = Callable[[list[dict], dict], str]
 
-EXTRACT_PROMPT = """This photo shows a vinyl record being flipped through in a crate. Read the \
-front cover of the record nearest the camera. Reply with JSON only, no prose:
+EXTRACT_PROMPT = """This photo shows someone flipping through vinyl records in a crate or bin. \
+Read the record being looked at: the large cover standing upright in the crate. Covers that \
+were already flipped forward lean or lie in front of it, tilted and partly hidden; ignore \
+them, and ignore covers behind it, upside-down text, record backs, signs and dividers. \
+Reply with JSON only, no prose:
 {"is_record": true/false, "artist": "...", "title": "...", "label": "...", \
 "catalog_number": "...", "other_text": "..."}
-Use "" for anything you cannot read. Only report text that is printed on that cover; \
-"is_record" is false if no record cover is visible."""
+Use "" for anything you cannot read. Only report text printed on that one cover; \
+"is_record" is false if no upright record cover is visible."""
 
-VERIFY_PROMPT = """This photo shows the front cover of a vinyl record. Which of these \
-catalog entries is this record?
+VERIFY_PROMPT = """This photo shows someone flipping through vinyl records. Look at the \
+large cover standing upright in the crate (not covers flipped forward in front of it, nor \
+ones behind it). Which of these catalog entries is that record?
 {choices}
 Reply with JSON only: {{"choice": N}} with the number of the matching entry, or \
 {{"choice": "none"}} if none of them is this record. The artist and title must both fit."""
@@ -133,6 +137,7 @@ def candidates_for(con: sqlite3.Connection, d: dict, ocr_cands: list[dict], cfg:
     Searches with artist + title and with the title alone (covers often omit the artist),
     then ranks everything by how well it explains the title and artist read
     (ocr.ocr_score), so "Billy Billy" cannot outrank "Billy Daniels - A Swingin' Affair".
+    Candidates that fail the title or artist check are not shown to the model at all.
     """
     found: list[catalog.Candidate] = []
     queries = dict.fromkeys(q for q in (extraction_query(d), str(d.get("title") or "").strip())
@@ -150,7 +155,8 @@ def candidates_for(con: sqlite3.Connection, d: dict, ocr_cands: list[dict], cfg:
     seen, out = set(), []
     for c in found:
         k = catalog.normalize(c.text)
-        if k and k not in seen and c.score >= cfg.get("min_candidate_score", 0):
+        if (k and k not in seen and c.score >= cfg.get("min_candidate_score", 0)
+                and passes_gates(d, c, cfg)):
             seen.add(k)
             out.append(c)
         if len(out) >= cfg["verify_candidates"]:
@@ -199,19 +205,43 @@ def name_crop(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, 
     ocr.name_entry(entry, cands[i], "vlm")
 
 
+def passes_gates(d: dict, c: catalog.Candidate, cfg: dict) -> bool:
+    """Whether a candidate agrees with the title and artist read (see the two checks)."""
+    return title_fits(d, c, cfg.get("min_title_ratio", 0)) and artist_fits(
+        d, c, cfg.get("min_artist_ratio", 0), cfg.get("min_artist_name_len", 5))
+
+
 def readable(d: dict) -> bool:
     """The model saw a record and read an artist or a title."""
     return d.get("is_record") is not False and bool(extraction_query(d))
 
 
+_EDITION = re.compile(r"\b(?:vol|volume|part|pt|ii|iii|iv|two|three|[1-9])\b")
+
+
 def title_fits(d: dict, c: catalog.Candidate, min_ratio: float) -> bool:
-    """A pick must agree with the title the model read, if it read one: small models
-    sometimes pick another album by the same artist when the right one is not listed."""
-    title = str(d.get("title") or "").strip()
-    if not title or not min_ratio:
+    """A pick must agree with the title the model read, if it read one. Small models pick
+    another album by the same artist when the right one is not listed, so this is strict:
+
+    - numbers must agree ("30 Solid Gold Hits" is not "Solid Gold Hits 36");
+    - the difference may not name another edition ("Greatest Hits Volume Two");
+    - the titles must be close (ratio or token_sort_ratio >= min_ratio), or the title read
+      (two words at least) must appear whole inside the candidate's ("George M!" in
+      "Music From The Broadway Musical George M!").
+    """
+    read = _fold(str(d.get("title") or ""))
+    if not read or not min_ratio:
         return True
-    return fuzz.token_set_ratio(catalog.normalize(title),
-                                catalog.normalize(c.title or "")) >= min_ratio
+    cand = _fold(c.title or "")
+    rn, cn = set(re.findall(r"\d+", read)), set(re.findall(r"\d+", cand))
+    if rn and cn and not (rn <= cn or cn <= rn):
+        return False
+    r, k = set(read.split()), set(cand.split())
+    if _EDITION.search(" ".join(r ^ k)):
+        return False
+    if max(fuzz.ratio(read, cand), fuzz.token_sort_ratio(read, cand)) >= min_ratio:
+        return True
+    return len(r) >= 2 and f" {read} " in f" {cand} "
 
 
 _COMPILATION = {"various", "various artists", "unknown artist"}
