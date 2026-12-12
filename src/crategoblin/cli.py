@@ -145,6 +145,43 @@ def cmd_identify(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_rank(args: argparse.Namespace) -> int:
+    import os
+
+    from crategoblin.identify.claude import load_env
+    from crategoblin.price import discogs, rank
+
+    cfg = config.load()
+    run = Path(args.run_dir)
+    pred_path = Path(args.predictions) if args.predictions else next(
+        (run / n for n in ("predictions_claude.json", "predictions_vlm.json",
+                           "predictions_ocr.json") if (run / n).exists()), None)
+    if pred_path is None:
+        print(f"no predictions in {run}; run `cg identify` first")
+        return 1
+    load_env(ROOT / ".env")
+    client = discogs.Client(cfg["discogs"], ROOT / cfg["discogs"]["cache_dir"])
+    quest: set[str] = set()
+    try:
+        user = os.environ.get("DISCOGS_USER") or client.identity_username()
+        quest = {str(w.get("basic_information", {}).get("master_id"))
+                 for w in client.wantlist(user)} - {"None", "0"}
+    except discogs.DiscogsError as e:
+        print(f"want list unavailable ({e.status}); no Quest badges", flush=True)
+    rcfg = {k: cfg[k] for k in ("tiers", "flip", "liquidity")}
+    if args.no_liquidity:
+        rcfg["liquidity"] = {**rcfg["liquidity"], "adjust_ranking": False}
+    preds = json.loads(pred_path.read_text())
+    out = rank.price_run(client, preds, rcfg, quest,
+                         log=lambda s: print(s, flush=True) if args.details else None)
+    for i, p in enumerate(out[: args.limit or None], 1):
+        print(rank.line(i, p, args.details))
+    (run / "ranked.json").write_text(json.dumps([p.__dict__ for p in out], indent=1))
+    if args.details:
+        print(f"{client.requests} Discogs requests, {client.cache_hits} from cache")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="cg", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -181,6 +218,15 @@ def main(argv: list[str] | None = None) -> int:
     cs.add_argument("--limit", type=int)
     cs.add_argument("--db")
     cs.set_defaults(fn=cmd_catalog_search)
+
+    rk = sub.add_parser("rank", help="price a run's named records and rank them")
+    rk.add_argument("run_dir")
+    rk.add_argument("--predictions", help="default: the newest predictions file in RUN_DIR")
+    rk.add_argument("--details", action="store_true", help="want/have, for sale, price source")
+    rk.add_argument("--no-liquidity", action="store_true",
+                    help="rank by value alone (ignore [liquidity] adjust_ranking)")
+    rk.add_argument("--limit", type=int, help="show only the top N")
+    rk.set_defaults(fn=cmd_rank)
 
     ide = sub.add_parser("identify", help="name the crops of a `cg segment` run")
     ide.add_argument("run_dir")

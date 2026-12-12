@@ -90,3 +90,23 @@ Spend is metered from each response's token usage against `[budget] max_usd_per_
 all runs together against `[claude] max_usd_total` (running total in `data/claude_spend.json`).
 Answers are cached per crop in `RUN_DIR/claude_cache.json`, so re-runs cost nothing. Output:
 `RUN_DIR/predictions_claude.json` and `RUN_DIR/claude_cost.json`.
+
+## Prices and ranking
+
+```
+cg rank data/run                 # one short line per named record, best first
+cg rank data/run --details       # plus want/have, copies for sale, price source, Discogs link
+cg rank data/run --no-liquidity  # rank by price alone
+```
+
+Reads the run's newest predictions file and looks each record up on the Discogs API
+(read-only, token from `DISCOGS_TOKEN`, about one request a second, answers cached under
+`data/discogs_api/`). Writes `ranked.json` next to the predictions.
+
+- **Price** is the lowest asking price of the master's main pressing (Discogs' price
+  suggestions need seller settings). It is an asking price, not a sale price: a rough floor.
+- **Tier** and **FLIP** come from `[tiers]` and `[flip]` in `config.toml`.
+- **QUEST** marks records on your Discogs want list (`DISCOGS_USER`, or the token's own
+  account). Quest records rank first.
+- **Sells fast / sells slow** is a placeholder from community wants per copy for sale. It
+  nudges the ranking by up to ±35%; tune or switch it off under `[liquidity]`.

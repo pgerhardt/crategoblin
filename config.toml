@@ -101,3 +101,19 @@ claude-sonnet-5-5 = "medium"
 [claude.prices]  # USD per million tokens
 claude-haiku-5-5 = {input = 0.10, output = 0.50}
 claude-sonnet-5-5 = {input = 2.0, output = 10.0}
+
+[discogs]  # read-only API client; token from DISCOGS_TOKEN in .env
+cache_dir = "data/discogs_api"
+cache_days = 7             # reuse cached answers this long
+requests_per_minute = 55   # Discogs allows 60 per minute with a token
+min_remaining = 3          # when the rate-limit header says this few are left ...
+backoff_seconds = 10.0     # ... wait this long (also the base wait after a 429 or 5xx)
+retries = 3
+
+[liquidity]  # placeholder "how fast it sells": community wants across pressings per copy for sale
+adjust_ranking = true  # rank by value x (1 + weight x liquidity); false ranks by value alone
+weight = 0.35          # liquidity runs -1..1 (log10 wants per copy, clipped), so value moves +-35%
+cap = 1.0              # clip log10(wants per copy) to +-cap
+fast_at = 0.3          # "sells fast": at least 2 wants per copy for sale ...
+fast_min_want = 50     # ... and at least this many wants in all
+slow_at = -0.7         # "sells slow": 5 or more copies for sale per want

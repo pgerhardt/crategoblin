@@ -1,0 +1,183 @@
+"""Price the records a run named and rank them, most promising first.
+
+Value is a placeholder from what a plain Discogs token can read: the lowest asking price
+of the record's main pressing (Discogs' price suggestions need seller settings). That is
+an asking price, not a sale price, so treat it as a rough floor.
+
+Liquidity ("how fast does it sell") is also a placeholder: community want count across
+pressings against copies for sale. It nudges the ranking (a slow $40 record should not
+automatically beat a fast $20 one) and gives at most one quiet hint.
+"""
+from __future__ import annotations
+
+import math
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from crategoblin.price.discogs import Client, DiscogsError
+
+
+@dataclass
+class Priced:
+    t: float
+    artist: str
+    title: str
+    kind: str                 # "master" or "release"
+    id: str
+    value: float | None = None        # USD, lowest asking price of the main pressing
+    value_low: float | None = None    # USD, cheapest copy of any pressing
+    source: str = ""                  # where value came from
+    want: int = 0
+    have: int = 0
+    for_sale: int = 0
+    quest: bool = False
+    tier: str = ""
+    flip: bool = False
+    liquidity: float = 0.0            # log10(want per copy for sale), clipped
+    hint: str = ""                    # "sells fast", "sells slow" or ""
+    score: float = 0.0                # what the ranking sorts by
+    errors: list[str] = field(default_factory=list)
+
+    @property
+    def url(self) -> str:
+        return f"https://www.discogs.com/{self.kind}/{self.id}"
+
+
+def tier(value: float | None, tiers: dict[str, float]) -> str:
+    """The highest tier whose lower bound the value reaches."""
+    if value is None:
+        return ""
+    best = ""
+    for name, low in sorted(tiers.items(), key=lambda kv: kv[1]):
+        if value >= low:
+            best = name
+    return best
+
+
+def flip_profit(value: float | None, cfg: dict, shelf_price: float | None = None) -> float | None:
+    """Resale value after fees, minus the shelf price and the time to grade, clean, list."""
+    if value is None:
+        return None
+    shelf = cfg["default_shelf_price"] if shelf_price is None else shelf_price
+    labour = cfg["hourly_rate"] * cfg["minutes_per_record"] / 60
+    return value * (1 - cfg["fee_rate"]) - shelf - labour
+
+
+def liquidity(want: int, for_sale: int, cap: float = 1.0) -> float:
+    """log10 of wants per copy for sale, clipped to [-cap, cap]: 0 means one want per copy."""
+    ratio = (want + 1) / (for_sale + 1)
+    return max(-cap, min(cap, math.log10(ratio)))
+
+
+def hint(want: int, liq: float, cfg: dict) -> str:
+    if want >= cfg["fast_min_want"] and liq >= cfg["fast_at"]:
+        return "sells fast"
+    if liq <= cfg["slow_at"]:
+        return "sells slow"
+    return ""
+
+
+def score(p: Priced, cfg: dict) -> float:
+    """Value nudged by liquidity: x(1 + weight * liquidity) when the adjustment is on."""
+    if p.value is None:
+        return -1.0
+    if not cfg.get("adjust_ranking", True):
+        return p.value
+    return p.value * (1 + cfg["weight"] * p.liquidity)
+
+
+def _money(d: dict | float | None) -> float | None:
+    if isinstance(d, dict):
+        d = d.get("value")
+    return float(d) if isinstance(d, (int, float)) else None
+
+
+def lookup(client: Client, p: Priced, quest_masters: set[str]) -> None:
+    """Fill value, demand and supply for one record from the Discogs API."""
+    try:
+        if p.kind == "master":
+            m = client.master(p.id)
+            p.value_low = _money(m.get("lowest_price"))
+            p.for_sale = int(m.get("num_for_sale") or 0)
+            v = client.get(f"/masters/{p.id}/versions", {"page": 1, "per_page": 100})
+            for ver in v.get("versions", []):
+                st = ver.get("stats", {})
+                p.want += int(st.get("community", {}).get("in_wantlist") or 0)
+                p.have += int(st.get("community", {}).get("in_collection") or 0)
+                p.quest |= bool(st.get("user", {}).get("in_wantlist"))
+            main = m.get("main_release")
+            if main:
+                s = client.marketplace_stats(main)
+                p.value = _money(s.get("lowest_price"))
+                p.source = "lowest asking price, main pressing"
+            if p.value is None and p.value_low is not None:
+                p.value, p.source = p.value_low, "lowest asking price, any pressing"
+            p.quest |= p.id in quest_masters
+        else:
+            r = client.release(p.id)
+            c = r.get("community", {})
+            p.want, p.have = int(c.get("want") or 0), int(c.get("have") or 0)
+            p.for_sale = int(r.get("num_for_sale") or 0)
+            p.value = p.value_low = _money(r.get("lowest_price"))
+            p.source = "lowest asking price, this pressing"
+    except DiscogsError as e:
+        p.errors.append(str(e))
+
+
+def records(preds: list[dict]) -> list[Priced]:
+    """One entry per named record (the first sighting), in video order."""
+    seen, out = set(), []
+    for e in sorted(preds, key=lambda e: float(e["t"])):
+        if e.get("master_id"):
+            key = ("master", str(e["master_id"]))
+        elif e.get("release_id"):
+            key = ("release", str(e["release_id"]))
+        else:
+            continue
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(Priced(float(e["t"]), e.get("artist") or "", e.get("title") or "", *key))
+    return out
+
+
+def price_run(client: Client, preds: list[dict], cfg: dict, quest_masters: set[str],
+              log: Callable[[str], None] = lambda s: None) -> list[Priced]:
+    """Look up every named record and rank them (best first)."""
+    out = records(preds)
+    for n, p in enumerate(out, 1):
+        lookup(client, p, quest_masters)
+        if n % 10 == 0:
+            log(f"priced {n}/{len(out)} ({client.requests} requests)")
+    finalize(out, cfg)
+    return out
+
+
+def finalize(out: list[Priced], cfg: dict) -> None:
+    liq = cfg["liquidity"]
+    for p in out:
+        p.tier = tier(p.value, cfg["tiers"])
+        profit = flip_profit(p.value, cfg["flip"])
+        p.flip = profit is not None and profit > 0
+        p.liquidity = liquidity(p.want, p.for_sale, liq["cap"])
+        p.hint = hint(p.want, p.liquidity, liq) if p.value is not None else ""
+        p.score = score(p, liq)
+    # Quest first (the user asked for these), then by adjusted value
+    out.sort(key=lambda p: (not p.quest, -p.score))
+
+
+def line(i: int, p: Priced, details: bool = False) -> str:
+    """One short line per record; details only when asked for."""
+    value = ("  —" if p.value is None else
+             f"${p.value:,.2f}" if p.value < 10 else f"${p.value:,.0f}")
+    badges = " ".join(b for b, on in (("QUEST", p.quest), ("FLIP", p.flip)) if on)
+    m, s = divmod(int(p.t), 60)
+    text = f"{i:>3}. {value:>6}  {p.tier:<9} {badges:<10} {p.artist} – {p.title}  {m}:{s:02d}"
+    if p.hint:
+        text += f"  · {p.hint}"
+    if details:
+        text += (f"\n       want {p.want:,} · have {p.have:,} · for sale {p.for_sale:,}"
+                 f" · {p.source or 'no price'} · {p.url}")
+        if p.errors:
+            text += "\n       " + "; ".join(p.errors)
+    return text

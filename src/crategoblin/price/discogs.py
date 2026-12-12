@@ -1,0 +1,141 @@
+"""Read-only Discogs API client: token auth, a request-rate limit, an on-disk cache.
+
+Only GET requests are made; nothing writes to the account. Responses are cached as JSON
+under data/ (one file per URL) so a second run makes no requests. The token comes from
+DISCOGS_TOKEN (loaded from .env) and is never logged or written to the cache.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections.abc import Callable
+from pathlib import Path
+
+API = "https://api.discogs.com"
+USER_AGENT = "crategoblin/0.1 +https://github.com/pgerhardt/crategoblin"
+
+# fetch(url, headers) -> (status, headers, body bytes)
+Fetch = Callable[[str, dict], tuple[int, dict, bytes]]
+
+
+class DiscogsError(Exception):
+    def __init__(self, status: int, path: str, message: str = ""):
+        super().__init__(f"Discogs {status} for {path}" + (f": {message}" if message else ""))
+        self.status = status
+
+
+def urllib_fetch(url: str, headers: dict) -> tuple[int, dict, bytes]:
+    req = urllib.request.Request(url, headers=headers, method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return r.status, dict(r.headers), r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, dict(e.headers or {}), e.read() or b""
+
+
+class Client:
+    def __init__(self, cfg: dict, cache_dir: Path, token: str | None = None,
+                 fetch: Fetch | None = None, sleep: Callable[[float], None] = time.sleep):
+        self.cfg = cfg
+        self.cache_dir = cache_dir
+        self.token = token if token is not None else os.environ.get("DISCOGS_TOKEN", "")
+        self.fetch = fetch or urllib_fetch
+        self.sleep = sleep
+        self.requests = 0
+        self.cache_hits = 0
+        self._last = 0.0
+        self._remaining: int | None = None
+
+    def _cache_path(self, path: str) -> Path:
+        h = hashlib.sha1(path.encode()).hexdigest()[:16]
+        return self.cache_dir / f"{path.strip('/').split('/')[0]}_{h}.json"
+
+    def _wait(self) -> None:
+        """Keep under the limit: a fixed gap between requests, and a pause when the
+        X-Discogs-Ratelimit-Remaining header says the window is nearly used."""
+        gap = 60.0 / self.cfg["requests_per_minute"]
+        if self._remaining is not None and self._remaining <= self.cfg["min_remaining"]:
+            gap = max(gap, self.cfg["backoff_seconds"])
+        wait = self._last + gap - time.monotonic()
+        if wait > 0:
+            self.sleep(wait)
+
+    def get(self, path: str, params: dict | None = None, max_age_days: float | None = None
+            ) -> dict:
+        """GET a JSON resource, from the cache when fresh. 4xx answers are cached too
+        (as {"_status": n, ...}) so a refused endpoint is not asked again."""
+        if params:
+            path = path + "?" + urllib.parse.urlencode(sorted(params.items()))
+        cache = self._cache_path(path)
+        age = self.cfg["cache_days"] if max_age_days is None else max_age_days
+        if cache.exists():
+            d = json.loads(cache.read_text())
+            if time.time() - d.get("_fetched", 0) < age * 86400:
+                self.cache_hits += 1
+                return self._unwrap(d, path)
+        if not self.token:
+            raise DiscogsError(0, path, "DISCOGS_TOKEN is not set")
+        headers = {"User-Agent": USER_AGENT, "Accept": "application/json",
+                   "Authorization": f"Discogs token={self.token}"}
+        for attempt in range(self.cfg["retries"] + 1):
+            self._wait()
+            status, rh, body = self.fetch(API + path, headers)
+            self._last = time.monotonic()
+            self.requests += 1
+            rem = {k.lower(): v for k, v in rh.items()}.get("x-discogs-ratelimit-remaining")
+            self._remaining = int(rem) if rem and str(rem).isdigit() else None
+            if status == 429 or status >= 500:
+                self.sleep(self.cfg["backoff_seconds"] * (attempt + 1))
+                continue
+            break
+        try:
+            data = json.loads(body or b"{}")
+        except ValueError:
+            data = {}
+        if not isinstance(data, dict):
+            data = {"items": data}
+        record = {**data, "_fetched": time.time(), "_status": status}
+        if status < 500 and status != 429:
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
+            cache.write_text(json.dumps(record))
+        return self._unwrap(record, path)
+
+    @staticmethod
+    def _unwrap(d: dict, path: str) -> dict:
+        status = d.get("_status", 200)
+        if status >= 400:
+            raise DiscogsError(status, path.split("?")[0], str(d.get("message", ""))[:120])
+        return {k: v for k, v in d.items() if not k.startswith("_")}
+
+    # ---- endpoints (all read-only) -------------------------------------------------
+
+    def identity_username(self) -> str:
+        return self.get("/oauth/identity", max_age_days=365)["username"]
+
+    def master(self, master_id: int | str) -> dict:
+        return self.get(f"/masters/{master_id}")
+
+    def release(self, release_id: int | str) -> dict:
+        return self.get(f"/releases/{release_id}")
+
+    def marketplace_stats(self, release_id: int | str) -> dict:
+        return self.get(f"/marketplace/stats/{release_id}")
+
+    def price_suggestions(self, release_id: int | str) -> dict:
+        return self.get(f"/marketplace/price_suggestions/{release_id}")
+
+    def wantlist(self, username: str) -> list[dict]:
+        """Every entry of the user's want list (paged, cached for a day)."""
+        out, page = [], 1
+        while True:
+            d = self.get(f"/users/{urllib.parse.quote(username)}/wants",
+                         {"page": page, "per_page": 100}, max_age_days=1)
+            out += d.get("wants", [])
+            if page >= d.get("pagination", {}).get("pages", 1):
+                return out
+            page += 1
