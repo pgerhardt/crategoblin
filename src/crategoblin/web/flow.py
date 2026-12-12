@@ -1,0 +1,375 @@
+"""The store-visit flow: start a visit, record crates, get an alert, review the finds.
+
+Pages: / (start a visit, or the visit under way with its Record button), /visits, one
+visit, /finds (the good ones from every crate). A crate's own list is the results page.
+"""
+from __future__ import annotations
+
+import json
+import re
+import threading
+import time
+from pathlib import Path
+from urllib.parse import parse_qs
+
+from fastapi import HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+
+from crategoblin.web.push import alert_for, rank
+from crategoblin.web.visits import Visit
+
+HERE = Path(__file__).parent
+# share of the bar each stage fills (the rest of the time is mostly these)
+STAGES = {"Finding records": (0, 30), "Naming them": (30, 70), "Pricing": (70, 95),
+          "Cover pictures": (95, 100)}
+OF = re.compile(r"(\d+) of (\d+)")
+FILTERS = {"flip": "Flip", "pressing": "Check pressing", "quest": "Want list"}
+
+
+def is_find(r: dict, min_tier: str) -> bool:
+    """Worth a look: a flip, a want-list hit, a dearer pressing to check, or min_tier+."""
+    return not r.get("check") and bool(
+        r.get("flip") or r.get("quest") or r.get("check_pressing")
+        or rank(r.get("tier")) >= rank(min_tier))
+
+
+def badge(r: dict) -> str:
+    """The one small word a find gets."""
+    if r.get("quest"):
+        return "WANT LIST"
+    if r.get("flip"):
+        return "FLIP"
+    if r.get("check_pressing"):
+        return "PRESSING"
+    return ""
+
+
+def progress(job) -> tuple[int, str] | None:
+    """(percent, words) for a crate still on its way; None once it is done."""
+    if job.status == "uploading":
+        pct = int(100 * job.received / job.size) if job.size else 0
+        return pct, f"Uploading {pct}%"
+    if job.status == "queued":
+        return 0, "Waiting its turn"
+    if job.status == "running" and not job.rerun:
+        lo, hi = STAGES.get(job.stage, (0, 5))
+        m = OF.search(job.detail or "")
+        frac = int(m.group(1)) / max(1, int(m.group(2))) if m else 0.0
+        return int(lo + (hi - lo) * min(1.0, frac)), job.detail or job.stage or "Starting"
+    if job.status == "failed":
+        return 0, job.error or "Failed"
+    return None
+
+
+def when(ts: float | None) -> str:
+    """'10:21 am' on this box's clock."""
+    if not ts:
+        return ""
+    t = time.localtime(ts)
+    return f"{t.tm_hour % 12 or 12}:{t.tm_min:02d} {'am' if t.tm_hour < 12 else 'pm'}"
+
+
+def weekday(ts: float) -> str:
+    return time.strftime("%a %b %-d", time.localtime(ts))
+
+
+def visit_name(v: Visit) -> str:
+    if v.name:
+        return v.name
+    if v.day:
+        return "Videos, " + time.strftime("%b %-d", time.strptime(v.day, "%Y-%m-%d"))
+    return "Visit, " + weekday(v.started)
+
+
+class Flow:
+    def __init__(self, cfg, store, visits, places, push, pages, job_or_404, worker):
+        self.web, self.store, self.visits = cfg["web"], store, visits
+        self.places, self.push, self.pages = places, push, pages
+        self.job_or_404, self.worker = job_or_404, worker
+        self.min_tier = (cfg.get("push") or {}).get("min_tier", "gold")
+        self.hours = float(self.web.get("visit_hours", 8))
+        self._ranked: dict[Path, tuple[float, list[dict]]] = {}
+        self._named: set[str] = set()  # visits already looked up by their video's GPS
+        self._lock = threading.Lock()
+        pages.env.filters["when"] = when
+        pages.env.filters["weekday"] = weekday
+        pages.env.filters["vname"] = visit_name
+
+    # ---- reading results --------------------------------------------------------------
+
+    def ranked(self, job) -> list[dict]:
+        """A finished crate's records (read once per change on disk)."""
+        f = self.store.run_dir(job.id) / "ranked.json"
+        if job.status != "done" or not f.exists():
+            f = self.store.run_dir(job.id) / "ranked.partial.json"
+            if job.status != "running" or not f.exists():
+                return []
+        try:
+            mtime = f.stat().st_mtime
+        except OSError:
+            return []
+        with self._lock:
+            hit = self._ranked.get(f)
+        if hit and hit[0] == mtime:
+            return hit[1]
+        try:
+            recs = json.loads(f.read_text())
+        except (OSError, ValueError):
+            return []
+        with self._lock:
+            self._ranked[f] = (mtime, recs)
+        return recs
+
+    def crate_row(self, c) -> dict:
+        recs = self.ranked(c.job)
+        sure = [r for r in recs if not r.get("check")]
+        best = max(sure, key=lambda r: r.get("value") or 0, default=None)
+        return {"id": c.job.id, "n": c.n, "label": c.label, "job": c.job,
+                "progress": progress(c.job), "done": c.job.status == "done",
+                "records": len(recs), "check": len(recs) - len(sure),
+                "finds": sum(is_find(r, self.min_tier) for r in recs),
+                "best": best, "badge": badge(best) if best else ""}
+
+    def visit_rows(self, v: Visit) -> list[dict]:
+        return [self.crate_row(c) for c in self.visits.crates(v.id)]
+
+    def visit_card(self, v: Visit) -> dict:
+        rows = self.visit_rows(v)
+        recs = [(c.job, r) for c in self.visits.crates(v.id) for r in self.ranked(c.job)
+                if not r.get("check")]
+        recs.sort(key=lambda jr: -(jr[1].get("value") or 0))
+        covers = [f"/jobs/{j.id}/thumb/{r['crop']}" for j, r in recs if r.get("crop")][:6]
+        best = recs[0] if recs else None
+        return {"v": v, "rows": rows, "covers": covers,
+                "records": sum(r["records"] for r in rows),
+                "check": sum(r["check"] for r in rows),
+                "finds": sum(r["finds"] for r in rows),
+                "best": best[1] if best else None,
+                "busy": any(r["progress"] for r in rows)}
+
+    def describe(self, job) -> str:
+        """'Crate 1 at Goodwill on Lamar, Sat Dec 12' for a job filed in a visit."""
+        where = self.visits.crate_of(job)
+        if not where:
+            return ""
+        v, c = where
+        return f"Crate {c.n} at {visit_name(v)}, {weekday(v.started)}"
+
+    # ---- events -----------------------------------------------------------------------
+
+    def filed(self, job, vid: str) -> None:
+        """A new upload goes into the visit it was sent from, else the open one."""
+        v = self.visits.get(vid) if vid else None
+        if not v or v.owner != job.owner or v.ended:
+            v = self.visits.open(job.owner, self.hours)
+        if v:
+            self.visits.add(job.id, v.id)
+
+    def uploaded(self, job) -> None:
+        """A whole video has arrived: file it, and name its visit from where it was
+        filmed if nobody has."""
+        if not self.visits.crate_of(job) and job.status != "short":
+            self.visits.file_loose(job.owner)
+        where = self.visits.crate_of(job)
+        if where and not where[0].name:
+            self.name_soon(where[0], job)
+
+    def name_soon(self, v: Visit, job) -> None:
+        if v.name or v.id in self._named or not self.places.on:
+            return
+        self._named.add(v.id)
+
+        def look():
+            from crategoblin.video.decode import located
+
+            video = self.store.video(job)
+            at = located(video) if video.exists() else None
+            if at is None and v.lat is not None:
+                at = (v.lat, v.lon)
+            found = self.places.near(*at) if at else []
+            if found:
+                self.visits.place(v.id, found[0]["name"], *at)
+
+        threading.Thread(target=look, daemon=True, name="cg-place").start()
+
+    def crate_done(self, job) -> None:
+        """A crate's first run finished: tell the phone if it found anything good."""
+        try:
+            if not self.push.on:
+                return
+            where = self.visits.crate_of(job)
+            name = (f"Crate {where[1].n}, {visit_name(where[0])}" if where else
+                    job.name)
+            msg = alert_for(self.ranked(job), self.min_tier, name)
+            if msg:
+                msg["url"] = f"/jobs/{job.id}/results"
+                self.push.later(job.id, job.owner, msg)
+        except Exception as e:  # noqa: BLE001 - an alert never fails a crate
+            print(f"alert for {job.id} not sent: {e}", flush=True)
+
+    # ---- routes -----------------------------------------------------------------------
+
+    def routes(self, app) -> None:
+        pages, visits, web = self.pages, self.visits, self.web
+
+        def mine(request: Request, vid: str) -> Visit:
+            v = visits.get(vid) if re.fullmatch(r"[0-9a-f]{12}", vid) else None
+            if not v or v.owner != request.state.user:
+                raise HTTPException(404, "no such visit")
+            return v
+
+        async def form(request: Request) -> dict[str, str]:
+            body = (await request.body()).decode()[:1000]
+            return {k: v[0] for k, v in parse_qs(body).items()}
+
+        def number(x: str) -> float | None:
+            try:
+                return float(x)
+            except ValueError:
+                return None
+
+        @app.get("/", response_class=HTMLResponse)
+        def home(request: Request):
+            who = request.state.user
+            v = visits.open(who, self.hours)
+            if v:
+                card = self.visit_card(v)
+                return pages.TemplateResponse(request, "capture.html", {
+                    "tab": "record", "card": card, "next": len(card["rows"]) + 1,
+                    "hidden": len(visits.hidden(v.id)), "poll": web["poll_seconds"],
+                    "chunk": int(web["chunk_mb"]) * 1024 * 1024,
+                    "fp_mb": float(web.get("fingerprint_mb", 2))})
+            last = next(iter(visits.all(who)), None)
+            return pages.TemplateResponse(request, "start.html", {
+                "tab": "record", "last": self.visit_card(last) if last else None,
+                "places": self.places.on})
+
+        @app.post("/visits")
+        async def start(request: Request):
+            f = await form(request)
+            lat, lon = number(f.get("lat", "")), number(f.get("lon", ""))
+            if lat is None or lon is None:
+                lat = lon = None
+            visits.start(request.state.user, f.get("name", "").strip(), lat, lon)
+            return RedirectResponse("/", 303)
+
+        @app.post("/visits/{vid}/end")
+        def end(request: Request, vid: str):
+            visits.end(mine(request, vid).id)
+            return RedirectResponse(f"/visits/{vid}", 303)
+
+        @app.post("/visits/{vid}/name")
+        async def rename(request: Request, vid: str):
+            v = mine(request, vid)
+            visits.rename(v.id, (await form(request)).get("name", ""))
+            return RedirectResponse("/" if not v.ended and not v.day else f"/visits/{vid}", 303)
+
+        @app.post("/jobs/{job_id}/label")
+        async def label(request: Request, job_id: str):
+            job = self.job_or_404(job_id, request)
+            visits.label(job.id, (await form(request)).get("label", ""))
+            return RedirectResponse(f"/jobs/{job.id}/results", 303)
+
+        @app.get("/visits", response_class=HTMLResponse)
+        def all_visits(request: Request):
+            cards = []
+            for v in visits.all(request.state.user):
+                card = self.visit_card(v)
+                if not v.name and card["rows"]:
+                    self.name_soon(v, card["rows"][0]["job"])
+                cards.append(card)
+            return pages.TemplateResponse(request, "visits.html", {"tab": "visits",
+                                                                   "cards": cards})
+
+        @app.get("/visits/{vid}", response_class=HTMLResponse)
+        def one_visit(request: Request, vid: str):
+            v = mine(request, vid)
+            return pages.TemplateResponse(request, "visit.html", {
+                "tab": "visits", "card": self.visit_card(v), "poll": web["poll_seconds"],
+                "hidden": visits.hidden(v.id), "show": request.query_params.get("all")})
+
+        @app.get("/visits/{vid}/crates", response_class=HTMLResponse)
+        def crates(request: Request, vid: str):
+            card = self.visit_card(mine(request, vid))
+            r = pages.TemplateResponse(request, "_crates.html", {"card": card})
+            if not card["busy"]:
+                r.headers["X-Settled"] = "1"
+            return r
+
+        @app.get("/finds", response_class=HTMLResponse)
+        def finds(request: Request, f: str = ""):
+            rows = []
+            for job, v, c in visits.finished_jobs(request.state.user):
+                for r in self.ranked(job):
+                    if not is_find(r, self.min_tier):
+                        continue
+                    kind = ("quest" if r.get("quest") else "flip" if r.get("flip") else
+                            "pressing" if r.get("check_pressing") else "tier")
+                    if f in FILTERS and kind != f:
+                        continue
+                    rows.append({"r": r, "job": job, "v": v, "n": c.n, "badge": badge(r)})
+            rows.sort(key=lambda x: -(x["r"].get("value") or 0))
+            return pages.TemplateResponse(request, "finds.html", {
+                "tab": "finds", "rows": rows[:300], "f": f, "filters": FILTERS,
+                "min_tier": self.min_tier})
+
+        @app.get("/places")
+        def near(lat: float, lon: float):
+            return JSONResponse({"places": self.places.near(lat, lon)})
+
+        @app.get("/jobs/{job_id}/first.jpg")
+        def first_frame(request: Request, job_id: str):
+            """The crate's video as it starts: to tell clips apart by eye."""
+            job = self.job_or_404(job_id, request)
+            out = self.store.dir(job.id) / "first.jpg"
+            if not out.exists():
+                video = self.store.video(job)
+                if job.status in ("uploading",) or not video.exists():
+                    raise HTTPException(404)
+                import cv2
+
+                from crategoblin.video.decode import frame_at
+
+                try:
+                    img = frame_at(video, 0.2, width=int(web.get("first_frame_px", 120)))
+                except Exception:  # noqa: BLE001 - an unreadable video has no picture
+                    raise HTTPException(404) from None
+                tmp = out.with_suffix(".tmp.jpg")
+                cv2.imwrite(str(tmp), cv2.cvtColor(img, cv2.COLOR_RGB2BGR),
+                            [cv2.IMWRITE_JPEG_QUALITY, 80])
+                tmp.replace(out)
+            return FileResponse(out, media_type="image/jpeg",
+                                headers={"Cache-Control": "max-age=604800"})
+
+        @app.get("/push/key")
+        def push_key(request: Request):
+            on = self.push.on
+            return JSONResponse({"on": on, "key": self.push.public_key() if on else "",
+                                 "phones": self.push.count(request.state.user)})
+
+        @app.post("/push/subscribe")
+        async def subscribe(request: Request):
+            if not self.push.on:
+                raise HTTPException(409, "alerts are off on this box")
+            try:
+                sub = json.loads((await request.body())[:4000])
+                self.push.subscribe(request.state.user, sub)
+            except (ValueError, TypeError, AttributeError):
+                raise HTTPException(400, "not a push subscription") from None
+            return JSONResponse({"ok": True})
+
+        @app.get("/sw.js")
+        def service_worker():
+            return FileResponse(HERE / "static" / "sw.js", media_type="text/javascript",
+                                headers={"Cache-Control": "no-cache",
+                                         "Service-Worker-Allowed": "/"})
+
+        @app.get("/manifest.webmanifest")
+        def manifest():
+            return FileResponse(HERE / "static" / "manifest.webmanifest",
+                                media_type="application/manifest+json")
+
+    def visit_of(self, job) -> Visit | None:
+        where = self.visits.crate_of(job)
+        return where[0] if where else None
+

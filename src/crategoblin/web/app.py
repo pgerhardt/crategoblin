@@ -19,7 +19,11 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from crategoblin.web.flow import Flow
+from crategoblin.web.places import Places
+from crategoblin.web.push import Push
 from crategoblin.web.store import Store, fingerprint, sha256_of
+from crategoblin.web.visits import Visits
 from crategoblin.web.worker import Runner, Worker
 
 HERE = Path(__file__).parent
@@ -119,12 +123,15 @@ def video_magic(head: bytes) -> bool:
 
 
 def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
-               access=None) -> FastAPI:
+               access=None, places_fetch=None, push_send=None) -> FastAPI:
     """`access` verifies Cloudflare Access tokens; built from [web] when require_access is
     true and none is given (tests pass one with a fake key server)."""
     web = cfg["web"]
     store = Store(root / web["data_dir"])
-    worker = Worker(store, runner)
+    visits = Visits(store)
+    places = Places(cfg.get("places") or {}, fetch=places_fetch)
+    push = Push(store, cfg.get("push") or {}, send=push_send)
+    worker = Worker(store, runner, on_done=lambda job: crate_done(job))
     if access is None and web.get("require_access"):
         from crategoblin.web.access import Access
 
@@ -220,8 +227,13 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
 
     # ---- pages ----------------------------------------------------------------------
 
-    @app.get("/", response_class=HTMLResponse)
+    flow = Flow(cfg, store, visits, places, push, pages, job_or_404, worker)
+    crate_done = flow.crate_done
+    flow.routes(app)
+
+    @app.get("/upload", response_class=HTMLResponse)
     def home(request: Request):
+        """The first page: one video at a time, no visit (still works)."""
         return pages.TemplateResponse(request, "index.html", {
             "jobs": [dated(j) for j in store.recent(request.state.user)], "chunk": int(web["chunk_mb"]) * 1024 * 1024,
             "fp_mb": fp_mb})
@@ -236,7 +248,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     def lookup(request: Request, fp: str = ""):
         """Before uploading: has this person already sent this video? (fingerprint)"""
         job = store.same_video(request.state.user, fingerprint=fp[:200]) if fp else None
-        return JSONResponse({"url": repeat_url(job)} if job else {})
+        return JSONResponse({"url": repeat_url(job), "what": flow.describe(job) or job.name}
+                            if job else {})
 
     @app.get("/jobs/{job_id}", response_class=HTMLResponse)
     def job_page(request: Request, job_id: str):
@@ -245,6 +258,9 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             first = store.get(job.same_as)
             if first and first.owner == job.owner:
                 return RedirectResponse(repeat_url(first), 303)
+        if job.status == "short":  # too short to be a crate: back to its visit
+            v = flow.visit_of(job)
+            return RedirectResponse(f"/visits/{v.id}?all=1" if v else "/", 303)
         if job.status == "done" or (
                 job.rerun and (store.run_dir(job_id) / "ranked.json").exists()):
             return RedirectResponse(f"/jobs/{job_id}/results", 303)
@@ -285,7 +301,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         return pages.TemplateResponse(request, "results.html", {
             "job": job, "sure": sure, "pressing": pressing, "check": check, "open_id": open,
             "check_open": any(f"{r['kind']}-{r['id']}" == open for r in check),
-            "rated": rated, "seen": bool(seen), "priced": priced, "poll": web["poll_seconds"], "compact": True,
+            "rated": rated, "seen": bool(seen), "where": visits.crate_of(job), "priced": priced, "poll": web["poll_seconds"], "compact": True,
             "stale": time.time() - priced > stale_days * 86400,
             "can_redo": job.status == "done" and store.video(job).exists()})
 
@@ -407,6 +423,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         if store.active(request.state.user) >= int(web.get("max_active_jobs", 3)):
             raise HTTPException(429, "finish or wait for the videos already sent")
         job = store.create(name, size, request.state.user)
+        flow.filed(job, _metadata(h.get("Upload-Metadata", "")).get("visit", ""))
         store.video(job).touch()
         return Response(status_code=201, headers={
             **TUS, "Location": f"/files/{job.id}", "X-Job": job.id})
@@ -459,9 +476,13 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
                 extra = {"status": "done", "same_as": first.id, "finished": time.time()}
             else:
                 when, seconds = recorded(path)
-                extra = {"status": "queued", "recorded": when, "seconds": seconds}
+                short = seconds is not None and seconds < float(web.get("min_clip_seconds", 5))
+                extra = {"status": "short" if short else "queued", "recorded": when,
+                         "seconds": seconds}
             extra.update(fingerprint=fp, sha256=sha)
         store.update(job.id, received=got, **extra)
+        if done and extra["status"] != "done":
+            flow.uploaded(store.get(job.id))
         if done and extra["status"] == "queued":
             worker.poke()
         return Response(status_code=204, headers={**TUS, "Upload-Offset": str(got)})

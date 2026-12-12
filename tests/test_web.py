@@ -120,7 +120,7 @@ def test_job_runs_and_results_render(tmp_path):
     # the list is reopened from disk by a fresh app
     _, c2 = make(tmp_path)
     assert "Love Is..." in c2.get(f"/jobs/{job_id}/results").text
-    assert "ready" in c2.get("/").text
+    assert "ready" in c2.get("/upload").text
 
 
 def test_failed_job_shows_error_and_restart_requeues(tmp_path):

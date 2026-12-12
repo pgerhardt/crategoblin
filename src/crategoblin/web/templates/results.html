@@ -30,9 +30,18 @@
   </div>
 </details>
 {%- endmacro %}
-{% block title %}{{ job|title }} · crategoblin{% endblock %}
+{% block title %}{{ ("Crate " ~ where[1].n) if where else (job|title) }} · crategoblin{% endblock %}
 {% block body %}
-<header class="top"><a class="back" href="/" aria-label="Back">‹</a><h1>{{ job|title }}</h1><span class="count">{{ sure|length }} records</span></header>
+{% set name = ("Crate " ~ where[1].n) if where else (job|title) %}
+{% if where %}
+<header class="top"><a class="back" href="/visits/{{ where[0].id }}" aria-label="{{ where[0]|vname }}">‹</a>
+  <details class="rename"><summary><h1>{{ name }}{% if where[1].label %} · {{ where[1].label }}{% endif %}</h1></summary>
+    <form method="post" action="/jobs/{{ job.id }}/label"><input name="label" value="{{ where[1].label }}" maxlength="60" placeholder="Name this crate, e.g. Jazz bin" aria-label="Crate name"><button>Save</button></form>
+  </details><span class="count">{{ sure|length }} records</span></header>
+<p class="quiet sub-head">{{ where[0]|vname }} · {{ where[0].started|weekday }}</p>
+{% else %}
+<header class="top"><a class="back" href="/visits" aria-label="Back">‹</a><h1>{{ job|title }}</h1><span class="count">{{ sure|length }} records</span></header>
+{% endif %}
 {% if seen %}<p class="quiet seen">Already processed {{ job.finished|day }}</p>{% endif %}
 <div class="list">
 {% for r in sure %}{{ row(r, job, open_id, rated) }}{% endfor %}

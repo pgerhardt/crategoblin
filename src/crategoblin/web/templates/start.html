@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block body %}
+<header class="top"><h1>crategoblin</h1></header>
+<form class="start" method="post" action="/visits" id="start">
+  <p class="eyebrow" id="where-label">{% if places %}Finding the store…{% else %}Store{% endif %}</p>
+  <input class="store" name="name" id="store" placeholder="Store name (optional)" autocomplete="off" maxlength="80">
+  <input type="hidden" name="lat" id="lat"><input type="hidden" name="lon" id="lon">
+  <div class="chips" id="near"></div>
+  <button class="go">Start visit</button>
+</form>
+<p class="quiet" id="alerts" hidden></p>
+{% if last %}
+<a class="last" href="/visits/{{ last.v.id }}">
+  <span><span class="quiet">Last visit</span><br><b>{{ last.v|vname }}</b> · {{ last.v.started|weekday }}</span>
+  {% if last.best %}<span class="price t-{{ last.best.tier or 'none' }}">{{ last.best.value|money }}</span>{% endif %}
+</a>
+{% endif %}
+{% endblock %}
+{% block scripts %}{% if places %}<script src="/static/start.js"></script>{% endif %}{% endblock %}

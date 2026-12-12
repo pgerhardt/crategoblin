@@ -109,3 +109,18 @@ sends a code; after that you land on the upload page.
   (default 3).
 - `chunk_mb`: upload pieces stay under Cloudflare's 100 MB request limit.
 - Claude spend per video and overall stays capped by `[budget]` and `[claude]`.
+
+## Store visits and phone alerts (redesign)
+
+- New tables `visits` and `crates` (and `push`, `alerted`) are added to `data/web/jobs.db`
+  on start. They sit beside `jobs`, which is unchanged, so an older build still runs on
+  the same file. Videos sent before visits existed are filed into one visit per day.
+- Install the new dependency once: `.venv/bin/pip install 'pywebpush>=2.0'`. Without it
+  the app runs and alerts stay off.
+- Alerts on an iPhone: open the app in Safari over https (app.crategoblin.com), Share ›
+  Add to Home Screen, open it from the Home Screen, tap "Turn on alerts". The signing
+  key is made on first use in `data/web/vapid.pem` (or set `CG_VAPID_KEY` in `.env`).
+- Store names come from OpenStreetMap's Overpass API: the phone's location (or the
+  video's GPS) is sent there. `[places] provider = "none"` turns that off.
+- The phone's location prompt needs https; on the plain-http Tailscale address the store
+  name is typed, or filled in later from the first video's GPS.

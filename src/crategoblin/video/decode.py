@@ -8,6 +8,7 @@ ffmpeg applies the rotation itself; HDR needs an explicit tone map or colors
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -150,3 +151,22 @@ def recorded(path: Path) -> tuple[float | None, float | None]:
     except (KeyError, ValueError):
         seconds = None
     return when, seconds
+
+
+ISO6709 = re.compile(r"^([+-]\d+(?:\.\d+)?)([+-]\d+(?:\.\d+)?)")
+
+
+def located(path: Path) -> tuple[float, float] | None:
+    """Where the video was filmed (latitude, longitude), when the phone kept it."""
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format_tags", "-of", "json",
+             str(path)], check=True, capture_output=True, text=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    tags = json.loads(out).get("format", {}).get("tags", {})
+    for key in ("com.apple.quicktime.location.ISO6709", "location"):
+        m = ISO6709.match(tags.get(key) or "")
+        if m:
+            return float(m.group(1)), float(m.group(2))
+    return None

@@ -1,0 +1,221 @@
+"""Store visits and the crates filmed in them.
+
+A visit is one trip to one store: started on the phone (with the store's name), or made
+up afterwards for videos sent outside a visit (one per day). A crate is one job in a
+visit. Crate numbers are not stored: Crate 1 is the first one filmed, so a late or
+repeated upload never leaves a gap or a double. Kept in their own tables in jobs.db, so
+code that only knows the jobs table keeps working against the same file.
+"""
+from __future__ import annotations
+
+import time
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from crategoblin.web.store import Job, Store
+
+SCHEMA = """
+create table if not exists visits (
+  id text primary key,
+  owner text not null,
+  name text not null default '',   -- the store, as found nearby or typed
+  lat real, lon real,              -- where it started (phone or first video)
+  started real not null,           -- epoch seconds
+  ended real,
+  day text not null default ''     -- made up for loose videos: their filming day
+);
+create table if not exists crates (
+  job text primary key,
+  visit text not null,
+  label text not null default ''   -- the person's own name for it, e.g. "Jazz bin"
+);
+"""
+
+# jobs that are not crates of their own: a repeat upload, or a clip too short to be one
+HIDDEN = "j.same_as != '' or j.status = 'short'"
+
+
+@dataclass
+class Visit:
+    id: str
+    owner: str
+    name: str
+    lat: float | None
+    lon: float | None
+    started: float
+    ended: float | None
+    day: str
+
+
+@dataclass
+class Crate:
+    job: Job
+    n: int          # 1 for the first filmed in its visit
+    label: str
+
+
+def wall(job: Job) -> float:
+    """When a crate was filmed, as wall-clock time read as UTC (as `recorded` is); while
+    the video is still uploading, when the upload started on this box's clock."""
+    if job.recorded:
+        return job.recorded
+    return job.created + (datetime.fromtimestamp(job.created).astimezone().utcoffset()
+                          .total_seconds())
+
+
+def day_of(job: Job) -> str:
+    return datetime.fromtimestamp(wall(job), UTC).strftime("%Y-%m-%d")
+
+
+class Visits:
+    def __init__(self, store: Store):
+        self.s = store
+        self.db, self._lock = store.db, store._lock
+        with self._lock:
+            self.db.executescript(SCHEMA)
+            self.db.commit()
+
+    # ---- visits ---------------------------------------------------------------------
+
+    def start(self, owner: str, name: str = "", lat: float | None = None,
+              lon: float | None = None) -> Visit:
+        """A new visit; any visit of this person still open ends now."""
+        vid, now = uuid.uuid4().hex[:12], time.time()
+        with self._lock:
+            self.db.execute("update visits set ended = ? where owner = ? and ended is null "
+                            "and day = ''", (now, owner))
+            self.db.execute("insert into visits (id, owner, name, lat, lon, started) "
+                            "values (?, ?, ?, ?, ?, ?)", (vid, owner, name[:80], lat, lon, now))
+            self.db.commit()
+        return self.get(vid)
+
+    def get(self, vid: str) -> Visit | None:
+        with self._lock:
+            row = self.db.execute("select id, owner, name, lat, lon, started, ended, day "
+                                  "from visits where id = ?", (vid,)).fetchone()
+        return Visit(*row) if row else None
+
+    def open(self, owner: str, hours: float) -> Visit | None:
+        """This person's visit under way: started on the phone, not ended, and not older
+        than `hours` (a visit left open overnight is over)."""
+        with self._lock:
+            row = self.db.execute(
+                "select id, owner, name, lat, lon, started, ended, day from visits "
+                "where owner = ? and ended is null and day = '' and started > ? "
+                "order by started desc limit 1", (owner, time.time() - hours * 3600)
+            ).fetchone()
+        return Visit(*row) if row else None
+
+    def end(self, vid: str) -> None:
+        self._set(vid, ended=time.time())
+
+    def rename(self, vid: str, name: str) -> None:
+        self._set(vid, name=name.strip()[:80])
+
+    def place(self, vid: str, name: str, lat: float, lon: float) -> None:
+        """Name a visit after the store found where it was filmed, unless it has a name."""
+        with self._lock:
+            self.db.execute("update visits set name = ?, lat = coalesce(lat, ?), "
+                            "lon = coalesce(lon, ?) where id = ? and name = ''",
+                            (name[:80], lat, lon, vid))
+            self.db.commit()
+
+    def _set(self, vid: str, **fields) -> None:
+        cols = ", ".join(f"{k} = ?" for k in fields)
+        with self._lock:
+            self.db.execute(f"update visits set {cols} where id = ?", (*fields.values(), vid))
+            self.db.commit()
+
+    def all(self, owner: str) -> list[Visit]:
+        """This person's visits, latest first (loose videos are filed first)."""
+        self.file_loose(owner)
+        with self._lock:
+            rows = self.db.execute(
+                "select id, owner, name, lat, lon, started, ended, day from visits v "
+                "where owner = ? and exists (select 1 from crates c join jobs j "
+                "on j.id = c.job where c.visit = v.id) or (owner = ? and day = '' "
+                "and ended is null) order by started desc", (owner, owner)).fetchall()
+        return [Visit(*r) for r in rows]
+
+    # ---- crates ---------------------------------------------------------------------
+
+    def add(self, job_id: str, vid: str) -> None:
+        with self._lock:
+            self.db.execute("insert or ignore into crates (job, visit) values (?, ?)",
+                            (job_id, vid))
+            self.db.commit()
+
+    def label(self, job_id: str, label: str) -> None:
+        with self._lock:
+            self.db.execute("update crates set label = ? where job = ?",
+                            (label.strip()[:60], job_id))
+            self.db.commit()
+
+    def crates(self, vid: str) -> list[Crate]:
+        """The visit's crates in filming order, numbered from 1."""
+        with self._lock:
+            rows = self.db.execute(
+                f"select j.*, c.label from crates c join jobs j on j.id = c.job "
+                f"where c.visit = ? and not ({HIDDEN})", (vid,)).fetchall()
+        crates = [(Job(*r[:-1]), r[-1]) for r in rows]
+        crates.sort(key=lambda jl: wall(jl[0]))
+        return [Crate(j, i + 1, label) for i, (j, label) in enumerate(crates)]
+
+    def hidden(self, vid: str) -> list[Job]:
+        """Clips in this visit too short to be a crate."""
+        with self._lock:
+            rows = self.db.execute(
+                "select j.* from crates c join jobs j on j.id = c.job where c.visit = ? "
+                "and j.status = 'short' order by j.created", (vid,)).fetchall()
+        return [Job(*r) for r in rows]
+
+    def crate_of(self, job: Job) -> tuple[Visit, Crate] | None:
+        """The visit a job belongs to and its place in it."""
+        with self._lock:
+            row = self.db.execute("select visit from crates where job = ?",
+                                  (job.id,)).fetchone()
+        if not row:
+            return None
+        visit = self.get(row[0])
+        crate = next((c for c in self.crates(row[0]) if c.job.id == job.id), None)
+        return (visit, crate) if visit and crate else None
+
+    def file_loose(self, owner: str) -> int:
+        """Put this person's videos sent outside a visit (before visits existed, or
+        from another page) into one made-up visit per filming day."""
+        with self._lock:
+            rows = self.db.execute(
+                "select * from jobs where owner = ? and same_as = '' and id not in "
+                "(select job from crates)", (owner,)).fetchall()
+        n = 0
+        for job in (Job(*r) for r in rows):
+            if job.status == "uploading":
+                continue  # filed once its filming date is known
+            d = day_of(job)
+            with self._lock:
+                row = self.db.execute("select id from visits where owner = ? and day = ?",
+                                      (owner, d)).fetchone()
+                if row:
+                    vid = row[0]
+                else:
+                    vid = uuid.uuid4().hex[:12]
+                    self.db.execute(
+                        "insert into visits (id, owner, started, ended, day) "
+                        "values (?, ?, ?, ?, ?)", (vid, owner, job.created, job.created, d))
+                self.db.execute("update visits set started = min(started, ?) where id = ?",
+                                (job.created, vid))
+                self.db.execute("insert or ignore into crates (job, visit) values (?, ?)",
+                                (job.id, vid))
+                self.db.commit()
+            n += 1
+        return n
+
+    def finished_jobs(self, owner: str) -> list[tuple[Job, Visit, Crate]]:
+        """Every finished crate of this person, with its visit and number."""
+        out = []
+        for v in self.all(owner):
+            for c in self.crates(v.id):
+                if c.job.status == "done":
+                    out.append((c.job, v, c))
+        return out

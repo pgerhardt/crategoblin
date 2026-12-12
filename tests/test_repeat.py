@@ -40,7 +40,7 @@ def test_fingerprint_hit_opens_the_results_without_uploading(tmp_path):
     app, c = make(tmp_path)
     job = finished(app, c)
     hit = c.get("/lookup", params={"fp": fp_of(tmp_path, DATA)}).json()
-    assert hit == {"url": f"/jobs/{job}/results?seen=1"}
+    assert hit["url"] == f"/jobs/{job}/results?seen=1" and hit["what"]
     page = c.get(hit["url"]).text
     assert "Already processed" in page
     assert c.get("/lookup", params={"fp": fp_of(tmp_path, OTHER)}).json() == {}
@@ -56,7 +56,7 @@ def test_whole_file_hash_after_upload_lands_on_the_first_job(tmp_path):
     assert store.next_queued() is None                      # and not processed again
     r = c.get(f"/jobs/{again}", follow_redirects=False)
     assert r.headers["location"] == f"/jobs/{first}/results?seen=1"
-    assert c.get("/").text.count("IMG_1") == 1              # one entry in the list
+    assert c.get("/upload").text.count("IMG_1") == 1              # one entry in the list
 
 
 def test_someone_elses_video_or_a_failed_one_is_not_a_repeat(tmp_path):
@@ -79,7 +79,7 @@ def test_a_running_job_is_opened_not_repeated(tmp_path):
     _app, c = make(tmp_path)
     first = upload(c)                                         # queued, not yet run
     hit = c.get("/lookup", params={"fp": fp_of(tmp_path, DATA)}).json()
-    assert hit == {"url": f"/jobs/{first}"}
+    assert hit["url"] == f"/jobs/{first}"
 
 
 def changed_runner(job, video, run_dir, progress):

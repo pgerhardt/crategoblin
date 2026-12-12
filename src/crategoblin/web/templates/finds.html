@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Finds · crategoblin{% endblock %}
+{% block body %}
+<header class="top"><h1>Finds</h1><span class="count">{{ rows|length }}</span></header>
+<nav class="chips" aria-label="Show">
+  <a href="/finds"{% if not f %} aria-current="true"{% endif %}>All</a>
+  {% for k, name in filters.items() %}<a href="/finds?f={{ k }}"{% if f == k %} aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}
+</nav>
+<div class="list">
+{% for x in rows %}{% set r = x.r %}
+<a class="rec find" href="/jobs/{{ x.job.id }}/results?open={{ r.kind }}-{{ r.id }}"><span class="sum">
+  {% if r.crop %}<img class="th" src="/jobs/{{ x.job.id }}/thumb/{{ r.crop }}" alt="" loading="lazy" width="48" height="48">{% else %}<span class="th"></span>{% endif %}
+  <span class="names"><span class="title">{{ r.title }}</span><span class="artist">{{ r.artist }}</span><span class="where">{{ x.v|vname }} · Crate {{ x.n }}</span></span>
+  <span class="right"><span class="price t-{{ r.tier or 'none' }}">{{ r.value|money }}</span>{% if x.badge %}<span class="badge">{{ x.badge }}</span>{% endif %}</span>
+</span></a>
+{% else %}
+<p class="quiet">Nothing at {{ min_tier|capitalize }} or above yet{% if f %} in this group{% endif %}.</p>
+{% endfor %}
+</div>
+{% endblock %}

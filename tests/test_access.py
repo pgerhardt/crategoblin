@@ -57,7 +57,7 @@ def test_app_refuses_requests_without_access_and_keeps_jobs_apart(tmp_path):
     assert c.get(f"/jobs/{job}", headers=alice).status_code == 200
     assert c.get(f"/jobs/{job}", headers=bob).status_code == 404  # not Bob's
     assert c.head(f"/files/{job}", headers=bob).status_code == 404
-    assert "IMG_9" not in c.get("/", headers=bob).text            # nor in Bob's list
+    assert "IMG_9" not in c.get("/upload", headers=bob).text            # nor in Bob's list
 
 
 def test_require_access_needs_team_and_aud():
@@ -119,7 +119,7 @@ def test_lan_listener_skips_access_for_private_sources_as_the_one_person(tmp_pat
     job = upload(online, name="IMG_1.MOV", headers=pmg)       # signs in once online
     for peer in ("192.168.4.50", "10.0.0.7", "100.85.36.76"):  # home LAN, VPN (Tailscale)
         home = TestClient(app, base_url="http://192.168.4.18:8797", client=(peer, 50000))
-        r = home.get("/")
+        r = home.get("/upload")
         assert r.status_code == 200 and "IMG_1" in r.text       # pmg's own videos
         assert home.get(f"/jobs/{job}").status_code == 200
 

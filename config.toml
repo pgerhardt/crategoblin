@@ -188,6 +188,9 @@ still_quality = 92         # the segmenter's pick (JPEG quality)
 fingerprint_mb = 2         # the same video again: checked before uploading by hashing
                            # this many MB at its start, middle and end (then in full)
 max_active_jobs = 3        # per person: videos uploading, waiting or running at once
+min_clip_seconds = 5       # shorter videos are accidental taps: kept, not run, hidden
+visit_hours = 8            # a visit left open longer than this is over
+first_frame_px = 120       # width of a crate's first-frame picture (to tell clips apart)
 # Online (see docs/deploy.md): accept only requests signed by Cloudflare Access
 require_access = false
 lan_listen = []             # extra listeners for the home network or VPN, e.g. ["192.168.4.18"]:
@@ -200,6 +203,18 @@ access_aud = ""            # the Access application's AUD tag
 access_certs_minutes = 60  # how long to keep the team's signing keys
 adopt_ownerless = false    # single-person box: the first (and only) person to sign in gets
                            # the jobs made before sign-in was turned on
+
+[places]  # which store is here, for naming a visit (OpenStreetMap, free, no key)
+provider = "osm"           # "osm" or "none"
+overpass_url = "https://overpass-api.de/api/interpreter"
+radius_m = 150             # shops this close to the phone (or the video's GPS)
+results = 5
+timeout_s = 6
+
+[push]  # phone alerts when a crate has good finds (Home Screen app; needs pywebpush)
+enabled = true
+min_tier = "gold"          # alert for finds at this tier or above (want-list hits always)
+contact = "https://crategoblin.com"  # VAPID "sub": who runs this box, for push services
 
 [pricing]  # the exact pressing in the crate is not known: price what a common copy asks
 common_pressings = 3   # cheapest asking price among this many most-owned vinyl pressings

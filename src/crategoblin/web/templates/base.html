@@ -5,13 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="crategoblin">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="apple-touch-icon" href="/static/icon-180.png">
 <title>{% block title %}crategoblin{% endblock %}</title>
 <link rel="stylesheet" href="/static/app.css">
 </head>
-<body>
+<body{% if tab %} class="tabbed"{% endif %}>
 <main>
 {% block body %}{% endblock %}
 </main>
+{% if tab %}
+<nav class="tabs" aria-label="Sections">
+  <a href="/finds"{% if tab == 'finds' %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>Finds</a>
+  <a href="/" class="rec-tab" aria-label="Record"{% if tab == 'record' %} aria-current="page"{% endif %}><span></span></a>
+  <a href="/visits"{% if tab == 'visits' %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Visits</a>
+</nav>
+{% endif %}
+<script src="/static/alerts.js" defer></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

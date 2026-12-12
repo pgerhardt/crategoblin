@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ card.v|vname }} · crategoblin{% endblock %}
+{% block body %}
+{% set v = card.v %}
+<header class="top"><a class="back" href="/visits" aria-label="Visits">‹</a>
+  <details class="rename"><summary><h1>{{ v|vname }}</h1></summary>
+    <form method="post" action="/visits/{{ v.id }}/name"><input name="name" value="{{ v.name }}" maxlength="80" placeholder="Store name" aria-label="Store name"><button>Save</button></form>
+  </details>
+</header>
+<p class="quiet sub-head">{{ v.started|weekday }}, {{ v.started|when }} · {{ card.records }} records{% if card.finds %} · {{ card.finds }} finds{% endif %}{% if card.check %} · {{ card.check }} to check{% endif %}</p>
+<div class="crates" id="crates" data-url="/visits/{{ v.id }}/crates" data-every="{{ poll }}"{% if not card.busy %} data-settled="1"{% endif %}>{% include "_crates.html" %}</div>
+{% if hidden %}
+{% if show %}
+<h2 class="section">Short clips</h2>
+<ul class="jobs">{% for j in hidden %}<li><a href="/jobs/{{ j.id }}/results"><span class="job-name">{{ j.name }}</span><span class="job-state">{{ "%.1f"|format(j.seconds or 0) }} s</span></a></li>{% endfor %}</ul>
+{% else %}
+<p class="quiet"><a href="?all=1">{{ hidden|length }} short clip{{ '' if hidden|length == 1 else 's' }} hidden</a></p>
+{% endif %}
+{% endif %}
+{% if not v.ended and not v.day %}<form method="post" action="/visits/{{ v.id }}/end"><button class="ghost">End visit</button></form>{% endif %}
+{% endblock %}
+{% block scripts %}<script src="/static/crates.js"></script>{% endblock %}

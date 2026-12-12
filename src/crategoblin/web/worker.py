@@ -72,8 +72,10 @@ def claude_usd(run_dir: Path) -> float:
 
 
 class Worker:
-    def __init__(self, store: Store, runner: Runner, idle_seconds: float = 1.0):
+    def __init__(self, store: Store, runner: Runner, idle_seconds: float = 1.0,
+                 on_done: Callable[[Job], None] | None = None):
         self.store, self.runner, self.idle = store, runner, idle_seconds
+        self.on_done = on_done  # called once a video's first run has finished
         self._wake = threading.Event()
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
@@ -106,6 +108,8 @@ class Worker:
                         lambda stage, detail: s.update(job.id, stage=stage, detail=detail))
             s.update(job.id, status="done", stage="Done", detail="",
                      usd=claude_usd(run_dir), finished=time.time())
+            if self.on_done:
+                self.on_done(s.get(job.id))
         except Exception as e:  # noqa: BLE001 - any failure ends this job, not the worker
             s.update(job.id, status="failed", error=str(e)[:300], usd=claude_usd(run_dir),
                      finished=time.time())

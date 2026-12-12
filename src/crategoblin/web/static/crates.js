@@ -1,0 +1,20 @@
+// Keep a visit's crate list fresh while any crate is uploading or being worked on.
+(function () {
+  var box = document.getElementById("crates");
+  if (!box) return;
+  var every = 1000 * Number(box.dataset.every || 2);
+  var timer = null;
+  function tick() {
+    timer = null;
+    fetch(box.dataset.url, { cache: "no-store" }).then(function (r) {
+      var settled = r.headers.get("X-Settled");
+      return r.text().then(function (html) {
+        box.innerHTML = html;
+        if (!settled || window.cgUploading) schedule(every);
+      });
+    }).catch(function () { schedule(every * 3); });
+  }
+  function schedule(ms) { if (!timer) timer = setTimeout(tick, ms); }
+  window.cgRefresh = function () { if (timer) { clearTimeout(timer); timer = null; } tick(); };
+  if (!box.dataset.settled) schedule(every);
+})();

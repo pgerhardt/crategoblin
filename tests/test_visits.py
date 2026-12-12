@@ -1,0 +1,196 @@
+"""Store visits, crates, finds, nearby stores and alerts, offline (pipeline stubbed)."""
+import base64
+import json
+import shutil
+import time
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("fastapi")
+from fastapi.testclient import TestClient
+
+from crategoblin.web import app as app_mod
+from crategoblin.web.app import create_app
+from crategoblin.web.places import Places, parse
+from crategoblin.web.push import alert_for
+
+FIX = Path(__file__).parent / "fixtures"
+CFG = {"web": {"data_dir": "web", "chunk_mb": 10, "max_upload_mb": 5, "poll_seconds": 2,
+               "thumb_px": 40, "min_clip_seconds": 5, "max_active_jobs": 9},
+       "places": {"provider": "osm", "radius_m": 150, "results": 3},
+       "push": {"min_tier": "gold"}}
+T = {"Tus-Resumable": "1.0.0"}
+OVERPASS = json.dumps({"elements": [
+    {"type": "node", "lat": 30.2700, "lon": -97.7500, "tags": {"name": "Corner Cafe", "shop": "coffee"}},
+    {"type": "way", "center": {"lat": 30.2702, "lon": -97.7502},
+     "tags": {"name": "Goodwill", "shop": "charity"}},
+    {"type": "node", "lat": 30.2750, "lon": -97.7500, "tags": {"name": "Waterloo Records", "shop": "music"}},
+    {"type": "node", "lat": 30.2701, "lon": -97.7501, "tags": {"shop": "second_hand"}},
+]}).encode()
+
+
+def video(n: int) -> bytes:
+    return b"\x00\x00\x00\x18ftypqt  " + bytes([n]) * 8
+
+
+def stub_runner(job, video_path, run_dir, progress):
+    run_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy(FIX / "web_ranked.json", run_dir / "ranked.json")
+    shutil.copy(FIX / "web_crop.jpg", run_dir / "crop_0001_0001.0s.jpg")
+
+
+@pytest.fixture
+def filmed(monkeypatch):
+    """Each upload's filming time and length, by its first distinct byte."""
+    when = {}
+
+    def recorded(path):
+        b = Path(path).read_bytes()[12]
+        return when.get(b, (None, None))
+
+    from crategoblin.video import decode
+    monkeypatch.setattr(decode, "recorded", recorded)
+    monkeypatch.setattr(decode, "located", lambda path: None)
+    return when
+
+
+def make(tmp_path, sent=None):
+    calls = []
+
+    def fetch(url, body, timeout):
+        calls.append(body)
+        return OVERPASS
+
+    def send(sub, payload):
+        sent.append((sub["endpoint"], json.loads(payload)))
+        return 410 if "gone" in sub["endpoint"] else 201
+
+    app = create_app(CFG, tmp_path, stub_runner, start_worker=False, places_fetch=fetch,
+                     push_send=send if sent is not None else None)
+    return app, TestClient(app), calls
+
+
+def upload(c, data, name="IMG_1.MOV", visit=""):
+    meta = "filename " + base64.b64encode(name.encode()).decode()
+    if visit:
+        meta += ",visit " + base64.b64encode(visit.encode()).decode()
+    r = c.post("/files", headers={**T, "Upload-Length": str(len(data)), "Upload-Metadata": meta})
+    assert r.status_code == 201, r.text
+    r = c.patch(r.headers["Location"], content=data, headers={
+        **T, "Content-Type": "application/offset+octet-stream", "Upload-Offset": "0"})
+    assert r.status_code == 204
+    return r.request.url.path.split("/")[-1]
+
+
+def test_places_prefers_record_shops_then_distance():
+    found = parse(OVERPASS, 30.2700, -97.7500, 5)
+    assert [p["name"] for p in found] == ["Goodwill", "Waterloo Records", "Corner Cafe"]
+    assert found[0]["m"] < 50
+    assert Places({"provider": "none"}).near(30.27, -97.75) == []
+
+
+def test_places_endpoint_asks_once_per_spot(tmp_path):
+    _app, c, calls = make(tmp_path)
+    a = c.get("/places", params={"lat": 30.27, "lon": -97.75}).json()["places"]
+    c.get("/places", params={"lat": 30.27001, "lon": -97.75001})
+    assert a[0]["name"] == "Goodwill" and len(a) == 3 and len(calls) == 1
+
+
+def test_visit_numbers_crates_by_filming_and_hides_short_clips(tmp_path, filmed):
+    app, c, _ = make(tmp_path)
+    assert "Start visit" in c.get("/").text
+    c.post("/visits", data={"name": "Goodwill on Lamar", "lat": "30.27", "lon": "-97.75"})
+    home = c.get("/").text
+    assert "Goodwill on Lamar" in home and "Crate 1" in home
+    vid = app.state.store.db.execute("select id from visits").fetchone()[0]
+    filmed[2] = (1_000_200.0, 90.0)   # filmed second, sent first
+    filmed[1] = (1_000_100.0, 80.0)
+    filmed[3] = (1_000_300.0, 1.4)    # an accidental tap
+    second = upload(c, video(2), "IMG_2.MOV", vid)
+    first = upload(c, video(1), "IMG_1.MOV")       # no visit named: the open one
+    upload(c, video(3), "IMG_3.MOV", vid)
+    crates = c.get(f"/visits/{vid}/crates").text
+    assert crates.index(f"/jobs/{first}") < crates.index(f"/jobs/{second}")
+    assert "Crate 3" not in crates
+    page = c.get(f"/visits/{vid}").text
+    assert "1 short clip hidden" in page
+    assert "IMG_3.MOV" in c.get(f"/visits/{vid}?all=1").text
+    assert "Crate 3" in c.get("/").text                    # the next one to record
+    while app.state.worker.run_one():
+        pass
+    r = c.get(f"/jobs/{first}/results").text
+    assert "Crate 1" in r and "Goodwill on Lamar" in r
+    c.post(f"/jobs/{first}/label", data={"label": "Jazz bin"})
+    assert "Jazz bin" in c.get(f"/visits/{vid}/crates").text
+    c.post(f"/visits/{vid}/end")
+    assert "Start visit" in c.get("/").text
+
+
+def test_loose_videos_get_a_visit_per_day_and_finds_list_them(tmp_path, filmed):
+    app, c, _ = make(tmp_path)
+    filmed[1] = (1_765_500_000.0, 60.0)
+    job = upload(c, video(1))
+    app.state.worker.run_one()
+    page = c.get("/visits").text
+    assert "Videos, " in page and "1 crate" in page
+    finds = c.get("/finds").text
+    assert "Love Is..." in finds and "Crate 1" in finds and "FLIP" in finds
+    assert "Love Is..." in c.get("/finds?f=flip").text
+    assert "Love Is..." not in c.get("/finds?f=quest").text
+    assert c.get(f"/jobs/{job}/results").status_code == 200
+
+
+def test_someone_elses_visit_is_not_found(tmp_path):
+    app, c, _ = make(tmp_path)
+    from crategoblin.web.visits import Visits
+    other = Visits(app.state.store).start("bob@example.com", "Bob's store")
+    assert c.get(f"/visits/{other.id}").status_code == 404
+    assert c.post(f"/visits/{other.id}/end").status_code == 404
+
+
+def test_alert_once_per_crate_and_gone_phones_are_forgotten(tmp_path, filmed):
+    sent = []
+    app, c, _ = make(tmp_path, sent)
+    assert c.get("/push/key").json()["on"]
+    for ep in ("https://push.example/phone", "https://push.example/gone"):
+        r = c.post("/push/subscribe", content=json.dumps(
+            {"endpoint": ep, "keys": {"p256dh": "x", "auth": "y"}}))
+        assert r.status_code == 200
+    assert c.post("/push/subscribe", content=b'{"endpoint": "http://x"}').status_code == 400
+    c.post("/visits", data={"name": "Goodwill on Lamar"})
+    job = upload(c, video(1))
+    app.state.worker.run_one()
+    for _ in range(50):
+        if len(sent) >= 2:
+            break
+        time.sleep(0.02)
+    assert len(sent) == 2
+    msg = sent[0][1]
+    assert msg["title"].startswith("Crate 1, Goodwill on Lamar") and "$" in msg["body"]
+    assert msg["url"] == f"/jobs/{job}/results"
+    assert app.state.store.db.execute("select count(*) from push").fetchone()[0] == 1
+    app.state.worker.on_done(app.state.store.get(job))   # once per crate
+    time.sleep(0.1)
+    assert len(sent) == 2
+
+
+def test_alert_wording():
+    recs = json.loads((FIX / "web_ranked.json").read_text())
+    msg = alert_for(recs, "gold", "Crate 2, Goodwill")
+    assert msg["title"].startswith("Crate 2, Goodwill: ")
+    assert alert_for(recs, "mythic", "x") is None or "WANT LIST" in alert_for(recs, "mythic", "x")["body"]
+    assert alert_for([{"tier": "gold", "check": True, "value": 30}], "gold", "x") is None
+
+
+def test_service_worker_and_manifest_are_served(tmp_path):
+    _app, c, _ = make(tmp_path)
+    r = c.get("/sw.js")
+    assert r.status_code == 200 and r.headers["Service-Worker-Allowed"] == "/"
+    assert c.get("/manifest.webmanifest").json()["display"] == "standalone"
+
+
+def test_app_module_keeps_old_upload_page(tmp_path):
+    _app, c, _ = make(tmp_path)
+    assert "Choose a video" in c.get("/upload").text
+    assert app_mod.create_app is create_app

@@ -1,0 +1,137 @@
+// Record or pick crate videos; each goes up in turn (tus resumable upload), a video
+// already sent is skipped before any bytes move, and the crate list keeps itself fresh.
+(function () {
+  var input = document.getElementById("file");
+  var list = document.getElementById("queue");
+  var CHUNK = window.CHUNK || 10 * 1024 * 1024;
+  var FP_MB = window.FP_MB || 2;
+  var H = { "Tus-Resumable": "1.0.0" };
+  var queue = [], busy = false;
+
+  function key(f) { return "tus:" + [f.name, f.size, f.lastModified].join(":"); }
+  function b64(s) { return btoa(unescape(encodeURIComponent(s))); }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  function line(f) {
+    var li = document.createElement("li");
+    li.innerHTML = "<span class='q-name'></span><span class='q-state'>Waiting</span>";
+    li.firstChild.textContent = f.name;
+    list.appendChild(li);
+    return function (text) {
+      if (text === null) li.remove(); else li.lastChild.textContent = text;
+    };
+  }
+
+  // Same as store.fingerprint: size + SHA-256 of the first, middle and last FP_MB MB.
+  function fingerprint(f) {
+    var n = Math.min(f.size, Math.floor(FP_MB * 1024 * 1024));
+    var mid = Math.floor((f.size - n) / 2);
+    var parts = new Blob([f.slice(0, n), f.slice(mid, mid + n), f.slice(f.size - n, f.size)]);
+    return parts.arrayBuffer().then(function (buf) {
+      return crypto.subtle.digest("SHA-256", buf);
+    }).then(function (d) {
+      return f.size + ":" + Array.from(new Uint8Array(d)).map(function (b) {
+        return b.toString(16).padStart(2, "0");
+      }).join("");
+    });
+  }
+
+  function seenBefore(f) {
+    if (!(window.crypto && crypto.subtle)) return Promise.resolve(null);
+    return fingerprint(f).then(function (fp) {
+      return fetch("/lookup?fp=" + encodeURIComponent(fp), { cache: "no-store" });
+    }).then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (j) { return j.url ? j : null; })
+      .catch(function () { return null; });
+  }
+
+  function create(f, say) {
+    return fetch("/files", { method: "POST", headers: Object.assign({
+      "Upload-Length": String(f.size),
+      "Upload-Metadata": "filename " + b64(f.name) + ",visit " + b64(window.VISIT || "") }, H)
+    }).then(function (r) {
+      if (r.status === 429) {  // the box is busy with this person's other videos
+        say("Waiting for a free slot");
+        return wait(15000).then(function () { return create(f, say); });
+      }
+      if (r.status !== 201) return r.text().then(function (t) { throw new Error(t || r.status); });
+      var url = r.headers.get("Location");
+      localStorage.setItem(key(f), url);
+      if (window.cgRefresh) window.cgRefresh();
+      return url;
+    });
+  }
+
+  function offset(url) {
+    return fetch(url, { method: "HEAD", headers: H, cache: "no-store" }).then(function (r) {
+      return r.ok ? Number(r.headers.get("Upload-Offset")) : -1;
+    });
+  }
+
+  function send(f, url, at, tries, say) {
+    if (at >= f.size) return Promise.resolve(url);
+    say("Uploading " + Math.floor(100 * at / f.size) + "%");
+    return fetch(url, { method: "PATCH", headers: Object.assign({
+      "Content-Type": "application/offset+octet-stream", "Upload-Offset": String(at) }, H),
+      body: f.slice(at, at + CHUNK)
+    }).then(function (r) {
+      if (r.status === 204) return send(f, url, Number(r.headers.get("Upload-Offset")), 0, say);
+      if (r.status === 409) return offset(url).then(function (o) { return send(f, url, o, tries, say); });
+      throw new Error("upload failed (" + r.status + ")");
+    }).catch(function (e) {
+      if (tries >= 8) throw e;
+      say("Connection lost, retrying…");
+      return wait(Math.min(30000, 1000 * Math.pow(2, tries)))
+        .then(function () { return offset(url); })
+        .then(function (o) { return send(f, url, o < 0 ? at : o, tries + 1, say); });
+    });
+  }
+
+  function one(item) {
+    var f = item.f, say = item.say;
+    say("Checking…");
+    return seenBefore(f).then(function (hit) {
+      if (hit) {
+        var a = document.createElement("a");
+        a.href = hit.url; a.textContent = "Already sent: " + (hit.what || "open it");
+        say(null);
+        skipped(f, a);
+        return;
+      }
+      var saved = localStorage.getItem(key(f));
+      var start = saved ? offset(saved).then(function (o) {
+        return o >= 0 ? [saved, o] : create(f, say).then(function (u) { return [u, 0]; });
+      }) : create(f, say).then(function (u) { return [u, 0]; });
+      return start.then(function (s) { return send(f, s[0], s[1], 0, say); }).then(function () {
+        localStorage.removeItem(key(f));
+        say(null);
+        if (window.cgRefresh) window.cgRefresh();
+      });
+    }).catch(function (e) { say("Failed: " + e.message); });
+  }
+
+  function skipped(f, link) {
+    var li = document.createElement("li");
+    li.className = "skip";
+    var n = document.createElement("span"); n.className = "q-name"; n.textContent = f.name;
+    var s = document.createElement("span"); s.className = "q-state"; s.appendChild(link);
+    li.appendChild(n); li.appendChild(s);
+    list.appendChild(li);
+  }
+
+  function next() {
+    if (busy) return;
+    var item = queue.shift();
+    if (!item) { window.cgUploading = false; return; }
+    busy = true; window.cgUploading = true;
+    one(item).then(function () { busy = false; next(); });
+  }
+
+  input.addEventListener("change", function () {
+    Array.prototype.forEach.call(input.files, function (f) {
+      queue.push({ f: f, say: line(f) });
+    });
+    input.value = "";
+    next();
+  });
+})();
