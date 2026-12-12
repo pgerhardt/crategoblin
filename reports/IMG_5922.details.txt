@@ -45,36 +45,36 @@
  23.     $2  bronze               Arthur Fiedler – 50 Years, 50 Hits  0:25  · sells slow
        want 3 · have 321 · for sale 33 · lowest asking price, main pressing · match 1.00 · https://www.discogs.com/master/2146741
  24.     $1  bronze               Richard Strauss / Sergei Rachmaninoff, Byron Janis, Fritz Reiner, Chicago Symphony Orchestra – Burleske / Concerto No.1  0:32
-       want 127 · have 1,129 · for sale 105 · lowest asking price, main pressing · match 0.70 (weak text match) · https://www.discogs.com/master/442594
- 25.     $1  bronze               Floyd Cramer – Class Of '65  1:01
-       want 56 · have 673 · for sale 86 · lowest asking price, main pressing · match 1.00 · https://www.discogs.com/master/409141
- 26.     $1  bronze               Arthur Fiedler And Boston Pops Orchestra – An Evening With Arthur Fielder And The Boston Pops  0:22
-       want 35 · have 883 · for sale 86 · lowest asking price, main pressing · match 1.00 · https://www.discogs.com/master/264287
- 27.     $1  bronze               Hank Snow And His Rainbow Ranch Boys – Country Classics  0:55
-       want 9 · have 84 · for sale 11 · lowest asking price, main pressing · match 1.00 · https://www.discogs.com/master/3997672
- 28.     $1  bronze               Christopher Parkening – Romanza  0:46
-       want 19 · have 464 · for sale 53 · lowest asking price, main pressing · match 1.00 · https://www.discogs.com/master/435807
- 29.     $1  bronze               Charles Rand – Charles Rand Plays The Music Of Victor Herbert On The Majestic Pipe Organ  0:59
-       want 3 · have 81 · for sale 11 · lowest asking price, main pressing · match 1.00 · https://www.discogs.com/master/1718171
- 30.     $1  bronze               Angel Romero – Spanish Virtuoso - Romantic Music For Guitar  0:11
-       want 10 · have 261 · for sale 51 · lowest asking price, main pressing · match 1.00 · https://www.discogs.com/master/510315
- 31.     $1  bronze               Julian Bream – Julian Bream's Greatest Hits  0:06
-       want 19 · have 490 · for sale 35 · lowest asking price, main pressing · match 1.00 · https://www.discogs.com/master/689976
- 32.     $1  bronze               The Melachrino Strings And Orchestra – You And The Night And The Music  0:37
+       want 0 · have 0 · for sale 51 · rough price: lowest asking price, main pressing (not checked) · match 0.70 (weak text match) · https://www.discogs.com/master/442594
+ 25.     $1  bronze               The Melachrino Strings And Orchestra – You And The Night And The Music  0:37
        want 27 · have 246 · for sale 52 · median lowest asking price over 2 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/634167
+ 26.     $1  bronze               Angel Romero – Spanish Virtuoso - Romantic Music For Guitar  0:11
+       want 0 · have 0 · for sale 8 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/510315
+ 27.     $1  bronze               Charles Rand – Charles Rand Plays The Music Of Victor Herbert On The Majestic Pipe Organ  0:59
+       want 0 · have 0 · for sale 6 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/1718171
+ 28.     $1  bronze               Julian Bream – Julian Bream's Greatest Hits  0:06
+       want 0 · have 0 · for sale 3 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/689976
+ 29.     $1  bronze               Arthur Fiedler And Boston Pops Orchestra – An Evening With Arthur Fielder And The Boston Pops  0:22
+       want 0 · have 0 · for sale 26 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/264287
+ 30.     $1  bronze               Floyd Cramer – Class Of '65  1:01
+       want 0 · have 0 · for sale 22 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/409141
+ 31.     $1  bronze               Christopher Parkening – Romanza  0:46
+       want 0 · have 0 · for sale 20 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/435807
+ 32.     $1  bronze               Hank Snow And His Rainbow Ranch Boys – Country Classics  0:55
+       want 0 · have 0 · for sale 11 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/3997672
  33.     $1  bronze               The Kendalls – Old Fashioned Love  0:00
-       want 45 · have 720 · for sale 117 · lowest asking price, main pressing · match 0.70 (weak text match) · https://www.discogs.com/master/976156
+       want 0 · have 0 · for sale 70 · rough price: lowest asking price, main pressing (not checked) · match 0.70 (weak text match) · https://www.discogs.com/master/976156
 
 check these
   1.     $5  silver               Ernesto Bitetti – Four Centuries Of Italian Guitar  0:16
-       want 30 · have 113 · for sale 23 · lowest asking price, main pressing · match 0.50 (no artist read) · https://www.discogs.com/master/1146230
+       want 0 · have 0 · for sale 6 · rough price: lowest asking price, main pressing (not checked) · match 0.50 (no artist read) · https://www.discogs.com/master/1146230
   2.     $3  bronze               Burl Ives – Burl Ives  0:58
        want 43 · have 514 · for sale 49 · median lowest asking price over 3 Discogs entries for this album · match 0.10 (no title read; name only) · https://www.discogs.com/master/632494
   3.     $2  bronze               The Bobby Freedman Group – The Big Bossa Nova  0:10
-       want 25 · have 577 · for sale 34 · lowest asking price, main pressing · match 0.50 (no artist read) · https://www.discogs.com/master/439570
+       want 0 · have 0 · for sale 10 · rough price: lowest asking price, main pressing (not checked) · match 0.50 (no artist read) · https://www.discogs.com/master/439570
   4.     $2  bronze               Erroll Garner Trio – Erroll Garner  0:42  · sells slow
        want 19 · have 786 · for sale 192 · median lowest asking price over 8 Discogs entries for this album · match 0.50 (no title read) · https://www.discogs.com/master/629632
   5.     $1  bronze               Andrés Segovia – My Favourite Works  0:20
-       want 35 · have 322 · for sale 83 · lowest asking price, main pressing · match 0.55 (artist differs) · https://www.discogs.com/master/1059865
+       want 0 · have 0 · for sale 45 · rough price: lowest asking price, main pressing (not checked) · match 0.55 (artist differs) · https://www.discogs.com/master/1059865
   6.     $1  bronze               Mantovani – Mr. Music...  0:52
-       want 59 · have 1,278 · for sale 232 · lowest asking price, main pressing · match 0.50 (no title read) · https://www.discogs.com/master/404673
+       want 0 · have 0 · for sale 27 · rough price: lowest asking price, main pressing (not checked) · match 0.50 (no title read) · https://www.discogs.com/master/404673

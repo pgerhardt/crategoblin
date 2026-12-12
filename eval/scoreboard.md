@@ -77,3 +77,6 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-12 01:37 | m4-speed-IMG_5926 | 140 | 97.9 | 4.8 | 0.7 | 84.3 | 5.0 | speed branch + titles read with words skipped; shared caches |
 | 2026-12-12 01:37 | m4-speed-IMG_5922 | 43 | 100.0 | 2.2 | 2.2 | 88.4 | 2.3 | speed branch + titles read with words skipped; shared caches |
 | 2026-12-12 01:37 | m4-speed-283205C9 | 59 | 96.6 | 8.1 | 0.0 | 74.6 | 8.5 | speed branch + titles read with words skipped; shared caches |
+| 2026-12-12 03:23 | m4-keyfix2-IMG_5926 | 140 | 97.9 | 4.8 | 0.7 | 84.9 | 4.3 | keys with pmg's rulings (Rampal, Polaski, seascape excluded); latest m4-web names |
+| 2026-12-12 03:23 | m4-keyfix2-IMG_5922 | 43 | 100.0 | 2.2 | 2.2 | 90.7 | 0.0 | keys with pmg's rulings (Rampal, Polaski, seascape excluded); latest m4-web names |
+| 2026-12-12 03:23 | m4-keyfix2-283205C9 | 59 | 96.6 | 8.1 | 0.0 | 76.3 | 6.8 | keys with pmg's rulings (Rampal, Polaski, seascape excluded); latest m4-web names |

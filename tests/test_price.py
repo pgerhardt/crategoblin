@@ -142,7 +142,8 @@ def test_line_is_one_short_line_unless_details():
 CONF = {"guard": True, "min": 0.65, "ocr_min_score": 90, "tie_margin": 2, "min_fit": 70,
         "agree_bonus": 0.1,
         "penalty": {"weak_ocr": 0.3, "tie": 0.2, "self_titled": 0.5, "short_artist": 0.5,
-                    "no_title": 0.5, "title_fit": 0.3, "no_artist": 0.5, "artist_fit": 0.45}}
+                    "no_title": 0.5, "title_fit": 0.3, "no_artist": 0.5, "artist_fit": 0.45,
+                    "claude_unsure": 0.5}}
 
 
 def test_confidence_signals():
@@ -170,6 +171,19 @@ def test_confidence_signals():
     hits = {"method": "ocr", "artist": "Earl Grant", "title": "Earl Grant's Greatest Hits",
             "score": 95.0}
     assert confidence(hits, 1, CONF)[0] == 1.0
+    # Claude unsure of its pick, nothing read locally: the album is a guess
+    seascape = {"method": "claude-sonnet", "artist": "Percy Faith & His Orchestra",
+                "title": "Jealousy", "vlm_read": {"artist": "", "title": ""},
+                "claude_read": {"artist": "Percy Faith and His Orchestra",
+                                "title": "Jealousy", "confident": False}}
+    c, why = confidence(seascape, 1, CONF)
+    assert c < CONF["min"] and "title not read" in why
+    # ... but a title the local model read keeps an unsure Claude pick in the list
+    love = {**seascape, "artist": "The Richard Hewson Orchestra", "title": "Love Is...",
+            "vlm_read": {"artist": "RICHARD", "title": "LOVE IS... LOVE IS..."},
+            "claude_read": {"artist": "Richard Hewson Orchestra", "title": "Love Is...",
+                            "confident": False}}
+    assert confidence(love, 1, CONF)[0] >= CONF["min"]
 
 
 def test_guard_moves_unsure_matches_below_and_trust_blocks_flip(tmp_path):
