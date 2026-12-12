@@ -1,0 +1,58 @@
+"""Finding and cutting out the front cover, offline on drawn frames."""
+import cv2
+import numpy as np
+
+from crategoblin.identify import cover
+
+
+def frame(quad, h=1600, w=900):
+    img = np.full((h, w, 3), 200, np.uint8)
+    cv2.fillConvexPoly(img, np.array(quad, np.int32), (30, 60, 200))
+    cv2.putText(img, "LP", tuple(np.array(quad).mean(0).astype(int)), cv2.FONT_HERSHEY_SIMPLEX,
+                4, (255, 255, 255), 8)
+    return img
+
+
+def test_find_quad_finds_a_tilted_cover_and_straightens_it_square():
+    quad = [(120, 620), (800, 660), (780, 1330), (100, 1300)]
+    q = cover.find_quad(frame(quad), {})
+    assert q is not None and np.abs(q - np.array(quad)).max() < 25
+    sq = cover.straighten(frame(quad), q)
+    assert sq.shape[0] == sq.shape[1] and sq.shape[0] > 600
+    assert sq[sq.shape[0] // 2, 20].tolist() == [30, 60, 200]      # all cover, no shelf
+
+
+def test_find_quad_gives_none_without_a_cover():
+    assert cover.find_quad(np.full((1600, 900, 3), 200, np.uint8), {}) is None
+    sliver = [(100, 700), (800, 700), (800, 760), (100, 760)]     # not cover-shaped
+    assert cover.find_quad(frame(sliver), {}) is None
+
+
+def test_corners_from_answer_accepts_points_or_a_box_and_rejects_nonsense():
+    shape = (2000, 1000, 3)
+    pts = '```json {"corners": [[100, 400], [900, 420], [880, 780], [120, 760]]} ```'
+    q = cover.corners_from_answer(pts, shape)
+    assert q is not None and q[1].tolist() == [900.0, 840.0]
+    box = '{"corners": [[22, 487, 919, 784], [22, 487, 919, 784]]}'
+    assert cover.corners_from_answer(box, shape)[2].tolist() == [919.0, 1568.0]
+    for bad in ('{"corners": []}', "no idea", '{"corners": [[1, 2], [3, 4]]}',
+                '{"corners": [[156, 462], [995, 657], [995, 657], [156, 462]]}',  # a line
+                '{"corners": [[0, 0], [50, 0], [50, 50], [0, 50]]}'):             # tiny
+        assert cover.corners_from_answer(bad, shape) is None
+
+
+def test_cut_keeps_full_resolution_and_stays_inside_the_frame():
+    img = np.zeros((2160, 3840, 3), np.uint8)
+    q = np.array([[100, 500], [3000, 520], [3000, 2100], [100, 2100]], np.float32)
+    c = cover.cut(img, q, 0.05)
+    assert c.shape[1] > 2900 and c.shape[0] <= 2160
+
+
+def test_straighten_frame_only_for_a_tilted_sane_quadrilateral():
+    img = frame([(120, 620), (800, 660), (780, 1330), (100, 1300)])
+    tilted = np.array([(120, 620), (800, 660), (780, 1330), (100, 1300)], np.float32)
+    box = np.array([(100, 600), (800, 600), (800, 1300), (100, 1300)], np.float32)
+    assert cover.straighten_frame(img, tilted, {}) is not None
+    assert cover.straighten_frame(img, box, {}) is None              # nothing to straighten
+    bent = np.array([(100, 600), (800, 600), (450, 650), (100, 1300)], np.float32)
+    assert cover.straighten_frame(img, bent, {}) is None             # not a cover outline
