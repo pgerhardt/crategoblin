@@ -1,11 +1,16 @@
 // Resumable upload over the tus 1.0 protocol: create, then send fixed-size chunks.
 // The upload URL is remembered per file, so picking the same video again resumes it.
+// Several videos can be picked at once: each is checked first (already sent? then it is
+// skipped and links to its results), the rest upload one after another. When the server
+// says too many are under way, the next one waits here and tries again.
 (function () {
   var input = document.getElementById("file");
   var sub = document.getElementById("pick-sub");
   var fill = document.getElementById("fill");
+  var list = document.getElementById("queue");
   var CHUNK = window.CHUNK || 10 * 1024 * 1024;
   var FP_MB = window.FP_MB || 2;
+  var WAIT = (window.WAIT_S || 20) * 1000;
   var H = { "Tus-Resumable": "1.0.0" };
 
   function key(f) { return "tus:" + [f.name, f.size, f.lastModified].join(":"); }
@@ -14,13 +19,26 @@
   function show(done, total) {
     fill.parentNode.hidden = false;
     fill.style.width = (100 * done / total).toFixed(1) + "%";
-    sub.textContent = "Uploading " + Math.floor(100 * done / total) + "%";
+  }
+
+  // One line per picked video: its name and state (a link once there is a result).
+  function row(f) {
+    var li = document.createElement("li");
+    li.innerHTML = '<a><span class="job-name"></span><span class="job-state"></span></a>';
+    li.querySelector(".job-name").textContent = f.name;
+    list.appendChild(li);
+    list.hidden = false;
+    return function (state, url) {
+      li.querySelector(".job-state").textContent = state;
+      if (url) li.firstChild.href = url;
+    };
   }
 
   function create(f) {
     return fetch("/files", { method: "POST", headers: Object.assign({
       "Upload-Length": String(f.size), "Upload-Metadata": "filename " + b64(f.name) }, H)
     }).then(function (r) {
+      if (r.status === 429) return null;  // too many under way: wait and try again
       if (r.status !== 201) return r.text().then(function (t) { throw new Error(t || r.status); });
       var url = r.headers.get("Location");
       localStorage.setItem(key(f), url);
@@ -34,22 +52,23 @@
     });
   }
 
-  function send(f, url, at, tries) {
+  function send(f, url, at, tries, state) {
     if (at >= f.size) return Promise.resolve(url);
     show(at, f.size);
+    state("uploading " + Math.floor(100 * at / f.size) + "%");
     return fetch(url, { method: "PATCH", headers: Object.assign({
       "Content-Type": "application/offset+octet-stream", "Upload-Offset": String(at) }, H),
       body: f.slice(at, at + CHUNK)
     }).then(function (r) {
-      if (r.status === 204) return send(f, url, Number(r.headers.get("Upload-Offset")), 0);
-      if (r.status === 409) return offset(url).then(function (o) { return send(f, url, o, tries); });
+      if (r.status === 204) return send(f, url, Number(r.headers.get("Upload-Offset")), 0, state);
+      if (r.status === 409) return offset(url).then(function (o) { return send(f, url, o, tries, state); });
       throw new Error("upload failed (" + r.status + ")");
     }).catch(function (e) {
       if (tries >= 8) throw e;
-      sub.textContent = "Connection lost, retrying…";
+      state("connection lost, retrying…");
       return wait(Math.min(30000, 1000 * Math.pow(2, tries)))
         .then(function () { return offset(url); })
-        .then(function (o) { return send(f, url, o < 0 ? at : o, tries + 1); });
+        .then(function (o) { return send(f, url, o < 0 ? at : o, tries + 1, state); });
     });
   }
 
@@ -69,35 +88,75 @@
     });
   }
 
-  // Already sent this video? Open what we have instead of uploading it again.
+  function ask(q) {
+    return fetch("/lookup?" + q, { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (j) { return j.url || null; });
+  }
+
+  // Already sent this video? Its results' address, or null. First by name and size
+  // (nothing read), then by fingerprint, so a renamed copy is caught too.
   function seenBefore(f) {
-    if (!(window.crypto && crypto.subtle)) return Promise.resolve(null);
-    sub.textContent = "Checking…";
-    return fingerprint(f).then(function (fp) {
-      return fetch("/lookup?fp=" + encodeURIComponent(fp), { cache: "no-store" });
-    }).then(function (r) { return r.ok ? r.json() : {}; })
-      .then(function (j) { return j.url || null; })
-      .catch(function () { return null; });
+    return ask("name=" + encodeURIComponent(f.name) + "&size=" + f.size).then(function (url) {
+      if (url || !(window.crypto && crypto.subtle)) return url;
+      return fingerprint(f).then(function (fp) { return ask("fp=" + encodeURIComponent(fp)); });
+    }).catch(function () { return null; });
+  }
+
+  function start(f, state) {
+    var saved = localStorage.getItem(key(f));
+    var resume = saved ? offset(saved) : Promise.resolve(-1);
+    return resume.then(function (o) {
+      if (o >= 0) return [saved, o];
+      return create(f).then(function (u) {
+        if (u) return [u, 0];
+        state("waiting, others still processing");
+        return wait(WAIT).then(function () { return start(f, state); });
+      });
+    });
+  }
+
+  function upload(f, state) {
+    return start(f, state).then(function (s) {
+      return send(f, s[0], s[1], 0, state);
+    }).then(function (url) {
+      localStorage.removeItem(key(f));
+      var job = "/jobs/" + url.split("/").pop();
+      state("uploaded", job);
+      return job;
+    });
   }
 
   input.addEventListener("change", function () {
-    var f = input.files[0];
-    if (!f) return;
-    seenBefore(f).then(function (url) {
-      if (url) { location.href = url; return; }
-      upload(f);
+    var files = Array.prototype.slice.call(input.files);
+    if (!files.length) return;
+    input.disabled = true;
+    var states = files.map(row), skipped = 0, sent = [];
+    files.forEach(function (f, i) { states[i]("queued"); });
+    function summary(now) {
+      sub.textContent = [skipped ? "Skipped " + skipped + " already uploaded" : "", now]
+        .filter(Boolean).join(" · ");
+    }
+    files.reduce(function (chain, f, i) {
+      return chain.then(function () {
+        summary("Checking " + (i + 1) + " of " + files.length + "…");
+        states[i]("checking…");
+        return seenBefore(f).then(function (url) {
+          if (url) { skipped++; states[i]("already uploaded", url); return; }
+          summary("Uploading " + (i + 1) + " of " + files.length);
+          return upload(f, states[i]).then(function (job) { sent.push(job); });
+        }).catch(function (e) { states[i]("failed: " + e.message); });
+      });
+    }, Promise.resolve()).then(function () {
+      fill.parentNode.hidden = true;
+      input.disabled = false;
+      input.value = "";
+      // one video sent: open it, as before; several: stay on this list
+      if (files.length === 1 && sent.length === 1) { location.href = sent[0]; return; }
+      if (files.length === 1 && skipped === 1) {
+        location.href = list.querySelector("a").href; return;
+      }
+      summary(sent.length + " uploaded");
     });
   });
-
-  function upload(f) {
-    var saved = localStorage.getItem(key(f));
-    var start = saved ? offset(saved).then(function (o) {
-      return o >= 0 ? [saved, o] : create(f).then(function (u) { return [u, 0]; });
-    }) : create(f).then(function (u) { return [u, 0]; });
-    start.then(function (s) { return send(f, s[0], s[1], 0); }).then(function (url) {
-      show(f.size, f.size);
-      localStorage.removeItem(key(f));
-      location.href = "/jobs/" + url.split("/").pop();
-    }).catch(function (e) { sub.textContent = "Upload failed: " + e.message; });
-  }
 })();

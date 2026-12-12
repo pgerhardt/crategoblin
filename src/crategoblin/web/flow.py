@@ -238,7 +238,8 @@ class Flow:
                     "tab": "record", "card": card, "next": len(card["rows"]) + 1,
                     "hidden": len(visits.hidden(v.id)), "poll": web["poll_seconds"],
                     "chunk": int(web["chunk_mb"]) * 1024 * 1024,
-                    "fp_mb": float(web.get("fingerprint_mb", 2))})
+                    "fp_mb": float(web.get("fingerprint_mb", 2)),
+                    "wait_s": float(web.get("upload_wait_seconds", 20))})
             last = next(iter(visits.all(who)), None)
             return pages.TemplateResponse(request, "start.html", {
                 "tab": "record", "last": self.visit_card(last) if last else None,

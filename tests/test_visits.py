@@ -192,5 +192,5 @@ def test_service_worker_and_manifest_are_served(tmp_path):
 
 def test_app_module_keeps_old_upload_page(tmp_path):
     _app, c, _ = make(tmp_path)
-    assert "Choose a video" in c.get("/upload").text
+    assert "Choose videos" in c.get("/upload").text
     assert app_mod.create_app is create_app

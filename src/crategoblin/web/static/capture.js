@@ -36,13 +36,18 @@
     });
   }
 
+  // The one duplicate check (/lookup): by file name and size first (no reading), then by
+  // fingerprint, which also catches a renamed copy.
+  function ask(q) {
+    return fetch("/lookup?" + q, { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (j) { return j.url ? j : null; });
+  }
   function seenBefore(f) {
-    if (!(window.crypto && crypto.subtle)) return Promise.resolve(null);
-    return fingerprint(f).then(function (fp) {
-      return fetch("/lookup?fp=" + encodeURIComponent(fp), { cache: "no-store" });
-    }).then(function (r) { return r.ok ? r.json() : {}; })
-      .then(function (j) { return j.url ? j : null; })
-      .catch(function () { return null; });
+    return ask("name=" + encodeURIComponent(f.name) + "&size=" + f.size).then(function (hit) {
+      if (hit || !(window.crypto && crypto.subtle)) return hit;
+      return fingerprint(f).then(function (fp) { return ask("fp=" + encodeURIComponent(fp)); });
+    }).catch(function () { return null; });
   }
 
   function create(f, say) {
@@ -52,7 +57,7 @@
     }).then(function (r) {
       if (r.status === 429) {  // the box is busy with this person's other videos
         say("Waiting for a free slot");
-        return wait(15000).then(function () { return create(f, say); });
+        return wait(1000 * (window.WAIT_S || 20)).then(function () { return create(f, say); });
       }
       if (r.status !== 201) return r.text().then(function (t) { throw new Error(t || r.status); });
       var url = r.headers.get("Location");

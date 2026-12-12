@@ -21,7 +21,7 @@
 {% if hidden %}<p class="quiet"><a href="/visits/{{ v.id }}?all=1">{{ hidden }} short clip{{ '' if hidden == 1 else 's' }} hidden</a></p>{% endif %}
 {% endblock %}
 {% block scripts %}
-<script>window.CHUNK = {{ chunk }}; window.FP_MB = {{ fp_mb }}; window.VISIT = "{{ card.v.id }}";</script>
+<script>window.CHUNK = {{ chunk }}; window.FP_MB = {{ fp_mb }}; window.VISIT = "{{ card.v.id }}"; window.WAIT_S = {{ wait_s }};</script>
 <script src="/static/crates.js"></script>
 <script src="/static/capture.js"></script>
 {% endblock %}

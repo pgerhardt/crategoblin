@@ -154,21 +154,24 @@ class Store:
         return n
 
     def same_video(self, owner: str, fingerprint: str = "", sha256: str = "",
-                   not_id: str = "") -> Job | None:
+                   not_id: str = "", name: str = "", size: int = 0) -> Job | None:
         """This person's latest job for the same video that is finished or under way
-        (a failed one does not count), by whole-file hash or, as a shortcut before
-        uploading, by fingerprint of a job whose whole-file hash is known."""
+        (a failed one does not count): by whole-file hash or, as shortcuts before
+        uploading, by fingerprint, or by file name and exact size, of a job whose
+        whole-file hash is known."""
         if sha256:
-            where, arg = "sha256 = ?", sha256
+            where, args = "sha256 = ?", (sha256,)
         elif fingerprint:
-            where, arg = "fingerprint = ? and sha256 != ''", fingerprint
+            where, args = "fingerprint = ? and sha256 != ''", (fingerprint,)
+        elif name and size:
+            where, args = "name = ? and size = ? and sha256 != ''", (name, size)
         else:
             return None
         with self._lock:
             row = self.db.execute(
                 f"select * from jobs where owner = ? and {where} and id != ? and same_as = ''"
                 " and status in ('done', 'queued', 'running') order by created desc limit 1",
-                (owner, arg, not_id)).fetchone()
+                (owner, *args, not_id)).fetchone()
         return Job(*row) if row else None
 
     def backfill_hashes(self, mb: float) -> int:

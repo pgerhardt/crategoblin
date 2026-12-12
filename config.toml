@@ -191,6 +191,7 @@ max_active_jobs = 3        # per person: videos uploading, waiting or running at
 min_clip_seconds = 5       # shorter videos are accidental taps: kept, not run, hidden
 visit_hours = 8            # a visit left open longer than this is over
 first_frame_px = 120       # width of a crate's first-frame picture (to tell clips apart)
+upload_wait_seconds = 20   # past that, the next picked video waits on the phone, retrying this often
 # Online (see docs/deploy.md): accept only requests signed by Cloudflare Access
 require_access = false
 lan_listen = []             # extra listeners for the home network or VPN, e.g. ["192.168.4.18"]:
