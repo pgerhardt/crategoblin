@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -94,6 +95,21 @@ def cmd_catalog_search(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_identify(args: argparse.Namespace) -> int:
+    from crategoblin.identify import catalog, ocr
+
+    cfg = config.load()
+    run = Path(args.run_dir)
+    con = catalog.connect(Path(args.db or ROOT / cfg["catalog"]["db_path"]))
+    t = time.time()
+    preds = ocr.identify_run(run, con, cfg["identify"])
+    out = Path(args.out) if args.out else run / "predictions_ocr.json"
+    out.write_text(json.dumps(preds, indent=1))
+    named = sum(1 for p in preds if p.get("method"))
+    print(f"named {named}/{len(preds)} crops in {time.time() - t:.1f}s -> {out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="cg", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -130,6 +146,12 @@ def main(argv: list[str] | None = None) -> int:
     cs.add_argument("--limit", type=int)
     cs.add_argument("--db")
     cs.set_defaults(fn=cmd_catalog_search)
+
+    ide = sub.add_parser("identify", help="name the crops of a `cg segment` run")
+    ide.add_argument("run_dir")
+    ide.add_argument("--out", help="default: RUN_DIR/predictions_ocr.json")
+    ide.add_argument("--db")
+    ide.set_defaults(fn=cmd_identify)
 
     args = p.parse_args(argv)
     return args.fn(args)

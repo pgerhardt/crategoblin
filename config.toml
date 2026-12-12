@@ -37,3 +37,17 @@ batch_size = 5000                     # rows per insert batch while indexing
 progress_every = 250000               # log a progress line every N records parsed
 fts_candidates = 200                  # FTS hits per table re-ranked with rapidfuzz
 search_limit = 10
+
+[identify]
+use_cuda = true          # RapidOCR on the GPU via onnxruntime-gpu; falls back to CPU
+min_line_conf = 0.6      # OCR lines below this confidence are left out of the query
+min_line_chars = 2       # ...and so are lines with fewer letters/digits than this
+query_lines = 6          # the tallest N lines make the catalog query
+candidates = 30          # catalog candidates re-ranked per crop
+head_lines = 3           # the tallest N lines are the cover's headline (artist, title)
+token_match_ratio = 80   # rapidfuzz ratio for an OCR word to count as a candidate word
+fts_candidates = 200
+min_query_chars = 4      # skip crops whose query has fewer letters/digits than this
+min_score = 70           # accept only a winner scoring at least this (0-100) ...
+min_margin = 5           # ... and at least this far ahead of a different runner-up
+# min_score/min_margin picked on IMG_5926 (the only answer key so far) to keep wrong <= 5%.

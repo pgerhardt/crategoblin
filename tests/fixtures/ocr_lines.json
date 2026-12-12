@@ -1,0 +1,18 @@
+{
+ "crop_0000_0001.0s.jpg": [
+  {"text": "STEREO", "conf": 0.98, "height": 14.0},
+  {"text": "HERB ALPERT", "conf": 0.95, "height": 52.0},
+  {"text": "& THE TIJUANA BRASS", "conf": 0.91, "height": 40.0},
+  {"text": "S.R.O.", "conf": 0.88, "height": 70.0},
+  {"text": "MAME - FLAMINGO - BITTERSWEET SAMBA", "conf": 0.80, "height": 12.0}
+ ],
+ "crop_0001_0002.0s.jpg": [
+  {"text": "Julian Bream", "conf": 0.97, "height": 40.0},
+  {"text": "Plays Bach", "conf": 0.94, "height": 38.0},
+  {"text": "RCA", "conf": 0.42, "height": 60.0}
+ ],
+ "crop_0002_0003.0s.jpg": [
+  {"text": "GREAT SONGS", "conf": 0.9, "height": 30.0}
+ ],
+ "crop_0003_0004.0s.jpg": []
+}

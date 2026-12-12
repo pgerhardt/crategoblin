@@ -13,6 +13,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.5"]
+# Local OCR for `cg identify`; use onnxruntime instead of onnxruntime-gpu on a machine without CUDA.
+ocr = ["rapidocr>=3.0", "onnxruntime-gpu>=1.18; sys_platform == 'linux'", "onnxruntime>=1.18; sys_platform != 'linux'"]
 
 [project.scripts]
 cg = "crategoblin.cli:main"
