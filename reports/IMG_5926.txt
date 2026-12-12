@@ -108,9 +108,9 @@
 108.      —                       Mario Lanza – Mario Lanza Sings The Hit Songs From The Student Prince  2:22
 
 check these
-  1.    $80  mythic    FLIP       Michael – Michael  0:51  · sells fast
-  2.    $45  legendary FLIP       I Believe – I Believe  1:12  · sells fast
-  3.    $20  platinum  FLIP       Tempo – Tempo  1:50  · sells fast
+  1.    $80  mythic    FLIP       Michael – Michael  0:51  · sells fast  · no title read
+  2.    $45  legendary FLIP       I Believe – I Believe  1:12  · sells fast  · name only
+  3.    $20  platinum  FLIP       Tempo – Tempo  1:50  · sells fast  · name only
   4.    $13  gold                 Music Treasures Philharmonic Symphony – Music Treasures Of The World  1:30
   5.  $7.50  silver               The Randy Newman Orchestra – Peyton Place (Original Music From The Hit Television Show)  0:36  · sells fast
   6.  $5.42  silver               The Brothers Four – The Brothers Four  1:55

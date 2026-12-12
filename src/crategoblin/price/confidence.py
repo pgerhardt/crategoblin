@@ -25,7 +25,7 @@ def _read(e: dict) -> dict:
 
 
 def confidence(e: dict, sightings: int, cfg: dict) -> tuple[float, list[str]]:
-    """Score in [0, 1] and the reasons it was lowered."""
+    """Score in [0, 1] and the reasons it was lowered (short, most telling first)."""
     pen = cfg["penalty"]
     artist, title = e.get("artist") or "", e.get("title") or ""
     method = str(e.get("method") or "")
@@ -42,27 +42,27 @@ def confidence(e: dict, sightings: int, cfg: dict) -> tuple[float, list[str]]:
         score = float(e.get("score") or 0)
         runner = float(e.get("runner_up_score") or 0)
         if score < cfg["ocr_min_score"]:
-            drop("weak_ocr", f"weak text match ({score:.0f})")
+            drop("weak_ocr", "weak text match")
         if runner and score - runner < cfg["tie_margin"]:
-            drop("tie", "another catalog entry fits as well")
+            drop("tie", "tied match")
         if self_titled:
-            drop("self_titled", "self-titled match from cover text alone")
+            drop("self_titled", "name only")
         if len(artist.strip()) <= 2:
-            drop("short_artist", "artist name too short to trust")
+            drop("short_artist", "odd artist")
     else:
         rd = _read(e)
         ra, rt = (rd.get("artist") or "").strip(), (rd.get("title") or "").strip()
         if not rt:
             drop("no_title", "no title read")
         elif _fit(rt, title) < cfg["min_fit"]:
-            drop("title_fit", "title read differs")
+            drop("title_fit", "title differs")
         if not ra:
             if artist.lower() not in COMPILATION:
                 drop("no_artist", "no artist read")
         elif artist.lower() not in COMPILATION and _fit(ra, artist) < cfg["min_fit"]:
-            drop("artist_fit", "artist read differs")
+            drop("artist_fit", "artist differs")
         if self_titled and not (ra and rt):
-            drop("self_titled", "self-titled match without both names read")
+            drop("self_titled", "name only")
     if sightings > 1 or e.get("merged_t"):
         conf += cfg["agree_bonus"]
     return max(0.0, min(1.0, conf)), why

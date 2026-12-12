@@ -48,6 +48,7 @@ class Priced:
     conf: float = 1.0                 # match confidence, see confidence.py
     why: list[str] = field(default_factory=list)
     check: bool = False               # shown under "check these", not ranked by price
+    big: bool = False                 # an unsure match priced at or above the Flip line
     errors: list[str] = field(default_factory=list)
 
     @property
@@ -215,11 +216,13 @@ def finalize(out: list[Priced], cfg: dict) -> None:
         p.flip = profit is not None and profit > 0 and p.trust != "low"
         ccfg = cfg.get("confidence")
         p.check = bool(ccfg) and ccfg.get("guard", True) and p.conf < ccfg["min"]
+        p.big = p.check and profit is not None and profit >= 0
         p.liquidity = liquidity(p.want, p.for_sale, liq["cap"])
         p.hint = hint(p.want, p.liquidity, liq) if p.value is not None else ""
         p.score = score(p, liq)
     # Sure matches first; among them Quest first (the user asked for these), then value
-    out.sort(key=lambda p: (p.check, not p.quest, -p.score))
+    # Unsure matches follow; a possible big find leads them so it is not buried
+    out.sort(key=lambda p: (p.check, not p.big, not p.quest, -p.score))
 
 
 def price_trust(p: Priced, cfg: dict | None) -> str:
@@ -241,6 +244,8 @@ def line(i: int, p: Priced, details: bool = False) -> str:
     text = f"{i:>3}. {value:>6}  {p.tier:<9} {badges:<10} {p.artist} – {p.title}  {m}:{s:02d}"
     if p.hint:
         text += f"  · {p.hint}"
+    if p.big and p.why:
+        text += f"  · {p.why[0]}"
     if details:
         text += (f"\n       want {p.want:,} · have {p.have:,} · for sale {p.for_sale:,}"
                  f" · {p.source or 'no price'}"

@@ -203,3 +203,17 @@ def test_fold_neighbours_keeps_one_of_two_masters_for_one_album():
     out = [a, b, c]
     rank.fold_neighbours(out, 2.0)
     assert out == [b, c]
+
+
+def test_possible_big_find_leads_the_check_group():
+    cfg = {"tiers": TIERS, "flip": FLIP, "liquidity": {**LIQ, "adjust_ranking": False},
+           "confidence": CONF, "price_trust": {"min_have": 20, "max_listings": 2}}
+    sure = rank.Priced(1, "A", "Sure", "master", "1", value=3.0, conf=1.0)
+    cheap = rank.Priced(2, "B", "Cheap", "master", "2", value=9.0, conf=0.3, why=["no title read"])
+    big = rank.Priced(3, "C", "C", "master", "3", value=25.0, conf=0.3, why=["name only"])
+    out = [sure, cheap, big]
+    rank.finalize(out, cfg)
+    assert out == [sure, big, cheap]
+    assert big.big and not cheap.big
+    assert rank.line(1, big).endswith("· name only")
+    assert "no title read" not in rank.line(2, cheap)
