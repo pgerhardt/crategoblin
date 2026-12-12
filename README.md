@@ -25,6 +25,14 @@ Needs Python 3.12+ and ffmpeg (built with zscale, for HDR iPhone video).
 
 `cg eval --name` appends a line to `eval/scoreboard.md`.
 
+## Test videos
+
+Benchmark videos live on the `test-videos` branch, split into parts. Fetch them with:
+
+    scripts/fetch-test-videos.sh        # writes data/videos/
+
+Each video has an answer key in `eval/truth/` with the same base name.
+
 ## Answer key
 
 `eval/truth/IMG_5926.csv` has one row per sighting of a record in the demo video: when it is on
