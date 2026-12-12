@@ -43,13 +43,22 @@ the top candidates or none. Point `[vlm] base_url` and `model` at any OpenAI-com
 on this machine, for example vLLM:
 
     CUDA_VISIBLE_DEVICES=1 vllm serve Qwen/Qwen3-VL-8B-Instruct --host 127.0.0.1 --port 8000 \
-        --max-model-len 16384 --limit-mm-per-prompt '{"image":1}'
+        --max-model-len 4096 --max-num-seqs 16 --gpu-memory-utilization 0.92 \
+        --limit-mm-per-prompt '{"image":1}'
 
 Model replies are cached in `RUN_DIR/vlm_cache/`.
 
 `cg identify` needs the OCR extra: `pip install -e ".[dev,ocr]"`. OCR text is cached per crop
 in `RUN_DIR/ocr_cache.json`, so re-runs only redo the catalog matching. Thresholds are under
 `[identify]` in config.toml.
+
+## Test videos
+
+Benchmark videos live on the `test-videos` branch, split into parts. Fetch them with:
+
+    scripts/fetch-test-videos.sh        # writes data/videos/
+
+Each video has an answer key in `eval/truth/` with the same base name.
 
 ## Answer key
 
