@@ -108,3 +108,16 @@ def test_keys_without_alt_columns_still_load(tmp_path):
                    "confidence,notes\n0.0,1.0,Various,Cotton Patch Gospel,Harry Chapin,,,,,,\n")
     assert load_truth(old)[0].alt_artist == ""
     assert load_truth(new)[0].alt_artist == "Harry Chapin"
+
+
+def test_roman_volume_numbers_read_as_digits():
+    assert _same("Luigi Boccherini", "The Guitar Quintets Vol. 1", "Luigi Boccherini",
+                 "The Guitar Quintets, Vol. I")
+    assert _same("Ray Conniff", "Greatest Hits Part II", "Ray Conniff", "Greatest Hits Part 2")
+    assert not _same("Luigi Boccherini", "The Guitar Quintets Vol. 1", "Luigi Boccherini",
+                     "The Guitar Quintets, Vol. II")
+    assert not _same("Luigi Boccherini", "The Guitar Quintets Vol. 1", "Luigi Boccherini",
+                     "The Guitar Quintets, Vol. 2")
+    # a lone "I" or "V" that is a word, not a number, is left alone
+    assert _same("Frankie Laine", "I Believe", "Frankie Laine", "I Believe")
+    assert not _same("Various", "Hits Vol. V", "Various", "Hits Vol. 4")

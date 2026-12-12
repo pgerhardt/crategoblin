@@ -62,3 +62,9 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-11 22:44 | m2-claude-IMG_5926 | 140 | 97.9 | 4.8 | 0.7 | 85.0 | 5.0 | R4 part A: + Claude fallback on unnamed crops (Haiku 5.5, Sonnet 5.5 if unsure), gates as local; $0.0744 |
 | 2026-12-11 22:44 | m2-claude-IMG_5922 | 43 | 100.0 | 2.2 | 2.2 | 86.0 | 4.7 | R4 part A: + Claude fallback on unnamed crops (Haiku 5.5, Sonnet 5.5 if unsure), gates as local; $0.0129 |
 | 2026-12-11 22:44 | m2-claude-283205C9 | 59 | 98.3 | 10.8 | 0.0 | 74.6 | 8.5 | R4 part A: + Claude fallback on unnamed crops (Haiku 5.5, Sonnet 5.5 if unsure), gates as local; $0.0424 |
+| 2026-12-11 23:06 | m2-roman-IMG_5926 | 140 | 97.9 | 6.1 | 0.7 | 75.7 | 4.3 | scorer reads Roman volume numbers as digits (Vol. I = Vol. 1); local pipeline, no rerun |
+| 2026-12-11 23:06 | m2-roman-IMG_5922 | 43 | 100.0 | 8.3 | 2.1 | 81.4 | 0.0 | scorer reads Roman volume numbers as digits (Vol. I = Vol. 1); local pipeline, no rerun |
+| 2026-12-11 23:06 | m2-roman-283205C9 | 59 | 98.3 | 10.8 | 0.0 | 66.1 | 6.8 | scorer reads Roman volume numbers as digits (Vol. I = Vol. 1); local pipeline, no rerun |
+| 2026-12-11 23:06 | m2-roman-claude-IMG_5926 | 140 | 97.9 | 4.8 | 0.7 | 85.0 | 5.0 | scorer reads Roman volume numbers as digits; with Claude fallback, no rerun |
+| 2026-12-11 23:06 | m2-roman-claude-IMG_5922 | 43 | 100.0 | 2.2 | 2.2 | 88.4 | 2.3 | scorer reads Roman volume numbers as digits; with Claude fallback, no rerun |
+| 2026-12-11 23:06 | m2-roman-claude-283205C9 | 59 | 98.3 | 10.8 | 0.0 | 74.6 | 8.5 | scorer reads Roman volume numbers as digits; with Claude fallback, no rerun |

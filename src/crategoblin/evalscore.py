@@ -72,11 +72,18 @@ _FILLER = {"and", "the", "his", "her", "their", "with", "of"}
 _VARIOUS = {"various", "various artists", "va"}
 
 
+_ROMAN = {"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7, "viii": 8, "ix": 9,
+          "x": 10, "xi": 11, "xii": 12}
+_NUMBERED = re.compile(r"\b(vol|volume|part|pt|book|no)\s+(" + "|".join(_ROMAN) + r")\b")
+
+
 def _norm(s: str) -> str:
-    """Lowercase, accents and punctuation dropped, "&" read as "and"."""
+    """Lowercase, accents and punctuation dropped, "&" read as "and", and a Roman volume
+    or part number read as digits ("Vol. I" == "Vol. 1")."""
     s = unicodedata.normalize("NFKD", str(s or "")).encode("ascii", "ignore").decode()
     s = s.lower().replace("&", " and ").replace("'", "")
-    return " ".join(re.sub(r"[^a-z0-9]+", " ", s).split())
+    s = " ".join(re.sub(r"[^a-z0-9]+", " ", s).split())
+    return _NUMBERED.sub(lambda m: f"{m.group(1)} {_ROMAN[m.group(2)]}", s)
 
 
 def _artist_ok(truth: str, pred: str, threshold: float) -> bool:
