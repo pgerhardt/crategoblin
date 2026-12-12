@@ -23,7 +23,8 @@ HERE = Path(__file__).parent
 STAGES = {"Finding records": (0, 30), "Naming them": (30, 70), "Pricing": (70, 95),
           "Cover pictures": (95, 100)}
 OF = re.compile(r"(\d+) of (\d+)")
-FILTERS = {"flip": "Flip", "pressing": "Check pressing", "quest": "Want list"}
+FILTERS = {"flip": "Flip", "pressing": "Check pressing", "quest": "Want list",
+           "listen": "Good listen"}
 
 
 def is_find(r: dict, min_tier: str) -> bool:
@@ -303,10 +304,17 @@ class Flow:
             return r
 
         @app.get("/finds", response_class=HTMLResponse)
-        def finds(request: Request, f: str = ""):
-            rows = []
+        def finds(request: Request, f: str = "", visit: str = ""):
+            rows, listen = [], f == "listen"
             for job, v, c in visits.finished_jobs(request.state.user):
+                if visit and v.id != visit:
+                    continue
                 for r in self.ranked(job):
+                    if listen:  # Good listen (early version): every sure record, best rated
+                        if not r.get("check") and r.get("good_listen") is not None:
+                            rows.append({"r": r, "job": job, "v": v, "n": c.n,
+                                         "badge": f"\u2605 {r.get('rating') or 0:.1f}"})
+                        continue
                     if not is_find(r, self.min_tier):
                         continue
                     kind = ("quest" if r.get("quest") else "flip" if r.get("flip") else
@@ -314,10 +322,13 @@ class Flow:
                     if f in FILTERS and kind != f:
                         continue
                     rows.append({"r": r, "job": job, "v": v, "n": c.n, "badge": badge(r)})
-            rows.sort(key=lambda x: -(x["r"].get("value") or 0))
+            key = "good_listen" if listen else "value"
+            rows.sort(key=lambda x: -(x["r"].get(key) or 0))
+            v = visits.get(visit) if visit else None
             return pages.TemplateResponse(request, "finds.html", {
                 "tab": "finds", "rows": rows[:300], "f": f, "filters": FILTERS,
-                "min_tier": self.min_tier})
+                "min_tier": self.min_tier,
+                "visit": v if v and v.owner == request.state.user else None})
 
         @app.get("/places")
         def near(lat: float, lon: float):

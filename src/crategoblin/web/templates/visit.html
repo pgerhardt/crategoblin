@@ -8,6 +8,7 @@
   </details>
 </header>
 <p class="quiet sub-head">{{ v.started|weekday }}, {{ v.started|when }} · {{ card.records }} records{% if card.finds %} · {{ card.finds }} finds{% endif %}{% if card.check %} · {{ card.check }} to check{% endif %}</p>
+<nav class="chips" aria-label="This visit"><a href="/finds?visit={{ v.id }}">Finds</a><a href="/finds?f=listen&amp;visit={{ v.id }}">Good listens</a></nav>
 <div class="crates" id="crates" data-url="/visits/{{ v.id }}/crates" data-every="{{ poll }}"{% if not card.busy %} data-settled="1"{% endif %}>{% include "_crates.html" %}</div>
 {% if hidden %}
 {% if show %}

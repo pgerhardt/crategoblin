@@ -235,3 +235,22 @@ def test_a_busy_map_server_is_asked_again_not_remembered_as_empty(monkeypatch):
     p = Places({"provider": "osm"}, fetch=busy)
     assert p.near(30.27, -97.75) == [] and p.near(30.27, -97.75) == []
     assert len(calls) == 4                     # two tries each time, nothing cached
+
+
+def test_good_listens_sort_by_score_and_can_be_one_visits(tmp_path, filmed):
+    app, c, _ = make(tmp_path)
+    filmed[1] = (1_765_500_000.0, 60.0)
+    job = upload(c, video(1))
+    app.state.worker.run_one()
+    f = app.state.store.run_dir(job) / "ranked.json"
+    recs = json.loads(f.read_text())
+    for i, r in enumerate(recs):
+        r["rating"], r["good_listen"] = 3.0 + i / 2, 3.0 + i / 2
+    f.write_text(json.dumps(recs))
+    page = c.get("/finds?f=listen").text
+    sure = [r["title"] for r in sorted(recs, key=lambda r: -r["good_listen"]) if not r["check"]]
+    at = [page.index(t) for t in sure]
+    assert at == sorted(at) and "★ " in page
+    vid = app.state.store.db.execute("select id from visits").fetchone()[0]
+    assert sure[0] in c.get(f"/finds?f=listen&visit={vid}").text
+    assert c.get("/finds?f=listen&visit=0123456789ab").text.count("★ ") == 0

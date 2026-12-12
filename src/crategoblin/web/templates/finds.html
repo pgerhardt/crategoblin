@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Finds · crategoblin{% endblock %}
 {% block body %}
-<header class="top"><h1>Finds</h1><span class="count">{{ rows|length }}</span></header>
+<header class="top">{% if visit %}<a class="back" href="/visits/{{ visit.id }}" aria-label="{{ visit|vname }}">‹</a>{% endif %}<h1>{{ "Good listens" if f == "listen" else "Finds" }}{% if visit %} · {{ visit|vname }}{% endif %}</h1><span class="count">{{ rows|length }}</span></header>
 <nav class="chips" aria-label="Show">
-  <a href="/finds"{% if not f %} aria-current="true"{% endif %}>All</a>
-  {% for k, name in filters.items() %}<a href="/finds?f={{ k }}"{% if f == k %} aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}
+  {% set vq = "&visit=" ~ visit.id if visit else "" %}
+  <a href="/finds?{{ vq[1:] }}"{% if not f %} aria-current="true"{% endif %}>All</a>
+  {% for k, name in filters.items() %}<a href="/finds?f={{ k }}{{ vq }}"{% if f == k %} aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}
 </nav>
 <div class="list">
 {% for x in rows %}{% set r = x.r %}
@@ -14,7 +15,8 @@
   <span class="right"><span class="price t-{{ r.tier or 'none' }}">{{ r.value|money }}</span>{% if x.badge %}<span class="badge">{{ x.badge }}</span>{% endif %}</span>
 </span></a>
 {% else %}
-<p class="quiet">Nothing at {{ min_tier|capitalize }} or above yet{% if f %} in this group{% endif %}.</p>
+<p class="quiet">{% if f == "listen" %}No ratings yet for these crates.{% else %}Nothing at {{ min_tier|capitalize }} or above yet{% if f %} in this group{% endif %}.{% endif %}</p>
 {% endfor %}
 </div>
+{% if f == "listen" %}<p class="quiet">Good listen is an early version: Discogs ratings, weighted by how many voted.</p>{% endif %}
 {% endblock %}
