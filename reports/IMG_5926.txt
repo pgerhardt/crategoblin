@@ -1,0 +1,128 @@
+  1.    $24  legendary FLIP       Boston Pops Orchestra, Arthur Fiedler – Offenbach Gaîté Parisienne  0:47  · sells fast
+  2.    $20  platinum  FLIP       Julian Bream – Plays Bach  2:00  · sells fast
+  3.    $11  gold                 Rhema Singers And Band – Warmin' Up  1:45
+  4.    $11  gold                 Glen Gray & The Casa Loma Orchestra – Sounds Of The Great Bands! - A Tribute In Hi-Fi  1:11
+  5.    $13  gold                 John Greenleaf Whittier, Ed Begley – The Barefoot Boy And Other Poems By John Greenleaf Whittier  1:41
+  6.  $7.29  silver               Ray Conniff – Ray Conniff's World Of Hits  1:53
+  7.  $8.00  silver               Various – Variety Clubs International Presents 30 Solid Gold Hits  0:08
+  8.  $6.99  silver               Ira Wright And His Orchestra – Gershwin Hits  0:48
+  9.  $8.71  silver               Frankie Laine – Frankie Laine's Greatest Hits  1:13  · sells slow
+ 10.  $6.99  silver               Margo Smith – It Only Hurts For A Little While / Don't Break The Heart That Loves You  2:19
+ 11.  $5.00  silver               Sandy Nelson – Golden Hits  0:25  · sells fast
+ 12.  $5.46  silver               Hank Thompson – The Best Of Hank Thompson  2:08
+ 13.  $4.14  bronze               Franz Liszt – The Music Of Franz Liszt  2:04
+ 14.  $3.69  bronze               Various – Something Special  2:12
+ 15.  $4.00  bronze               Botti-Endor Quartet – Golden Hits Of Italy  1:24
+ 16.  $4.55  bronze               Mantovani And His Orchestra – Some Enchanted Evening  0:27
+ 17.  $4.00  bronze               Various – The Great Country Stars Sing Their Great Country Hits  0:54
+ 18.  $3.21  bronze               Skeeter Davis & Bobby Bare – Tunes For Two  2:05
+ 19.  $2.99  bronze               Imperials – Side By Side  1:57
+ 20.  $3.46  bronze               Billy Daniels – A Swingin' Affair  0:15
+ 21.  $3.33  bronze               The Ames Brothers – The Blend And The Beat  1:57
+ 22.  $3.80  bronze               Mitch Miller And The Gang – Folk-Songs Sing Along With Mitch  0:39
+ 23.  $2.75  bronze               Jean Shepard – Heartaches And Tears  1:01
+ 24.  $3.00  bronze               Guy Lombardo And His Royal Canadians – Dance In The Moonlight...  2:14
+ 25.  $3.19  bronze               Frankie Laine – Rockin'  0:32
+ 26.  $2.99  bronze               Grady Martin And The Slew Foot Five – Swingin' Down The River  2:18
+ 27.  $4.00  bronze               Various – Hootenanny Party-Pak  1:32  · sells slow
+ 28.  $3.05  bronze               Hank Snow – The Singing Ranger  2:09
+ 29.  $3.50  bronze               Gilbert & Sullivan – The Best Of Gilbert & Sullivan  1:21  · sells slow
+ 30.  $3.50  bronze               Roger Williams – Country Style  0:04  · sells slow
+ 31.  $2.00  bronze               The Young Folk – Purpose (A Contemporary Musical For Youth)  1:49
+ 32.  $1.99  bronze               Hank Thompson – Breakin' In Another Heart  0:55
+ 33.  $2.00  bronze               Ray Conniff – Say It With Music  2:26
+ 34.  $1.99  bronze               Kitty Wells – Singing On Sunday  1:00
+ 35.  $3.00  bronze               Don Wyrtzen, Derric Johnson – Sunday Night Live I  1:40  · sells slow
+ 36.  $1.95  bronze               Hugo Montenegro – Great Songs From Motion Pictures Vol. 2 (1938 - 1944)  0:05
+ 37.  $2.00  bronze               The Sons Of The Pioneers – Down Memory Trail With The Sons Of The Pioneers  0:58
+ 38.  $2.00  bronze               The Otis Skillings Singers – Young World  1:38
+ 39.  $3.00  bronze               Living Voices – Music From The Broadway Musical "George M!"  2:27  · sells slow
+ 40.  $1.95  bronze               Eddy Arnold – My World  0:34
+ 41.  $1.99  bronze               Percy Faith & His Orchestra – Jealousy  0:18
+ 42.  $1.69  bronze               Pyotr Ilyich Tchaikovsky / Antal Dorati, Minneapolis Symphony Orchestra, University Of Minnesota Brass Band, Deems Taylor – 1812 Festival Overture, Op. 49 (Original Scoring) / Capriccio Italien  1:41
+ 43.  $1.78  bronze               Hugo Winterhalter Orchestra – The Best Of '64  2:24
+ 44.  $1.99  bronze               Various – Galaxy Of Country & Western Golden Hits  1:02
+ 45.  $2.17  bronze               The Manhattan Pops Orchestra – Mexico  1:20  · sells slow
+ 46.  $1.99  bronze               Rodgers & Hammerstein – Flower Drum Song  0:40  · sells slow
+ 47.  $1.49  bronze               Al Martino – I Love You More And More Every Day / Tears And Roses  1:15
+ 48.  $1.09  bronze               Percy Faith – American Serenade  2:23
+ 49.  $1.49  bronze               Danny Davis & The Nashville Brass – Down Homers  1:22
+ 50.  $1.09  bronze               Rick Powell – Sing A Song Of Love  0:33
+ 51.  $1.09  bronze               Julius Wechter And Baja Marimba Band – Greatest Hits  1:23
+ 52.  $1.49  bronze               Robert Merrill – A Tribute To His Metropolitan Opera Anniversary  1:18  · sells slow
+ 53.  $1.00  bronze               Paul Anka – Anka  1:25
+ 54.  $1.00  bronze               The Ink Spots – Sincerely Yours  1:08
+ 55.  $1.09  bronze               Earl Grant – Earl Grant's Greatest Hits  1:09
+ 56.  $0.99  black                Herb Alpert & The Tijuana Brass – S.R.O.  1:03
+ 57.  $1.03  bronze               Living Brass – A Taste Of Honey And Other Favorites  0:00
+ 58.  $1.09  bronze               Emmerich Kálmán – "Countess Maritza"  1:46
+ 59.  $0.99  black                Spanky & Our Gang – Spanky's Greatest Hit(s)  1:53
+ 60.  $0.99  black                Engelbert Humperdinck – After The Lovin'  2:13
+ 61.  $0.99  black                Ray Conniff And The Singers – Bridge Over Troubled Water  0:35
+ 62.  $0.99  black                Ferde Grofé, Eugene Ormandy / The Philadelphia Orchestra – Grand Canyon Suite  2:03
+ 63.  $1.00  bronze               Ferrante & Teicher – The Enchanted World Of Ferrante & Teicher  1:46
+ 64.  $1.05  bronze               Danny Davis & The Nashville Brass – You Ain't Heard Nothin' Yet  2:05
+ 65.  $0.99  black                Ralph Carmichael And The Young People – For Pete's Sake!  1:42
+ 66.  $0.99  black                Roger Williams – Near You  0:07
+ 67.  $1.00  bronze               Living Strings – Living Strings Plus Two Pianos Play The Most Beautiful Music In The World  0:20
+ 68.  $0.99  black                Liberace – Here's Liberace  1:05
+ 69.  $0.83  black                Kingston Trio – Something Special  2:20
+ 70.  $0.99  black                Roger Williams – Mr. Piano  0:02
+ 71.  $1.09  bronze               Mario Lanza – The Best Of Mario Lanza  1:16  · sells slow
+ 72.  $0.99  black                The Four Aces – The Golden Hits Of The Four Aces  0:14
+ 73.  $0.85  black                Orchestra Sinfonica Di Milano, Antonio Fernando – Familiar Favorites From The World's Greatest Ballets  1:17
+ 74.  $1.09  bronze               Richard & Patti Roberts – Richard & Patti  1:54  · sells slow
+ 75.  $0.99  black                Tony Martin – Live At Carnegie Hall  2:10  · sells slow
+ 76.  $0.99  black                Eugene Ormandy / The Philadelphia Orchestra – Ritual Fire Dance  0:10  · sells slow
+ 77.  $0.83  black                Al Hirt – The Best Of Al Hirt  2:25
+ 78.  $0.89  black                Danny Davis & The Nashville Brass – Movin' On  1:17
+ 79.  $1.00  bronze               The Eddie Maynard Band – A Tribute To The Dorseys  0:22  · sells slow
+ 80.  $0.97  black                Danny Davis & The Nashville Brass – Nashville Brass Turns To Gold  2:32  · sells slow
+ 81.  $0.95  black                Sandler & Young – Sunshine Days  2:27  · sells slow
+ 82.  $0.59  black                Ray Conniff – Ray Conniff's Greatest Hits  2:22
+ 83.  $0.78  black                The Mills Brothers – 14 Karat Gold  1:56  · sells slow
+ 84.  $0.75  black                Various – Hymns Of Gold  1:26  · sells slow
+ 85.  $0.56  black                Horst Jankowski – The Genius Of Jankowski!  0:37
+ 86.  $0.65  black                Cyril Holloway Conducts The Hampshire Philharmonic Symphony Orchestra – Carmen Suite / Ravel's Bolero  2:02
+ 87.  $0.82  black                Mantovani And His Orchestra – Strauss Waltzes  2:01  · sells slow
+ 88.  $0.57  black                Jimmy Wakely – Country Million Sellers  2:08
+ 89.  $0.49  black                Tom Jones – Tom Jones Live In Las Vegas  1:04
+ 90.  $0.75  black                Enzo Stuarti & Unknown Artist – The World's Great Arias  2:29  · sells slow
+ 91.  $0.55  black                The Melachrino Strings And Orchestra – The Music Of Rodgers And Hammerstein  1:23
+ 92.  $0.49  black                Rodgers & Hammerstein In Association With Leland Hayward & Joshua Logan Present Mary Martin, Ezio Pinza With "South Pacific" Original Broadway Cast – South Pacific  0:15
+ 93.  $0.45  black                Frankie Carle And His Orchestra – Music For The Cocktail Hour  0:05
+ 94.  $0.49  black                Russ Morgan – Does Your Heart Beat For Me?  0:31
+ 95.  $0.43  black                Richard Chamberlain – Richard Chamberlain Sings (TV's Dr. Kildare)  0:25
+ 96.  $0.47  black                Frankie Carle – A Carle-Load Of Hits  0:11  · sells slow
+ 97.  $0.50  black                The DeFranco Family Featuring Tony DeFranco – Save The Last Dance For Me  0:03  · sells slow
+ 98.  $0.33  black                Bert Kaempfert & His Orchestra – Strangers In The Night  2:32
+ 99.  $0.45  black                The Kendalls – Just Like Real People  0:57  · sells slow
+100.  $0.25  black                Ray Conniff And His Orchestra & Chorus – Memories Are Made Of This  0:28
+101.  $0.25  black                Al Hirt – They're Playing Our Song  0:28
+102.  $0.20  black                Al Martino – I Love You Because  1:14  · sells slow
+103.  $0.18  black                Jack Greene – All The Time  2:30  · sells slow
+104.      —                       Roger Williams – Academy Award Winners & Other Great Film Themes  0:02
+105.      —                       Johnny Maddox – When You're Smiling / California, Here I Come  0:12
+106.      —                       Bill Justis – Alley Cat / Green Onions - Bill Justis Plays 12 Big Instrumental Hits  0:43
+107.      —                       Unknown Artist – Down In The Valley  1:43
+108.      —                       Mario Lanza – Mario Lanza Sings The Hit Songs From The Student Prince  2:22
+
+check these
+  1.    $80  mythic    FLIP       Michael – Michael  0:51  · sells fast
+  2.    $45  legendary FLIP       I Believe – I Believe  1:12  · sells fast
+  3.    $20  platinum  FLIP       Tempo – Tempo  1:50  · sells fast
+  4.    $13  gold                 Music Treasures Philharmonic Symphony – Music Treasures Of The World  1:30
+  5.  $7.50  silver               The Randy Newman Orchestra – Peyton Place (Original Music From The Hit Television Show)  0:36  · sells fast
+  6.  $5.42  silver               The Brothers Four – The Brothers Four  1:55
+  7.  $5.93  silver               "My Fair Lady" Original Broadway Cast – My Fair Lady  0:37
+  8.  $3.98  bronze               The Statesmen Quartet – Sing Brother Sing  1:51
+  9.  $2.99  bronze               Georg Friedrich Händel – Cantata: Nel Dolce Dell' Oblio / Sonatas In D Minor & C Major / Trio Sonata In F Major  0:46
+ 10.  $2.23  bronze               Various – The Fabulous Big Bands  0:44
+ 11.  $1.95  bronze               101 Strings – Soft Lights Warm Mood  2:28
+ 12.  $1.50  bronze               M – Join The Party  1:31
+ 13.  $1.20  bronze               Hank Locklin And Danny Davis & The Nashville Brass – Hank Locklin & Danny Davis & The Nashville Brass  2:15
+ 14.  $0.99  black                Roy Drusky – The Pick Of The Country  1:06
+ 15.  $1.43  bronze               Philharmonisches Staatsorchester Hamburg – Symphony For Tommy  0:07  · sells slow
+ 16.  $1.00  bronze               Ted Heath And His Music – George Gershwin Hits  0:50
+ 17.  $0.77  black                Stradivari Strings – Stradivari Strings Music of Jerome Kern  1:52
+ 18.  $0.46  black                Steve & Eydie – It's Us Again  0:41  · sells slow

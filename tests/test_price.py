@@ -135,3 +135,71 @@ def test_line_is_one_short_line_unless_details():
     assert "1:23" in rank.line(1, p) and "FLIP" in rank.line(1, p)
     d = rank.line(1, p, details=True)
     assert "want 150" in d and "for sale 12" in d and "discogs.com/release/5001" in d
+
+
+CONF = {"guard": True, "min": 0.65, "ocr_min_score": 90, "tie_margin": 2, "min_fit": 70,
+        "agree_bonus": 0.1,
+        "penalty": {"weak_ocr": 0.3, "tie": 0.2, "self_titled": 0.5, "short_artist": 0.5,
+                    "no_title": 0.5, "title_fit": 0.3, "no_artist": 0.5, "artist_fit": 0.45}}
+
+
+def test_confidence_signals():
+    from crategoblin.price.confidence import confidence
+    sure = {"method": "vlm", "artist": "Burl Ives", "title": "Burl Ives",
+            "vlm_read": {"artist": "BURL IVES", "title": "Burl Ives"}}
+    assert confidence(sure, 1, CONF)[0] == 1.0          # self-titled, but both names read
+    guess = {"method": "vlm", "artist": "Michael", "title": "Michael",
+             "vlm_read": {"artist": "Michael", "title": ""}}
+    c, why = confidence(guess, 1, CONF)
+    assert c < CONF["min"] and "no title read" in why
+    series = {"method": "vlm", "artist": "Music Treasures Philharmonic Symphony",
+              "title": "Music Treasures Of The World",
+              "vlm_read": {"artist": "", "title": "Music Treasures of the World"}}
+    assert confidence(series, 2, CONF)[0] < CONF["min"]   # agreement doesn't rescue it
+    comp = {"method": "vlm", "artist": "Various", "title": "Hymns Of Gold",
+            "vlm_read": {"artist": "", "title": "Hymns of Gold"}}
+    assert confidence(comp, 1, CONF)[0] == 1.0          # no artist to read on a compilation
+    ocr_self = {"method": "ocr", "artist": "Tempo", "title": "Tempo", "score": 100.0}
+    assert confidence(ocr_self, 1, CONF)[0] < CONF["min"]
+    ocr = {"method": "ocr", "artist": "Roger Williams", "title": "Mr. Piano", "score": 100.0,
+           "runner_up_score": None}
+    assert confidence(ocr, 1, CONF)[0] == 1.0
+    # a "Greatest Hits" title containing the artist is not self-titled
+    hits = {"method": "ocr", "artist": "Earl Grant", "title": "Earl Grant's Greatest Hits",
+            "score": 95.0}
+    assert confidence(hits, 1, CONF)[0] == 1.0
+
+
+def test_guard_moves_unsure_matches_below_and_trust_blocks_flip(tmp_path):
+    preds = [
+        {"t": 1.0, "method": "ocr", "artist": "Herb Alpert", "title": "S.R.O.",
+         "score": 99.0, "master_id": "100"},
+        {"t": 2.0, "method": "vlm", "artist": "Kitty Wells", "title": "Singing On Sunday",
+         "vlm_read": {"artist": "", "title": "Singing On Sunday"}, "release_id": "5001"},
+    ]
+    trust = {"min_have": 20, "max_listings": 2}
+    cfg = {"tiers": TIERS, "flip": FLIP, "liquidity": LIQ, "confidence": CONF,
+           "price_trust": trust}
+    out = rank.price_run(client(tmp_path, Fake()), preds, cfg, quest_masters=set())
+    sro, kitty = out
+    assert not sro.check and kitty.check and "no artist read" in kitty.why
+    assert kitty.flip and kitty.trust == "ok"           # 300 own it
+    assert sro.price_have == 3567 and sro.price_for_sale == 80
+    off = {**cfg, "confidence": {**CONF, "guard": False}}
+    out = rank.price_run(client(tmp_path, Fake()), preds, off, quest_masters=set())
+    assert not any(p.check for p in out)
+    lone = rank.Priced(0, "a", "b", "release", "9", value=30.0, price_have=4, price_for_sale=1)
+    assert rank.price_trust(lone, trust) == "low"
+    rank.finalize([lone], cfg)
+    assert lone.tier == "legendary" and not lone.flip   # a lone ambitious price earns no FLIP
+
+
+def test_fold_neighbours_keeps_one_of_two_masters_for_one_album():
+    a = rank.Priced(47.0, "Arthur Fiedler, Boston Pops Orchestra", "Gaite Parisienne",
+                    "master", "865334", value=5.22, conf=0.7)
+    b = rank.Priced(47.9, "Boston Pops Orchestra, Arthur Fiedler",
+                    "Offenbach Gaîté Parisienne", "master", "574303", value=23.95, conf=1.0)
+    c = rank.Priced(48.8, "Ira Wright", "Gershwin Hits", "release", "1", value=6.99)
+    out = [a, b, c]
+    rank.fold_neighbours(out, 2.0)
+    assert out == [b, c]

@@ -15,6 +15,9 @@ minutes_per_record = 30
 fee_rate = 0.13          # eBay / Discogs all-in
 default_shelf_price = 1.0
 
+[ranking]
+fold_seconds = 2.0      # two crops this close naming the same album are one record
+
 [budget]
 max_usd_per_video = 2.0
 
@@ -117,3 +120,24 @@ cap = 1.0              # clip log10(wants per copy) to +-cap
 fast_at = 0.3          # "sells fast": at least 2 wants per copy for sale ...
 fast_min_want = 50     # ... and at least this many wants in all
 slow_at = -0.7         # "sells slow": 5 or more copies for sale per want
+
+[confidence]  # how sure a named record is right; below `min` it goes to "check these"
+guard = true           # false ranks every record by price
+min = 0.65
+ocr_min_score = 90     # catalog text-match score an OCR pick needs to be trusted fully
+tie_margin = 2         # runner-up within this many points = a tie
+min_fit = 70           # read title/artist vs. chosen entry (token-set ratio)
+agree_bonus = 0.1      # another crop of the same record named it too
+[confidence.penalty]
+weak_ocr = 0.3
+tie = 0.2
+self_titled = 0.5
+short_artist = 0.5
+no_title = 0.5
+title_fit = 0.3
+no_artist = 0.5
+artist_fit = 0.45
+
+[price_trust]  # a price is low trust when the priced pressing is barely owned and barely listed
+min_have = 20          # fewer collectors than this own it ...
+max_listings = 2       # ... and this many copies or fewer are for sale

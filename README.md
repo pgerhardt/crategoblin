@@ -99,6 +99,8 @@ cg rank data/run --details       # plus want/have, copies for sale, price source
 cg rank data/run --no-liquidity  # rank by price alone
 ```
 
+Sample output for the three test videos is in `reports/`.
+
 Reads the run's newest predictions file and looks each record up on the Discogs API
 (read-only, token from `DISCOGS_TOKEN`, about one request a second, answers cached under
 `data/discogs_api/`). Writes `ranked.json` next to the predictions.
@@ -108,5 +110,11 @@ Reads the run's newest predictions file and looks each record up on the Discogs 
 - **Tier** and **FLIP** come from `[tiers]` and `[flip]` in `config.toml`.
 - **QUEST** marks records on your Discogs want list (`DISCOGS_USER`, or the token's own
   account). Quest records rank first.
+- **check these**: records the pipeline is unsure it named right (`[confidence]`: no title or
+  artist read, self-titled picks from cover text alone, weak text matches) are listed after
+  the ranking instead of by price. `--no-guard` ranks them all by price.
+- **Price trust** (`--details` only): low when the priced pressing is owned by fewer than 20
+  collectors and has 2 or fewer copies listed, a single ambitious asking price. A low-trust
+  price earns no FLIP.
 - **Sells fast / sells slow** is a placeholder from community wants per copy for sale. It
   nudges the ranking by up to ±35%; tune or switch it off under `[liquidity]`.

@@ -168,14 +168,23 @@ def cmd_rank(args: argparse.Namespace) -> int:
                  for w in client.wantlist(user)} - {"None", "0"}
     except discogs.DiscogsError as e:
         print(f"want list unavailable ({e.status}); no Quest badges", flush=True)
-    rcfg = {k: cfg[k] for k in ("tiers", "flip", "liquidity")}
+    rcfg = {k: cfg[k] for k in ("tiers", "flip", "liquidity", "confidence", "price_trust")}
+    rcfg["fold_seconds"] = cfg["ranking"]["fold_seconds"]
     if args.no_liquidity:
         rcfg["liquidity"] = {**rcfg["liquidity"], "adjust_ranking": False}
+    if args.no_guard:
+        rcfg["confidence"] = {**rcfg["confidence"], "guard": False}
     preds = json.loads(pred_path.read_text())
     out = rank.price_run(client, preds, rcfg, quest,
                          log=lambda s: print(s, flush=True) if args.details else None)
-    for i, p in enumerate(out[: args.limit or None], 1):
+    sure = [p for p in out if not p.check]
+    check = [p for p in out if p.check]
+    for i, p in enumerate(sure[: args.limit or None], 1):
         print(rank.line(i, p, args.details))
+    if check:
+        print("\ncheck these")
+        for i, p in enumerate(check, 1):
+            print(rank.line(i, p, args.details))
     (run / "ranked.json").write_text(json.dumps([p.__dict__ for p in out], indent=1))
     if args.details:
         print(f"{client.requests} Discogs requests, {client.cache_hits} from cache")
@@ -225,6 +234,8 @@ def main(argv: list[str] | None = None) -> int:
     rk.add_argument("--details", action="store_true", help="want/have, for sale, price source")
     rk.add_argument("--no-liquidity", action="store_true",
                     help="rank by value alone (ignore [liquidity] adjust_ranking)")
+    rk.add_argument("--no-guard", action="store_true",
+                    help="rank unsure matches by price too (ignore [confidence] guard)")
     rk.add_argument("--limit", type=int, help="show only the top N")
     rk.set_defaults(fn=cmd_rank)
 

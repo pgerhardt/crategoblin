@@ -11,9 +11,14 @@ automatically beat a fast $20 one) and gives at most one quiet hint.
 from __future__ import annotations
 
 import math
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from itertools import pairwise
 
+from rapidfuzz import fuzz, utils
+
+from crategoblin.price import confidence as conf_mod
 from crategoblin.price.discogs import Client, DiscogsError
 
 
@@ -36,6 +41,13 @@ class Priced:
     liquidity: float = 0.0            # log10(want per copy for sale), clipped
     hint: str = ""                    # "sells fast", "sells slow" or ""
     score: float = 0.0                # what the ranking sorts by
+    price_have: int | None = None     # collectors who own the priced pressing
+    price_for_sale: int | None = None # copies of the priced pressing listed
+    master_of: str = ""              # a release's master, to fold duplicate sightings
+    trust: str = ""                   # "low" when one ambitious listing sets the price
+    conf: float = 1.0                 # match confidence, see confidence.py
+    why: list[str] = field(default_factory=list)
+    check: bool = False               # shown under "check these", not ranked by price
     errors: list[str] = field(default_factory=list)
 
     @property
@@ -100,70 +112,124 @@ def lookup(client: Client, p: Priced, quest_masters: set[str]) -> None:
             p.value_low = _money(m.get("lowest_price"))
             p.for_sale = int(m.get("num_for_sale") or 0)
             v = client.get(f"/masters/{p.id}/versions", {"page": 1, "per_page": 100})
+            main = m.get("main_release")
             for ver in v.get("versions", []):
                 st = ver.get("stats", {})
+                if str(ver.get("id")) == str(main):
+                    p.price_have = int(st.get("community", {}).get("in_collection") or 0)
                 p.want += int(st.get("community", {}).get("in_wantlist") or 0)
                 p.have += int(st.get("community", {}).get("in_collection") or 0)
                 p.quest |= bool(st.get("user", {}).get("in_wantlist"))
-            main = m.get("main_release")
             if main:
                 s = client.marketplace_stats(main)
                 p.value = _money(s.get("lowest_price"))
+                p.price_for_sale = int(s.get("num_for_sale") or 0)
                 p.source = "lowest asking price, main pressing"
             if p.value is None and p.value_low is not None:
                 p.value, p.source = p.value_low, "lowest asking price, any pressing"
+                p.price_have, p.price_for_sale = p.have, p.for_sale
             p.quest |= p.id in quest_masters
         else:
             r = client.release(p.id)
+            p.master_of = str(r.get("master_id") or "")
             c = r.get("community", {})
             p.want, p.have = int(c.get("want") or 0), int(c.get("have") or 0)
             p.for_sale = int(r.get("num_for_sale") or 0)
             p.value = p.value_low = _money(r.get("lowest_price"))
             p.source = "lowest asking price, this pressing"
+            p.price_have, p.price_for_sale = p.have, p.for_sale
     except DiscogsError as e:
         p.errors.append(str(e))
 
 
-def records(preds: list[dict]) -> list[Priced]:
-    """One entry per named record (the first sighting), in video order."""
-    seen, out = set(), []
+def _key(e: dict) -> tuple[str, str] | None:
+    if e.get("master_id"):
+        return ("master", str(e["master_id"]))
+    if e.get("release_id"):
+        return ("release", str(e["release_id"]))
+    return None
+
+
+def records(preds: list[dict], ccfg: dict | None = None) -> list[Priced]:
+    """One entry per named record, in video order. Its match confidence is the best
+    over its sightings; another crop naming the same record counts as agreement."""
+    groups: dict[tuple[str, str], list[dict]] = {}
     for e in sorted(preds, key=lambda e: float(e["t"])):
-        if e.get("master_id"):
-            key = ("master", str(e["master_id"]))
-        elif e.get("release_id"):
-            key = ("release", str(e["release_id"]))
-        else:
-            continue
-        if key in seen:
-            continue
-        seen.add(key)
-        out.append(Priced(float(e["t"]), e.get("artist") or "", e.get("title") or "", *key))
+        k = _key(e)
+        if k:
+            groups.setdefault(k, []).append(e)
+    out = []
+    for k, es in groups.items():
+        p = Priced(float(es[0]["t"]), es[0].get("artist") or "", es[0].get("title") or "", *k)
+        if ccfg:
+            p.conf, p.why = max((conf_mod.confidence(e, len(es), ccfg) for e in es),
+                                key=lambda cw: cw[0])
+        out.append(p)
     return out
 
 
 def price_run(client: Client, preds: list[dict], cfg: dict, quest_masters: set[str],
               log: Callable[[str], None] = lambda s: None) -> list[Priced]:
     """Look up every named record and rank them (best first)."""
-    out = records(preds)
+    out = records(preds, cfg.get("confidence"))
     for n, p in enumerate(out, 1):
         lookup(client, p, quest_masters)
         if n % 10 == 0:
             log(f"priced {n}/{len(out)} ({client.requests} requests)")
+    # A pressing named in one crop and its master named in another are one record
+    masters = {p.id: p for p in out if p.kind == "master"}
+    for p in [p for p in out if p.kind == "release" and p.master_of in masters]:
+        m = masters[p.master_of]
+        m.conf, m.why = max((m.conf, m.why), (p.conf, p.why), key=lambda cw: cw[0])
+        out.remove(p)
+    fold_neighbours(out, cfg.get("fold_seconds", 2.0))
     finalize(out, cfg)
     return out
+
+
+def _plain(s: str) -> str:
+    """Lower case, accents and punctuation dropped."""
+    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
+    return utils.default_process(s)
+
+
+def fold_neighbours(out: list[Priced], seconds: float) -> None:
+    """Two crops a moment apart that named the same album under two catalog entries
+    (Discogs has duplicate masters) are one record: keep the surer, priced, cheaper one."""
+    ordered = sorted(out, key=lambda p: p.t)
+    for a, b in pairwise(ordered):
+        if a not in out or b not in out or b.t - a.t > seconds:
+            continue
+        if (fuzz.token_set_ratio(_plain(a.title), _plain(b.title)) >= 85
+                and fuzz.token_set_ratio(_plain(a.artist), _plain(b.artist)) >= 70):
+            _, drop = sorted((a, b), key=lambda p: (-p.conf, p.value is None, p.value or 0))
+            out.remove(drop)
 
 
 def finalize(out: list[Priced], cfg: dict) -> None:
     liq = cfg["liquidity"]
     for p in out:
         p.tier = tier(p.value, cfg["tiers"])
+        p.trust = price_trust(p, cfg.get("price_trust"))
         profit = flip_profit(p.value, cfg["flip"])
-        p.flip = profit is not None and profit > 0
+        p.flip = profit is not None and profit > 0 and p.trust != "low"
+        ccfg = cfg.get("confidence")
+        p.check = bool(ccfg) and ccfg.get("guard", True) and p.conf < ccfg["min"]
         p.liquidity = liquidity(p.want, p.for_sale, liq["cap"])
         p.hint = hint(p.want, p.liquidity, liq) if p.value is not None else ""
         p.score = score(p, liq)
-    # Quest first (the user asked for these), then by adjusted value
-    out.sort(key=lambda p: (not p.quest, -p.score))
+    # Sure matches first; among them Quest first (the user asked for these), then value
+    out.sort(key=lambda p: (p.check, not p.quest, -p.score))
+
+
+def price_trust(p: Priced, cfg: dict | None) -> str:
+    """'low' when the price rests on one or two listings of a pressing hardly anyone owns:
+    a single ambitious asking price. 'ok' otherwise, '' when there is nothing to judge."""
+    if not cfg or p.value is None or p.price_have is None or p.price_for_sale is None:
+        return ""
+    if p.price_have < cfg["min_have"] and p.price_for_sale <= cfg["max_listings"]:
+        return "low"
+    return "ok"
 
 
 def line(i: int, p: Priced, details: bool = False) -> str:
@@ -177,7 +243,10 @@ def line(i: int, p: Priced, details: bool = False) -> str:
         text += f"  · {p.hint}"
     if details:
         text += (f"\n       want {p.want:,} · have {p.have:,} · for sale {p.for_sale:,}"
-                 f" · {p.source or 'no price'} · {p.url}")
+                 f" · {p.source or 'no price'}"
+                 + (" · low price trust" if p.trust == "low" else "")
+                 + f" · match {p.conf:.2f}" + (f" ({'; '.join(p.why)})" if p.why else "")
+                 + f" · {p.url}")
         if p.errors:
             text += "\n       " + "; ".join(p.errors)
     return text
