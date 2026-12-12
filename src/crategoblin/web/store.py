@@ -22,10 +22,12 @@ create table if not exists jobs (
   created real not null,
   finished real,
   recorded real,                -- when the video was filmed (epoch seconds), if known
-  seconds real                  -- video length
+  seconds real,                 -- video length
+  owner text not null default '' -- who uploaded it (Cloudflare Access email; '' locally)
 )
 """
-ADDED = {"recorded": "real", "seconds": "real"}  # columns newer than the first jobs.db
+# columns newer than the first jobs.db, added in this order
+ADDED = {"recorded": "real", "seconds": "real", "owner": "text not null default ''"}
 
 
 @dataclass
@@ -43,6 +45,7 @@ class Job:
     finished: float | None
     recorded: float | None = None
     seconds: float | None = None
+    owner: str = ""
 
 
 class Store:
@@ -67,13 +70,13 @@ class Store:
     def run_dir(self, job_id: str) -> Path:
         return self.dir(job_id) / "run"
 
-    def create(self, name: str, size: int) -> Job:
+    def create(self, name: str, size: int, owner: str = "") -> Job:
         job_id = uuid.uuid4().hex[:12]
         self.dir(job_id).mkdir(parents=True)
         with self._lock:
-            self.db.execute("insert into jobs (id, name, size, received, status, created) "
-                            "values (?, ?, ?, 0, 'uploading', ?)",
-                            (job_id, name, size, time.time()))
+            self.db.execute("insert into jobs (id, name, size, received, status, created, owner)"
+                            " values (?, ?, ?, 0, 'uploading', ?, ?)",
+                            (job_id, name, size, time.time(), owner))
             self.db.commit()
         return self.get(job_id)
 
@@ -82,11 +85,19 @@ class Store:
             row = self.db.execute("select * from jobs where id = ?", (job_id,)).fetchone()
         return Job(*row) if row else None
 
-    def recent(self, n: int = 20) -> list[Job]:
+    def recent(self, owner: str, n: int = 20) -> list[Job]:
+        """This person's latest jobs, never anyone else's."""
         with self._lock:
-            rows = self.db.execute("select * from jobs order by created desc limit ?",
-                                   (n,)).fetchall()
+            rows = self.db.execute("select * from jobs where owner = ? "
+                                   "order by created desc limit ?", (owner, n)).fetchall()
         return [Job(*r) for r in rows]
+
+    def active(self, owner: str) -> int:
+        """Jobs of this person still uploading, queued or running."""
+        with self._lock:
+            return self.db.execute(
+                "select count(*) from jobs where owner = ? and status in "
+                "('uploading', 'queued', 'running')", (owner,)).fetchone()[0]
 
     def update(self, job_id: str, **fields) -> None:
         cols = ", ".join(f"{k} = ?" for k in fields)

@@ -155,6 +155,12 @@ poll_seconds = 2           # how often the progress view refreshes
 use_vlm = true             # identify with the local vision model
 use_claude = true          # Claude fallback, under [budget] max_usd_per_video
 thumb_px = 144             # list thumbnail size (square, 3x the 48 px row image)
+max_active_jobs = 3        # per person: videos uploading, waiting or running at once
+# Online (see docs/deploy.md): accept only requests signed by Cloudflare Access
+require_access = false
+access_team_domain = ""    # e.g. "yourteam.cloudflareaccess.com"
+access_aud = ""            # the Access application's AUD tag
+access_certs_minutes = 60  # how long to keep the team's signing keys
 
 [album]  # price a master over every Discogs master for the same album (median)
 enabled = true

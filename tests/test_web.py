@@ -15,10 +15,11 @@ FIX = Path(__file__).parent / "fixtures"
 CFG = {"web": {"data_dir": "web", "chunk_mb": 10, "max_upload_mb": 5, "poll_seconds": 2,
                "thumb_px": 40, "use_vlm": True, "use_claude": True}}
 T = {"Tus-Resumable": "1.0.0"}
+DATA = b"\x00\x00\x00\x18ftypqt  0123"  # starts like a .mov
 
 
 def stub_runner(job, video, run_dir, progress):
-    assert video.read_bytes() == b"0123456789"
+    assert video.read_bytes() == DATA
     progress("Finding records", "3 segments")
     run_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy(FIX / "web_ranked.json", run_dir / "ranked.json")
@@ -35,14 +36,15 @@ def make(tmp_path, runner=stub_runner):
     return app, TestClient(app)
 
 
-def upload(c, data=b"0123456789", name="IMG_1.MOV", chunks=(4, 6)):
+def upload(c, data=DATA, name="IMG_1.MOV", chunks=(4, 12), headers=None):
     meta = "filename " + base64.b64encode(name.encode()).decode()
-    r = c.post("/files", headers={**T, "Upload-Length": str(len(data)), "Upload-Metadata": meta})
+    r = c.post("/files", headers={**T, **(headers or {}), "Upload-Length": str(len(data)),
+                                  "Upload-Metadata": meta})
     assert r.status_code == 201, r.text
     url, at = r.headers["Location"], 0
     for n in chunks:
         r = c.patch(url, content=data[at:at + n], headers={
-            **T, "Content-Type": "application/offset+octet-stream", "Upload-Offset": str(at)})
+            **T, **(headers or {}), "Content-Type": "application/offset+octet-stream", "Upload-Offset": str(at)})
         assert r.status_code == 204
         at = int(r.headers["Upload-Offset"])
     return url.split("/")[-1]
@@ -56,14 +58,31 @@ def test_upload_in_chunks_resumes_and_queues(tmp_path):
     r = c.patch(f"/files/{job_id}", content=b"xx", headers={
         **T, "Content-Type": "application/offset+octet-stream", "Upload-Offset": "0"})
     assert r.status_code == 409 and r.headers["Upload-Offset"] == "4"
-    r = c.patch(f"/files/{job_id}", content=b"456789", headers={
+    r = c.patch(f"/files/{job_id}", content=DATA[4:], headers={
         **T, "Content-Type": "application/offset+octet-stream", "Upload-Offset": "4"})
     assert r.status_code == 204
     assert app.state.store.get(job_id).status == "queued"
 
 
 def test_upload_limits(tmp_path):
-    _, c = make(tmp_path)
+    app, c = make(tmp_path)
+    # bytes that are not a video are refused and the job fails
+    r = c.post("/files", headers={**T, "Upload-Length": "16",
+                                  "Upload-Metadata": "filename " + base64.b64encode(b"a.mov").decode()})
+    bad = r.headers["X-Job"]
+    r = c.patch(f"/files/{bad}", content=b"#!/bin/sh\nrm -rf", headers={
+        **T, "Content-Type": "application/offset+octet-stream", "Upload-Offset": "0"})
+    assert r.status_code == 415 and app.state.store.get(bad).status == "failed"
+    r = c.post("/files", headers={**T, "Upload-Length": "16",
+                                  "Upload-Metadata": "filename " + base64.b64encode(b"b.mov").decode()})
+    r = c.patch(f"/files/{r.headers['X-Job']}", content=b"GIF89a-not-a-mov", headers={
+        **T, "Content-Type": "application/offset+octet-stream", "Upload-Offset": "0"})
+    assert r.status_code == 415
+    # at most max_active_jobs videos in flight per person
+    for _ in range(3):
+        upload(c, chunks=(4,))
+    assert c.post("/files", headers={**T, "Upload-Length": "16", "Upload-Metadata":
+                  "filename " + base64.b64encode(b"c.mov").decode()}).status_code == 429
     meta = "filename " + base64.b64encode(b"notes.txt").decode()
     assert c.post("/files", headers={**T, "Upload-Length": "10",
                                      "Upload-Metadata": meta}).status_code == 415

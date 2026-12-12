@@ -79,10 +79,24 @@ def mmss(t: float) -> str:
     return f"{m}:{s:02d}"
 
 
-def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True) -> FastAPI:
+def video_magic(head: bytes) -> bool:
+    """Whether a file starts like a phone video: MP4/MOV ('ftyp' box) or Matroska/WebM."""
+    return (len(head) >= 12 and head[4:8] in (b"ftyp", b"wide", b"mdat", b"moov", b"free")
+            or head[:4] == b"\x1aE\xdf\xa3")
+
+
+def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
+               access=None) -> FastAPI:
+    """`access` verifies Cloudflare Access tokens; built from [web] when require_access is
+    true and none is given (tests pass one with a fake key server)."""
     web = cfg["web"]
     store = Store(root / web["data_dir"])
     worker = Worker(store, runner)
+    if access is None and web.get("require_access"):
+        from crategoblin.web.access import Access
+
+        access = Access(web["access_team_domain"], web["access_aud"],
+                        web.get("access_certs_minutes", 60))
     @asynccontextmanager
     async def lifespan(_app):
         if start_worker:
@@ -100,6 +114,24 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True)
     pages.env.filters["title"] = title_of
     limit = int(web["max_upload_mb"]) * 1024 * 1024
 
+    @app.middleware("http")
+    async def who(request: Request, call_next):
+        """Online, only requests signed by Cloudflare Access get through; the email in
+        the token owns the jobs. Locally (require_access = false) everyone is ''."""
+        request.state.user = ""
+        if access is not None:
+            from starlette.concurrency import run_in_threadpool
+            from starlette.responses import PlainTextResponse
+
+            from crategoblin.web.access import HEADER, AccessError
+
+            try:
+                request.state.user = await run_in_threadpool(
+                    access.verify, request.headers.get(HEADER))
+            except AccessError:
+                return PlainTextResponse("forbidden", status_code=403)
+        return await call_next(request)
+
     def dated(job):
         """Jobs from before filming dates were kept get theirs on first view."""
         if job.status == "done" and job.seconds is None:
@@ -111,9 +143,10 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True)
                 store.update(job.id, recorded=job.recorded, seconds=job.seconds)
         return job
 
-    def job_or_404(job_id: str):
+    def job_or_404(job_id: str, request: Request):
+        """The job, if it is this person's; anyone else's is 'no such job'."""
         job = store.get(job_id) if re.fullmatch(r"[0-9a-f]{12}", job_id) else None
-        if not job:
+        if not job or job.owner != request.state.user:
             raise HTTPException(404, "no such job")
         return dated(job)
 
@@ -122,11 +155,11 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True)
     @app.get("/", response_class=HTMLResponse)
     def home(request: Request):
         return pages.TemplateResponse(request, "index.html", {
-            "jobs": [dated(j) for j in store.recent()], "chunk": int(web["chunk_mb"]) * 1024 * 1024})
+            "jobs": [dated(j) for j in store.recent(request.state.user)], "chunk": int(web["chunk_mb"]) * 1024 * 1024})
 
     @app.get("/jobs/{job_id}", response_class=HTMLResponse)
     def job_page(request: Request, job_id: str):
-        job = job_or_404(job_id)
+        job = job_or_404(job_id, request)
         if job.status == "done":
             return RedirectResponse(f"/jobs/{job_id}/results", 303)
         return pages.TemplateResponse(request, "job.html", {
@@ -134,7 +167,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True)
 
     @app.get("/jobs/{job_id}/progress", response_class=HTMLResponse)
     def progress(request: Request, job_id: str):
-        job = job_or_404(job_id)
+        job = job_or_404(job_id, request)
         r = pages.TemplateResponse(request, "_progress.html", {"job": job})
         if job.status == "done":
             r.headers["X-Redirect"] = f"/jobs/{job_id}/results"
@@ -142,7 +175,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True)
 
     @app.get("/jobs/{job_id}/results", response_class=HTMLResponse)
     def results(request: Request, job_id: str, open: str = ""):
-        job = job_or_404(job_id)
+        job = job_or_404(job_id, request)
         f = store.run_dir(job_id) / "ranked.json"
         if not f.exists():
             return RedirectResponse(f"/jobs/{job_id}", 303)
@@ -155,8 +188,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True)
             "check_open": any(f"{r['kind']}-{r['id']}" == open for r in check)})
 
     @app.get("/jobs/{job_id}/thumb/{name}")
-    def thumb(job_id: str, name: str):
-        job_or_404(job_id)
+    def thumb(request: Request, job_id: str, name: str):
+        job_or_404(job_id, request)
         if not SAFE_NAME.fullmatch(name):
             raise HTTPException(404)
         src = store.run_dir(job_id) / name
@@ -189,21 +222,23 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True)
         name = Path(name).name[:120] or "video.mov"
         if Path(name).suffix.lower() not in VIDEO_TYPES:
             raise HTTPException(415, "not a video file")
-        job = store.create(name, size)
+        if store.active(request.state.user) >= int(web.get("max_active_jobs", 3)):
+            raise HTTPException(429, "finish or wait for the videos already sent")
+        job = store.create(name, size, request.state.user)
         store.video(job).touch()
         return Response(status_code=201, headers={
             **TUS, "Location": f"/files/{job.id}", "X-Job": job.id})
 
     @app.head("/files/{job_id}")
-    def tus_head(job_id: str):
-        job = job_or_404(job_id)
+    def tus_head(request: Request, job_id: str):
+        job = job_or_404(job_id, request)
         return Response(status_code=200, headers={
             **TUS, "Upload-Offset": str(job.received), "Upload-Length": str(job.size),
             "Cache-Control": "no-store"})
 
     @app.patch("/files/{job_id}")
     async def tus_patch(job_id: str, request: Request):
-        job = job_or_404(job_id)
+        job = job_or_404(job_id, request)
         if job.status != "uploading":
             raise HTTPException(409, "upload already complete")
         if request.headers.get("Content-Type") != "application/offset+octet-stream":
@@ -212,12 +247,21 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True)
             return Response(status_code=409, headers={**TUS, "Upload-Offset": str(job.received)})
         path, got = store.video(job), job.received
         with path.open("r+b") as fh:
+            head = fh.read(min(got, 12))  # what an earlier chunk already wrote
             fh.seek(got)
             async for chunk in request.stream():
                 if got + len(chunk) > job.size:
                     raise HTTPException(413, "more bytes than Upload-Length")
+                if len(head) < 12:  # the first bytes must look like a video
+                    head = (head + chunk)[:12]
+                    if len(head) >= 12 and not video_magic(head):
+                        store.update(job.id, status="failed", error="not a video file")
+                        raise HTTPException(415, "not a video file")
                 fh.write(chunk)
                 got += len(chunk)
+        if 0 < got < 12 and got == job.size:
+            store.update(job.id, status="failed", error="not a video file")
+            raise HTTPException(415, "not a video file")
         done = got == job.size
         extra = {}
         if done:

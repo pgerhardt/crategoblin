@@ -1,0 +1,16 @@
+# systemd user unit: the crategoblin web app (without Docker).
+# Install: docs/deploy.md, step 2.
+[Unit]
+Description=crategoblin web app (127.0.0.1:8790)
+After=network-online.target crategoblin-vllm.service
+Wants=crategoblin-vllm.service
+
+[Service]
+WorkingDirectory=%h/claude-projects/crategoblin
+ExecStart=%h/claude-projects/crategoblin/.venv/bin/cg serve
+Environment=CUDA_VISIBLE_DEVICES=0
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

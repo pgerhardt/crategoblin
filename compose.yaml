@@ -1,0 +1,24 @@
+# crategoblin web app in Docker. Not started yet: see docs/deploy.md.
+# The vLLM server stays on the host (systemd user unit, GPU 1, 127.0.0.1:8000);
+# host networking lets the app reach it and keeps port 8790 on 127.0.0.1, where only
+# the Cloudflare tunnel connects.
+services:
+  web:
+    build: .
+    image: crategoblin-web
+    network_mode: host
+    restart: unless-stopped
+    working_dir: /app
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=0         # OCR (onnxruntime) on GPU 0; vLLM owns GPU 1
+    volumes:
+      - ./config.toml:/app/config.toml:ro
+      - ./.env:/app/.env:ro              # keys: read-only, never in the image
+      - ./data:/app/data                 # catalog.db, caches, web jobs
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["0"]
+              capabilities: [gpu]

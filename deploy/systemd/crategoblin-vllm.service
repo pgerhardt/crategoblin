@@ -1,0 +1,18 @@
+# systemd user unit: the local vision model (vLLM, GPU 1, 127.0.0.1:8000).
+# Install: docs/deploy.md, step 2.
+[Unit]
+Description=vLLM serving Qwen3-VL-8B for crategoblin (127.0.0.1:8000)
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/claude-projects
+Environment=CUDA_VISIBLE_DEVICES=1
+ExecStart=%h/claude-projects/vllm-env/bin/vllm serve Qwen/Qwen3-VL-8B-Instruct \
+    --host 127.0.0.1 --port 8000 --max-model-len 4096 --max-num-seqs 16 \
+    --gpu-memory-utilization 0.92 --limit-mm-per-prompt '{"image":1}'
+Restart=on-failure
+RestartSec=15
+TimeoutStartSec=600
+
+[Install]
+WantedBy=default.target

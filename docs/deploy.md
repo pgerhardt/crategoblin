@@ -1,0 +1,104 @@
+# Putting crategoblin online (app.crategoblin.com)
+
+The app stays on this box. Cloudflare Tunnel carries `app.crategoblin.com` to
+`127.0.0.1:8790`, and Cloudflare Access lets only you in. No port is opened on the
+router, and the app refuses any request that Access did not sign.
+
+```
+phone ──https──▶ Cloudflare Access (your email only) ──tunnel──▶ 127.0.0.1:8790 web app
+                                                                    │
+                                                        127.0.0.1:8000 vLLM (GPU 1)
+```
+
+There are two ways to run the web app. Pick one:
+
+- **A. systemd user units** (simplest, no Docker): steps 1, 2, 4, 5.
+- **B. Docker** (`compose.yaml`): steps 1, 3, 4, 5. vLLM still runs from its user unit.
+
+Steps marked **(sudo)** are the only ones that need an admin password.
+
+## 1. Let your services run while you're logged out (sudo)
+
+```bash
+sudo loginctl enable-linger $USER
+```
+
+## 2. vLLM and the web app as user services (A, and vLLM for B)
+
+```bash
+mkdir -p ~/.config/systemd/user
+cp deploy/systemd/crategoblin-vllm.service ~/.config/systemd/user/
+cp deploy/systemd/crategoblin-web.service ~/.config/systemd/user/   # A only
+systemctl --user daemon-reload
+systemctl --user enable --now crategoblin-vllm
+systemctl --user enable --now crategoblin-web                        # A only
+```
+
+Stop any hand-started `vllm serve` first, or the unit can't take port 8000.
+
+## 3. Docker (B only)
+
+Add yourself to the docker group, install the NVIDIA container toolkit, then build and
+start the app:
+
+```bash
+sudo usermod -aG docker $USER          # (sudo) then log out and back in
+sudo apt-get install -y nvidia-container-toolkit   # (sudo) needs NVIDIA's apt repo set up
+sudo nvidia-ctk runtime configure --runtime=docker && sudo systemctl restart docker  # (sudo)
+docker compose up -d --build
+```
+
+## 4. The tunnel
+
+```bash
+mkdir -p ~/.local/bin
+curl -L -o ~/.local/bin/cloudflared \
+  https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
+chmod +x ~/.local/bin/cloudflared
+~/.local/bin/cloudflared tunnel login                 # opens a browser; pick crategoblin.com
+~/.local/bin/cloudflared tunnel create crategoblin    # prints the tunnel id
+~/.local/bin/cloudflared tunnel route dns crategoblin app.crategoblin.com
+cp deploy/cloudflared/config.yml ~/.cloudflared/config.yml
+# edit ~/.cloudflared/config.yml: replace both <TUNNEL_ID> with the id printed above
+cp deploy/systemd/cloudflared.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now cloudflared
+```
+
+## 5. Cloudflare Access: only you
+
+In the Cloudflare dashboard, go to Zero Trust, then Access, then Applications.
+
+1. **Add an application** → Self-hosted. Domain: `app.crategoblin.com`.
+2. **Policy**: Action Allow. Include, Emails: `<your email>`. Nothing else.
+3. **Copy two values** into `config.toml` under `[web]`:
+   - the application's **AUD tag** goes into `access_aud`;
+   - your team domain (Settings, Custom Pages; looks like `yourteam.cloudflareaccess.com`)
+     goes into `access_team_domain`.
+4. **Set `require_access = true`** and restart the app:
+   `systemctl --user restart crategoblin-web` (A) or `docker compose restart` (B).
+
+From then on, every request must carry a token from Access that is signed with the
+team's keys, made for this application and not expired. Anything else gets 403,
+including a request that reaches port 8790 without going through the tunnel. Each
+person sees only their own videos and results.
+
+## Check it
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8790/   # 403 once require_access is on
+systemctl --user status crategoblin-vllm crategoblin-web cloudflared
+```
+
+Then open `https://app.crategoblin.com` on the phone. Access asks for your email and
+sends a code; after that you land on the upload page.
+
+## Limits that apply online (`[web]` in config.toml)
+
+- `max_upload_mb`: the largest video accepted (default 4000).
+- Uploads must be video files: a `.mov`, `.mp4`, `.m4v`, `.mkv` or `.webm` name, and the
+  first bytes must look like one.
+- `max_active_jobs`: videos one person can have uploading, waiting or running at once
+  (default 3).
+- `chunk_mb`: upload pieces stay under Cloudflare's 100 MB request limit.
+- Claude spend per video and overall stays capped by `[budget]` and `[claude]`.

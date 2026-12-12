@@ -1,0 +1,13 @@
+# systemd user unit: the Cloudflare tunnel for app.crategoblin.com.
+# Install: docs/deploy.md, step 4.
+[Unit]
+Description=Cloudflare tunnel for crategoblin
+After=network-online.target crategoblin-web.service
+
+[Service]
+ExecStart=%h/.local/bin/cloudflared --no-autoupdate tunnel --config %h/.cloudflared/config.yml run
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

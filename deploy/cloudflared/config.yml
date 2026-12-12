@@ -1,0 +1,11 @@
+# Cloudflare tunnel for app.crategoblin.com -> the web app on this box.
+# Copy to ~/.cloudflared/config.yml and replace <TUNNEL_ID> (docs/deploy.md, step 4).
+tunnel: <TUNNEL_ID>
+credentials-file: /home/pmg/.cloudflared/<TUNNEL_ID>.json
+
+ingress:
+  - hostname: app.crategoblin.com
+    service: http://127.0.0.1:8790
+    originRequest:
+      connectTimeout: 10s
+  - service: http_status:404
