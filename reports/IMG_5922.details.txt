@@ -48,24 +48,22 @@
        want 10 · have 261 · for sale 51 · lowest asking price over the 3 most-owned pressings ($1 to $2 depending on pressing) · match 1.00 · https://www.discogs.com/master/510315
  25.     $1  bronze               The Melachrino Strings And Orchestra – You And The Night And The Music  0:37
        want 27 · have 246 · for sale 52 · median lowest asking price over 2 Discogs entries for this album ($1 to $6 depending on pressing) · match 1.00 · https://www.discogs.com/master/634167
- 26.     $1  bronze               Alirio Díaz – 400 Years Of The Classical Guitar  0:17
+ 26.     $1  bronze               Richard Roberts, Patti Roberts, The World Action Singers With The Ralph Carmichael Orchestra – Love Is...  0:23  · sells slow
+       want 10 · have 350 · for sale 86 · lowest asking price over the 3 most-owned pressings ($1 to $11 depending on pressing) · match 1.00 · https://www.discogs.com/master/1392159
+ 27.     $1  bronze               Alirio Díaz – 400 Years Of The Classical Guitar  0:17
        want 57 · have 1,069 · for sale 178 · lowest asking price over the 3 most-owned pressings ($1 to $2 depending on pressing) · match 0.70 (weak text match) · https://www.discogs.com/master/843406
- 27.     $1  bronze               Arthur Fiedler – 50 Years, 50 Hits  0:25  · sells slow
+ 28.     $1  bronze               Arthur Fiedler – 50 Years, 50 Hits  0:25  · sells slow
        want 3 · have 321 · for sale 33 · lowest asking price over the 3 most-owned pressings ($1 to $50 depending on pressing) · match 1.00 · https://www.discogs.com/master/2146741
- 28.     $1  bronze               Christopher Parkening – Romanza  0:46
+ 29.     $1  bronze               Christopher Parkening – Romanza  0:46
        want 19 · have 464 · for sale 53 · lowest asking price over the 3 most-owned pressings ($1 to $4 depending on pressing) · match 1.00 · https://www.discogs.com/master/435807
- 29.     $1  bronze               Ed Ames – My Cup Runneth Over  0:28  · sells slow
+ 30.     $1  bronze               Ed Ames – My Cup Runneth Over  0:28  · sells slow
        want 108 · have 2,015 · for sale 312 · median lowest asking price over 5 Discogs entries for this album · match 1.00 · https://www.discogs.com/master/309293
- 30.     $0  black                Andrés Segovia – Segovia And The Guitar (D. Scarlatti, A Scarlatti, Manen, Dowland, Espla, Narvaez)  0:49
+ 31.     $0  black                Andrés Segovia – Segovia And The Guitar (D. Scarlatti, A Scarlatti, Manen, Dowland, Espla, Narvaez)  0:49
        want 137 · have 955 · for sale 97 · lowest asking price over the 3 most-owned pressings ($0 to $7 depending on pressing) · match 1.00 · https://www.discogs.com/master/436934
- 31.     $1  bronze               The Kendalls – Old Fashioned Love  0:00
-       want 45 · have 720 · for sale 117 · lowest asking price over the 3 most-owned pressings ($1 to $3 depending on pressing) · match 0.70 (weak text match) · https://www.discogs.com/master/976156
- 32.    <$1  black                Jim Reeves – Songs To Warm The Heart  0:29  · sells slow
+ 32.     $1  bronze               The Kendalls – Old Fashioned Love  0:00
+       want 0 · have 0 · for sale 70 · rough price: lowest asking price, main pressing (not checked) · match 0.70 (weak text match) · https://www.discogs.com/master/976156
+ 33.    <$1  black                Jim Reeves – Songs To Warm The Heart  0:29  · sells slow
        want 252 · have 3,394 · for sale 498 · median lowest asking price over 2 Discogs entries for this album (<$1 to $1 depending on pressing) · match 1.00 · https://www.discogs.com/master/314796
- 33.    $11  gold                 The Richard Hewson Orchestra – Love Is...  0:23  · sells fast  · $11 common · $50 if 1977 Japan
-       want 631 · have 122 · for sale 37 · lowest asking price over the 3 most-owned pressings ($11 to $50 depending on pressing) · match 1.00 · https://www.discogs.com/master/462288
-       Dearer: Splash Records UXP-718-BS, 1977 Japan
-       Common: Splash Records CPLP 1002, 1976 UK
 
 check these
   1.     $5  silver               Ernesto Bitetti – Four Centuries Of Italian Guitar  0:16

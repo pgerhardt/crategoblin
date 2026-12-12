@@ -186,7 +186,17 @@ def test_confidence_signals():
             "vlm_read": {"artist": "RICHARD", "title": "LOVE IS... LOVE IS..."},
             "claude_read": {"artist": "Richard Hewson Orchestra", "title": "Love Is...",
                             "confident": False}}
-    assert confidence(love, 1, CONF)[0] >= CONF["min"]
+    # ... unless all the local read shares with the pick's artist is a first name: the
+    # cover says "featuring Richard Roberts", not Hewson
+    c, why = confidence(love, 1, CONF)
+    assert c < CONF["min"] and "artist not read" in why
+    # the right record, picked by a sure Claude from the same reading, stays sure
+    roberts = {**love, "artist": "Richard Roberts, Patti Roberts, The World Action Singers",
+               "claude_read": {"artist": "Richard Roberts", "title": "Love Is...",
+                               "confident": True}}
+    assert confidence(roberts, 1, CONF)[0] == 1.0
+    hewson = {**love, "vlm_read": {"artist": "RICHARD HEWSON", "title": "LOVE IS..."}}
+    assert confidence(hewson, 1, CONF)[0] >= CONF["min"]
 
 
 def test_guard_moves_unsure_matches_below_and_trust_blocks_flip(tmp_path):

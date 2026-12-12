@@ -158,3 +158,20 @@ def test_title_read_with_words_skipped_still_fits():
     assert not vlm.title_fits({"title": "Fabulous Fifties"}, catalog.Candidate(
         "master", 2, "Roger Williams", "Songs Of The Fabulous Fifties Vol 2", None, 0.0), 85)
 
+
+
+@pytest.mark.parametrize("read,artist,ok", [
+    ("RICHARD", "The Richard Hewson Orchestra", False),      # a first name is no match
+    ("Richard Roberts", "The Richard Hewson Orchestra", False),
+    ("Richard Roberts", "Richard Hewson", False),
+    ("Sandy Nelson", "Ricky Nelson", False),                 # nor a shared surname alone
+    ("Fiedler", "Arthur Fiedler, Boston Pops Orchestra", True),
+    ("Arthur Fiedler", "Arthur Fiedler", True),
+    ("RICHARD HEWSON", "The Richard Hewson Orchestra", True),
+    ("Steve Lawrence", "Steve & Eydie", True),
+    ("BOSTON POPS", "Arthur Fiedler, Boston Pops Orchestra", True),
+    ("JOHNNY MADDUX", "Johnny Maddox", True),                # a misread surname
+])
+def test_artist_gate_needs_more_than_a_first_name(read, artist, ok):
+    c = catalog.Candidate("master", 1, artist, "Love Is...", None, 0.0)
+    assert vlm.artist_fits({"artist": read}, c, 85) is ok

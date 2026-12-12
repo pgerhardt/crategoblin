@@ -305,6 +305,10 @@ def _in_order(words: list[str], within: list[str]) -> bool:
 
 
 _COMPILATION = {"various", "various artists", "unknown artist"}
+_JOINERS = {"&", "and", "the", "with", "his", "her", "their"}
+GIVEN_NAMES = frozenset(
+    w for line in (Path(__file__).parent / "given_names.txt").read_text().splitlines()
+    if not line.startswith("#") for w in line.split())
 _GROUP_WORDS = {"artists", "stars", "various", "great", "greatest", "original", "cast",
                 "hits", "favorites", "orchestras", "bands", "singers"}
 
@@ -333,6 +337,15 @@ def artist_fits(d: dict, c: catalog.Candidate, min_ratio: float, min_name_len: i
     artist = _fold(c.artist or "")
     if artist in _COMPILATION:
         return not _person_name(read) or read in _fold(c.title or "")
+    rw, aw = read.split(), artist.split()
+    # what read and credit share must be more than a first name: "RICHARD" (or "Richard
+    # Roberts") against "The Richard Hewson Orchestra" is no match. A credit made of
+    # first names only ("Steve & Eydie") is the exception: there the name is the act.
+    shared = [w for w in rw if any(fuzz.ratio(w, a) >= 85 for a in aw)]
+    first_names_only = all(w in GIVEN_NAMES or w in _JOINERS for w in aw)
+    if shared and all(w in GIVEN_NAMES for w in shared) and not first_names_only:
+        # ... unless the whole name reads alike, a surname misread ("JOHNNY MADDUX")
+        return fuzz.ratio(read, artist) >= min_ratio
     if fuzz.token_set_ratio(read, artist) >= min_ratio:
         return True
     # the model put the artist in the title field, or read the title as the artist
@@ -340,11 +353,11 @@ def artist_fits(d: dict, c: catalog.Candidate, min_ratio: float, min_name_len: i
         return True
     # one distinctive name in common ("Peggy Gorme & Steve Lawrence" / "Steve & Eydie")
     # but not a shared surname under different first names ("Sandy Nelson" / "Ricky Nelson")
-    rw, aw = read.split(), artist.split()
     if (len(rw) == 2 and len(aw) == 2 and fuzz.ratio(rw[1], aw[1]) >= 85
             and fuzz.ratio(rw[0], aw[0]) < 85):
         return False
-    names = [w for w in aw if len(w) >= min_name_len]
+    names = [w for w in aw if len(w) >= min_name_len
+             and (w not in GIVEN_NAMES or first_names_only)]
     return any(fuzz.ratio(w, n) >= 85 for w in rw if len(w) >= min_name_len
                for n in names)
 

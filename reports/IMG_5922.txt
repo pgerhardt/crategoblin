@@ -23,14 +23,14 @@
  23.     $1  bronze               Arthur Fiedler And Boston Pops Orchestra – An Evening With Arthur Fielder And The Boston Pops  0:22
  24.     $1  bronze               Angel Romero – Spanish Virtuoso - Romantic Music For Guitar  0:11  · sells slow
  25.     $1  bronze               The Melachrino Strings And Orchestra – You And The Night And The Music  0:37
- 26.     $1  bronze               Alirio Díaz – 400 Years Of The Classical Guitar  0:17
- 27.     $1  bronze               Arthur Fiedler – 50 Years, 50 Hits  0:25  · sells slow
- 28.     $1  bronze               Christopher Parkening – Romanza  0:46
- 29.     $1  bronze               Ed Ames – My Cup Runneth Over  0:28  · sells slow
- 30.     $0  black                Andrés Segovia – Segovia And The Guitar (D. Scarlatti, A Scarlatti, Manen, Dowland, Espla, Narvaez)  0:49
- 31.     $1  bronze               The Kendalls – Old Fashioned Love  0:00
- 32.    <$1  black                Jim Reeves – Songs To Warm The Heart  0:29  · sells slow
- 33.    $11  gold                 The Richard Hewson Orchestra – Love Is...  0:23  · sells fast  · $11 common · $50 if 1977 Japan
+ 26.     $1  bronze               Richard Roberts, Patti Roberts, The World Action Singers With The Ralph Carmichael Orchestra – Love Is...  0:23  · sells slow
+ 27.     $1  bronze               Alirio Díaz – 400 Years Of The Classical Guitar  0:17
+ 28.     $1  bronze               Arthur Fiedler – 50 Years, 50 Hits  0:25  · sells slow
+ 29.     $1  bronze               Christopher Parkening – Romanza  0:46
+ 30.     $1  bronze               Ed Ames – My Cup Runneth Over  0:28  · sells slow
+ 31.     $0  black                Andrés Segovia – Segovia And The Guitar (D. Scarlatti, A Scarlatti, Manen, Dowland, Espla, Narvaez)  0:49
+ 32.     $1  bronze               The Kendalls – Old Fashioned Love  0:00
+ 33.    <$1  black                Jim Reeves – Songs To Warm The Heart  0:29  · sells slow
 
 check these
   1.     $5  silver               Ernesto Bitetti – Four Centuries Of Italian Guitar  0:16

@@ -389,11 +389,12 @@ def pressing_pass(client: Client, out: list[Priced], cfg: dict, quest_masters: s
     pcfg = {**cfg["pressing"], "common_pressings": (cfg.get("album") or {}).get(
         "common_pressings", 3)}
     trust = cfg.get("price_trust") or {"min_have": 0, "max_listings": -1}
-    min_conf = (cfg.get("confidence") or {}).get("min", 0)
+    ccfg = cfg.get("confidence") or {}
+    sure_at = ccfg.get("flip_min", ccfg.get("min", 0))  # as sure as a FLIP needs
     flagged = found = 0
     for i, p in enumerate(list(out)):
-        if p.kind != "master" or p.conf < min_conf:
-            continue
+        if p.kind != "master" or round(p.conf, 6) < sure_at:
+            continue  # a doubtful name is no reason to look for a dearer pressing
         q = pressing.check(client, p, pcfg, trust, reader,
                            lambda r: _refined(client, r, quest_masters, con, cfg.get("album")))
         out[i] = q

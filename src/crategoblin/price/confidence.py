@@ -24,6 +24,13 @@ def _read(e: dict) -> dict:
     return rd if isinstance(rd, dict) else {}
 
 
+def _artist_ok(read: dict, artist: str, cfg: dict) -> bool:
+    from crategoblin.identify import catalog, vlm
+
+    c = catalog.Candidate("master", 0, artist, "", None, 0.0)
+    return vlm.artist_fits(read, c, cfg["min_fit"])
+
+
 def confidence(e: dict, sightings: int, cfg: dict) -> tuple[float, list[str]]:
     """Score in [0, 1] and the reasons it was lowered (short, most telling first)."""
     pen = cfg["penalty"]
@@ -70,6 +77,14 @@ def confidence(e: dict, sightings: int, cfg: dict) -> tuple[float, list[str]]:
         if (method.startswith("claude") and rd.get("confident") is False
                 and not (local.get("title") or "").strip()):
             drop("claude_unsure", "title not read")
+        # Claude's artist is the one it picked. When Claude itself is unsure, the local
+        # model's reading of the cover must back that artist up: "RICHARD" read and "The
+        # Richard Hewson Orchestra" picked is no support (the cover says "featuring
+        # Richard Roberts")
+        elif (method.startswith("claude") and rd.get("confident") is False
+                and (local.get("artist") or "").strip()
+                and not _artist_ok(local, artist, cfg)):
+            drop("claude_unsure", "artist not read")
     if sightings > 1 or e.get("merged_t"):
         conf += cfg["agree_bonus"]
     return max(0.0, min(1.0, conf)), why

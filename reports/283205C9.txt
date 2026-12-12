@@ -10,38 +10,38 @@
  10.     $1  bronze               Various – Carousel  0:44
  11.     $1  bronze               Patti Page – Today My Way  0:08
  12.     $1  bronze               Wayne King And His Orchestra – Let's Dance  0:10
- 13.     $1  bronze               André Kostelanetz And His Orchestra – Wonderland Of Sound - Broadway's Greatest Hits  0:34
- 14.     $1  bronze               Maria Muldaur – Sweet Harmony  0:12
- 15.     $1  bronze               Mantovani And His Orchestra – Candlelight  1:08
- 16.     $1  bronze               Woody Herman Sextet – At The Roundtable  0:16
- 17.     $1  bronze               Arthur Fiedler / Boston Pops Orchestra – Music From Million Dollar Movies  0:43
- 18.     $1  bronze               Richard Harris – The Yard Went On Forever...  0:04
- 19.     $1  bronze               Foy Willing & The Riders Of The Purple Sage – Cool, Cool Water  0:00
- 20.     $1  bronze               Boston Pops Orchestra, Arthur Fiedler – Jalousie  0:41
- 21.     $1  bronze               Stanley Polaski And His Orchestra – Beer And Pretzel Polkas  1:03
- 22.     $1  bronze               Anne Murray – I'll Always Love You  0:18
- 23.     $1  bronze               Kris Kristofferson & Rita Coolidge – Natural Act  1:14
- 24.     $1  bronze               Beverly Sills With Artists Of The The Chamber Music Society Of Lincoln Center – Beverly Sills Concert  0:49  · sells slow
- 25.     $1  bronze               Mac Davis – I Believe In Music  0:14
- 26.     $1  bronze               Bobby Sherman – Christmas Album  0:17
- 27.     $1  bronze               Steve & Annie Chapman – Circle Of Two  0:13
- 28.     $1  bronze               Jim Reeves – The Mellow Magic Of Jim Reeves  0:51  · sells slow
- 29.     $1  bronze               Donna Fargo – All About A Feeling  0:54  · sells slow
- 30.     $1  bronze               Lynn Anderson – The Ways To Love A Man  0:23  · sells slow
- 31.     $1  bronze               Rodgers & Hammerstein – Carousel  0:44
+ 13.     $1  bronze               Maria Muldaur – Sweet Harmony  0:12
+ 14.     $1  bronze               Mantovani And His Orchestra – Candlelight  1:08
+ 15.     $1  bronze               Woody Herman Sextet – At The Roundtable  0:16
+ 16.     $1  bronze               Arthur Fiedler / Boston Pops Orchestra – Music From Million Dollar Movies  0:43
+ 17.     $1  bronze               Richard Harris – The Yard Went On Forever...  0:04
+ 18.     $1  bronze               Foy Willing & The Riders Of The Purple Sage – Cool, Cool Water  0:00
+ 19.     $1  bronze               Boston Pops Orchestra, Arthur Fiedler – Jalousie  0:41
+ 20.     $1  bronze               Stanley Polaski And His Orchestra – Beer And Pretzel Polkas  1:03
+ 21.     $1  bronze               Anne Murray – I'll Always Love You  0:18
+ 22.     $1  bronze               Kris Kristofferson & Rita Coolidge – Natural Act  1:14
+ 23.     $1  bronze               Beverly Sills With Artists Of The The Chamber Music Society Of Lincoln Center – Beverly Sills Concert  0:49  · sells slow
+ 24.     $1  bronze               Mac Davis – I Believe In Music  0:14
+ 25.     $1  bronze               Bobby Sherman – Christmas Album  0:17
+ 26.     $1  bronze               Steve & Annie Chapman – Circle Of Two  0:13
+ 27.     $1  bronze               Jim Reeves – The Mellow Magic Of Jim Reeves  0:51  · sells slow
+ 28.     $1  bronze               Donna Fargo – All About A Feeling  0:54  · sells slow
+ 29.     $1  bronze               Lynn Anderson – The Ways To Love A Man  0:23  · sells slow
+ 30.     $1  bronze               Rodgers & Hammerstein – Carousel  0:44
+ 31.     $1  bronze               Roger Williams – More Songs Of The Fabulous Fifties  0:38  · sells slow
  32.    <$1  black                Herb Alpert & The Tijuana Brass – !!Going Places!!  0:05
  33.     $1  bronze               Boston Pops Orchestra, Arthur Fiedler – Fiddle-Faddle - Blue Tango - Sleigh Ride - 10 Other Leroy Anderson Favorites  1:06
  34.     $1  bronze               Billy Vaughn – Golden Gems  0:09  · sells slow
  35.     $0  black                Ferlin Husky – The Heart And Soul Of Ferlin Husky  0:06
  36.     $0  black                André Kostelanetz – The New Andre Kostelanetz "Wonderland Of Sound" (Today's Great Hits)  0:34
  37.    <$1  black                The Lettermen – Hurt So Bad  0:24
- 38.    <$1  black                Barbra Streisand – Barbra Streisand's Greatest Hits - Volume 2  0:31  · sells slow
- 39.    <$1  black                John Gary – Catch A Rising Star  0:36
- 40.    <$1  black                Mario Lanza – The Student Prince  1:00  · sells slow
- 41.    <$1  black                Tex Ritter – Hillbilly Heaven  0:07
- 42.      —                       The Ambassadors Quartet – Solid Gospel  0:21
- 43.      —                       Bill Michael – The King Is Coming  1:15
- 44.    <$1  black                Neil Diamond – You Don't Bring Me Flowers  0:32  · sells slow  · <$1 common · $16 if 1978 Japan
+ 38.    <$1  black                Neil Diamond – You Don't Bring Me Flowers  0:32  · sells slow
+ 39.    <$1  black                Barbra Streisand – Barbra Streisand's Greatest Hits - Volume 2  0:31  · sells slow
+ 40.    <$1  black                John Gary – Catch A Rising Star  0:36
+ 41.    <$1  black                Mario Lanza – The Student Prince  1:00  · sells slow
+ 42.    <$1  black                Tex Ritter – Hillbilly Heaven  0:07
+ 43.      —                       The Ambassadors Quartet – Solid Gospel  0:21
+ 44.      —                       Bill Michael – The King Is Coming  1:15
 
 check these
   1.    $25  legendary            Richard Wagner – Wagner  0:02  · no title read
