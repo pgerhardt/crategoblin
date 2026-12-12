@@ -105,6 +105,8 @@ def test_job_runs_and_results_render(tmp_path):
     assert page.index("Love Is...") < page.index("Check these") < page.index("Four Centuries")
     assert "Open on Discogs" in page and "Match" in page
     assert " open>" not in page                          # everything folded by default
+    assert "Good listen" in page and "early version" in page
+    assert c.get(f"/jobs/{job_id}/results?sort=listen").status_code == 200
     opened = c.get(f"/jobs/{job_id}/results?open=master-1146230").text
     assert "<details class=\"check\" open>" in opened    # opens its group too
     assert "id=\"master-1146230\" open>" in opened

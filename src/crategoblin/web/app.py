@@ -306,13 +306,16 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         return r
 
     @app.get("/jobs/{job_id}/results", response_class=HTMLResponse)
-    def results(request: Request, job_id: str, open: str = "", seen: str = ""):
+    def results(request: Request, job_id: str, open: str = "", seen: str = "",
+                sort: str = ""):
         job = job_or_404(job_id, request)
         f = store.run_dir(job_id) / "ranked.json"
         if not f.exists():
             return RedirectResponse(f"/jobs/{job_id}", 303)
         recs = json.loads(f.read_text())
         sure = [r for r in recs if not r.get("check") and not r.get("check_pressing")]
+        if sort == "listen":  # "Good listen" (early version): best rated first
+            sure.sort(key=lambda r: -(r.get("good_listen") or 0))
         pressing = [r for r in recs if r.get("check_pressing") and not r.get("check")]
         check = [r for r in recs if r.get("check")]
         # ?open=master-123 opens that record's details (a link to one record)
@@ -322,7 +325,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         return pages.TemplateResponse(request, "results.html", {
             "job": job, "sure": sure, "pressing": pressing, "check": check, "open_id": open,
             "check_open": any(f"{r['kind']}-{r['id']}" == open for r in check),
-            "rated": rated, "seen": bool(seen), "where": visits.crate_of(job), "priced": priced, "poll": web["poll_seconds"], "compact": True,
+            "rated": rated, "seen": bool(seen), "sort": sort, "where": visits.crate_of(job), "priced": priced, "poll": web["poll_seconds"], "compact": True,
             "stale": time.time() - priced > stale_days * 86400,
             "can_redo": job.status == "done" and store.video(job).exists()})
 

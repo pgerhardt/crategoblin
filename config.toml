@@ -225,6 +225,12 @@ contact = "https://crategoblin.com"  # VAPID "sub": who runs this box, for push 
 [pricing]  # the exact pressing in the crate is not known: price what a common copy asks
 common_pressings = 3   # cheapest asking price among this many most-owned vinyl pressings
 
+[good_listen]  # "Good listen" sort (early version): Discogs rating, not price
+enabled = true             # one cached release request per sure record, after pricing
+m = 10                     # votes a rating needs before it counts as much as the prior
+prior = 3.7                # the rating assumed for a record with no votes
+want_weight = 0.15         # lift per tenfold wants (log10(1 + wants))
+
 [formats]  # which records are named and priced (price/formats.py). Never CD, cassette,
            # 8-track, reel, file or flexi. Kinds: "LP" (albums, 12" or 10"), '7"', '10"',
            # '12"' (singles, EPs, maxis of that size), "other" (a single of no stated size)

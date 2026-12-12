@@ -137,6 +137,7 @@ def rank_config(cfg: dict) -> dict:
     rcfg["two_pass"] = cfg.get("two_pass", {})
     rcfg["price_guard"] = cfg.get("price_guard", {})
     rcfg["pressing"] = cfg.get("pressing", {})
+    rcfg["good_listen"] = cfg.get("good_listen", {})
     # lookups take [album]; the pressings checked per master ride along with it
     rcfg["album"] = {**cfg["album"], **cfg.get("pricing", {}),
                      "formats": cfg.get("formats", {})}

@@ -43,6 +43,7 @@
 <header class="top"><a class="back" href="/visits" aria-label="Back">‹</a><h1>{{ job|title }}</h1><span class="count">{{ sure|length }} records</span></header>
 {% endif %}
 {% if seen %}<p class="quiet seen">Already processed {{ job.finished|day }}</p>{% endif %}
+<p class="quiet sort">Sort: {% if sort == "listen" %}<a href="?">Price</a> · <b>Good listen</b>{% else %}<b>Price</b> · <a href="?sort=listen">Good listen</a>{% endif %} <span class="quiet">(early version)</span></p>
 <div class="list">
 {% for r in sure %}{{ row(r, job, open_id, rated) }}{% endfor %}
 </div>
