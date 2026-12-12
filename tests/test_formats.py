@@ -18,6 +18,10 @@ def test_kinds_of_vinyl():
     assert formats.kind('12", Maxi-Single') == '12"'
     assert formats.kind("") == "LP"                       # old vinyl, nothing said
     assert formats.kind("Single") == "other"
+    assert formats.kind("2xLP, Album, Club Edition") == "LP"   # sets and club editions
+    assert formats.kind("2×LP, Comp") == "LP"
+    assert formats.kind('12", EP') == '12"'
+    assert formats.kind('7", 33 ⅓ RPM, Jukebox, Stereo') == '7"'  # a "little LP"
 
 
 def test_only_vinyl_of_an_allowed_kind():

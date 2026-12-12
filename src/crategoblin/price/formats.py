@@ -9,6 +9,8 @@ vinyl, so they are never allowed.
 """
 from __future__ import annotations
 
+import re
+
 ALBUM = {"LP", "Album", "Compilation", "Comp"}
 SHORT = {"Single", "EP", "Maxi-Single", "Mini-Album"}  # with no size given: not an LP
 SIZES = ('7"', '10"', '12"')
@@ -16,9 +18,9 @@ DEFAULT = {"allowed": ["LP"], "skip": ["Test Pressing"]}
 
 
 def words(desc: str | list[str] | None) -> set[str]:
-    if isinstance(desc, list):
-        return {w.strip() for w in desc}
-    return {w.strip() for w in (desc or "").split(",") if w.strip()}
+    """The descriptions as a set, a count dropped ('2xLP' and '2×LP' are 'LP')."""
+    ws = desc if isinstance(desc, list) else (desc or "").split(",")
+    return {re.sub(r"^\d+\s*[x×]\s*", "", w.strip()) for w in ws if w.strip()}
 
 
 def kind(desc: str | list[str] | None) -> str:
