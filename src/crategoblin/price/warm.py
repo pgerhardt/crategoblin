@@ -19,11 +19,12 @@ class Warmer:
     def __init__(self, client: Client, con=None, album_cfg: dict | None = None,
                  log: Callable[[str], None] = lambda s: None,
                  partial: Callable[[list[rank.Priced]], None] | None = None,
-                 rank_cfg: dict | None = None, every: int = 10):
-        """With `partial` and `rank_cfg`, every `every` records the ranking of those
-        fetched so far is handed to `partial` (a first look while naming goes on)."""
+                 rank_cfg: dict | None = None, every: int = 10, first: int = 5):
+        """With `partial` and `rank_cfg`, after `first` records and then every `every`,
+        the ranking of those fetched so far is handed to `partial` (a first look while
+        naming goes on)."""
         self.client, self.con, self.album_cfg, self.log = client, con, album_cfg, log
-        self.partial, self.rank_cfg, self.every = partial, rank_cfg, every
+        self.partial, self.rank_cfg, self.every, self.first = partial, rank_cfg, every, first
         self._entries: dict[tuple[str, str], list[dict]] = {}
         self._lock = threading.Lock()
         self._fetched: set[tuple[str, str]] = set()
@@ -59,7 +60,8 @@ class Warmer:
             rank.lookup(self.client, p, set(), self.con, self.album_cfg)
             self.done += 1
             self._fetched.add(k)
-            if self.partial and self.rank_cfg and self.done % self.every == 0:
+            if self.partial and self.rank_cfg and (
+                    self.done == self.first or self.done % self.every == 0):
                 self._first_look()
 
     def _first_look(self) -> None:

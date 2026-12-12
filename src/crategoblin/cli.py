@@ -126,7 +126,8 @@ def _price_warmer(cfg: dict, con, run: Path):
     client = discogs.Client(cfg["discogs"], ROOT / cfg["discogs"]["cache_dir"])
     return Warmer(client, con, cfg.get("album"), log=lambda s: print(s, flush=True),
                   partial=lambda snap: write_partial(run, snap), rank_cfg=rank_config(cfg),
-                  every=cfg["ranking"].get("partial_every", 10)).start()
+                  every=cfg["ranking"].get("partial_every", 10),
+                  first=cfg["ranking"].get("partial_first", 5)).start()
 
 
 def rank_config(cfg: dict) -> dict:

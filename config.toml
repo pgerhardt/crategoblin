@@ -16,7 +16,8 @@ fee_rate = 0.13          # eBay / Discogs all-in
 default_shelf_price = 1.0
 
 [ranking]
-partial_every = 10        # while pricing, update the best-so-far list every N records
+partial_first = 5         # the first best-so-far list once this many records are priced ...
+partial_every = 10        # ... then an update every N records
 fold_seconds = 2.0      # two crops this close naming the same album are one record
 
 [budget]
@@ -53,7 +54,7 @@ min_line_chars = 2       # ...and so are lines with fewer letters/digits than th
 query_lines = 6          # the tallest N lines make the catalog query
 candidates = 30          # catalog candidates re-ranked per crop
 search_workers = 8       # catalog searches run side by side
-ocr_workers = 4          # covers read side by side (one OCR engine each)
+ocr_workers = 1            # covers read side by side (1: ONNX Runtime already uses every core; 4 was slower)
 head_lines = 3           # the tallest N lines are the cover's headline (artist, title)
 token_match_ratio = 80   # rapidfuzz ratio for an OCR word to count as a candidate word
 fts_candidates = 200
