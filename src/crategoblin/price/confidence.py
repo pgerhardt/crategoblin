@@ -88,3 +88,32 @@ def confidence(e: dict, sightings: int, cfg: dict) -> tuple[float, list[str]]:
     if sightings > 1 or e.get("merged_t"):
         conf += cfg["agree_bonus"]
     return max(0.0, min(1.0, conf)), why
+
+
+# --- a big claim must be named on the cover itself --------------------------------------
+# The local OCR is blind to what the vision model imagines. When a record would be a find
+# (Check pressing, FLIP, or a price at or above [confidence].big_claim_value) and the OCR
+# read text off its frames but no word of the chosen artist or title, the name came from
+# the model alone: it goes to "check these". Measured on 7 answer keys: it moved one wrong
+# Check pressing ("Ringo" on a Horns Of Plenty cover) and no right sure record.
+FILLER = {"the", "and", "of", "a", "in", "to", "his", "her", "orchestra", "with", "for",
+          "on", "vol"}
+
+
+def _words(s: str) -> set[str]:
+    return {w for w in utils.default_process(s or "").split() if len(w) >= 3
+            and w not in FILLER}
+
+
+def name_read(artist: str, title: str, ocr: str, cfg: dict) -> bool | None:
+    """Whether the OCR text holds a word of the name; None when it read too little to say."""
+    letters = sum(ch.isalpha() for ch in ocr or "")
+    if letters < int(cfg.get("big_claim_letters", 8)):
+        return None
+    seen = _words(ocr)
+    glued = utils.default_process(ocr).replace(" ", "")
+    ratio = float(cfg.get("big_claim_fit", 80))
+    for w in _words(f"{artist} {title}"):
+        if w in glued or any(fuzz.ratio(w, x) >= ratio for x in seen):
+            return True
+    return False

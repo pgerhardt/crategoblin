@@ -326,5 +326,34 @@ def test_a_dear_price_from_one_listing_or_an_unsure_match_waits_in_check():
     assert out[0] is solid
 
 
+def test_a_find_whose_name_the_ocr_never_read_waits_in_check():
+    from crategoblin.price import confidence as conf_mod
+    big = {**CONF, "big_claim_read": True, "big_claim_value": 10, "big_claim_letters": 8,
+           "big_claim_fit": 80}
+    # "Ringo" named by the vision model on a Horns Of Plenty cover: nothing of it was read
+    assert conf_mod.name_read("Ringo Starr", "Ringo", "FIORNS | Collectofs | Edition | dong",
+                              big) is False
+    assert conf_mod.name_read("Patti Page", "Today My Way", "STEREO | PattiPageTodayMyWay",
+                              big) is True                    # words run together still count
+    assert conf_mod.name_read("Petra", "Petra", "RA", big) is None  # too little read to say
+    cfg = {"tiers": TIERS, "flip": FLIP, "liquidity": LIQ, "confidence": big}
+
+    def rec(title, value, read, pressing=False):
+        p = rank.Priced(t=1.0, artist="A", title=title, kind="release", id="1")
+        p.value, p.name_read, p.check_pressing = value, read, pressing
+        return p
+
+    ringo, dear, seen, cheap = (rec("ringo", 1.0, False, True), rec("dear", 75.0, False),
+                                rec("seen", 75.0, True), rec("cheap", 1.0, False))
+    rank.finalize([ringo, dear, seen, cheap], cfg)
+    assert ringo.check and "name not read on the cover" in ringo.why
+    assert dear.check and not dear.flip
+    assert not seen.check and not cheap.check               # read, or not a find at all
+    off = {**cfg, "confidence": {**big, "big_claim_read": False}}
+    again = rec("ringo", 1.0, False, True)
+    rank.finalize([again], off)
+    assert not again.check
+
+
 def test_half_a_dollar_is_not_zero():
     assert rank.money(0.5) == "$1" and rank.money(0.49) == "<$1"

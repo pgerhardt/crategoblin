@@ -150,6 +150,10 @@ min_fit = 70           # read title/artist vs. chosen entry (token-set ratio)
 agree_bonus = 0.1      # another crop of the same record named it too
 flip_min = 0.8         # FLIP only for a match at least this sure ...
 weak_rank = 0.75       # ... and a less sure one ranks as if worth this fraction
+big_claim_read = true  # a find (Check pressing, FLIP, or worth big_claim_value) needs ...
+big_claim_value = 10   # ... USD ...
+big_claim_letters = 8  # ... a word of its name in the OCR text, when OCR read this many letters
+big_claim_fit = 80     # ... matched at this ratio; otherwise it goes to "check these"
 [confidence.penalty]
 weak_ocr = 0.3
 tie = 0.2

@@ -72,6 +72,7 @@ class Priced:
     rating: float | None = None       # Discogs average, 0-5
     votes: int = 0                    # how many rated it
     good_listen: float | None = None  # vote-weighted rating plus a lift for wants
+    name_read: bool | None = None     # the OCR read a word of the name (None: read too little)
     errors: list[str] = field(default_factory=list)
 
     @property
@@ -322,7 +323,7 @@ def flip_line(cfg: dict) -> float:
 def _refined(client: Client, p: Priced, quest_masters: set[str], con, acfg) -> Priced:
     q = Priced(p.t, p.artist, p.title, p.kind, p.id)
     q.sightings, q.crop, q.conf, q.why = p.sightings, p.crop, p.conf, list(p.why)
-    q.reads, q.text = p.reads, p.text
+    q.reads, q.text, q.name_read = p.reads, p.text, p.name_read
     lookup(client, q, quest_masters, con, acfg)
     return q
 
@@ -355,6 +356,8 @@ def records(preds: list[dict], ccfg: dict | None = None) -> list[Priced]:
         p.text = " ".join(filter(None, [e.get("ocr_text") or "" for e in es] + [
             str(r.get("other_text") or "") for r in p.reads]))
         if ccfg:
+            p.name_read = conf_mod.name_read(
+                p.artist, p.title, " ".join(e.get("ocr_text") or "" for e in es), ccfg)
             scored = [(*conf_mod.confidence(e, len(es), ccfg), e) for e in es]
             p.conf, p.why, best = max(scored, key=lambda s: s[0])
             p.crop = best.get("crop") or p.crop
@@ -561,6 +564,12 @@ def finalize(out: list[Priced], cfg: dict) -> None:
             # not a find yet: it waits in "check these", ranked low
             p.check = True
             p.why = [*p.why, "price from one listing" if p.trust == "low" else "unsure match"]
+        claim = (p.check_pressing or p.flip or (p.value is not None and p.value >= ccfg.get(
+            "big_claim_value", float("inf"))))
+        if ccfg.get("big_claim_read") and claim and p.name_read is False and not p.check:
+            # a find the OCR never saw named on the cover: the vision model's word alone
+            p.check, p.flip = True, False
+            p.why = [*p.why, "name not read on the cover"]
         p.big = (p.check and profit is not None and profit >= 0 and not p.rough
                  and not (guard and p.value is not None and p.value >= guard["min_value"]
                           and (p.trust == "low" or not sure)))

@@ -126,3 +126,17 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-12 15:09 | vinyl-after-283205C9 | 59 | 76.3 | 2.2 | 0.0 | 74.6 | 1.7 | LP only: [formats] allowed=[LP], catalog with vinyl kinds |
 | 2026-12-12 15:09 | vinyl-after-IMG_5954 | 45 | 84.4 | 2.6 | 0.0 | 84.4 | 0.0 | LP only: [formats] allowed=[LP], catalog with vinyl kinds |
 | 2026-12-12 15:09 | vinyl-after-IMG_5955 | 68 | 92.6 | 0.0 | 0.0 | 92.5 | 0.0 | LP only: [formats] allowed=[LP], catalog with vinyl kinds |
+| 2026-12-12 15:31 | bigclaim-off-IMG_5926 | 140 | 85.7 | 0.8 | 0.0 | 84.9 | 1.4 | rule 5 off: a find needs a name word in the OCR text; same predictions |
+| 2026-12-12 15:32 | bigclaim-off-IMG_5922 | 43 | 97.7 | 0.0 | 0.0 | 95.3 | 2.3 | rule 5 off: a find needs a name word in the OCR text; same predictions |
+| 2026-12-12 15:32 | bigclaim-off-283205C9 | 59 | 76.3 | 2.2 | 0.0 | 74.6 | 1.7 | rule 5 off: a find needs a name word in the OCR text; same predictions |
+| 2026-12-12 15:32 | bigclaim-off-IMG_5954 | 45 | 84.4 | 2.6 | 0.0 | 84.4 | 0.0 | rule 5 off: a find needs a name word in the OCR text; same predictions |
+| 2026-12-12 15:33 | bigclaim-off-IMG_5955 | 68 | 92.6 | 0.0 | 0.0 | 92.5 | 0.0 | rule 5 off: a find needs a name word in the OCR text; same predictions |
+| 2026-12-12 15:33 | bigclaim-off-IMG_5960 | 78 | 87.2 | 1.4 | 0.0 | 82.1 | 5.1 | rule 5 off: a find needs a name word in the OCR text; same predictions |
+| 2026-12-12 15:33 | bigclaim-off-IMG_5962 | 47 | 87.2 | 4.7 | 0.0 | 82.6 | 4.3 | rule 5 off: a find needs a name word in the OCR text; same predictions |
+| 2026-12-12 15:34 | bigclaim-on-IMG_5926 | 140 | 85.7 | 0.8 | 0.0 | 84.9 | 1.4 | rule 5 on: a find needs a name word in the OCR text; same predictions |
+| 2026-12-12 15:34 | bigclaim-on-IMG_5922 | 43 | 97.7 | 0.0 | 0.0 | 95.3 | 2.3 | rule 5 on: a find needs a name word in the OCR text; same predictions |
+| 2026-12-12 15:34 | bigclaim-on-283205C9 | 59 | 76.3 | 2.2 | 0.0 | 74.6 | 1.7 | rule 5 on: a find needs a name word in the OCR text; same predictions |
+| 2026-12-12 15:34 | bigclaim-on-IMG_5954 | 45 | 84.4 | 2.6 | 0.0 | 84.4 | 0.0 | rule 5 on: a find needs a name word in the OCR text; same predictions |
+| 2026-12-12 15:35 | bigclaim-on-IMG_5955 | 68 | 92.6 | 0.0 | 0.0 | 92.5 | 0.0 | rule 5 on: a find needs a name word in the OCR text; same predictions |
+| 2026-12-12 15:35 | bigclaim-on-IMG_5960 | 78 | 87.2 | 1.4 | 0.0 | 82.1 | 5.1 | rule 5 on: a find needs a name word in the OCR text; same predictions |
+| 2026-12-12 15:35 | bigclaim-on-IMG_5962 | 47 | 87.2 | 4.7 | 0.0 | 82.6 | 4.3 | rule 5 on: a find needs a name word in the OCR text; same predictions |
