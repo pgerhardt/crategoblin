@@ -113,12 +113,15 @@ class Client:
 
     def ask(self, crop: Path, prompt: str) -> str:
         p = hashlib.sha1(prompt.encode()).hexdigest()[:12]
-        key = f"{hashlib.sha1(crop.read_bytes()).hexdigest()[:16]}:{p}"
-        for k in (key, f"{crop.name}:{p}"):  # a run's own cache, new or old keys
+        side = int(self.cfg.get("image_long_side", 768))
+        # the size the model saw is part of the answer (768 predates it in the key)
+        sized = "" if side == 768 else f"@{side}"
+        key = f"{hashlib.sha1(crop.read_bytes()).hexdigest()[:16]}{sized}:{p}"
+        for k in (key, *([f"{crop.name}:{p}"] if not sized else [])):  # new or old keys
             if key not in self.cache and k in self.old:
                 self.cache[key] = self.old[k]
         if key not in self.cache:
-            url = image_data_url(crop, self.cfg.get("image_long_side", 768))
+            url = image_data_url(crop, side)
             messages = [{"role": "user", "content": [
                 {"type": "image_url", "image_url": {"url": url}},
                 {"type": "text", "text": prompt}]}]
