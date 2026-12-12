@@ -210,7 +210,7 @@ adopt_ownerless = false    # single-person box: the first (and only) person to s
                            # the jobs made before sign-in was turned on
 
 [places]  # which store is here, for naming a visit (OpenStreetMap, free, no key)
-provider = "none"          # "osm" (sends the phone's location to overpass-api.de) or "none"
+provider = "osm"           # "osm" (sends the phone's location to overpass-api.de) or "none"
 overpass_url = "https://overpass-api.de/api/interpreter"
 radius_m = 150             # shops this close to the phone (or the video's GPS)
 results = 5

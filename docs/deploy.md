@@ -121,6 +121,6 @@ sends a code; after that you land on the upload page.
   Add to Home Screen, open it from the Home Screen, tap "Turn on alerts". The signing
   key is made on first use in `data/web/vapid.pem` (or set `CG_VAPID_KEY` in `.env`).
 - Store names come from OpenStreetMap's Overpass API: the phone's location (or the
-  video's GPS) is sent there. Off by default: `[places] provider = "osm"` turns it on.
+  video's GPS) is sent there. pmg agreed 2026-12-12; `[places] provider = "none"` turns it off.
 - The phone's location prompt needs https; on the plain-http Tailscale address the store
   name is typed, or filled in later from the first video's GPS.
