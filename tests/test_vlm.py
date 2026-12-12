@@ -86,6 +86,24 @@ def test_identify_run(setup):
     assert (run / "vlm_cache" / "test_model_1.json").exists()
 
 
+def test_artist_fits():
+    read = {"artist": "LYNN ANDERSON", "title": "The Ways To Love A Man"}
+
+    def cand(artist):
+        return catalog.Candidate("master", 1, artist, "The Ways To Love A Man", None, 0.0)
+
+    assert vlm.artist_fits(read, cand("Lynn Anderson"), 70)
+    assert not vlm.artist_fits(read, cand("Vikki Carr"), 70)
+    assert vlm.artist_fits(read, cand("Various"), 70)           # compilations are exempt
+    assert vlm.artist_fits({"title": "x"}, cand("Vikki Carr"), 70)  # no artist read
+    assert vlm.artist_fits({"artist": "HANDEL"}, cand("Georg Friedrich Händel"), 70)
+    assert vlm.artist_fits({"artist": "REX DE LA TORRE"}, cand("Rey De La Torre"), 70)
+    assert vlm.artist_fits({"artist": "Peggy Gorme & Steve Lawrence"}, cand("Steve & Eydie"), 70)
+    assert not vlm.artist_fits({"artist": "Carl Schmidt"}, cand("Carl Smith"), 85)
+    swapped = catalog.Candidate("master", 2, "The Total Eclipse", "Symphony For Soul", None, 0)
+    assert vlm.artist_fits({"artist": "SYMPHONY FOR SOUL"}, swapped, 70)
+
+
 def test_config_has_vlm_keys():
     from crategoblin import config
     cfg = config.load()["vlm"]

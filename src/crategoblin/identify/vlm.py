@@ -22,6 +22,7 @@ import re
 import sqlite3
 import sys
 import time
+import unicodedata
 import urllib.request
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -191,6 +192,10 @@ def name_crop(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, 
     if not title_fits(d, cands[i], cfg.get("min_title_ratio", 0)):
         entry["vlm_rejected"] = cands[i].text
         return
+    if not artist_fits(d, cands[i], cfg.get("min_artist_ratio", 0),
+                       cfg.get("min_artist_name_len", 5)):
+        entry["vlm_rejected"] = cands[i].text
+        return
     ocr.name_entry(entry, cands[i], "vlm")
 
 
@@ -207,6 +212,34 @@ def title_fits(d: dict, c: catalog.Candidate, min_ratio: float) -> bool:
         return True
     return fuzz.token_set_ratio(catalog.normalize(title),
                                 catalog.normalize(c.title or "")) >= min_ratio
+
+
+_COMPILATION = {"various", "various artists", "unknown artist"}
+
+
+def _fold(s: str) -> str:
+    s = unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode()
+    return catalog.normalize(s)
+
+
+def artist_fits(d: dict, c: catalog.Candidate, min_ratio: float, min_name_len: int = 5
+                ) -> bool:
+    """A pick must agree with the artist the model read, if it read one, unless the pick is
+    a compilation: otherwise "Lynn Anderson - The Ways To Love A Man" can be named as Vikki
+    Carr's album of the same title."""
+    read = _fold(str(d.get("artist") or ""))
+    if not read or not min_ratio:
+        return True
+    artist = _fold(c.artist or "")
+    if artist in _COMPILATION or fuzz.token_set_ratio(read, artist) >= min_ratio:
+        return True
+    # the model put the artist in the title field, or read the title as the artist
+    if fuzz.token_set_ratio(read, _fold(c.text)) >= max(min_ratio, 90):
+        return True
+    # one distinctive name in common ("Peggy Gorme & Steve Lawrence" / "Steve & Eydie")
+    names = [w for w in artist.split() if len(w) >= min_name_len]
+    return any(fuzz.ratio(w, n) >= 85 for w in read.split() if len(w) >= min_name_len
+               for n in names)
 
 
 def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: list[dict],

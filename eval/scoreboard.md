@@ -17,3 +17,6 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-11 20:54 | m2-evalv2-IMG_5926 | 140 | 97.9 | 11.0 | 0.6 | 71.4 | 7.1 | re-score of the m2-ocr-vlm8b runs with stricter, punctuation/accent-insensitive artist+title matching |
 | 2026-12-11 20:54 | m2-evalv2-IMG_5922 | 43 | 100.0 | 25.4 | 1.7 | 60.5 | 9.3 | re-score of the m2-ocr-vlm8b runs with stricter, punctuation/accent-insensitive artist+title matching |
 | 2026-12-11 20:54 | m2-evalv2-283205C9 | 59 | 98.3 | 22.7 | 0.0 | 55.9 | 13.6 | re-score of the m2-ocr-vlm8b runs with stricter, punctuation/accent-insensitive artist+title matching |
+| 2026-12-11 20:59 | m2-artistgate-IMG_5926 | 140 | 97.9 | 11.0 | 0.6 | 69.3 | 7.1 | VLM pick must match the artist read: token_set >= 85, or a shared name of 5+ letters, or artist/title swapped; compilations exempt |
+| 2026-12-11 20:59 | m2-artistgate-IMG_5922 | 43 | 100.0 | 25.4 | 1.7 | 58.1 | 9.3 | VLM pick must match the artist read: token_set >= 85, or a shared name of 5+ letters, or artist/title swapped; compilations exempt |
+| 2026-12-11 21:00 | m2-artistgate-283205C9 | 59 | 98.3 | 22.7 | 0.0 | 55.9 | 10.2 | VLM pick must match the artist read: token_set >= 85, or a shared name of 5+ letters, or artist/title swapped; compilations exempt |
