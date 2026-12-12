@@ -11,3 +11,6 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-11 19:57 | m2-ocr-only | 140 | 95.0 | 13.5 | 0.6 | 24.3 | 4.3 | v2: near-duplicate titles are not rivals; min_score 75 margin 10, tuned on this video |
 | 2026-12-11 20:09 | m2-ocr-v2 | 140 | 97.9 | 11.0 | 0.6 | 32.9 | 4.3 | mid-segment frame (trim 0.2); drop text in >6 crops over >10 s; cover band only; split run-together words; 75/10 |
 | 2026-12-11 20:30 | m2-ocr-vlm8b | 140 | 97.9 | 11.0 | 0.6 | 70.7 | 7.9 | Qwen3-VL-8B (vLLM, GPU1): read JSON -> catalog -> pick 1 of 5; title gate 70; VLM overrules OCR on title disagreement |
+| 2026-12-11 20:45 | m2-ocr-vlm-large | 140 | 97.1 | 11.6 | 0.6 | 72.9 | 9.3 | Qwen3-VL-32B AWQ 4-bit (QuantTrio, vLLM, GPU1, 2 seqs, eager): same pipeline as vlm8b; 4.3 s/crop |
+| 2026-12-11 20:49 | m2-ocr-vlm8b-IMG_5922 | 43 | 100.0 | 25.4 | 1.7 | 62.8 | 7.0 | untuned: IMG_5926 settings, Qwen3-VL-8B; IMG_5922 total 94s |
+| 2026-12-11 20:51 | m2-ocr-vlm8b-283205C9 | 59 | 98.3 | 22.7 | 0.0 | 54.2 | 15.3 | untuned: IMG_5926 settings, Qwen3-VL-8B; 283205C9-C4E9-4468-8DDC-AF2A35B9F1DC total 140s |
