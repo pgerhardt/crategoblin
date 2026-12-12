@@ -22,6 +22,6 @@
 {% endblock %}
 {% block scripts %}
 <script>window.CHUNK = {{ chunk }}; window.FP_MB = {{ fp_mb }}; window.VISIT = "{{ card.v.id }}"; window.WAIT_S = {{ wait_s }};</script>
-<script src="/static/crates.js"></script>
-<script src="/static/capture.js"></script>
+<script>{{ inline("crates.js") }}</script>
+<script>{{ inline("capture.js") }}</script>
 {% endblock %}

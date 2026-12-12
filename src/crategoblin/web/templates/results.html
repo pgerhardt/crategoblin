@@ -72,4 +72,4 @@
 {% endif %}
 </div>
 {% endblock %}
-{% block scripts %}<script src="/static/still.js"></script><script src="/static/rate.js"></script>{% if job.rerun %}<script src="/static/poll.js"></script>{% endif %}{% endblock %}
+{% block scripts %}<script>{{ inline("still.js") }}</script><script>{{ inline("rate.js") }}</script>{% if job.rerun %}<script>{{ inline("poll.js") }}</script>{% endif %}{% endblock %}

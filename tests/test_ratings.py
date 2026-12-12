@@ -52,7 +52,7 @@ def test_rerun_keeps_a_rating_on_the_same_match_and_marks_a_changed_one_stale(tm
     rows[1]["id"] = "424242"
     f.write_text(json.dumps(rows))
     page = c.get(f"/jobs/{job}/results").text
-    assert page.count('aria-pressed="true"') == 1
+    assert page.count('aria-pressed="true">') == 1
     stale = dict(app.state.store.db.execute("select rkey, stale from ratings").fetchall())
     assert stale == {key(a): 0, key(b): 1}
     out = tmp_path / "export" / "ratings"

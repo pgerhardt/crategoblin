@@ -16,4 +16,4 @@
 </a>
 {% endif %}
 {% endblock %}
-{% block scripts %}{% if places %}<script src="/static/start.js"></script>{% endif %}{% endblock %}
+{% block scripts %}{% if places %}<script>{{ inline("start.js") }}</script>{% endif %}{% endblock %}

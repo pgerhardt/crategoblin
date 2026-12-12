@@ -19,4 +19,4 @@
 {% endif %}
 {% if not v.ended and not v.day %}<form method="post" action="/visits/{{ v.id }}/end"><button class="ghost">End visit</button></form>{% endif %}
 {% endblock %}
-{% block scripts %}<script src="/static/crates.js"></script>{% endblock %}
+{% block scripts %}<script>{{ inline("crates.js") }}</script>{% endblock %}

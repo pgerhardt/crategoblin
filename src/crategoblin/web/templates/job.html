@@ -5,4 +5,4 @@
 {% include "_progress.html" %}
 </div>
 {% endblock %}
-{% block scripts %}<script src="/static/poll.js"></script>{% endblock %}
+{% block scripts %}<script>{{ inline("poll.js") }}</script>{% endblock %}
