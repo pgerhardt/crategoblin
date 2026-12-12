@@ -92,3 +92,27 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-12 08:34 | m7-keyfix3-IMG_5926 | 140 | 97.9 | 4.8 | 0.7 | 84.9 | 3.6 | Love Is ruling (pmg); name-only OCR picks go to the vision model |
 | 2026-12-12 08:34 | m7-keyfix3-IMG_5922 | 43 | 100.0 | 2.2 | 2.2 | 90.7 | 0.0 | Love Is ruling (pmg); name-only OCR picks go to the vision model |
 | 2026-12-12 08:34 | m7-keyfix3-283205C9 | 59 | 96.6 | 8.1 | 0.0 | 76.3 | 5.1 | Love Is ruling (pmg); name-only OCR picks go to the vision model |
+| 2026-12-12 12:13 | m8-base-IMG_5926 | 140 | 97.9 | 4.8 | 0.7 | 84.9 | 3.6 | baseline: model sees frames at 768 px |
+| 2026-12-12 12:14 | m8-base-IMG_5922 | 43 | 100.0 | 2.2 | 2.2 | 90.7 | 0.0 | baseline: model sees frames at 768 px |
+| 2026-12-12 12:14 | m8-base-283205C9 | 59 | 96.6 | 8.1 | 0.0 | 76.3 | 5.1 | baseline: model sees frames at 768 px |
+| 2026-12-12 12:14 | m8-base-IMG_5954 | 45 | 95.6 | 4.4 | 0.0 | 88.9 | 2.2 | baseline: model sees frames at 768 px |
+| 2026-12-12 12:16 | m8-a1024-IMG_5926 | 140 | 97.9 | 4.2 | 0.7 | 86.3 | 3.6 | model sees frames at 1024 px |
+| 2026-12-12 12:17 | m8-a1024-IMG_5922 | 43 | 100.0 | 2.2 | 2.2 | 93.0 | 0.0 | model sees frames at 1024 px |
+| 2026-12-12 12:18 | m8-a1024-283205C9 | 59 | 96.6 | 6.6 | 0.0 | 76.3 | 3.4 | model sees frames at 1024 px |
+| 2026-12-12 12:19 | m8-a1024-IMG_5954 | 45 | 95.6 | 6.5 | 0.0 | 93.3 | 0.0 | model sees frames at 1024 px |
+| 2026-12-12 12:20 | m8-a1280-IMG_5926 | 140 | 97.9 | 3.5 | 0.7 | 86.3 | 5.0 | model sees frames at 1280 px |
+| 2026-12-12 12:20 | m8-a1280-IMG_5922 | 43 | 100.0 | 4.3 | 2.2 | 90.7 | 0.0 | model sees frames at 1280 px |
+| 2026-12-12 12:21 | m8-a1280-283205C9 | 59 | 96.6 | 8.1 | 0.0 | 72.9 | 3.4 | model sees frames at 1280 px |
+| 2026-12-12 12:21 | m8-a1280-IMG_5954 | 45 | 95.6 | 6.5 | 0.0 | 91.1 | 0.0 | model sees frames at 1280 px |
+| 2026-12-12 12:23 | m8-a1536-IMG_5926 | 140 | 97.9 | 3.5 | 0.7 | 86.3 | 5.0 | model sees frames at 1536 px |
+| 2026-12-12 12:24 | m8-a1536-IMG_5922 | 43 | 100.0 | 4.3 | 2.2 | 90.7 | 0.0 | model sees frames at 1536 px |
+| 2026-12-12 12:25 | m8-a1536-283205C9 | 59 | 96.6 | 8.1 | 0.0 | 72.9 | 3.4 | model sees frames at 1536 px |
+| 2026-12-12 12:27 | m8-a1536-IMG_5954 | 45 | 95.6 | 4.4 | 0.0 | 91.1 | 2.2 | model sees frames at 1536 px |
+| 2026-12-12 12:30 | m8-b-cut-IMG_5926 | 140 | 97.9 | 6.1 | 0.7 | 88.5 | 3.6 | cover cut out at full resolution (model corners), model at 1024 px; OCR on whole frame |
+| 2026-12-12 12:31 | m8-b-cut-IMG_5922 | 43 | 100.0 | 6.4 | 2.1 | 90.7 | 4.7 | cover cut out at full resolution (model corners), model at 1024 px; OCR on whole frame |
+| 2026-12-12 12:32 | m8-b-cut-283205C9 | 59 | 94.9 | 11.1 | 0.0 | 67.8 | 10.2 | cover cut out at full resolution (model corners), model at 1024 px; OCR on whole frame |
+| 2026-12-12 12:33 | m8-b-cut-IMG_5954 | 45 | 95.6 | 6.5 | 0.0 | 91.1 | 2.2 | cover cut out at full resolution (model corners), model at 1024 px; OCR on whole frame |
+| 2026-12-12 12:35 | m8-c-warp-IMG_5926 | 140 | 97.9 | 6.8 | 0.7 | 87.8 | 3.6 | cover straightened when tilted, else cut; OCR and model on the cover, model at 1024 px |
+| 2026-12-12 12:36 | m8-c-warp-IMG_5922 | 43 | 100.0 | 2.2 | 2.2 | 90.7 | 4.7 | cover straightened when tilted, else cut; OCR and model on the cover, model at 1024 px |
+| 2026-12-12 12:37 | m8-c-warp-283205C9 | 59 | 94.9 | 11.1 | 0.0 | 67.8 | 3.4 | cover straightened when tilted, else cut; OCR and model on the cover, model at 1024 px |
+| 2026-12-12 12:39 | m8-c-warp-IMG_5954 | 45 | 95.6 | 6.5 | 0.0 | 88.9 | 2.2 | cover straightened when tilted, else cut; OCR and model on the cover, model at 1024 px |
