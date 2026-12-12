@@ -151,6 +151,12 @@ def read_lines(d: dict) -> list[ocr.Line]:
     return lines
 
 
+def search_queries(d: dict) -> list[str]:
+    """Catalog queries for a reading: artist + title, then the title alone."""
+    return list(dict.fromkeys(q for q in (extraction_query(d), str(d.get("title") or "").strip())
+                              if q))
+
+
 def candidates_for(con: sqlite3.Connection, d: dict, ocr_cands: list[dict], cfg: dict
                    ) -> list[catalog.Candidate]:
     """Distinct catalog records for the model's reading, topped up with OCR's candidates.
@@ -161,9 +167,7 @@ def candidates_for(con: sqlite3.Connection, d: dict, ocr_cands: list[dict], cfg:
     Candidates that fail the title or artist check are not shown to the model at all.
     """
     found: list[catalog.Candidate] = []
-    queries = dict.fromkeys(q for q in (extraction_query(d), str(d.get("title") or "").strip())
-                            if q)
-    for q in queries:
+    for q in search_queries(d):
         found += catalog.search(con, q, cfg["search_candidates"], cfg["fts_candidates"],
                                 cfg.get("retitle_ratio", 90))
     for c in ocr_cands:
@@ -366,6 +370,11 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
     todo = [e for e in entries if e.get("crop") and not e.get("method")]
     ocr_lines = ocr._load_cache(run_dir / ocr.CACHE_NAME)
     flip_conf = cfg.get("max_upside_down_conf", 1.01)
+    if hasattr(con, "prefetch"):  # this step's catalog searches, side by side
+        reads = [parse_json(client.ask(run_dir / e["crop"], EXTRACT_PROMPT)) for e in todo]
+        con.prefetch((q for d in reads if readable(d) for q in search_queries(d)),
+                     cfg["search_candidates"], cfg["fts_candidates"],
+                     cfg.get("retitle_ratio", 90), cfg.get("search_workers", 8))
     # Verify prompts depend on catalog searches: build them, then call in parallel.
     prompts = []
     for e in todo:

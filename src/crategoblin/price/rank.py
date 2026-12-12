@@ -206,19 +206,42 @@ def records(preds: list[dict], ccfg: dict | None = None) -> list[Priced]:
 
 
 def price_run(client: Client, preds: list[dict], cfg: dict, quest_masters: set[str],
-              log: Callable[[str], None] = lambda s: None, con=None) -> list[Priced]:
-    """Look up every named record and rank them (best first)."""
+              log: Callable[[str], None] = lambda s: None, con=None,
+              partial: Callable[[list[Priced]], None] | None = None, every: int = 10
+              ) -> list[Priced]:
+    """Look up every named record and rank them (best first).
+
+    Sure matches are priced before unsure ones, and every `every` records `partial` gets
+    the ranking of those priced so far, so a page can show the best finds early. The
+    final ranking does not depend on that order.
+    """
     out = records(preds, cfg.get("confidence"))
-    for n, p in enumerate(out, 1):
+    min_conf = (cfg.get("confidence") or {}).get("min", 0)
+    order = sorted(out, key=lambda p: p.conf < min_conf)  # stable: video order within
+    done: list[Priced] = []
+    for n, p in enumerate(order, 1):
         lookup(client, p, quest_masters, con, cfg.get("album"))
+        done.append(p)
         if n % 10 == 0:
             log(f"priced {n}/{len(out)} ({client.requests} requests)")
-    # A pressing named in one crop and its master named in another are one record
+        if partial and n % every == 0 and n < len(out):
+            import copy
+
+            snap = copy.deepcopy([q for q in out if q in done])
+            settle(snap, cfg, con)
+            partial(snap)
+    settle(out, cfg, con)
+    return out
+
+
+def settle(out: list[Priced], cfg: dict, con=None) -> None:
+    """Merge a pressing into its master, fold two names for one record, then rank."""
     masters = {p.id: p for p in out if p.kind == "master"}
     for p in [p for p in out if p.kind == "release" and p.master_of in masters]:
         m = masters[p.master_of]
         m.conf, m.why = max((m.conf, m.why), (p.conf, p.why), key=lambda cw: cw[0])
         out.remove(p)
+
     def credit(p: Priced) -> str:
         if con is None or p.kind != "master":
             return ""
@@ -228,7 +251,6 @@ def price_run(client: Client, preds: list[dict], cfg: dict, quest_masters: set[s
 
     fold_neighbours(out, cfg.get("fold_seconds", 2.0), credit)
     finalize(out, cfg)
-    return out
 
 
 def _plain(s: str) -> str:

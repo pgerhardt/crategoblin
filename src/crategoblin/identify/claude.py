@@ -15,8 +15,10 @@ import json
 import os
 import sqlite3
 import sys
+import threading
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from crategoblin.identify import catalog, ocr, vlm
@@ -98,7 +100,11 @@ def image_b64(path: Path, long_side: int) -> str:
 
 
 class Meter:
-    """Dollars spent, from token usage and the per-MTok prices in config.toml."""
+    """Dollars spent, from token usage and the per-MTok prices in config.toml.
+
+    Safe for calls made side by side: each call first reserves its worst case, so the
+    caps hold however many calls are in flight; the reservation is swapped for the real
+    cost when the answer comes back."""
 
     def __init__(self, cfg: dict, cap_usd: float, ledger: Path | None = None):
         self.prices = cfg["prices"]
@@ -106,8 +112,10 @@ class Meter:
         self.ledger = ledger
         self.total_cap = cfg.get("max_usd_total", float("inf"))
         self.spent = 0.0          # this video, new calls only
+        self.reserved = 0.0       # worst cases of calls in flight
         self.calls = 0
         self.by_model: dict[str, float] = {}
+        self._lock = threading.RLock()
 
     def cost(self, model: str, input_tokens: int, output_tokens: int) -> float:
         p = self.prices[model]
@@ -122,20 +130,33 @@ class Meter:
         return 0.0
 
     def allows(self, usd: float) -> bool:
-        return (self.spent + usd <= self.cap
-                and self._ledger_total() + usd <= self.total_cap)
+        with self._lock:
+            return (self.spent + self.reserved + usd <= self.cap
+                    and self._ledger_total() + self.reserved + usd <= self.total_cap)
+
+    def reserve(self, usd: float) -> bool:
+        with self._lock:
+            if not self.allows(usd):
+                return False
+            self.reserved += usd
+            return True
+
+    def release(self, usd: float) -> None:
+        with self._lock:
+            self.reserved -= usd
 
     def add(self, model: str, usd: float) -> None:
-        self.spent += usd
-        self.calls += 1
-        self.by_model[model] = self.by_model.get(model, 0.0) + usd
-        if self.ledger:
-            d = (json.loads(self.ledger.read_text()) if self.ledger.exists()
-                 else {"usd": 0.0, "calls": 0})
-            d["usd"] = round(d["usd"] + usd, 6)
-            d["calls"] += 1
-            self.ledger.parent.mkdir(parents=True, exist_ok=True)
-            self.ledger.write_text(json.dumps(d))
+        with self._lock:
+            self.spent += usd
+            self.calls += 1
+            self.by_model[model] = self.by_model.get(model, 0.0) + usd
+            if self.ledger:
+                d = (json.loads(self.ledger.read_text()) if self.ledger.exists()
+                     else {"usd": 0.0, "calls": 0})
+                d["usd"] = round(d["usd"] + usd, 6)
+                d["calls"] += 1
+                self.ledger.parent.mkdir(parents=True, exist_ok=True)
+                self.ledger.write_text(json.dumps(d))
 
 
 class Asker:
@@ -173,8 +194,9 @@ class Asker:
         if old_key in self.old:
             self.cache[key] = self.old[old_key]
             return self.cache[key]
-        if not self.meter.allows(self.meter.worst_case(
-                model, self.cfg["max_tokens"], self.cfg["est_input_tokens"])):
+        worst = self.meter.worst_case(model, self.cfg["max_tokens"],
+                                      self.cfg["est_input_tokens"])
+        if not self.meter.reserve(worst):
             self.stopped = True
             return None
         kwargs = {
@@ -188,7 +210,10 @@ class Asker:
                 {"type": "text", "text": prompt}]}],
             "_escalation": escalation,
         }
-        r = self.send(model, kwargs)
+        try:
+            r = self.send(model, kwargs)
+        finally:
+            self.meter.release(worst)
         usd = self.meter.cost(model, r["input_tokens"], r["output_tokens"])
         self.meter.add(model, usd)
         r = {**r, "usd": round(usd, 6)}
@@ -269,23 +294,28 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
     first, second = cfg["model"], cfg.get("escalate_model")
     todo = [e for e in entries if e.get("crop") and not e.get("method")]
     t = time.time()
+
+    def one(e: dict) -> None:
+        """Claude's verdict on one crop; crops are asked side by side."""
+        if asker.stopped:
+            return
+        crop = run_dir / e["crop"]
+        c, d = try_model(asker, con, crop, e, cfg, first, lines.get(e["crop"], []))
+        used = first
+        if c is None and second and d and not d.get("confident", True):
+            c, d = try_model(asker, con, crop, e, cfg, second, lines.get(e["crop"], []),
+                             escalation=True)
+            used = second
+        e["claude_read"] = {k: d.get(k) for k in ("artist", "title", "choice",
+                                                  "confident", "rejected")} if d else None
+        if c is not None:
+            ocr.name_entry(e, c, "claude-" + used.removeprefix("claude-"))
+
     try:
-        for e in todo:
-            crop = run_dir / e["crop"]
-            c, d = try_model(asker, con, crop, e, cfg, first, lines.get(e["crop"], []))
-            used = first
-            if c is None and second and d and not d.get("confident", True):
-                c, d = try_model(asker, con, crop, e, cfg, second, lines.get(e["crop"], []),
-                                 escalation=True)
-                used = second
-            e["claude_read"] = {k: d.get(k) for k in ("artist", "title", "choice",
-                                                      "confident", "rejected")} if d else None
-            if c is not None:
-                ocr.name_entry(e, c, "claude-" + used.removeprefix("claude-"))
-            if asker.stopped:
-                log(f"claude: budget reached (${meter.spent:.4f} of ${cap_usd:.2f}); "
-                    "stopping")
-                break
+        with ThreadPoolExecutor(cfg.get("workers", 4)) as ex:
+            list(ex.map(one, todo))
+        if asker.stopped:
+            log(f"claude: budget reached (${meter.spent:.4f} of ${cap_usd:.2f}); stopped")
     finally:
         asker.save()
     named = sum(1 for e in todo if (e.get("method") or "").startswith("claude"))

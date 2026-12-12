@@ -57,8 +57,9 @@ a { color: inherit; }
 /* results */
 .list { border-top: 1px solid var(--line); }
 .rec { border-bottom: 1px solid var(--line); }
-.rec > summary { list-style: none; display: flex; align-items: center; gap: 12px;
-  padding: 10px 0; cursor: pointer; min-height: 64px; }
+.rec > summary, .rec > .sum { list-style: none; display: flex; align-items: center;
+  gap: 12px; padding: 10px 0; cursor: pointer; min-height: 64px; }
+.rec > .sum { cursor: default; }
 .rec > summary::-webkit-details-marker { display: none; }
 .th { width: 48px; height: 48px; border-radius: 6px; object-fit: cover; flex: none;
   background: var(--line); }
@@ -88,3 +89,5 @@ a { color: inherit; }
 .check > summary::after { content: " ›"; }
 .check[open] > summary::after { content: " ⌄"; }
 .foot { color: var(--muted); font-size: 12px; margin-top: 28px; }
+.sub { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase;
+  letter-spacing: .04em; margin: 28px 0 0; padding-bottom: 10px; }

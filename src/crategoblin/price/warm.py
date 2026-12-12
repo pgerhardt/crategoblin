@@ -1,0 +1,57 @@
+"""Fetch prices in the background while the covers are still being named.
+
+Pricing is bounded by Discogs' 60 requests a minute, so it pays to start early: each
+time a step of `cg identify` names records, their Discogs answers are fetched into the
+shared cache by exactly the calls `cg rank` will make. `cg rank` then reads them back
+instead of waiting for them. The ranking does not change: only when the data arrives.
+"""
+from __future__ import annotations
+
+import queue
+import threading
+from collections.abc import Callable
+
+from crategoblin.price import rank
+from crategoblin.price.discogs import Client
+
+
+class Warmer:
+    def __init__(self, client: Client, con=None, album_cfg: dict | None = None,
+                 log: Callable[[str], None] = lambda s: None):
+        self.client, self.con, self.album_cfg, self.log = client, con, album_cfg, log
+        self._q: queue.Queue[tuple[str, str] | None] = queue.Queue()
+        self._seen: set[tuple[str, str]] = set()
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, name="price-warmer", daemon=True)
+        self.done = 0
+
+    def start(self) -> Warmer:
+        self._thread.start()
+        return self
+
+    def add(self, entries: list[dict]) -> None:
+        """Queue the records these entries name, each once, in video order."""
+        for e in sorted(entries, key=lambda e: float(e.get("t", 0))):
+            k = rank._key(e)
+            if k and k not in self._seen:
+                self._seen.add(k)
+                self._q.put(k)
+
+    def _run(self) -> None:
+        while not self._stop.is_set():
+            k = self._q.get()
+            if k is None:
+                return
+            p = rank.Priced(0.0, "", "", *k)
+            rank.lookup(self.client, p, set(), self.con, self.album_cfg)
+            self.done += 1
+
+    def stop(self, drain: bool = False) -> None:
+        """Stop after the request in flight (or, with drain, once the queue is done);
+        what is fetched stays in the cache."""
+        if not drain:
+            self._stop.set()
+        self._q.put(None)
+        self._thread.join(timeout=None if drain else 30)
+        self.log(f"prices fetched early: {self.done} records, "
+                 f"{self.client.requests} Discogs requests")
