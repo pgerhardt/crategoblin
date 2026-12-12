@@ -2,7 +2,7 @@
 
 Pricing is bounded by Discogs' 60 requests a minute, so it pays to start early: each
 time a step of `cg identify` names records, their Discogs answers are fetched into the
-shared cache by exactly the calls `cg rank` will make. `cg rank` then reads them back
+shared cache by the calls `cg rank` makes first ([two_pass]). `cg rank` then reads them back
 instead of waiting for them. The ranking does not change: only when the data arrives.
 """
 from __future__ import annotations
@@ -57,7 +57,9 @@ class Warmer:
             if k is None:
                 return
             p = rank.Priced(0.0, "", "", *k)
-            rank.lookup(self.client, p, set(), self.con, self.album_cfg)
+            two = (self.rank_cfg or {}).get("two_pass", {}).get("enabled")
+            first = rank.rough_lookup if two else rank.lookup
+            first(self.client, p, set(), self.con, self.album_cfg)
             self.done += 1
             self._fetched.add(k)
             if self.partial and self.rank_cfg and (
@@ -71,7 +73,7 @@ class Warmer:
                 preds = [dict(e) for k in sorted(self._fetched)
                          for e in self._entries.get(k, [])]
             self.partial(rank.price_run(self.client, preds, self.rank_cfg, set(),
-                                        con=self.con))
+                                        con=self.con, refine=False))
         except Exception as e:  # noqa: BLE001 - a first look must never stop the run
             self.log(f"first look skipped: {e}")
 

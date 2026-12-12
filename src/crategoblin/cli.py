@@ -134,6 +134,7 @@ def rank_config(cfg: dict) -> dict:
     rcfg = {k: cfg[k] for k in ("tiers", "flip", "liquidity", "confidence", "price_trust",
                                 "album")}
     rcfg["fold_seconds"] = cfg["ranking"]["fold_seconds"]
+    rcfg["two_pass"] = cfg.get("two_pass", {})
     return rcfg
 
 

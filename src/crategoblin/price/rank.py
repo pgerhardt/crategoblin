@@ -46,7 +46,8 @@ class Priced:
     crop: str = ""
     sightings: int = 1                # crops that named this entry
     value_own: float | None = None    # this entry's own main-pressing price
-    album_entries: int = 1            # Discogs masters priced together for this album                    # the cover crop of its surest sighting
+    album_entries: int = 1            # Discogs masters priced together for this album
+    rough: bool = False               # priced by the quick first pass only (see price_run)
     master_of: str = ""              # a release's master, to fold duplicate sightings
     trust: str = ""                   # "low" when one ambitious listing sets the price
     conf: float = 1.0                 # match confidence, see confidence.py
@@ -176,6 +177,45 @@ def lookup(client: Client, p: Priced, quest_masters: set[str], con=None,
         p.errors.append(str(e))
 
 
+def rough_lookup(client: Client, p: Priced, quest_masters: set[str], con=None,
+                 acfg: dict | None = None) -> None:
+    """The quick first pass: one Discogs request per record. A master is priced at its
+    main pressing's lowest asking price, the main pressing taken from the local catalog;
+    the full lookup adds demand, other pressings and the album's other masters. A
+    release's one request is already its full lookup."""
+    main = None
+    if p.kind == "master" and con is not None:
+        row = con.execute("SELECT main_release_id FROM masters WHERE master_id = ?",
+                          (int(p.id),)).fetchone()
+        main = row[0] if row and row[0] else None
+    if main is None:
+        lookup(client, p, quest_masters, con, acfg)
+        return
+    try:
+        st = client.marketplace_stats(main)
+    except DiscogsError as e:
+        p.errors.append(str(e))
+        return
+    p.value = p.value_own = _money(st.get("lowest_price"))
+    p.for_sale = p.price_for_sale = int(st.get("num_for_sale") or 0)
+    p.quest = p.id in quest_masters
+    p.source = "rough price: lowest asking price, main pressing (not checked)"
+    p.rough = True
+
+
+def flip_line(cfg: dict) -> float:
+    """The lowest value at which a record clears the Flip bar (see flip_profit)."""
+    labour = cfg["hourly_rate"] * cfg["minutes_per_record"] / 60
+    return (cfg["default_shelf_price"] + labour) / (1 - cfg["fee_rate"])
+
+
+def _refined(client: Client, p: Priced, quest_masters: set[str], con, acfg) -> Priced:
+    q = Priced(p.t, p.artist, p.title, p.kind, p.id)
+    q.sightings, q.crop, q.conf, q.why = p.sightings, p.crop, p.conf, list(p.why)
+    lookup(client, q, quest_masters, con, acfg)
+    return q
+
+
 def _key(e: dict) -> tuple[str, str] | None:
     if e.get("master_id"):
         return ("master", str(e["master_id"]))
@@ -207,31 +247,99 @@ def records(preds: list[dict], ccfg: dict | None = None) -> list[Priced]:
 
 def price_run(client: Client, preds: list[dict], cfg: dict, quest_masters: set[str],
               log: Callable[[str], None] = lambda s: None, con=None,
-              partial: Callable[[list[Priced]], None] | None = None, every: int = 10
-              ) -> list[Priced]:
+              partial: Callable[[list[Priced]], None] | None = None, every: int = 10,
+              refine: bool = True) -> list[Priced]:
     """Look up every named record and rank them (best first).
 
     Sure matches are priced before unsure ones, and every `every` records `partial` gets
-    the ranking of those priced so far, so a page can show the best finds early. The
-    final ranking does not depend on that order.
+    the ranking of those priced so far, so a page can show the best finds early.
+
+    With [two_pass] enabled, pricing goes in two passes to save Discogs requests:
+    1. one request per record gives every record a rough price (rough_lookup);
+    2. records are then looked up in full, highest rough value first, while they could
+       still matter: a record is left rough when even its best case (rough price, best
+       demand) cannot reach the ranking's top `top` sure records or the Flip line.
+       The album's other masters can move a price a lot, so those are always looked up.
+    The top `top` and every Flip are then the same as with the full lookup for all.
+    With refine=False only the first pass runs.
     """
     out = records(preds, cfg.get("confidence"))
+    tp = cfg.get("two_pass") or {}
+    two = bool(tp.get("enabled")) and con is not None
     min_conf = (cfg.get("confidence") or {}).get("min", 0)
     order = sorted(out, key=lambda p: p.conf < min_conf)  # stable: video order within
-    done: list[Priced] = []
+    first = rough_lookup if two else lookup
     for n, p in enumerate(order, 1):
-        lookup(client, p, quest_masters, con, cfg.get("album"))
-        done.append(p)
+        first(client, p, quest_masters, con, cfg.get("album"))
         if n % 10 == 0:
             log(f"priced {n}/{len(out)} ({client.requests} requests)")
         if partial and n % every == 0 and n < len(out):
-            import copy
-
-            snap = copy.deepcopy([q for q in out if q in done])
-            settle(snap, cfg, con)
-            partial(snap)
+            done = {id(q) for q in order[:n]}
+            partial(_snapshot([q for q in out if id(q) in done], cfg, con))
+    if not two or not refine:
+        settle(out, cfg, con)
+        return out
+    if partial:
+        partial(_snapshot(out, cfg, con))
+    log(f"rough prices for all {len(out)} ({client.requests} requests)")
+    refine_pass(client, out, cfg, quest_masters, con, log, partial, every)
     settle(out, cfg, con)
     return out
+
+
+def refine_pass(client: Client, out: list[Priced], cfg: dict, quest_masters: set[str],
+                con, log: Callable[[str], None] = lambda s: None,
+                partial: Callable[[list[Priced]], None] | None = None,
+                every: int = 10) -> None:
+    """Pass 2 of price_run: replace rough prices by full lookups where they can matter."""
+    from crategoblin.price.album import siblings
+
+    tp, acfg = cfg["two_pass"], cfg.get("album") or {}
+    top = int(tp.get("top", 20))
+    slack = float(tp.get("slack", 1.0))
+    best = 1 + cfg["liquidity"]["weight"] * cfg["liquidity"]["cap"] \
+        if cfg["liquidity"].get("adjust_ranking", True) else 1.0
+    flip_at = flip_line(cfg["flip"])
+
+    def album(p: Priced) -> bool:
+        return acfg.get("enabled", True) and len(siblings(con, p.id, acfg)) > 1
+
+    def must(p: Priced) -> bool:
+        return p.value is None or p.quest or album(p)
+
+    def bar() -> float:
+        """The top-th best score among sure records looked up in full so far, of those
+        left in the ranking once two names for one record are folded together."""
+        done = _snapshot(out, cfg, con)
+        sure = [p.score for p in done if not p.check and not p.rough]
+        return sure[top - 1] if len(sure) >= top else -1.0
+
+    todo = sorted((p for p in out if p.rough),
+                  key=lambda p: (not must(p), -(p.value or 0)))
+    refined = left = 0
+    for p in todo:
+        if not must(p):
+            check = p.conf < (cfg.get("confidence") or {}).get("min", 0)
+            if p.value * slack < flip_at and (check or p.value * best * slack < bar()):
+                left += 1
+                continue
+        i = next(i for i, q in enumerate(out) if q is p)
+        out[i] = _refined(client, p, quest_masters, con, acfg)
+        refined += 1
+        if partial and refined % every == 0:
+            partial(_snapshot(out, cfg, con))
+        if refined % 10 == 0:
+            log(f"checked {refined} ({client.requests} requests)")
+    log(f"checked {refined} records in full, {left} left rough "
+        f"({client.requests} requests)")
+
+
+def _snapshot(ps: list[Priced], cfg: dict, con) -> list[Priced]:
+    import copy
+
+    snap = copy.deepcopy(ps)
+    settle(snap, cfg, con)
+    return snap
 
 
 def settle(out: list[Priced], cfg: dict, con=None) -> None:
@@ -290,12 +398,12 @@ def finalize(out: list[Priced], cfg: dict) -> None:
         p.tier = tier(p.value, cfg["tiers"])
         p.trust = price_trust(p, cfg.get("price_trust"))
         profit = flip_profit(p.value, cfg["flip"])
-        p.flip = profit is not None and profit > 0 and p.trust != "low"
+        p.flip = profit is not None and profit > 0 and p.trust != "low" and not p.rough
         ccfg = cfg.get("confidence")
         p.check = bool(ccfg) and ccfg.get("guard", True) and p.conf < ccfg["min"]
-        p.big = p.check and profit is not None and profit >= 0
+        p.big = p.check and profit is not None and profit >= 0 and not p.rough
         p.liquidity = liquidity(p.want, p.for_sale, liq["cap"])
-        p.hint = hint(p.want, p.liquidity, liq) if p.value is not None else ""
+        p.hint = hint(p.want, p.liquidity, liq) if p.value is not None and not p.rough else ""
         p.score = score(p, liq)
     # Sure matches first; among them Quest first (the user asked for these), then value
     # Unsure matches follow; a possible big find leads them so it is not buried
