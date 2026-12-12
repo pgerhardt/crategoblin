@@ -35,13 +35,12 @@
  35.     $0  black                Ferlin Husky – The Heart And Soul Of Ferlin Husky  0:06
  36.     $0  black                André Kostelanetz – The New Andre Kostelanetz "Wonderland Of Sound" (Today's Great Hits)  0:34
  37.    <$1  black                The Lettermen – Hurt So Bad  0:24
- 38.    <$1  black                Neil Diamond – You Don't Bring Me Flowers  0:32  · sells slow
- 39.    <$1  black                Barbra Streisand – Barbra Streisand's Greatest Hits - Volume 2  0:31  · sells slow
- 40.    <$1  black                John Gary – Catch A Rising Star  0:36
- 41.    <$1  black                Mario Lanza – The Student Prince  1:00  · sells slow
- 42.    <$1  black                Tex Ritter – Hillbilly Heaven  0:07
- 43.      —                       The Ambassadors Quartet – Solid Gospel  0:21
- 44.      —                       Bill Michael – The King Is Coming  1:15
+ 38.    <$1  black                Barbra Streisand – Barbra Streisand's Greatest Hits - Volume 2  0:31  · sells slow
+ 39.    <$1  black                John Gary – Catch A Rising Star  0:36
+ 40.    <$1  black                Mario Lanza – The Student Prince  1:00  · sells slow
+ 41.    <$1  black                Tex Ritter – Hillbilly Heaven  0:07
+ 42.      —                       The Ambassadors Quartet – Solid Gospel  0:21
+ 43.      —                       Bill Michael – The King Is Coming  1:15
 
 check these
   1.    $25  legendary            Richard Wagner – Wagner  0:02  · no title read

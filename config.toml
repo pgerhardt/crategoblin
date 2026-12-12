@@ -72,6 +72,7 @@ split_words = true       # split run-together words ("WORLDOFHITS") with catalog
 min_query_chars = 4      # skip crops whose query has fewer letters/digits than this
 min_score = 75           # accept only a winner scoring at least this (0-100) ...
 min_margin = 10          # ... and at least this far ahead of a different runner-up
+sticker_ratio = 85       # a title read only inside a quoted "INCLUDES ..." song line is no album title
 merge_duplicates = true  # after naming, fold neighbouring crops that name the same record
 merge_max_gap_seconds = 3.0
 merge_absorb_unnamed = false # ... and unnamed crops between two views of the same record

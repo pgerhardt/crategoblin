@@ -86,3 +86,6 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-12 08:01 | m7-names-IMG_5926 | 140 | 97.9 | 5.5 | 0.7 | 84.9 | 4.3 | artist gate: a shared first name alone is no match (whole-name misreads still are) |
 | 2026-12-12 08:01 | m7-names-IMG_5922 | 43 | 100.0 | 2.2 | 2.2 | 90.7 | 0.0 | artist gate: a shared first name alone is no match (whole-name misreads still are) |
 | 2026-12-12 08:01 | m7-names-283205C9 | 59 | 96.6 | 8.1 | 0.0 | 76.3 | 6.8 | artist gate: a shared first name alone is no match (whole-name misreads still are) |
+| 2026-12-12 08:08 | m7-names2-IMG_5926 | 140 | 97.9 | 5.5 | 0.7 | 84.9 | 4.3 | first-name artist gate + sticker song is no album title |
+| 2026-12-12 08:08 | m7-names2-IMG_5922 | 43 | 100.0 | 2.2 | 2.2 | 90.7 | 0.0 | first-name artist gate + sticker song is no album title |
+| 2026-12-12 08:08 | m7-names2-283205C9 | 59 | 96.6 | 8.1 | 0.0 | 76.3 | 5.1 | first-name artist gate + sticker song is no album title |

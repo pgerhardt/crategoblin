@@ -72,19 +72,17 @@
        want 0 · have 0 · for sale 36 · rough price: lowest asking price, main pressing (not checked) · match 1.00 · https://www.discogs.com/master/321446
  37.    <$1  black                The Lettermen – Hurt So Bad  0:24
        want 96 · have 1,698 · for sale 235 · median lowest asking price over 2 Discogs entries for this album (<$1 to $2 depending on pressing) · match 1.00 · https://www.discogs.com/master/427969
- 38.    <$1  black                Neil Diamond – You Don't Bring Me Flowers  0:32  · sells slow
-       want 908 · have 22,993 · for sale 1,615 · lowest asking price over the 3 most-owned pressings (<$1 to $1 depending on pressing) · match 0.70 (weak text match) · https://www.discogs.com/master/128563
- 39.    <$1  black                Barbra Streisand – Barbra Streisand's Greatest Hits - Volume 2  0:31  · sells slow
+ 38.    <$1  black                Barbra Streisand – Barbra Streisand's Greatest Hits - Volume 2  0:31  · sells slow
        want 1,112 · have 23,018 · for sale 2,053 · lowest asking price over the 3 most-owned pressings (<$1 to $1 depending on pressing) · match 1.00 · https://www.discogs.com/master/74241
- 40.    <$1  black                John Gary – Catch A Rising Star  0:36
+ 39.    <$1  black                John Gary – Catch A Rising Star  0:36
        want 35 · have 884 · for sale 105 · lowest asking price over the 3 most-owned pressings (<$1 to $1 depending on pressing) · match 1.00 · https://www.discogs.com/master/598113
- 41.    <$1  black                Mario Lanza – The Student Prince  1:00  · sells slow
+ 40.    <$1  black                Mario Lanza – The Student Prince  1:00  · sells slow
        want 159 · have 2,789 · for sale 413 · median lowest asking price over 3 Discogs entries for this album (<$1 to $1 depending on pressing) · match 0.70 (weak text match) · https://www.discogs.com/master/138945
- 42.    <$1  black                Tex Ritter – Hillbilly Heaven  0:07
+ 41.    <$1  black                Tex Ritter – Hillbilly Heaven  0:07
        want 191 · have 1,997 · for sale 325 · lowest asking price over the 3 most-owned pressings (<$1 to $4 depending on pressing) · match 1.00 · https://www.discogs.com/master/586436
- 43.      —                       The Ambassadors Quartet – Solid Gospel  0:21
+ 42.      —                       The Ambassadors Quartet – Solid Gospel  0:21
        want 0 · have 1 · for sale 0 · lowest asking price, this pressing · match 1.00 · https://www.discogs.com/release/28143415
- 44.      —                       Bill Michael – The King Is Coming  1:15
+ 43.      —                       Bill Michael – The King Is Coming  1:15
        want 0 · have 1 · for sale 0 · lowest asking price, this pressing · match 1.00 · https://www.discogs.com/release/7087941
 
 check these

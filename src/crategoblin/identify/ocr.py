@@ -268,6 +268,7 @@ def query_of(lines: list[Line], cfg: dict, splitter: WordSplitter | None = None
 def match_lines(con: sqlite3.Connection, lines: list[Line], cfg: dict,
                 splitter: WordSplitter | None = None) -> Match:
     """Search the catalog with a cover's OCR lines and pick a clear winner, if any."""
+    read = lines  # as read, before words are split up ("ITCLUDESUES")
     lines, query = query_of(lines, cfg, splitter)
     if len(re.sub(r"\W", "", query)) < cfg["min_query_chars"]:
         return Match(query, [], None, None)
@@ -278,7 +279,26 @@ def match_lines(con: sqlite3.Connection, lines: list[Line], cfg: dict,
         c.score = ocr_score(good, c.text, cfg["head_lines"], cfg["token_match_ratio"])
     cands.sort(key=lambda c: (-c.score, c.bm25))
     best, runner = choose(cands, cfg["min_score"], cfg["min_margin"])
+    if best is not None and sticker_track(read, best.title or "", cfg.get("sticker_ratio", 85)):
+        best = runner = None  # leave it to the vision model, which sees the real title
     return Match(query, cands, best, runner)
+
+
+def sticker_track(lines: list[Line], title: str, min_ratio: float = 85) -> bool:
+    """The picked title is only a song named on a sticker or banner ('INCLUDES "YOU DON'T
+    BRING ME FLOWERS"'), not the album's title: an album named after its hit carries no
+    'includes' ("Save The Last Dance For Me" by The DeFranco Family)."""
+    text = " ".join(ln["text"] for ln in lines)
+    includes = re.compile(r"\S*[nt]clud\S*", re.IGNORECASE)  # read as ITCLUDESUES too
+    if not title or not includes.search(text):
+        return False
+    text = includes.sub(" ", text)
+    quoted = re.findall(r'["“]([^"“”]{4,})["”]', text)
+    return any(fuzz.token_set_ratio(_norm(title), _norm(q)) >= min_ratio for q in quoted)
+
+
+def _norm(s: str) -> str:
+    return re.sub(r"[^a-z0-9 ]", "", s.lower().replace("'", ""))
 
 
 def name_entry(entry: dict, c: catalog.Candidate, method: str) -> None:
