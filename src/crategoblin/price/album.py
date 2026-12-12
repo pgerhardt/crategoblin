@@ -44,8 +44,6 @@ def same_title(a: str, b: str, artist_a: str, artist_b: str, cfg: dict) -> bool:
         return False
     if max(fuzz.ratio(a, b), fuzz.token_sort_ratio(a, b)) >= cfg["title_ratio"]:
         return True
-    if artist_a in COMPILATION or artist_b in COMPILATION:
-        return False
     allowed = FILLER | set(artist_a.split()) | set(artist_b.split())
     ca, cb = Counter(a.split()), Counter(b.split())
     extra = set((ca - cb) + (cb - ca))  # repeats count: "Best Of The Best Of" differs
@@ -69,6 +67,8 @@ def siblings(con: sqlite3.Connection, master_id: int | str, cfg: dict) -> list[i
     if not row:
         return [me]
     artist, title = plain(row[0]), plain(row[1])
+    if artist in COMPILATION:  # "Various – Carousel" says nothing about which album
+        return [me]
     words = [w for w in dict.fromkeys(_WORD.findall(title)) if len(w) > 2 and w not in FILLER]
     if not words:
         return [me]

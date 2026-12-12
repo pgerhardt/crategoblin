@@ -34,6 +34,11 @@ def test_duplicate_masters_of_one_album_are_one_group_whichever_is_named():
         assert got[0] == m and set(got) == group
 
 
+def test_compilations_are_never_grouped_by_title():
+    con = _catalog([(1, "Various", "Carousel"), (2, "Various", "Carousel")])
+    assert siblings(con, 1, CFG) == [1]
+
+
 def test_different_volumes_and_numbers_are_different_albums():
     assert not same_title("the singing ranger", "the singing ranger volume 2", "", "", CFG)
     assert not same_title("20 solid gold hits", "30 solid gold hits", "", "", CFG)
@@ -83,8 +88,9 @@ def test_prices_are_whole_dollars():
 
 
 def test_progress_lines_in_plain_words():
+    assert plain("segments so far: 23") == "Finding records… 23 so far"
     assert plain("59 segments -> /x/predictions.json") == "Found 59 records"
-    assert plain("ocr: 25/59") == "Reading covers, 25 of 59"
+    assert plain("ocr: 25/59") == "Naming 25 of 59"
     assert plain("named 37/45 crops (ocr 17, vlm 20) in 155.0s") == "Named 37 of 45"
     assert plain("priced 10/39 (0 requests)") == "Getting prices, 10 of 39"
     assert plain("[W:onnxruntime] CUDAExecutionProvider") is None

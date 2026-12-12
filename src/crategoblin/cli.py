@@ -29,10 +29,17 @@ def cmd_segment(args: argparse.Namespace) -> int:
     cfg = config.load()["video"]
     video, out = Path(args.video), Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+    def cut(ts, sigs, sharp):
+        return segment.segments(ts, sigs, sharp, cfg["still_threshold"], cfg["merge_threshold"],
+                                cfg["min_segment_seconds"], cfg.get("best_frame_trim", 0.0))
+
+    def progress(ts, sigs, sharp):
+        print(f"segments so far: {len(cut(ts, sigs, sharp))}", flush=True)
+
     ts, sigs, sharp = segment.analyse(
-        decode.frames(video, fps=cfg["analysis_fps"], width=cfg["analysis_width"]))
-    segs = segment.segments(ts, sigs, sharp, cfg["still_threshold"], cfg["merge_threshold"],
-                            cfg["min_segment_seconds"], cfg.get("best_frame_trim", 0.0))
+        decode.frames(video, fps=cfg["analysis_fps"], width=cfg["analysis_width"]),
+        every=int(cfg["analysis_fps"] * 5), progress=progress)
+    segs = cut(ts, sigs, sharp)
     preds = []
     for i, s in enumerate(segs):
         entry = {"t": round(s.t_best, 2), "t_start": round(s.t_start, 2),

@@ -9,7 +9,7 @@ runs that look alike (the hand passing through, a wobble) are merged.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 import cv2
@@ -43,12 +43,18 @@ def sharpness(img: np.ndarray) -> float:
     return float(cv2.Laplacian(gray, cv2.CV_64F).var())
 
 
-def analyse(frames: Iterable[tuple[float, np.ndarray]]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def analyse(frames: Iterable[tuple[float, np.ndarray]],
+            every: int = 0, progress: Callable[[np.ndarray, np.ndarray, np.ndarray], None]
+            | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Signature and sharpness per frame; `progress` gets the arrays so far every
+    `every` frames (to report how many records are found so far)."""
     ts, sigs, sharp = [], [], []
     for t, img in frames:
         ts.append(t)
         sigs.append(signature(img))
         sharp.append(sharpness(img))
+        if progress and every and len(ts) % every == 0:
+            progress(np.array(ts), np.array(sigs), np.array(sharp))
     return np.array(ts), np.array(sigs), np.array(sharp)
 
 

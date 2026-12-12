@@ -103,6 +103,13 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True)
         job = store.get(job_id) if re.fullmatch(r"[0-9a-f]{12}", job_id) else None
         if not job:
             raise HTTPException(404, "no such job")
+        if job.status == "done" and job.seconds is None:  # jobs from before dates were kept
+            from crategoblin.video.decode import recorded
+
+            video = store.video(job)
+            if video.exists():
+                job.recorded, job.seconds = recorded(video)
+                store.update(job.id, recorded=job.recorded, seconds=job.seconds)
         return job
 
     # ---- pages ----------------------------------------------------------------------
