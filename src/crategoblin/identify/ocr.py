@@ -119,7 +119,7 @@ def choose(cands: list[catalog.Candidate], min_score: float, min_margin: float,
     best = cands[0]
     norm = utils.default_process(best.text)
     rival = next((c for c in cands[1:]
-                  if fuzz.ratio(norm, utils.default_process(c.text)) < same_text), None)
+                  if fuzz.token_set_ratio(norm, utils.default_process(c.text)) < same_text), None)
     runner = rival.score if rival else None
     if best.score < min_score or (runner is not None and best.score - runner < min_margin):
         return None, runner

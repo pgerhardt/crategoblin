@@ -25,6 +25,7 @@ Needs Python 3.12+ and ffmpeg (built with zscale, for HDR iPhone video).
 
     cg index-discogs                     # build data/discogs/catalog.db from the Discogs dumps
     cg catalog-search "Herb Alpert SRO"  # candidate masters from the local catalog
+    cg identify data/run                 # name crops with local OCR -> predictions_ocr.json
 
 `cg eval --name` appends a line to `eval/scoreboard.md`.
 
@@ -35,6 +36,10 @@ monthly dumps at https://data.discogs.com/ so lookups don't hit the API rate lim
 `discogs_YYYYMMDD_masters.xml.gz` and `discogs_YYYYMMDD_releases.xml.gz` in `data/discogs/`
 (git-ignored; about 11 GB) and run `cg index-discogs`. The newest dumps there are used. The
 releases table keeps vinyl only (`[catalog] vinyl_formats` in config.toml).
+
+`cg identify` needs the OCR extra: `pip install -e ".[dev,ocr]"`. OCR text is cached per crop
+in `RUN_DIR/ocr_cache.json`, so re-runs only redo the catalog matching. Thresholds are under
+`[identify]` in config.toml.
 
 ## Answer key
 
