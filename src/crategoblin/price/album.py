@@ -78,6 +78,7 @@ def _direct(con: sqlite3.Connection, master_id: int, cfg: dict) -> set[int]:
     if not row:
         return set()
     artist, title = plain(row[0]), plain(row[1])
+    two_in_one = "/" in (row[1] or "")
     if artist in COMPILATION:  # "Various – Carousel" says nothing about which album
         return set()
     words = [w for w in dict.fromkeys(_WORD.findall(title)) if len(w) > 2 and w not in FILLER]
@@ -90,6 +91,8 @@ def _direct(con: sqlite3.Connection, master_id: int, cfg: dict) -> set[int]:
             "JOIN masters m ON m.master_id = f.rowid WHERE masters_fts MATCH ? "
             "ORDER BY bm25(masters_fts), m.master_id LIMIT ?",
             (query, cfg["fts_candidates"])):
+        if ("/" in (t or "")) != two_in_one:  # "The Monkees / More Of The Monkees" is
+            continue                            # two albums, not another copy of one
         a, t = plain(a), plain(t)
         if (mid != master_id and overlap(artist, a) >= cfg["artist_overlap"]
                 and same_title(title, t, artist, a, cfg)):

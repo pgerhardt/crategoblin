@@ -231,6 +231,10 @@ def lookup(client: Client, p: Priced, quest_masters: set[str], con=None,
                 p.price_have, p.price_for_sale = p.have, p.for_sale
             p.quest |= p.id in quest_masters
             p.value_own = p.value
+            # a well-listed entry has a price of its own: thinly listed duplicate entries
+            # (a bootleg, a two-album set) may lower it but never lift it
+            backed = (p.value is not None and p.price_for_sale is not None
+                      and p.price_for_sale >= int((acfg or {}).get("own_min_listings", 10**9)))
             if con is not None and acfg and acfg.get("enabled", True):
                 from statistics import median
 
@@ -239,7 +243,7 @@ def lookup(client: Client, p: Priced, quest_masters: set[str], con=None,
                 if len(ids) > 1:
                     prices = [x for x in [p.value] + [_main_price(client, i, n) for i in ids[1:]]
                               if x is not None]
-                    if len(prices) > 1:
+                    if len(prices) > 1 and not (backed and median(prices) > p.value):
                         p.value = round(median(prices), 2)
                         p.album_entries = len(prices)
                         p.source = (f"median lowest asking price over {len(prices)} "
@@ -520,7 +524,16 @@ def finalize(out: list[Priced], cfg: dict) -> None:
         p.flip = (profit is not None and profit > 0 and p.trust != "low" and not p.rough
                   and sure)
         p.check = bool(ccfg) and ccfg.get("guard", True) and p.conf < ccfg["min"]
-        p.big = p.check and profit is not None and profit >= 0 and not p.rough
+        guard = cfg.get("price_guard") or {}
+        if (guard and p.value is not None and p.value >= guard["min_value"]
+                and (p.trust == "low" or not sure) and not p.rough):
+            # a high price that rests on one ambitious listing or on a doubtful match is
+            # not a find yet: it waits in "check these", ranked low
+            p.check = True
+            p.why = [*p.why, "price from one listing" if p.trust == "low" else "unsure match"]
+        p.big = (p.check and profit is not None and profit >= 0 and not p.rough
+                 and not (guard and p.value is not None and p.value >= guard["min_value"]
+                          and (p.trust == "low" or not sure)))
         p.liquidity = liquidity(p.want, p.for_sale, liq["cap"])
         if p.price_want is not None and p.price_for_sale is not None:
             # "sells fast" judges the pressings the price came from
@@ -530,6 +543,8 @@ def finalize(out: list[Priced], cfg: dict) -> None:
         p.score = score(p, liq)
         if not sure:  # a weak match does not sit above sure ones of similar value
             p.score *= ccfg.get("weak_rank", 1.0)
+        if guard and p.trust == "low" and p.value is not None and p.value >= guard["min_value"]:
+            p.score *= guard["rank"]
     # Sure matches first; among them Quest first (the user asked for these), then value
     # Unsure matches follow; a possible big find leads them so it is not buried
     # A record with a dearer pressing to check comes after the sure ones, the biggest

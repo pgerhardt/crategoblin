@@ -304,3 +304,23 @@ def test_network_timeout_is_retried_not_fatal(tmp_path, monkeypatch):
         c.get("/masters/1")
     assert len(calls) == 1 + c.cfg["retries"] + 1           # tried again, then given up
     assert not list(tmp_path.rglob("masters_*.json"))   # a failure is not cached
+
+
+def test_a_dear_price_from_one_listing_or_an_unsure_match_waits_in_check():
+    guard = {"min_value": 25, "rank": 0.25}
+    cfg = {"tiers": TIERS, "flip": FLIP, "liquidity": LIQ, "confidence": {**CONF, "flip_min": 0.8},
+           "price_trust": {"min_have": 20, "max_listings": 2}, "price_guard": guard}
+
+    def rec(title, value, have, for_sale, conf=1.0):
+        p = rank.Priced(t=1.0, artist="A", title=title, kind="release", id="1")
+        p.value, p.price_have, p.price_for_sale, p.conf = value, have, for_sale, conf
+        return p
+
+    lone, solid, unsure, cheap = (rec("lone", 389.61, 1, 1, 0.7), rec("solid", 30.0, 500, 40),
+                                  rec("unsure", 40.0, 500, 40, 0.7), rec("cheap", 3.0, 1, 1))
+    out = [lone, solid, unsure, cheap]
+    rank.finalize(out, cfg)
+    assert lone.check and "price from one listing" in lone.why and not lone.big
+    assert unsure.check and "unsure match" in unsure.why
+    assert not solid.check and not cheap.check
+    assert out[0] is solid

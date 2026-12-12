@@ -121,3 +121,10 @@ def test_fold_uses_catalog_credits_when_shown_artists_differ():
     assert len(out) == 2  # the names shown alone don't say it's one record
     rank.fold_neighbours(out, 2.0, lambda p: credits[p.id])
     assert out == [b]
+
+
+def test_a_two_album_set_is_not_another_copy_of_one_album():
+    con = _catalog([(23658, "The Monkees", "More Of The Monkees"),
+                    (1644335, "The Monkees", "More Of The Monkees"),
+                    (2415742, "The Monkees", "The Monkees / More Of The Monkees")])
+    assert set(siblings(con, 23658, CFG)) == {23658, 1644335}

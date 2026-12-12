@@ -165,6 +165,10 @@ artist_fit = 0.45
 min_have = 20          # fewer collectors than this own it ...
 max_listings = 2       # ... and this many copies or fewer are for sale
 
+[price_guard]  # a high price must be backed: by more than one ambitious listing, and a sure match
+min_value = 25         # USD; at or above this, a low-trust price or an unsure match goes to "check these"
+rank = 0.25            # ... and a low-trust one ranks as if worth this fraction
+
 [cover]  # `cg covers`: list thumbnails straightened from the cover's corners (display only)
 straight_thumbs = true     # off: the list shows the plain centre crop
 min_area = 0.12            # corners enclosing less of the frame than this are not a cover
@@ -224,4 +228,5 @@ enabled = true
 title_ratio = 90       # same title (accents and punctuation ignored)
 artist_overlap = 0.6   # shared words / words of the longer artist credit
 max_entries = 8        # at most this many masters priced together
+own_min_listings = 10  # an entry with this many copies for sale is never priced up by the others
 fts_candidates = 300
