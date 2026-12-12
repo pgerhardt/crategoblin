@@ -10,6 +10,7 @@
       {% if r.big and r.why %}<span class="hint">{{ r.why[0] }}</span>{% elif r.hint %}<span class="hint">{{ r.hint }}</span>{% endif %}
     </span>
   </summary>
+  {% if r.crop %}<a class="still" href="/jobs/{{ job.id }}/still/{{ r.crop }}" target="_blank"><img data-src="/jobs/{{ job.id }}/still/{{ r.crop }}" alt=""></a>{% endif %}
   <dl class="more">
     <dt>In the video</dt><dd>{{ r.t|mmss }}</dd>
     <dt>Tier</dt><dd>{{ r.tier or "—" }}</dd>
@@ -48,4 +49,4 @@
 {% endif %}
 </div>
 {% endblock %}
-{% block scripts %}{% if job.rerun %}<script src="/static/poll.js"></script>{% endif %}{% endblock %}
+{% block scripts %}<script src="/static/still.js"></script>{% if job.rerun %}<script src="/static/poll.js"></script>{% endif %}{% endblock %}

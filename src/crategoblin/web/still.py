@@ -1,0 +1,65 @@
+"""A record's best still: the sharpest full-resolution frame of its stretch of video.
+
+The segmenter picks frames at a reduced size and frame rate; this goes back to the video
+around that moment at full size and every frame (through crategoblin.video.decode, so
+rotation and HDR tone mapping are handled) and keeps the sharpest. Made on first view and
+kept on disk next to the run.
+"""
+from __future__ import annotations
+
+import json
+import threading
+from pathlib import Path
+
+_locks: dict[Path, threading.Lock] = {}
+_guard = threading.Lock()
+
+
+def segment_of(run: Path, crop: str) -> dict | None:
+    """The segment (t, t_start, t_end) whose crop this is."""
+    f = run / "predictions.json"
+    if not f.exists():
+        return None
+    return next((s for s in json.loads(f.read_text()) if s.get("crop") == crop), None)
+
+
+def window(seg: dict, half: float) -> tuple[float, float]:
+    """Seconds to search: the segment, at most `half` either side of its chosen frame."""
+    t = float(seg["t"])
+    a = max(float(seg.get("t_start", t)), t - half, 0.0)
+    b = min(float(seg.get("t_end", t)), t + half)
+    return a, max(b, a + 0.05)
+
+
+def make(video: Path, run: Path, crop: str, out: Path, half: float = 0.5,
+         quality: int = 92, frames=None) -> Path | None:
+    """Write the still for `crop` to `out` (once); None when it cannot be made."""
+    if out.exists():
+        return out
+    with _guard:
+        lock = _locks.setdefault(out, threading.Lock())
+    with lock:
+        if out.exists():
+            return out
+        seg = segment_of(run, crop)
+        if seg is None or not video.exists():
+            return None
+        import cv2
+
+        from crategoblin.video.segment import sharpness
+        if frames is None:
+            from crategoblin.video.decode import frames
+        a, b = window(seg, half)
+        best, best_s = None, -1.0
+        for _, img in frames(video, start=a, duration=b - a):
+            s = sharpness(img)
+            if s > best_s:
+                best, best_s = img, s
+        if best is None:
+            return None
+        out.parent.mkdir(parents=True, exist_ok=True)
+        tmp = out.with_suffix(".tmp.jpg")
+        cv2.imwrite(str(tmp), cv2.cvtColor(best, cv2.COLOR_RGB2BGR),
+                    [cv2.IMWRITE_JPEG_QUALITY, quality])
+        tmp.replace(out)
+        return out

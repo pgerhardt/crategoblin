@@ -272,6 +272,23 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         return FileResponse(small, media_type="image/jpeg",
                             headers={"Cache-Control": "max-age=86400"})
 
+    @app.get("/jobs/{job_id}/still/{name}")
+    def still(request: Request, job_id: str, name: str):
+        """The sharpest full-size frame of a record's stretch of video (made once)."""
+        from crategoblin.web import still as still_mod
+
+        job = job_or_404(job_id, request)
+        if not SAFE_NAME.fullmatch(name):
+            raise HTTPException(404)
+        run = store.run_dir(job_id)
+        out = still_mod.make(store.video(job), run, name, run / "stills" / name,
+                             float(web.get("still_window_seconds", 1.0)) / 2,
+                             int(web.get("still_quality", 92)))
+        if out is None:
+            raise HTTPException(404)
+        return FileResponse(out, media_type="image/jpeg",
+                            headers={"Cache-Control": "max-age=86400"})
+
     # ---- tus resumable upload ---------------------------------------------------------
 
     @app.options("/files")
