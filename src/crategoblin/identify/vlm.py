@@ -245,6 +245,15 @@ def title_fits(d: dict, c: catalog.Candidate, min_ratio: float) -> bool:
 
 
 _COMPILATION = {"various", "various artists", "unknown artist"}
+_GROUP_WORDS = {"artists", "stars", "various", "great", "greatest", "original", "cast",
+                "hits", "favorites", "orchestras", "bands", "singers"}
+
+
+def _person_name(read: str) -> bool:
+    """Two to four plain words, none of them a word that names a group of performers."""
+    words = read.split()
+    return (2 <= len(words) <= 4 and all(w.isalpha() for w in words)
+            and not _GROUP_WORDS & set(words))
 
 
 def _fold(s: str) -> str:
@@ -254,21 +263,29 @@ def _fold(s: str) -> str:
 
 def artist_fits(d: dict, c: catalog.Candidate, min_ratio: float, min_name_len: int = 5
                 ) -> bool:
-    """A pick must agree with the artist the model read, if it read one, unless the pick is
-    a compilation: otherwise "Lynn Anderson - The Ways To Love A Man" can be named as Vikki
-    Carr's album of the same title."""
+    """A pick must agree with the artist the model read, if it read one: otherwise "Lynn
+    Anderson - The Ways To Love A Man" can be named as Vikki Carr's album of the same title.
+    A compilation passes unless what was read looks like one performer's name ("Hugo
+    Montenegro", "Harry Chapin"): "20 Great Artists" or a series name ("Hootenanny") passes."""
     read = _fold(str(d.get("artist") or ""))
     if not read or not min_ratio:
         return True
     artist = _fold(c.artist or "")
-    if artist in _COMPILATION or fuzz.token_set_ratio(read, artist) >= min_ratio:
+    if artist in _COMPILATION:
+        return not _person_name(read) or read in _fold(c.title or "")
+    if fuzz.token_set_ratio(read, artist) >= min_ratio:
         return True
     # the model put the artist in the title field, or read the title as the artist
     if fuzz.token_set_ratio(read, _fold(c.text)) >= max(min_ratio, 90):
         return True
     # one distinctive name in common ("Peggy Gorme & Steve Lawrence" / "Steve & Eydie")
-    names = [w for w in artist.split() if len(w) >= min_name_len]
-    return any(fuzz.ratio(w, n) >= 85 for w in read.split() if len(w) >= min_name_len
+    # but not a shared surname under different first names ("Sandy Nelson" / "Ricky Nelson")
+    rw, aw = read.split(), artist.split()
+    if (len(rw) == 2 and len(aw) == 2 and fuzz.ratio(rw[1], aw[1]) >= 85
+            and fuzz.ratio(rw[0], aw[0]) < 85):
+        return False
+    names = [w for w in aw if len(w) >= min_name_len]
+    return any(fuzz.ratio(w, n) >= 85 for w in rw if len(w) >= min_name_len
                for n in names)
 
 

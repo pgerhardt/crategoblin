@@ -35,3 +35,12 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-11 21:22 | m2-mergedups-named-IMG_5926 | 140 | 97.9 | 6.1 | 0.7 | 68.6 | 5.0 | fold only neighbouring crops that name the same record (gap 3 s), timed at the middle crop |
 | 2026-12-11 21:23 | m2-mergedups-named-IMG_5922 | 43 | 100.0 | 10.2 | 2.0 | 65.1 | 2.3 | fold only neighbouring crops that name the same record (gap 3 s), timed at the middle crop |
 | 2026-12-11 21:23 | m2-mergedups-named-283205C9 | 59 | 96.6 | 8.1 | 0.0 | 54.2 | 6.8 | fold only neighbouring crops that name the same record (gap 3 s), timed at the middle crop |
+| 2026-12-11 21:31 | m2-relsearch-IMG_5926 | 140 | 97.9 | 6.1 | 0.7 | 70.7 | 7.1 | R4 step1: search all vinyl releases, release hits mapped to master; gates unchanged |
+| 2026-12-11 21:33 | m2-relsearch-IMG_5922 | 43 | 100.0 | 12.0 | 2.0 | 65.1 | 2.3 | R4 step1: search all vinyl releases, release hits mapped to master; gates unchanged |
+| 2026-12-11 21:35 | m2-relsearch-283205C9 | 59 | 96.6 | 8.1 | 0.0 | 61.0 | 8.5 | R4 step1: search all vinyl releases, release hits mapped to master; gates unchanged |
+| 2026-12-11 21:40 | m2-relsearch-gates-IMG_5926 | 140 | 97.9 | 8.0 | 0.7 | 67.9 | 6.4 | R4 step1b: + compilations need a Various read, no shared surname under different first names, name-only reads need a self-titled pick |
+| 2026-12-11 21:41 | m2-relsearch-gates-IMG_5922 | 43 | 100.0 | 12.0 | 2.0 | 65.1 | 2.3 | R4 step1b: + compilations need a Various read, no shared surname under different first names, name-only reads need a self-titled pick |
+| 2026-12-11 21:44 | m2-relsearch-gates-283205C9 | 59 | 96.6 | 8.1 | 0.0 | 57.6 | 3.4 | R4 step1b: + compilations need a Various read, no shared surname under different first names, name-only reads need a self-titled pick |
+| 2026-12-11 21:48 | m2-relsearch-gates2-IMG_5926 | 140 | 97.9 | 6.8 | 0.7 | 72.1 | 5.7 | R4 step1b: release search + compilations refused when a single performer's name was read; no shared surname under different first names |
+| 2026-12-11 21:49 | m2-relsearch-gates2-IMG_5922 | 43 | 100.0 | 12.0 | 2.0 | 65.1 | 2.3 | R4 step1b: release search + compilations refused when a single performer's name was read; no shared surname under different first names |
+| 2026-12-11 21:51 | m2-relsearch-gates2-283205C9 | 59 | 96.6 | 8.1 | 0.0 | 61.0 | 6.8 | R4 step1b: release search + compilations refused when a single performer's name was read; no shared surname under different first names |

@@ -109,7 +109,10 @@ def test_artist_fits():
 
     assert vlm.artist_fits(read, cand("Lynn Anderson"), 70)
     assert not vlm.artist_fits(read, cand("Vikki Carr"), 70)
-    assert vlm.artist_fits(read, cand("Various"), 70)           # compilations are exempt
+    assert not vlm.artist_fits(read, cand("Various"), 70)  # a named artist is no compilation
+    assert vlm.artist_fits({"artist": "VARIOUS ARTISTS"}, cand("Various"), 70)
+    assert vlm.artist_fits({"artist": "20 GREAT ARTISTS"}, cand("Various"), 70)
+    assert not vlm.artist_fits({"artist": "SANDY NELSON"}, cand("Ricky Nelson"), 85)
     assert vlm.artist_fits({"title": "x"}, cand("Vikki Carr"), 70)  # no artist read
     assert vlm.artist_fits({"artist": "HANDEL"}, cand("Georg Friedrich Händel"), 70)
     assert vlm.artist_fits({"artist": "REX DE LA TORRE"}, cand("Rey De La Torre"), 70)

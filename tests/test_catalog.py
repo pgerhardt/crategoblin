@@ -85,3 +85,10 @@ def test_connect_missing(tmp_path):
 
 def test_fts5_available():
     sqlite3.connect(":memory:").execute("CREATE VIRTUAL TABLE t USING fts5(x)")
+
+
+def test_search_maps_release_hits_to_their_master(con):
+    # The catalogue number is only on the release; the hit comes back as its master, once.
+    hits = catalog.search(con, "SP-4119", limit=3)
+    assert [(c.kind, c.id) for c in hits] == [("master", 100)]
+    assert hits[0].title == "S.R.O."

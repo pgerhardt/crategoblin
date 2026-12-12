@@ -254,10 +254,12 @@ def search(con: sqlite3.Connection, text: str, limit: int = 10,
            fts_candidates: int = 200) -> list[Candidate]:
     """Candidate masters for free text like "Herb Alpert Tijuana Brass SRO".
 
-    Vinyl releases that belong to no master are included as kind="release", since many
-    older records have no master on Discogs. Candidates are found with FTS5 (all words;
-    if that finds fewer than `limit`, any word), then re-ranked by rapidfuzz token_set_ratio
-    against "artist title", with the FTS rank breaking ties.
+    All vinyl releases are searched too, since a pressing's title often matches the
+    cover better than its master's does: a release hit that belongs to a master is mapped
+    to that master, and one that belongs to no master (common for older records) is kept
+    as kind="release". Candidates are found with FTS5 (all words; if that finds fewer
+    than `limit`, any word), then re-ranked by rapidfuzz token_set_ratio against
+    "artist title", with the FTS rank breaking ties.
     """
     found: dict[tuple[str, int], Candidate] = {}
     for q in _fts_queries(text):
@@ -269,14 +271,19 @@ def search(con: sqlite3.Connection, text: str, limit: int = 10,
         for mid, artist, title, year, rank in rows:
             found.setdefault(("master", mid), Candidate("master", mid, artist, title, year, rank))
         rows = con.execute(
-            "SELECT r.release_id, r.artist, r.title, r.year, bm25(releases_fts) "
+            "SELECT r.release_id, r.artist, r.title, r.year, bm25(releases_fts), "
+            "m.master_id, m.artist, m.title, m.year "
             "FROM releases_fts JOIN releases r ON r.release_id = releases_fts.rowid "
-            "WHERE releases_fts MATCH ? AND r.master_id IS NULL "
-            "ORDER BY bm25(releases_fts) LIMIT ?",
+            "LEFT JOIN masters m ON m.master_id = r.master_id "
+            "WHERE releases_fts MATCH ? ORDER BY bm25(releases_fts) LIMIT ?",
             (q, fts_candidates)).fetchall()
-        for rid, artist, title, year, rank in rows:
-            found.setdefault(("release", rid),
-                             Candidate("release", rid, artist, title, year, rank))
+        for rid, artist, title, year, rank, mid, m_artist, m_title, m_year in rows:
+            if mid is not None:
+                found.setdefault(("master", mid),
+                                 Candidate("master", mid, m_artist, m_title, m_year, rank))
+            else:
+                found.setdefault(("release", rid),
+                                 Candidate("release", rid, artist, title, year, rank))
         if len(found) >= limit:
             break
     query = normalize(text)
