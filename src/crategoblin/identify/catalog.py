@@ -4,8 +4,10 @@ The dumps (data.discogs.com, CC0) are tens of GB of XML once unzipped, so they a
 stream-parsed: each <master> / <release> element is read, turned into a row and cleared.
 
 Tables in the database:
-  masters(master_id, artist, title, year, main_release_id)
-  releases(release_id, master_id, artist, title, label, catno, country, year)  -- vinyl only
+  masters(master_id, artist, title, year, main_release_id, fmts)
+  releases(release_id, master_id, artist, title, label, catno, country, year, fmt)
+    -- vinyl only; fmt is its kind ('LP', '7"', '10"', '12"', 'other': price/formats.py)
+    -- and a master's fmts the kinds of its vinyl releases ('LP,7"'; '' for no vinyl)
   masters_fts(artist, title), releases_fts(artist, title, label, catno)       -- FTS5
   meta(key, value)                                                             -- build info
 """
@@ -36,10 +38,10 @@ _STOPWORDS = {"a", "an", "and", "the", "of", "on", "in", "to", "for", "with", "b
 SCHEMA = f"""
 CREATE TABLE masters (
     master_id INTEGER PRIMARY KEY, artist TEXT, title TEXT, year INTEGER,
-    main_release_id INTEGER);
+    main_release_id INTEGER, fmts TEXT);
 CREATE TABLE releases (
     release_id INTEGER PRIMARY KEY, master_id INTEGER, artist TEXT, title TEXT, label TEXT,
-    catno TEXT, country TEXT, year INTEGER);
+    catno TEXT, country TEXT, year INTEGER, fmt TEXT);
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
 CREATE VIRTUAL TABLE masters_fts USING fts5(
     artist, title, content='masters', content_rowid='master_id', tokenize='{TOKENIZER}');
@@ -117,12 +119,19 @@ def parse_masters(path: Path) -> Iterator[tuple]:
 
 
 def parse_releases(path: Path, formats: Iterable[str] = ("Vinyl",)) -> Iterator[tuple]:
-    """(release_id, master_id, artist, title, label, catno, country, year) for every release
-    with at least one format named in `formats`; other releases are skipped."""
+    """(release_id, master_id, artist, title, label, catno, country, year, fmt) for every
+    release with at least one format named in `formats`; other releases are skipped. fmt
+    is the kind of its vinyl (price/formats.py), 'LP' when any of its records is one."""
+    from crategoblin.price.formats import kind
+
     keep = set(formats)
     for r in _records(path, "release"):
-        if not any(f.get("name") in keep for f in r.iterfind("formats/format")):
+        fs = [f for f in r.iterfind("formats/format") if f.get("name") in keep]
+        if not fs:
             continue
+        kinds = {kind([d.text or "" for d in f.iterfind("descriptions/description")])
+                 for f in fs}
+        fmt = "LP" if "LP" in kinds else min(kinds)
         label = r.find("labels/label")
         lname = catno = None
         if label is not None:
@@ -130,7 +139,7 @@ def parse_releases(path: Path, formats: Iterable[str] = ("Vinyl",)) -> Iterator[
             catno = (label.get("catno") or "").strip() or None
         yield (int(r.get("id")), _int(_text(r, "master_id")), artist_credit(r.find("artists")),
                _text(r, "title"), lname, catno, _text(r, "country"),
-               _year(_text(r, "released")))
+               _year(_text(r, "released")), fmt)
 
 
 # ---------------------------------------------------------------- building
@@ -180,15 +189,20 @@ def build(db_path: Path, masters: Path | None, releases: Path | None,
                       "PRAGMA cache_size=-1000000;" + SCHEMA)
     counts = {"masters": 0, "releases": 0}
     if masters:
-        counts["masters"] = _load(con, "INSERT INTO masters VALUES (?,?,?,?,?)",
+        counts["masters"] = _load(con, "INSERT INTO masters VALUES (?,?,?,?,?,'')",
                                   parse_masters(masters), batch_size, progress_every,
                                   "masters", log)
     if releases:
-        counts["releases"] = _load(con, "INSERT INTO releases VALUES (?,?,?,?,?,?,?,?)",
+        counts["releases"] = _load(con, "INSERT INTO releases VALUES (?,?,?,?,?,?,?,?,?)",
                                    parse_releases(releases, vinyl_formats), batch_size,
                                    progress_every, "vinyl releases", log)
     log("building search indexes")
     con.execute("CREATE INDEX releases_master ON releases(master_id)")
+    log("kinds of vinyl per master")
+    con.execute("UPDATE masters SET fmts = coalesce((SELECT group_concat(fmt) FROM "
+                "(SELECT DISTINCT fmt FROM releases r WHERE r.master_id = masters.master_id "
+                "ORDER BY fmt)), '')")
+    con.commit()
     con.execute("INSERT INTO masters_fts(masters_fts) VALUES('rebuild')")
     con.execute("INSERT INTO releases_fts(releases_fts) VALUES('rebuild')")
     meta = {"masters_dump": masters.name if masters else "",
@@ -260,8 +274,14 @@ def search(con: sqlite3.Connection | Catalog, text: str, limit: int = 10,
     return _search(con, text, limit, fts_candidates, retitle_ratio)
 
 
+def has_kinds(con) -> bool:
+    """The catalog records each release's kind of vinyl (built after formats.py came)."""
+    return any(r[1] == "fmt" for r in con.execute("PRAGMA table_info(releases)"))
+
+
 def _search(con, text: str, limit: int = 10,
-            fts_candidates: int = 200, retitle_ratio: float = 90) -> list[Candidate]:
+            fts_candidates: int = 200, retitle_ratio: float = 90,
+            allowed: frozenset[str] | None = None) -> list[Candidate]:
     """Candidate masters for free text like "Herb Alpert Tijuana Brass SRO".
 
     All vinyl releases are searched too, since a pressing's title often matches the
@@ -270,28 +290,39 @@ def _search(con, text: str, limit: int = 10,
     as kind="release". Candidates are found with FTS5 (all words; if that finds fewer
     than `limit`, any word), then re-ranked by rapidfuzz token_set_ratio against
     "artist title", with the FTS rank breaking ties.
+
+    With `allowed` kinds of vinyl ([formats] allowed: LP by default), a master none of
+    whose vinyl releases is of those kinds (a 7" single, a CD-only album) and a release
+    of another kind are left out, so a crate of LPs is not named after a single.
     """
     found: dict[tuple[str, int, str], Candidate] = {}
 
     def add(c: Candidate) -> None:
         found.setdefault((c.kind, c.id, normalize(c.text)), c)
 
+    def fits(kinds: str | None) -> bool:
+        return allowed is None or bool(set((kinds or "").split(",")) & allowed)
+
+    mk, rk = ("m.fmts", "r.fmt") if allowed is not None else ("NULL", "NULL")
     for q in _fts_queries(text):
         rows = con.execute(
-            "SELECT m.master_id, m.artist, m.title, m.year, bm25(masters_fts) "
+            f"SELECT m.master_id, m.artist, m.title, m.year, bm25(masters_fts), {mk} "
             "FROM masters_fts JOIN masters m ON m.master_id = masters_fts.rowid "
             "WHERE masters_fts MATCH ? ORDER BY bm25(masters_fts) LIMIT ?",
             (q, fts_candidates)).fetchall()
-        for mid, artist, title, year, rank in rows:
-            add(Candidate("master", mid, artist, title, year, rank))
+        for mid, artist, title, year, rank, kinds in rows:
+            if fits(kinds):
+                add(Candidate("master", mid, artist, title, year, rank))
         rows = con.execute(
-            "SELECT r.release_id, r.artist, r.title, r.year, bm25(releases_fts), "
-            "m.master_id, m.artist, m.title, m.year "
+            f"SELECT r.release_id, r.artist, r.title, r.year, bm25(releases_fts), "
+            f"m.master_id, m.artist, m.title, m.year, {rk}, {mk} "
             "FROM releases_fts JOIN releases r ON r.release_id = releases_fts.rowid "
             "LEFT JOIN masters m ON m.master_id = r.master_id "
             "WHERE releases_fts MATCH ? ORDER BY bm25(releases_fts) LIMIT ?",
             (q, fts_candidates)).fetchall()
-        for rid, artist, title, year, rank, mid, m_artist, m_title, m_year in rows:
+        for rid, artist, title, year, rank, mid, m_artist, m_title, m_year, kind, kinds in rows:
+            if not fits(kind) or (mid is not None and not fits(kinds)):
+                continue
             if mid is None:
                 add(Candidate("release", rid, artist, title, year, rank))
             elif fuzz.ratio(normalize(title or ""), normalize(m_title or "")) >= retitle_ratio:
@@ -321,11 +352,14 @@ class Catalog:
     back in its usual order, so the answers are exactly those of a one-thread run.
     """
 
-    def __init__(self, db_path: Path):
+    def __init__(self, db_path: Path, allowed: Iterable[str] | None = None):
         self.uri = f"file:{db_path}?mode=ro"
         self._local = threading.local()
         self._memo: dict[tuple, list[Candidate]] = {}
         self._lock = threading.Lock()
+        # kinds of vinyl to name; None (no filter) on a catalog built before kinds were kept
+        self.allowed = (frozenset(allowed) if allowed is not None and has_kinds(self._con())
+                        else None)
 
     def _con(self) -> sqlite3.Connection:
         con = getattr(self._local, "con", None)
@@ -349,7 +383,7 @@ class Catalog:
         with self._lock:
             hit = self._memo.get(key)
         if hit is None:
-            hit = _search(self._con(), *key)
+            hit = _search(self._con(), *key, allowed=self.allowed)
             with self._lock:
                 hit = self._memo.setdefault(key, hit)
         return [dataclasses.replace(c) for c in hit]  # callers re-score their copies
@@ -364,7 +398,8 @@ class Catalog:
             list(ex.map(lambda t: self.search(t, limit, fts_candidates, retitle_ratio), todo))
 
 
-def connect(db_path: Path) -> Catalog:
+def connect(db_path: Path, allowed: Iterable[str] | None = None) -> Catalog:
+    """The catalog; `allowed` kinds of vinyl ([formats] allowed) limit what it names."""
     if not Path(db_path).exists():
         raise FileNotFoundError(f"no catalog at {db_path}; run `cg index-discogs` first")
-    return Catalog(db_path)
+    return Catalog(db_path, allowed)

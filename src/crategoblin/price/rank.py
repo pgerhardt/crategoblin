@@ -126,11 +126,11 @@ def _money(d: dict | float | None) -> float | None:
     return float(d) if isinstance(d, (int, float)) else None
 
 
-def _vinyl(ver: dict) -> bool:
-    fm = ver.get("major_formats")
-    if fm:
-        return "Vinyl" in fm
-    return any(w in (ver.get("format") or "") for w in ("LP", "Vinyl", '7"', '10"', '12"'))
+def _vinyl(ver: dict, fcfg: dict | None = None) -> bool:
+    """A version of an allowed kind of vinyl ([formats]: LP unless a 45s mode says)."""
+    from crategoblin.price.formats import version_ok
+
+    return version_ok(ver, fcfg)
 
 
 def _community(ver: dict) -> tuple[int, int]:
@@ -151,13 +151,15 @@ class Common:
     ids: list[str] = field(default_factory=list)
 
 
-def common_price(client: Client, versions: list[dict], main, n: int) -> Common:
+def common_price(client: Client, versions: list[dict], main, n: int,
+                 fcfg: dict | None = None) -> Common:
     """What a common copy goes for: the lowest asking price among the master's `n`
-    most-owned vinyl pressings (all formats if it has no vinyl). The range's top end also
+    most-owned pressings of an allowed kind of vinyl (LP by default; never a CD,
+    cassette or other format, and no price at all when the master has none). The range's top end also
     takes Discogs' main pressing, which is often a scarcer original. `have`, `want` and
     `for_sale` add up over the pressings that have a price, so trust and "sells fast"
     judge the same copies the price comes from."""
-    pool = [v for v in versions if _vinyl(v)] or list(versions)
+    pool = [v for v in versions if _vinyl(v, fcfg)]
     pool.sort(key=lambda v: (-_community(v)[0], str(v.get("id"))))
     out = Common()
     asks = []
@@ -194,11 +196,13 @@ def _versions(client: Client, master_id) -> list[dict]:
     return v.get("versions", [])
 
 
-def _main_price(client: Client, master_id: int | str, n: int = 3) -> float | None:
-    """A sibling master's common-copy price (album.py's median takes these)."""
+def _main_price(client: Client, master_id: int | str, n: int = 3,
+                fcfg: dict | None = None) -> float | None:
+    """A sibling master's common-copy price (album.py's median takes these). Never the
+    master's own lowest price: Discogs gives that over every format, CDs included."""
     m = client.master(master_id)
-    c = common_price(client, _versions(client, master_id), m.get("main_release"), n)
-    return c.value if c.value is not None else _money(m.get("lowest_price"))
+    return common_price(client, _versions(client, master_id), m.get("main_release"), n,
+                        fcfg).value
 
 
 def lookup(client: Client, p: Priced, quest_masters: set[str], con=None,
@@ -221,14 +225,16 @@ def lookup(client: Client, p: Priced, quest_masters: set[str], con=None,
                 p.have += have
                 p.quest |= bool(ver.get("stats", {}).get("user", {}).get("in_wantlist"))
             n = int((acfg or {}).get("common_pressings", 3))
-            c = common_price(client, versions, m.get("main_release"), n)
+            fcfg = (acfg or {}).get("formats")
+            c = common_price(client, versions, m.get("main_release"), n, fcfg)
             if c.value is not None:
                 p.value, p.value_high, p.source = c.value, c.high, c.source
                 p.price_have, p.price_want, p.price_for_sale = c.have, c.want, c.for_sale
                 p.common_ids = c.ids
-            elif p.value_low is not None:
-                p.value, p.source = p.value_low, "lowest asking price, any pressing"
-                p.price_have, p.price_for_sale = p.have, p.for_sale
+            else:  # the master's own lowest price mixes CDs, tapes and singles: not used
+                p.value_low = None
+                p.source = ("no copy for sale" if any(_vinyl(v, fcfg) for v in versions)
+                            else "no LP on Discogs (singles or other formats only)")
             p.quest |= p.id in quest_masters
             p.value_own = p.value
             # a well-listed entry has a price of its own: thinly listed duplicate entries
@@ -241,8 +247,8 @@ def lookup(client: Client, p: Priced, quest_masters: set[str], con=None,
                 from crategoblin.price.album import siblings
                 ids = siblings(con, p.id, acfg)
                 if len(ids) > 1:
-                    prices = [x for x in [p.value] + [_main_price(client, i, n) for i in ids[1:]]
-                              if x is not None]
+                    prices = [x for x in [p.value] + [_main_price(client, i, n, fcfg)
+                                                       for i in ids[1:]] if x is not None]
                     if len(prices) > 1 and not (backed and median(prices) > p.value):
                         p.value = round(median(prices), 2)
                         p.album_entries = len(prices)
@@ -254,9 +260,14 @@ def lookup(client: Client, p: Priced, quest_masters: set[str], con=None,
             c = r.get("community", {})
             p.want, p.have = int(c.get("want") or 0), int(c.get("have") or 0)
             p.for_sale = int(r.get("num_for_sale") or 0)
-            p.value = p.value_low = _money(r.get("lowest_price"))
-            p.source = "lowest asking price, this pressing"
-            p.price_have, p.price_for_sale = p.have, p.for_sale
+            from crategoblin.price.formats import release_ok
+
+            if release_ok(r, (acfg or {}).get("formats")):
+                p.value = p.value_low = _money(r.get("lowest_price"))
+                p.source = "lowest asking price, this pressing"
+                p.price_have, p.price_for_sale = p.have, p.for_sale
+            else:
+                p.source = "not an LP (a single or another format): not priced"
     except DiscogsError as e:
         p.errors.append(str(e))
 
@@ -272,6 +283,17 @@ def rough_lookup(client: Client, p: Priced, quest_masters: set[str], con=None,
         row = con.execute("SELECT main_release_id FROM masters WHERE master_id = ?",
                           (int(p.id),)).fetchone()
         main = row[0] if row and row[0] else None
+        if main is not None:
+            # Discogs' main pressing may be a CD or a single: price it roughly only when
+            # the catalog knows it is vinyl of an allowed kind (else the full lookup)
+            from crategoblin.identify.catalog import has_kinds
+
+            if has_kinds(con):  # (a catalog built before kinds were kept cannot tell)
+                allowed = set(((acfg or {}).get("formats") or {}).get("allowed", ["LP"]))
+                got = con.execute("SELECT fmt FROM releases WHERE release_id = ?",
+                                  (int(main),)).fetchone()
+                if got is None or got[0] not in allowed:
+                    main = None
     if main is None:
         lookup(client, p, quest_masters, con, acfg)
         return
@@ -391,7 +413,7 @@ def pressing_pass(client: Client, out: list[Priced], cfg: dict, quest_masters: s
     from crategoblin.price import pressing
 
     pcfg = {**cfg["pressing"], "common_pressings": (cfg.get("album") or {}).get(
-        "common_pressings", 3)}
+        "common_pressings", 3), "formats": (cfg.get("album") or {}).get("formats")}
     trust = cfg.get("price_trust") or {"min_have": 0, "max_listings": -1}
     ccfg = cfg.get("confidence") or {}
     sure_at = ccfg.get("flip_min", ccfg.get("min", 0))  # as sure as a FLIP needs

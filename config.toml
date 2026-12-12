@@ -209,6 +209,12 @@ adopt_ownerless = false    # single-person box: the first (and only) person to s
 [pricing]  # the exact pressing in the crate is not known: price what a common copy asks
 common_pressings = 3   # cheapest asking price among this many most-owned vinyl pressings
 
+[formats]  # which records are named and priced (price/formats.py). Never CD, cassette,
+           # 8-track, reel, file or flexi. Kinds: "LP" (albums, 12" or 10"), '7"', '10"',
+           # '12"' (singles, EPs, maxis of that size), "other" (a single of no stated size)
+allowed = ["LP"]           # a 45s mode adds '7"'
+skip = ["Test Pressing"]   # pressings with any of these words are never priced
+
 [pressing]  # "Check pressing": a dearer pressing of the album could be the one in the crate
 enabled = true
 min_upside = 15.0      # a pressing asking this much more than the common copy is worth a look

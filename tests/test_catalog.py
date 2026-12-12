@@ -21,7 +21,8 @@ def test_parse_releases_keeps_only_vinyl():
     rows = {r[0]: r for r in catalog.parse_releases(RELEASES)}
     assert set(rows) == {1001, 1003, 5001, 6001}  # 1002 is a CD
     assert rows[1001] == (1001, 100, "Herb Alpert & The Tijuana Brass", "S.R.O.",
-                          "A&M Records", "SP-4119", "US", 1966)
+                          "A&M Records", "SP-4119", "US", 1966, "LP")
+    assert rows[6001][8] == "LP"  # vinyl with no size or single named: an LP-era album
     assert rows[5001][1] is None and rows[5001][4] == "Decca"  # no master; mixed formats
     assert rows[6001][2] == "Hank Thompson And His Brazos Valley Boys"
 

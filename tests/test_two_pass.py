@@ -19,7 +19,7 @@ def world(seed=7):
         fs, want = rnd.randint(0, 60), rnd.randint(0, 400)
         resp[f"/masters/{i}"] = [200, {"lowest_price": v * 0.6, "num_for_sale": fs,
                                        "main_release": 1000 + i}]
-        resp[f"/masters/{i}/versions"] = [200, {"versions": [{"id": 1000 + i, "stats": {
+        resp[f"/masters/{i}/versions"] = [200, {"versions": [{"id": 1000 + i, "format": "LP", "stats": {
             "community": {"in_wantlist": want, "in_collection": rnd.randint(5, 900)}}}]}]
         resp[f"/marketplace/stats/{1000 + i}"] = [200, {
             "lowest_price": {"value": v, "currency": "USD"}, "num_for_sale": fs}]

@@ -124,7 +124,7 @@ def _price_warmer(cfg: dict, con, run: Path):
     if not os.environ.get("DISCOGS_TOKEN"):
         return None
     client = discogs.Client(cfg["discogs"], ROOT / cfg["discogs"]["cache_dir"])
-    return Warmer(client, con, cfg.get("album"), log=lambda s: print(s, flush=True),
+    return Warmer(client, con, rank_config(cfg)["album"], log=lambda s: print(s, flush=True),
                   partial=lambda snap: write_partial(run, snap), rank_cfg=rank_config(cfg),
                   every=cfg["ranking"].get("partial_every", 10),
                   first=cfg["ranking"].get("partial_first", 5)).start()
@@ -138,7 +138,8 @@ def rank_config(cfg: dict) -> dict:
     rcfg["price_guard"] = cfg.get("price_guard", {})
     rcfg["pressing"] = cfg.get("pressing", {})
     # lookups take [album]; the pressings checked per master ride along with it
-    rcfg["album"] = {**cfg["album"], **cfg.get("pricing", {})}
+    rcfg["album"] = {**cfg["album"], **cfg.get("pricing", {}),
+                     "formats": cfg.get("formats", {})}
     return rcfg
 
 
@@ -155,7 +156,8 @@ def cmd_identify(args: argparse.Namespace) -> int:
 
     cfg = config.load()
     run = Path(args.run_dir)
-    con = catalog.connect(Path(args.db or ROOT / cfg["catalog"]["db_path"]))
+    con = catalog.connect(Path(args.db or ROOT / cfg["catalog"]["db_path"]),
+                          cfg.get("formats", {}).get("allowed", ["LP"]))
     t = time.time()
     retitle = {"retitle_ratio": cfg["catalog"]["retitle_ratio"]}
     flip = {"max_upside_down_conf": cfg["identify"].get("max_upside_down_conf", 1.01)}
