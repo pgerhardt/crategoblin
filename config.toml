@@ -69,4 +69,7 @@ timeout = 180
 workers = 8              # parallel requests (the server batches them)
 search_candidates = 20   # catalog hits for the model's reading
 verify_candidates = 5    # distinct records shown to the model to pick from
+check_ocr = true         # also read OCR-named crops; drop the OCR name if the titles disagree
+min_title_ratio = 70     # a picked record's title must match the title read this well
+min_candidate_score = 30  # ... each explaining at least this much of what it read (0-100)
 fts_candidates = 200

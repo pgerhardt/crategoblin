@@ -27,6 +27,8 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from rapidfuzz import fuzz
+
 from crategoblin.identify import catalog, ocr
 
 # (messages, cfg) -> the assistant's reply text
@@ -113,20 +115,41 @@ def extraction_query(d: dict) -> str:
     return " ".join(str(d.get(k) or "") for k in ("artist", "title")).strip()
 
 
+def read_lines(d: dict) -> list[ocr.Line]:
+    """The model's reading as pseudo OCR lines: title, then artist, as the headline."""
+    lines = []
+    for k, h in (("title", 3.0), ("artist", 2.0), ("label", 1.0), ("other_text", 0.5)):
+        v = str(d.get(k) or "").strip()
+        if v:
+            lines.append({"text": v, "conf": 1.0, "height": h})
+    return lines
+
+
 def candidates_for(con: sqlite3.Connection, d: dict, ocr_cands: list[dict], cfg: dict
                    ) -> list[catalog.Candidate]:
-    """Distinct catalog records for the model's reading, topped up with OCR's candidates."""
+    """Distinct catalog records for the model's reading, topped up with OCR's candidates.
+
+    Searches with artist + title and with the title alone (covers often omit the artist),
+    then ranks everything by how well it explains the title and artist read
+    (ocr.ocr_score), so "Billy Billy" cannot outrank "Billy Daniels - A Swingin' Affair".
+    """
     found: list[catalog.Candidate] = []
-    q = extraction_query(d)
-    if q:
-        found = catalog.search(con, q, cfg["search_candidates"], cfg["fts_candidates"])
+    queries = dict.fromkeys(q for q in (extraction_query(d), str(d.get("title") or "").strip())
+                            if q)
+    for q in queries:
+        found += catalog.search(con, q, cfg["search_candidates"], cfg["fts_candidates"])
     for c in ocr_cands:
         found.append(catalog.Candidate(c["kind"], c["id"], c.get("artist"), c.get("title"),
-                                       c.get("year"), 0.0, c.get("score", 0.0)))
+                                       c.get("year"), 0.0))
+    lines = read_lines(d)
+    head = 2 if d.get("artist") and d.get("title") else 1
+    for c in found:
+        c.score = ocr.ocr_score(lines, c.text, head_lines=head) if lines else 0.0
+    found.sort(key=lambda c: -c.score)
     seen, out = set(), []
     for c in found:
         k = catalog.normalize(c.text)
-        if k and k not in seen:
+        if k and k not in seen and c.score >= cfg.get("min_candidate_score", 0):
             seen.add(k)
             out.append(c)
         if len(out) >= cfg["verify_candidates"]:
@@ -156,15 +179,34 @@ def name_crop(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, 
     d = parse_json(client.ask(crop, EXTRACT_PROMPT))
     entry["vlm_read"] = {k: d.get(k) for k in ("is_record", "artist", "title", "label",
                                                "catalog_number", "other_text")}
-    if d.get("is_record") is False:
+    if not readable(d):
         return
     cands = candidates_for(con, d, entry.get("candidates", []), cfg)
     if not cands:
         return
     i = pick(client.ask(crop, verify_prompt(cands)), len(cands))
     entry["vlm_candidates"] = [c.text for c in cands]
-    if i is not None:
-        ocr.name_entry(entry, cands[i], "vlm")
+    if i is None:
+        return
+    if not title_fits(d, cands[i], cfg.get("min_title_ratio", 0)):
+        entry["vlm_rejected"] = cands[i].text
+        return
+    ocr.name_entry(entry, cands[i], "vlm")
+
+
+def readable(d: dict) -> bool:
+    """The model saw a record and read an artist or a title."""
+    return d.get("is_record") is not False and bool(extraction_query(d))
+
+
+def title_fits(d: dict, c: catalog.Candidate, min_ratio: float) -> bool:
+    """A pick must agree with the title the model read, if it read one: small models
+    sometimes pick another album by the same artist when the right one is not listed."""
+    title = str(d.get("title") or "").strip()
+    if not title or not min_ratio:
+        return True
+    return fuzz.token_set_ratio(catalog.normalize(title),
+                                catalog.normalize(c.title or "")) >= min_ratio
 
 
 def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: list[dict],
@@ -177,17 +219,28 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
     then)."""
     log = log or (lambda s: print(s, file=sys.stderr, flush=True))
     client = Client(cfg, run_dir / "vlm_cache", transport)
-    todo = [e for e in entries if e.get("crop") and not e.get("method")]
+    check = cfg.get("check_ocr", False)
+    asked = [e for e in entries if e.get("crop") and (check or not e.get("method"))]
     t = time.time()
     with ThreadPoolExecutor(cfg.get("workers", 8)) as ex:
-        list(ex.map(lambda e: client.ask(run_dir / e["crop"], EXTRACT_PROMPT), todo))
+        list(ex.map(lambda e: client.ask(run_dir / e["crop"], EXTRACT_PROMPT), asked))
     client.save()
+    if check:  # an OCR name whose title disagrees with what the model reads is dropped
+        for e in asked:
+            if e.get("method") != "ocr":
+                continue
+            d = parse_json(client.ask(run_dir / e["crop"], EXTRACT_PROMPT))
+            named = catalog.Candidate("", 0, e.get("artist"), e.get("title"), None, 0.0)
+            if readable(d) and not title_fits(d, named, cfg.get("min_title_ratio", 0)):
+                e["ocr_overruled"] = named.text
+                for k in ("artist", "title", "year", "method", "master_id", "release_id"):
+                    e.pop(k, None)
+    todo = [e for e in entries if e.get("crop") and not e.get("method")]
     # Verify prompts depend on catalog searches: build them, then call in parallel.
     prompts = []
     for e in todo:
         d = parse_json(client.ask(run_dir / e["crop"], EXTRACT_PROMPT))
-        cands = [] if d.get("is_record") is False else candidates_for(
-            con, d, e.get("candidates", []), cfg)
+        cands = candidates_for(con, d, e.get("candidates", []), cfg) if readable(d) else []
         if cands:
             prompts.append((run_dir / e["crop"], verify_prompt(cands)))
     with ThreadPoolExecutor(cfg.get("workers", 8)) as ex:
