@@ -1,6 +1,7 @@
 """Store visits, crates, finds, nearby stores and alerts, offline (pipeline stubbed)."""
 import base64
 import json
+import re
 import shutil
 import time
 from pathlib import Path
@@ -122,6 +123,11 @@ def test_visit_numbers_crates_by_filming_and_hides_short_clips(tmp_path, filmed)
         pass
     r = c.get(f"/jobs/{first}/results").text
     assert "Crate 1" in r and "Goodwill on Lamar" in r
+    rows = re.findall(r'<a class="rec[^"]*".*?</a>', c.get(f"/visits/{vid}").text, re.DOTALL)
+    assert rows  # the Records tab: each row a 48 px thumbnail (sized even without CSS) + name
+    for row in rows:
+        assert re.search(r'<img class="th"[^>]* width="48" height="48"', row), row
+        assert 'class="names"' in row and 'class="title"' in row, row
     rv = c.get(f"/visits/{vid}/review").text   # every crate of the visit, one card each
     assert f'href="/visits/{vid}/review"' in c.get(f"/visits/{vid}").text
     assert rv.count('class="rv"') >= 2 and f'data-job="{first}"' in rv and f'data-job="{second}"' in rv
