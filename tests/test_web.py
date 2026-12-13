@@ -101,11 +101,11 @@ def test_job_runs_and_results_render(tmp_path):
     assert job.status == "done" and job.usd == pytest.approx(0.0123)
     assert c.get(f"/jobs/{job_id}/progress").headers["X-Redirect"].endswith("/results")
     page = c.get(f"/jobs/{job_id}/results").text
-    assert "Love Is..." in page and "FLIP" in page and "Check these" in page
-    assert page.index('class="title">' + "Love Is...") < page.index("Check these") < page.index('class="title">' + "Four Centuries")
+    assert "Love Is..." in page and "FLIP" in page and "To review" in page
+    assert page.index('class="title">' + "Love Is...") < page.index("To review") < page.index('class="title">' + "Four Centuries")
     assert "Open on Discogs" in page and "Match" in page
     assert " open>" not in page                          # everything folded by default
-    assert "Good listen" in page and "early version" in page
+    assert "Top rated" in page and "early version" in page
     assert c.get(f"/jobs/{job_id}/results?sort=listen").status_code == 200
     opened = c.get(f"/jobs/{job_id}/results?open=master-1146230").text
     assert "<details class=\"check\" open>" in opened    # opens its group too

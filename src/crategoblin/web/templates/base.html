@@ -13,16 +13,16 @@
 <title>{% block title %}crategoblin{% endblock %}</title>
 <style>{{ inline("app.css") }}</style>
 </head>
-<body{% if tab %} class="tabbed"{% endif %}>
+<body{% if tab %} class="tabbed" data-tab="{{ tab }}"{% endif %}>
 <main>
 {% block body %}{% endblock %}
 </main>
 {% if tab %}
 <nav class="tabs" aria-label="Sections">
-  <a href="/finds"{% if tab == 'finds' %} aria-current="page"{% endif %}><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>Finds</a>
-  {% set waiting = review_waiting(request) %}<a href="/review"{% if tab == 'review' %} aria-current="page"{% endif %}{% if waiting %} aria-label="Review, {{ waiting }} waiting"{% endif %}><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="3"/></svg>Review{% if waiting %}<b class="badge" aria-hidden="true">{{ waiting if waiting < 100 else "99+" }}</b>{% endif %}</a>
-  <a href="/" class="rec-tab" aria-label="Record"{% if tab == 'record' %} aria-current="page"{% endif %}><span></span></a>
-  <a href="/visits"{% if tab == 'visits' %} aria-current="page"{% endif %}><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Visits</a>
+  <a href="/" class="dig-tab" data-tab="dig"{% if tab == 'dig' %} aria-current="page"{% endif %}><span class="dot" aria-hidden="true"></span>{{ w.dig }}</a>
+  <a href="/finds" data-tab="finds"{% if tab == 'finds' %} aria-current="page"{% endif %}><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>{{ w.finds }}</a>
+  {% set waiting = review_waiting(request) %}<a href="/review" data-tab="review"{% if tab == 'review' %} aria-current="page"{% endif %}{% if waiting %} aria-label="{{ w.review }}, {{ waiting }} waiting"{% endif %}><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="3"/></svg>{{ w.review }}{% if waiting %}<b class="badge" aria-hidden="true">{{ waiting if waiting < 100 else "99+" }}</b>{% endif %}</a>
+  <a href="/visits" data-tab="visits"{% if tab == 'visits' %} aria-current="page"{% endif %}><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>{{ w.visits }}</a>
 </nav>
 {% endif %}
 <div id="player" class="player" hidden>

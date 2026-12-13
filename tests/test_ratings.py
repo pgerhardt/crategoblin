@@ -103,14 +103,14 @@ def test_a_thumb_settles_an_unsure_name_but_never_a_doubtful_price(tmp_path):
     unsure = next(r for r in recs if r.get("check"))          # Four Centuries, no artist read
     sure = next(r for r in recs if not r.get("check"))
     page = c.get(f"/jobs/{job}/results").text
-    assert page.index("Check these") < page.index('class="title">' + unsure["title"])
+    assert page.index("To review") < page.index('class="title">' + unsure["title"])
     c.post(f"/jobs/{job}/rate", data={"rkey": key(unsure), "verdict": 1})
     c.post(f"/jobs/{job}/rate", data={"rkey": key(sure), "verdict": -1})
     page = c.get(f"/jobs/{job}/results").text
-    assert page.index('class="title">' + unsure["title"]) < page.index("Check these") < page.index('class="title">' + sure["title"])
+    assert page.index('class="title">' + unsure["title"]) < page.index("To review") < page.index('class="title">' + sure["title"])
     c.post(f"/jobs/{job}/rate", data={"rkey": key(unsure), "verdict": 0})   # undone
     page = c.get(f"/jobs/{job}/results").text
-    assert page.index("Check these") < page.index('class="title">' + unsure["title"])
+    assert page.index("To review") < page.index('class="title">' + unsure["title"])
     # the price guard stays: a one-listing price waits in check whatever the thumb says
     dear = {**unsure, "why": ["weak text match", "price from one listing"]}
     assert verdicts.apply([dear], {key(dear): 1})[0]["check"]

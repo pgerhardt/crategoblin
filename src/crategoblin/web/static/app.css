@@ -130,8 +130,13 @@ body.tabbed main { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   color: var(--muted); }
 .rv-group a { color: inherit; text-decoration: none; }
 .tabs svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; }
-.tabs .rec-tab { width: 52px; height: 52px; min-width: 0; border-radius: 50%; background: #e5484d; }
-.tabs .rec-tab span { width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+/* Dig: the red dot is its icon; dimmed like the others when another tab is current */
+.tabs .dig-tab .dot { width: 22px; height: 22px; border-radius: 50%; background: #e5484d;
+  box-shadow: inset 0 0 0 6px #e5484d, inset 0 0 0 11px #fff; opacity: .55; }
+.tabs .dig-tab[aria-current] .dot { opacity: 1; }
+.gear { display: inline-flex; width: 36px; height: 36px; align-items: center; justify-content: center;
+  color: var(--muted); margin-left: auto; }
+.gear svg { fill: none; stroke: currentColor; stroke-width: 1.8; }
 button { font: inherit; }
 .ghost { background: none; border: 1px solid var(--line); color: var(--fg); border-radius: 18px;
   min-height: 36px; padding: 0 14px; font-size: 14px; font-weight: 600; cursor: pointer; }

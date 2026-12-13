@@ -1,6 +1,7 @@
 {% extends "base.html" %}
+{% from "_ui.html" import gear %}
 {% block body %}
-<header class="top"><h1>crategoblin</h1></header>
+<header class="top"><h1>crategoblin</h1>{{ gear() }}</header>
 <form class="start" method="post" action="/visits" id="start">
   <p class="eyebrow" id="where-label">{% if places %}Finding the store…{% else %}Store{% endif %}</p>
   <input class="store" name="name" id="store" placeholder="Store name (optional)" autocomplete="off" maxlength="80">
@@ -15,6 +16,5 @@
   {% if last.best %}{{ last.best|price }}{% endif %}
 </a>
 {% endif %}
-<p class="quiet settings-link"><a href="/settings">Alert settings</a></p>
 {% endblock %}
 {% block scripts %}{% if places %}<script>{{ inline("start.js") }}</script>{% endif %}{% endblock %}

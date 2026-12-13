@@ -15,8 +15,10 @@ from collections.abc import Callable
 from pathlib import Path
 
 from crategoblin.web.store import Store
+from crategoblin.web.words import W
 
 TIERS = ["black", "bronze", "silver", "gold", "platinum", "legendary", "mythic"]
+
 SCHEMA = """
 create table if not exists push (
   endpoint text primary key, owner text not null, sub text not null, at real not null);
@@ -26,11 +28,11 @@ create table if not exists settings (
   primary key (owner, name));
 """
 # what can send a phone alert (Settings page): (name, label, on by default)
-KINDS = [("gold", "Finds at {tier} or above", True),
-         ("quest", "WANT LIST hits", True),
-         ("wanted", "WANTED (many want it, few have it)", False),
-         ("shiny", "SHINY? (a pressing collectors look for exists)", False),
-         ("keeper", "Top Keepers (worth owning for the music)", False)]
+KINDS = [("gold", W["a_gold"], True),
+         ("quest", W["a_wantlist"], True),
+         ("wanted", W["a_demand"] + " (many want it, few have it)", False),
+         ("shiny", W["a_shiny"] + " (a pressing collectors look for exists)", False),
+         ("keeper", W["a_essentials"] + " (worth owning for the music)", False)]
 DEFAULTS = {k: on for k, _, on in KINDS}
 Send = Callable[[dict, str], int]  # (subscription, payload json) -> HTTP status
 
@@ -49,18 +51,18 @@ def why_alert(r: dict, min_tier: str, on: dict[str, bool], keeper_min: float) ->
     """Which switched-on kind of find this record is ('' for none). Sure matches only,
     apart from a want-list hit whose name was read on the cover (see wanted)."""
     if on.get("quest", True) and wanted(r):
-        return "WANT LIST"
+        return W["b_wantlist"]
     if r.get("check"):
         return ""
     if (on.get("gold", True) and not r.get("thin") and not r.get("set_missing")
             and rank(r.get("tier")) >= rank(min_tier)):
         return "FLIP" if r.get("flip") else "money"
     if on.get("wanted") and r.get("mw_hot") and not r.get("check_pressing"):
-        return "WANTED"
+        return W["b_demand"]
     if on.get("shiny") and r.get("shiny") and not r.get("check_pressing"):
         return "SHINY?"
     if on.get("keeper") and (r.get("keeper") or 0) >= keeper_min:
-        return "KEEPER"
+        return W["essentials"].upper()
     return ""
 
 
@@ -75,7 +77,7 @@ def alert_for(recs: list[dict], min_tier: str, crate: str, on: dict[str, bool] |
     if not tagged:
         return None
     # money and want-list finds lead; then the rest, dearest first
-    tagged.sort(key=lambda rw: (rw[1] not in ("WANT LIST", "FLIP", "money"),
+    tagged.sort(key=lambda rw: (rw[1] not in (W["b_wantlist"], "FLIP", "money"),
                                 -(rw[0].get("value") or 0)))
     good = [r for r, _ in tagged]
     top, why = tagged[0]

@@ -1,15 +1,16 @@
 {% extends "base.html" %}
+{% from "_ui.html" import gear %}
 {% block title %}Review · {{ heading }} · crategoblin{% endblock %}
 {% block body %}
 {% if queue %}
-<header class="top rv-top">{% if back %}<a class="back" href="{{ back }}" aria-label="Back">‹</a>{% endif %}<h1>Review{% if heading %} · {{ heading }}{% endif %}</h1>
+<header class="top rv-top">{% if back %}<a class="back" href="{{ back }}" aria-label="Back">‹</a>{% endif %}<h1>{{ w.review }}{% if heading %} · {{ heading }}{% endif %}</h1>{% if not back %}{{ gear() }}{% endif %}
   <span class="count" id="rv-progress" aria-live="polite" data-rated="{{ n_rated - (cards|selectattr('verdict')|list|length) }}" data-all="{{ n_all }}">{{ n_rated }} of {{ n_all }}</span></header>
 <nav class="chips" aria-label="Which records">{% set sep = "&" if visit else "?" %}<a href="{{ base }}"{% if not rated %} aria-current="true"{% endif %}>Waiting</a><a href="{{ base }}{{ sep|safe }}rated=1"{% if rated %} aria-current="true"{% endif %}>Rated</a>{% if visit %}<a href="/review">All visits</a>{% endif %}</nav>
 {% if not cards %}<p class="quiet">{% if rated %}Nothing rated yet.{% else %}Nothing waits for you. Records the app is unsure of land here.{% endif %}</p>{% endif %}
 {% else %}
 <header class="top rv-top"><a class="back" href="{{ back }}" aria-label="Back">‹</a><h1>Review · {{ heading }}</h1>
   <span class="count" id="rv-progress" aria-live="polite">{{ cards|selectattr("verdict")|list|length }} of {{ cards|length }}</span></header>
-<nav class="chips" aria-label="Which records"><a href="{{ base }}"{% if only != 'unsure' and not at %} aria-current="true"{% endif %}>All</a><a href="{{ base }}?only=unsure"{% if only == 'unsure' %} aria-current="true"{% endif %}>Unsure only</a>{% if at %}<a aria-current="true">Picked</a>{% endif %}</nav>
+<nav class="chips" aria-label="Which records"><a href="{{ base }}"{% if only != 'unsure' and not at %} aria-current="true"{% endif %}>All</a><a href="{{ base }}?only=unsure"{% if only == 'unsure' %} aria-current="true"{% endif %}>{{ w.to_review }}</a>{% if at %}<a aria-current="true">Picked</a>{% endif %}</nav>
 {% if not cards %}<p class="quiet">Nothing to review here.</p>{% endif %}
 {% endif %}
 <div class="rv-list">
@@ -31,8 +32,8 @@
     {% if c.changed %}<dt>Note</dt><dd>a re-run named this differently since your last verdict</dd>{% endif %}
   </dl>
   <div class="rv-btns" role="group" aria-label="Verdict">
-    <button type="button" data-v="1" aria-pressed="{{ 'true' if c.verdict == 1 else 'false' }}">Correct</button>
-    <button type="button" data-v="-1" aria-pressed="{{ 'true' if c.verdict == -1 else 'false' }}">Incorrect</button>
+    <button type="button" data-v="1" aria-pressed="{{ 'true' if c.verdict == 1 else 'false' }}">{{ w.right }}</button>
+    <button type="button" data-v="-1" aria-pressed="{{ 'true' if c.verdict == -1 else 'false' }}">{{ w.wrong }}</button>
     <button type="button" data-v="2" aria-pressed="{{ 'true' if c.verdict == 2 else 'false' }}">Hold</button>
   </div>
   <form class="rv-fix"{% if c.verdict != -1 %} hidden{% endif %}><input name="correction" value="{{ c.correction }}" maxlength="200" placeholder="Real name (optional): Artist - Title" aria-label="Real name"><button>Save</button></form>

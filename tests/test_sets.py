@@ -48,7 +48,7 @@ def test_a_45_set_with_a_disc_not_seen_is_no_find_and_no_flip():
     assert "not seen: disc 1" in one["set_line"] and "complete set" in one["set_line"]
     assert badge(one) == "SET · 1 OF 2" and not is_find(one, "gold")
     assert why_alert(one, "gold", {"gold": True}, 3.0) == ""
-    assert badge({**one, "quest": True}) == "WANT LIST"  # the want list stays first
+    assert badge({**one, "quest": True}) == "WANTLIST"  # the want list stays first
 
 
 def test_its_companion_in_another_crate_completes_it():

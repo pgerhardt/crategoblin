@@ -15,7 +15,7 @@ def test_wanted_score_prefers_few_haves_over_big_common_hits():
 
 def test_wanted_word_comes_after_money_words():
     r = {"mw_hot": True}
-    assert badge(r) == "WANTED"
-    assert badge({**r, "flip": True}) == "FLIP" and badge({**r, "quest": True}) == "WANT LIST"
+    assert badge(r) == "IN DEMAND"
+    assert badge({**r, "flip": True}) == "FLIP" and badge({**r, "quest": True}) == "WANTLIST"
     assert wanted.annotate([{"want": 365, "have": 393}], {"badge": False})[0]["mw_hot"] is False
 

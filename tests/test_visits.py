@@ -191,7 +191,7 @@ def test_alert_wording():
     recs = json.loads((FIX / "web_ranked.json").read_text())
     msg = alert_for(recs, "gold", "Crate 2, Goodwill")
     assert msg["title"].startswith("Crate 2, Goodwill: ")
-    assert alert_for(recs, "mythic", "x") is None or "WANT LIST" in alert_for(recs, "mythic", "x")["body"]
+    assert alert_for(recs, "mythic", "x") is None or "WANTLIST" in alert_for(recs, "mythic", "x")["body"]
     assert alert_for([{"tier": "gold", "check": True, "value": 30}], "gold", "x") is None
 
 
@@ -364,7 +364,7 @@ def test_a_visit_opens_on_all_its_records_dearest_first(tmp_path, filmed):
         pass
     page = c.get(f"/visits/{vid}").text
     assert 'aria-current="true">Records' in page and "Crate 1 ·" in page
-    assert page.index("Love Is") < page.index("Check these") < page.index("Four Centuries")
+    assert page.index("Love Is") < page.index("To review") < page.index("Four Centuries")
     assert page.count("Love Is...") == 1                   # the same album in two crates: once
     assert f"/jobs/{a}/results?open=" in page
     assert 'id="crates"' not in page
@@ -388,13 +388,13 @@ def test_most_wanted_sort_and_chip(tmp_path, filmed):
     f.write_text(json.dumps(recs))
     top = sure[-1]["title"]
     page = c.get(f"/jobs/{job}/results?sort=wanted").text
-    assert "<b>Most wanted</b>" in page and f"{100 * len(sure)} want · 120 have" in page
+    assert "<b>Demand</b>" in page and f"{100 * len(sure)} want · 120 have" in page
     assert page.index('class="title">' + top) < page.index('class="title">' + sure[0]["title"])
     vid = app.state.store.db.execute("select id from visits").fetchone()[0]
     rec = c.get(f"/visits/{vid}?view=records&sort=wanted").text
     assert rec.index(top) < rec.index(sure[0]["title"]) and "want · 120 have" in rec
     chip = c.get("/finds?f=wanted").text
-    assert "Most wanted" in chip and top in chip and "WANTED" in chip
+    assert "Demand" in chip and top in chip and "IN DEMAND" in chip
 
 
 def test_keepers_sort_and_chip(tmp_path, filmed):
@@ -411,13 +411,13 @@ def test_keepers_sort_and_chip(tmp_path, filmed):
         for i, r in enumerate(sure)}))
     top = sure[-1]["title"]
     page = c.get(f"/jobs/{job}/results?sort=keeper").text
-    assert "<b>Keepers</b>" in page and f"why {len(sure) - 1}" in page
+    assert "<b>Essentials</b>" in page and f"why {len(sure) - 1}" in page
     assert page.index('class="title">' + top) < page.index('class="title">' + sure[0]["title"])
     vid = app.state.store.db.execute("select id from visits").fetchone()[0]
     rec = c.get(f"/visits/{vid}?view=records&sort=keeper").text
     assert rec.index(top) < rec.index(sure[0]["title"])
     chip = c.get("/finds?f=keeper").text
-    assert "Keepers" in chip and top in chip
+    assert "Essentials" in chip and top in chip
 
 
 def test_sure_records_show_catalog_art_and_unsure_keep_the_still(tmp_path, filmed):
@@ -527,9 +527,9 @@ def test_the_visit_sort_links_change_the_order_when_followed(tmp_path, filmed):
                  re.findall(r'<a href="(\?view=records[^"]*)">([^<]+)</a>', page)}
     first, last = sure[0]["title"], sure[-1]["title"]
     assert page.index(first) < page.index(last)              # Price: dearest first
-    assert {"Most wanted", "Keepers", "Good listen"} <= set(links)
+    assert {"Demand", "Essentials", "Top rated"} <= set(links)
     assert all("amp;" not in h for h in links.values()), links  # one escaping, not two
-    for name in ("Most wanted", "Keepers"):
+    for name in ("Demand", "Essentials"):
         href = links[name]
         assert "amp;" not in href, href
         got = c.get(base + href).text

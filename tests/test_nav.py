@@ -1,0 +1,55 @@
+"""Navigation, step 1: Dig as the first tab, a gear on each tab's top screen, < that goes
+back (nav.js), and one name per thing from words.W (docs/nav-spec.md)."""
+import re
+from pathlib import Path
+
+from crategoblin.web import flow, push
+from crategoblin.web.words import W
+from test_player import ALICE_H, crate  # noqa: F401  (fixture)
+
+STATIC = Path(flow.__file__).parent / "static"
+TEMPLATES = Path(flow.__file__).parent / "templates"
+
+
+def tabs(page: str) -> list[str]:
+    nav = page[page.index('<nav class="tabs"'):]
+    nav = nav[:nav.index("</nav>")]
+    return re.findall(r'data-tab="(\w+)"', nav)
+
+
+def test_dig_is_the_first_tab_and_each_tab_top_has_a_gear(crate):  # noqa: F811
+    _app, c, _job, _recs = crate
+    for url, tab in (("/", "dig"), ("/finds", "finds"), ("/review", "review"),
+                     ("/visits", "visits")):
+        page = c.get(url, headers=ALICE_H).text
+        assert tabs(page) == ["dig", "finds", "review", "visits"], url
+        assert f'data-tab="{tab}" aria-current="page"' in page or (
+            f'data-tab="{tab}" class' in page), url
+        assert 'class="gear" href="/settings"' in page, url
+        assert ">Dig</a>" in page.replace("\n", "")
+    assert "Alert settings" not in c.get("/", headers=ALICE_H).text
+
+
+def test_the_new_names_reach_badges_and_alert_settings(crate):  # noqa: F811
+    _app, c, _job, _recs = crate
+    assert flow.badge({"quest": True}) == "WANTLIST"
+    assert flow.badge({"mw_hot": True}) == "IN DEMAND"
+    page = c.get("/settings", headers=ALICE_H).text
+    for label in ("Gold and up", "Wantlist matches", "In demand", "Shiny pressings", "Essentials"):
+        assert label in page, label
+    assert "To review" in page and "Check these" not in page
+    assert [k for k, _, _ in push.KINDS] == ["gold", "quest", "wanted", "shiny", "keeper"]
+
+
+def test_no_old_names_left_in_templates():
+    old = re.compile(r"WANT LIST|>WANTED<|Most wanted|Good listens?\b|Keepers|Check these|"
+                     r">Correct<|>Incorrect<|Alert settings|Record tab|Record page")
+    for p in TEMPLATES.glob("*.html"):
+        assert not old.search(p.read_text()), p.name
+
+
+def test_back_uses_history_and_tabs_keep_trails():
+    js = (STATIC / "nav.js").read_text()
+    assert "history.back()" in js and "cgTrail:" in js and "sessionStorage" in js
+    assert set(W) >= {"dig", "value", "demand", "music", "essentials", "top", "foryou",
+                      "right", "wrong", "hold", "to_review", "order"}

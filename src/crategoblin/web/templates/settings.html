@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Settings · crategoblin{% endblock %}
 {% block body %}
-<header class="top"><a class="back" href="/" aria-label="Back">‹</a><h1>Settings</h1></header>
+<header class="top"><a class="back" href="/" aria-label="Back">‹</a><h1>{{ w.settings }}</h1></header>
 <h2 class="section">Phone alerts</h2>
 <p class="quiet">When a crate is done, alert me about:</p>
 <form method="post" action="/settings" class="settings">
@@ -10,7 +10,7 @@
 {% endfor %}
   <button>Save</button>{% if saved %} <span class="quiet" role="status">Saved</span>{% endif %}
 </form>
-<p class="quiet">Records in "Check these" never send an alert. {% if phones %}Alerts go to {{ phones }} phone{{ '' if phones == 1 else 's' }}.{% else %}No phone is signed up for alerts yet: allow them from the Record page on the Home Screen app.{% endif %}</p>
+<p class="quiet">Records in "{{ w.to_review }}" never send an alert. {% if phones %}Alerts go to {{ phones }} phone{{ '' if phones == 1 else 's' }}.{% else %}No phone is signed up for alerts yet: allow them from the {{ w.dig }} tab on the Home Screen app.{% endif %}</p>
 <h2 class="section">Account</h2>
 <dl class="more account">
   <dt>Signed in as</dt><dd>{{ who or "this box" }}{% if not via_access %} · home network{% endif %}</dd>

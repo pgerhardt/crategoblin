@@ -33,9 +33,9 @@ def test_alert_kinds_follow_the_owners_switches():
     for r in (hot, shiny, keep):   # off by default
         assert alert_for([r], "gold", "Crate 1") is None
     on = {"wanted": True, "shiny": True, "keeper": True}
-    assert "WANTED" in alert_for([hot], "gold", "Crate 1", on)["body"]
+    assert "IN DEMAND" in alert_for([hot], "gold", "Crate 1", on)["body"]
     assert "SHINY?" in alert_for([shiny], "gold", "Crate 1", on)["body"]
-    assert "KEEPER" in alert_for([keep], "gold", "Crate 1", on, keeper_min=3.0)["body"]
+    assert "ESSENTIALS" in alert_for([keep], "gold", "Crate 1", on, keeper_min=3.0)["body"]
     assert alert_for([{**keep, "keeper": 2.9}], "gold", "Crate 1", on, keeper_min=3.0) is None
     assert alert_for([{**hot, "check": True}], "gold", "Crate 1", on) is None  # check these
     gold = {**sure, "tier": "gold", "value": 40.0}

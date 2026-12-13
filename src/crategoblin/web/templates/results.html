@@ -6,7 +6,7 @@
     <span class="names"><span class="title">{{ r.title }}</span><span class="artist">{{ r.artist }}</span></span>
     <span class="right">
       {{ r|price }}
-      {% if r.quest %}<span class="badge quest">WANT LIST</span>{% elif r.set_badge %}<span class="badge set">{{ r.set_badge }}</span>{% elif r.flip %}<span class="badge flip">FLIP</span>{% elif r.shiny and not r.check_pressing %}<span class="badge">SHINY?</span>{% elif r.mw_hot and not r.check_pressing %}<span class="badge">WANTED</span>{% endif %}
+      {% if r.quest %}<span class="badge quest">{{ w.b_wantlist }}</span>{% elif r.set_badge %}<span class="badge set">{{ r.set_badge }}</span>{% elif r.flip %}<span class="badge flip">{{ w.b_flip }}</span>{% elif r.shiny and not r.check_pressing %}<span class="badge">{{ w.b_shiny }}</span>{% elif r.mw_hot and not r.check_pressing %}<span class="badge">{{ w.b_demand }}</span>{% endif %}
       {% if sort == "wanted" and r.mw_score %}<span class="hint">{{ r.want|want_have(r.have) }}</span>{% elif sort == "keeper" and r.keeper_why %}<span class="hint">{{ r.keeper_why }}</span>{% elif sort == "foryou" and r.for_you_why %}<span class="hint">{{ r.for_you_why }}</span>{% elif r.thin %}<span class="hint">thin market</span>{% elif r.check_pressing and not r.check %}<span class="hint">common · {{ r.value_upside|money }} {{ r.upside_if }}</span>{% elif r.big and r.why %}<span class="hint">{{ r.why[0] }}</span>{% elif r.hint %}<span class="hint">{{ r.hint }}</span>{% endif %}
     </span>
   </summary>
@@ -58,7 +58,7 @@
 {% else %}
 <header class="top"><a class="back" href="/visits" aria-label="Back">‹</a><h1>{{ job|title }}</h1><span class="count">{{ sure|length }} records</span></header>
 {% endif %}
-<p class="quiet review-link"><a href="/jobs/{{ job.id }}/review">Review these records</a>{% if check %} · <a href="/jobs/{{ job.id }}/review?only=unsure">unsure only ({{ check|length + pressing|length }})</a>{% endif %}</p>
+<p class="quiet review-link"><a href="/jobs/{{ job.id }}/review">Review these records</a>{% if check %} · <a href="/jobs/{{ job.id }}/review?only=unsure">{{ w.to_review|lower }} ({{ check|length + pressing|length }})</a>{% endif %}</p>
 {% if seen %}<p class="quiet seen">Already processed {{ job.finished|day }}</p>{% endif %}
 <p class="quiet sort"><button type="button" class="play-list" data-play-list="main" data-order="t"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>Play crate</button> Sort: {% for k, name in sorts.items() %}{% if not loop.first %} · {% endif %}{% if (sort or "value") == k %}<b>{{ name }}</b>{% else %}<a href="?{{ '' if k == 'value' else 'sort=' ~ k }}">{{ name }}</a>{% endif %}{% endfor %} <span class="quiet">(early version)</span></p>
 <div class="list">
@@ -72,7 +72,7 @@
 {% endif %}
 {% if check %}
 <details class="check"{% if check_open %} open{% endif %}>
-  <summary>Check these <span class="count">{{ check|length }}</span></summary>
+  <summary>{{ w.to_review }} <span class="count">{{ check|length }}</span></summary>
   <div class="list">
   {% for r in check %}{{ row(r, job, open_id, rated) }}{% endfor %}
   </div>
