@@ -1,7 +1,9 @@
 """Score a pipeline run against a hand-checked answer key.
 
 Answer key CSV columns: t_start,t_end,artist,title,alt_artist,alt_title,label,catno,master_id,
-confidence,notes and, optionally, exclude: a row marked there (1, yes, true or x) is a record
+confidence,notes and, optionally, release_id and exclude. A key with a release_id column
+is a 45s key: release_id names a single's pressing, and a title of either side of an
+"A-side / B-side" single matches. An exclude row marked there (1, yes, true or x) is a record
 nobody has identified yet. It still counts as found, and for duplicates, but a name given for
 it is neither right nor wrong, and it is left out of the right and wrong percentages.
 Predictions JSON: [{"t": seconds, "artist": ..., "title": ..., "master_id": ...}, ...]
@@ -30,6 +32,8 @@ class Truth:
     alt_artist: str = ""  # another credit the same record goes by ("Rodgers & Hammerstein")
     alt_title: str = ""
     exclude: bool = False  # not identified yet: names for it are not scored
+    release_id: str = ""   # the pressing (45s keys: many singles have no master)
+    single: bool = False   # from a 45s key: either side of an "A / B" title matches
 
 
 @dataclass
@@ -60,12 +64,15 @@ class Score:
 
 def load_truth(path: Path) -> list[Truth]:
     with open(path, newline="") as f:
+        rows = csv.DictReader(f)
+        single = "release_id" in (rows.fieldnames or [])
         return [
             Truth(float(r["t_start"]), float(r["t_end"]), r["artist"].strip(),
                   r["title"].strip(), (r.get("master_id") or "").strip(),
                   (r.get("alt_artist") or "").strip(), (r.get("alt_title") or "").strip(),
-                  (r.get("exclude") or "").strip().lower() in {"1", "yes", "true", "x"})
-            for r in csv.DictReader(f)
+                  (r.get("exclude") or "").strip().lower() in {"1", "yes", "true", "x"},
+                  (r.get("release_id") or "").strip(), single)
+            for r in rows
         ]
 
 
@@ -135,6 +142,13 @@ def _title_ok(truth: str, pred: str, threshold: float) -> bool:
     return fuzz.token_set_ratio(truth, pred) >= max(threshold, 95)
 
 
+def _sides(title) -> list[str]:
+    """A title whole, then (a single filed as "A-side / B-side") each side, normalised."""
+    raw = str(title or "")
+    parts = [raw, *raw.split("/")] if "/" in raw else [raw]
+    return list(dict.fromkeys(p for p in map(_norm, parts) if p))
+
+
 def same_record(truth: Truth, pred: dict, threshold: float = 85) -> bool | None:
     """True/False if the prediction names a record; None if it names nothing.
 
@@ -147,9 +161,16 @@ def same_record(truth: Truth, pred: dict, threshold: float = 85) -> bool | None:
         return None
     if pid and truth.master_id:
         return pid == truth.master_id
+    rid = str(pred.get("release_id") or "").strip()
+    if rid and truth.release_id and not (pid or truth.master_id):
+        return rid == truth.release_id
     t_artist, t_title = _norm(truth.artist), _norm(truth.title)
     if not t_artist and not t_title:
         return False  # the key could not name this record, so no name can be confirmed
+    # a single is filed as "A-side / B-side": naming either side matches (45s keys)
+    if truth.single and any(_names_match(t_artist, tt, artist, pt, threshold)
+                            for tt in _sides(truth.title) for pt in _sides(pred.get("title"))):
+        return True
     if _names_match(t_artist, t_title, artist, title, threshold):
         return True
     # the key may give a second credit for the same record (cast album vs composers, a

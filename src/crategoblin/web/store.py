@@ -50,7 +50,8 @@ ADDED = {"recorded": "real", "seconds": "real", "owner": "text not null default 
          "fingerprint": "text not null default ''",  # quick check, see fingerprint()
          "sha256": "text not null default ''",       # the whole video's SHA-256
          "rerun": "text not null default ''",        # '', 'full' or 'prices' while redoing
-         "same_as": "text not null default ''"}      # a repeat upload: the job it repeats
+         "same_as": "text not null default ''",      # a repeat upload: the job it repeats
+         "kind": "text not null default 'lp'"}       # 'lp', or '45' for a stack of singles
 
 
 @dataclass
@@ -73,6 +74,7 @@ class Job:
     sha256: str = ""
     rerun: str = ""
     same_as: str = ""
+    kind: str = "lp"                 # "lp", or "45": a stack of 7-inch singles
 
 
 def fingerprint(path: Path, size: int, mb: float) -> str:
@@ -219,13 +221,14 @@ class Store:
             self.db.commit()
         return out
 
-    def create(self, name: str, size: int, owner: str = "") -> Job:
+    def create(self, name: str, size: int, owner: str = "", kind: str = "lp") -> Job:
         job_id = uuid.uuid4().hex[:12]
         self.dir(job_id).mkdir(parents=True)
+        kind = "45" if kind == "45" else "lp"
         with self._lock:
-            self.db.execute("insert into jobs (id, name, size, received, status, created, owner)"
-                            " values (?, ?, ?, 0, 'uploading', ?, ?)",
-                            (job_id, name, size, time.time(), owner))
+            self.db.execute("insert into jobs (id, name, size, received, status, created, owner,"
+                            " kind) values (?, ?, ?, 0, 'uploading', ?, ?, ?)",
+                            (job_id, name, size, time.time(), owner, kind))
             self.db.commit()
         return self.get(job_id)
 

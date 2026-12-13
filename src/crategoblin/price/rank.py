@@ -73,6 +73,7 @@ class Priced:
     votes: int = 0                    # how many rated it
     good_listen: float | None = None  # vote-weighted rating plus a lift for wants
     name_read: bool | None = None     # the OCR read a word of the name (None: read too little)
+    catno: str = ""                   # catalog number read off the label (45s mode)
     errors: list[str] = field(default_factory=list)
 
     @property
@@ -323,7 +324,7 @@ def flip_line(cfg: dict) -> float:
 def _refined(client: Client, p: Priced, quest_masters: set[str], con, acfg) -> Priced:
     q = Priced(p.t, p.artist, p.title, p.kind, p.id)
     q.sightings, q.crop, q.conf, q.why = p.sightings, p.crop, p.conf, list(p.why)
-    q.reads, q.text, q.name_read = p.reads, p.text, p.name_read
+    q.reads, q.text, q.name_read, q.catno = p.reads, p.text, p.name_read, p.catno
     lookup(client, q, quest_masters, con, acfg)
     return q
 
@@ -355,6 +356,8 @@ def records(preds: list[dict], ccfg: dict | None = None) -> list[Priced]:
                     p.reads.append(e[k])
         p.text = " ".join(filter(None, [e.get("ocr_text") or "" for e in es] + [
             str(r.get("other_text") or "") for r in p.reads]))
+        p.catno = next((str(r["catalog_number"]).strip() for r in p.reads
+                        if str(r.get("catalog_number") or "").strip()), "")
         if ccfg:
             p.name_read = conf_mod.name_read(
                 p.artist, p.title, " ".join(e.get("ocr_text") or "" for e in es), ccfg)

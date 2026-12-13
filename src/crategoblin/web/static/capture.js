@@ -50,10 +50,18 @@
     }).catch(function () { return null; });
   }
 
+  // 45s mode: the "kind 45" upload metadata; the switch is remembered on this phone
+  var k45 = document.getElementById("kind45");
+  if (k45) {
+    k45.checked = localStorage.getItem("cg-kind") === "45";
+    k45.addEventListener("change", function () { localStorage.setItem("cg-kind", k45.checked ? "45" : "lp"); });
+  }
+  function kindMeta() { return k45 && k45.checked ? ",kind " + b64("45") : ""; }
+
   function create(f, say) {
     return fetch("/files", { method: "POST", headers: Object.assign({
       "Upload-Length": String(f.size),
-      "Upload-Metadata": "filename " + b64(f.name) + ",visit " + b64(window.VISIT || "") }, H)
+      "Upload-Metadata": "filename " + b64(f.name) + ",visit " + b64(window.VISIT || "") + kindMeta() }, H)
     }).then(function (r) {
       if (r.status === 429) {  // the box is busy with this person's other videos
         say("Waiting for a free slot");

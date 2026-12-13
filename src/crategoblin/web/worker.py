@@ -7,6 +7,7 @@ which is how a job interrupted by a restart resumes.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -43,6 +44,15 @@ def stages(video: Path, run: Path, cfg: dict) -> list[tuple[str, list[str], Path
          if cfg.get("use_vlm") else [])
 
 
+def job_env(job: Job) -> dict[str, str]:
+    """The stages' environment: a 45s job reads [singles] over config.toml (CG_KIND)."""
+    env = dict(os.environ)
+    env.pop("CG_KIND", None)
+    if getattr(job, "kind", "lp") == "45":
+        env["CG_KIND"] = "45"
+    return env
+
+
 def cli_runner(cfg: dict) -> Runner:
     def run(job: Job, video: Path, run_dir: Path, progress: Progress) -> None:
         run_dir.mkdir(parents=True, exist_ok=True)
@@ -55,7 +65,7 @@ def cli_runner(cfg: dict) -> Runner:
                 fh.write(f"== {name}\n")
                 p = subprocess.Popen([sys.executable, "-m", "crategoblin.cli", *args],
                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                     text=True, bufsize=1)
+                                     text=True, bufsize=1, env=job_env(job))
                 for line in p.stdout:
                     fh.write(line)
                     words = plain(line)

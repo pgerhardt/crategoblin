@@ -262,3 +262,27 @@ artist_overlap = 0.6   # shared words / words of the longer artist credit
 max_entries = 8        # at most this many masters priced together
 own_min_listings = 10  # an entry with this many copies for sale is never priced up by the others
 fts_candidates = 300
+
+[singles]  # 45s mode: a job uploaded as a stack of 7-inch singles (jobs.kind = '45').
+           # Each [singles.<table>] replaces those keys of <table> for such a job only
+           # (config.for_kind; the worker sets CG_KIND=45). Untuned: no 45s answer key yet.
+
+[singles.formats]
+allowed = ['7"']           # name and price 7-inch pressings only, with the same guards
+
+[singles.video]
+min_segment_seconds = 0.2  # a single in a stack shows for less time than an LP cover
+still_threshold = 14.0     # labels seen through a sleeve hole move more as the stack is flipped
+merge_threshold = 12.0     # ... and labels look more alike than covers: merge less readily
+
+[singles.vlm]
+prompt = "label"           # read the centre label: artist, A-side title, label, catalog number
+catno_first = true         # look the catalog number up first (catalog.by_catno), then artist + title
+label_ratio = 70           # a catalog-number hit on another label than the one read is left out
+split_sides = true         # a title read may match one side of an "A-side / B-side" release
+
+[singles.good_listen]
+enabled = false            # Good listen stays LP-only for now
+
+[singles.album]
+enabled = false            # no pricing a single over other masters of the same title (untested)

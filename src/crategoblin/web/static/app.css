@@ -196,3 +196,5 @@ button { font: inherit; }
 .where { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; }
 .badge { color: var(--muted); }
+.kind45 { display: flex; gap: 8px; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; margin: 8px 0; }
+.kind45 input { width: 20px; height: 20px; }

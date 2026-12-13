@@ -403,3 +403,52 @@ def connect(db_path: Path, allowed: Iterable[str] | None = None) -> Catalog:
     if not Path(db_path).exists():
         raise FileNotFoundError(f"no catalog at {db_path}; run `cg index-discogs` first")
     return Catalog(db_path, allowed)
+
+
+def _plain_catno(s: str) -> str:
+    """'4-43305', '4 43305' and '443305' alike: letters and digits only, lower case."""
+    return re.sub(r"[^0-9a-z]", "", (s or "").lower())
+
+
+def by_catno(con, catno: str, label: str = "", limit: int = 10,
+             label_ratio: float = 70) -> list[Candidate]:
+    """Pressings whose catalog number is the one read off a label (45s mode reads it first:
+    a single's label carries its catalog number, and many singles have no master). With a
+    label read, a pressing on another label is left out. Kinds of vinyl are filtered as in
+    _search when `con` is a Catalog with `allowed` set."""
+    want = _plain_catno(catno)
+    words = re.findall(r"[0-9A-Za-z]+", catno or "")
+    if len(want) < 3 or not words:
+        return []
+    allowed = getattr(con, "allowed", None)
+    # the number as printed ("4-43305": tokens 4, 43305 in a row), then its longest part
+    # alone, for a reading that lost or added a dash; both are checked letter for letter
+    longest = max(words, key=len).lower()
+    queries = dict.fromkeys(['catno : "' + " ".join(w.lower() for w in words) + '"',
+                             f'catno : "{longest}"' if len(longest) >= 3 else ""])
+    if len(words) == 1 and len(want) >= 5:  # "443305": the dash of "4-43305" not read
+        queries.update(dict.fromkeys(f'catno : "{want[:i]} {want[i:]}"' for i in (1, 2)))
+    rows: list = []
+    for q in filter(None, queries):
+        rows += con.execute(
+            "SELECT r.release_id, r.master_id, r.artist, r.title, r.year, r.label, r.catno, "
+            + ("r.fmt " if allowed is not None else "NULL ")
+            + "FROM releases_fts JOIN releases r ON r.release_id = releases_fts.rowid "
+            "WHERE releases_fts MATCH ? LIMIT 500", (q,)).fetchall()
+    out: list[Candidate] = []
+    seen: set[int] = set()
+    for rid, _mid, artist, title, year, lab, cat, kind in rows:
+        if rid in seen:
+            continue
+        seen.add(rid)
+        if _plain_catno(cat) != want:
+            continue
+        if allowed is not None and kind not in allowed:
+            continue
+        if label and lab and fuzz.token_set_ratio(normalize(label), normalize(lab)) < label_ratio:
+            continue
+        # the pressing itself: a single is priced as the release read off its label
+        out.append(Candidate("release", rid, artist, title, year, 0.0, 100.0))
+        if len(out) >= limit:
+            break
+    return out

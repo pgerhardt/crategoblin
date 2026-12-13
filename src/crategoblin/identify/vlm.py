@@ -15,6 +15,7 @@ instant and tests can replay recorded responses.
 from __future__ import annotations
 
 import base64
+import dataclasses
 import hashlib
 import io
 import json
@@ -51,6 +52,28 @@ ones behind it). Which of these catalog entries is that record?
 {choices}
 Reply with JSON only: {{"choice": N}} with the number of the matching entry, or \
 {{"choice": "none"}} if none of them is this record. The artist and title must both fit."""
+
+
+# 45s mode: a stack of 7-inch singles, mostly in plain or company sleeves with the round
+# centre label showing through the hole; some have picture sleeves
+SINGLES_EXTRACT_PROMPT = """This photo shows someone flipping through a stack of 7-inch \
+singles (45 rpm records). Read the single at the front, the one being looked at: its round \
+centre label (often seen through the hole of a paper sleeve), or its picture sleeve if it \
+has one. Ignore records behind it and ones already flipped forward. Reply with JSON only:
+{"is_record": true/false, "artist": "...", "title": "...", "label": "...", \
+"catalog_number": "...", "other_text": "..."}
+"label" is the record company printed on the label (Columbia, Capitol, RCA Victor...); \
+"catalog_number" is the issue number printed on it (like "4-43305" or "F-4142"), not the \
+matrix number or a timing. When two song titles are printed, give the larger or A-side one \
+as "title" and put the other in "other_text". Use "" for anything you cannot read; \
+"is_record" is false if no single's label or sleeve is visible."""
+
+SINGLES_VERIFY_PROMPT = """This photo shows someone flipping through 7-inch singles. Look \
+at the single at the front: its centre label or picture sleeve. Which of these catalog \
+entries is that record? (Entries name both sides as "A-side / B-side".)
+{choices}
+Reply with JSON only: {{"choice": N}} with the number of the matching entry, or \
+{{"choice": "none"}} if none of them is this record. The artist and a song title must fit."""
 
 
 def image_data_url(path: Path, long_side: int = 768) -> str:
@@ -170,6 +193,10 @@ def candidates_for(con: sqlite3.Connection, d: dict, ocr_cands: list[dict], cfg:
     Candidates that fail the title or artist check are not shown to the model at all.
     """
     found: list[catalog.Candidate] = []
+    if cfg.get("catno_first") and d.get("catalog_number"):
+        # a single's label carries its catalog number: those pressings first ([singles])
+        found += catalog.by_catno(con, str(d["catalog_number"]), str(d.get("label") or ""),
+                                  cfg["search_candidates"], cfg.get("label_ratio", 70))
     for q in search_queries(d):
         found += catalog.search(con, q, cfg["search_candidates"], cfg["fts_candidates"],
                                 cfg.get("retitle_ratio", 90))
@@ -193,10 +220,17 @@ def candidates_for(con: sqlite3.Connection, d: dict, ocr_cands: list[dict], cfg:
     return out
 
 
-def verify_prompt(cands: list[catalog.Candidate]) -> str:
+def verify_prompt(cands: list[catalog.Candidate], cfg: dict | None = None) -> str:
     lines = [f"{i}. {c.artist or '?'} - {c.title or '?'}" + (f" ({c.year})" if c.year else "")
              for i, c in enumerate(cands, 1)]
-    return VERIFY_PROMPT.format(choices="\n".join(lines))
+    labels = (cfg or {}).get("prompt") == "label"
+    return (SINGLES_VERIFY_PROMPT if labels else VERIFY_PROMPT).format(
+        choices="\n".join(lines))
+
+
+def extract_prompt(cfg: dict | None) -> str:
+    """What to read: a cover (LPs), or a single's centre label ([singles.vlm] prompt)."""
+    return SINGLES_EXTRACT_PROMPT if (cfg or {}).get("prompt") == "label" else EXTRACT_PROMPT
 
 
 def pick(reply: str, n: int) -> int | None:
@@ -213,7 +247,7 @@ def name_crop(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, 
               lines: list[ocr.Line] | None = None) -> None:
     """Fill in entry from the model, if it settles the crop. `lines` are the crop's OCR
     lines, used to catch a reading of the cover flipped toward the camera."""
-    d = parse_json(client.ask(crop, EXTRACT_PROMPT))
+    d = parse_json(client.ask(crop, extract_prompt(cfg)))
     entry["vlm_read"] = {k: d.get(k) for k in ("is_record", "artist", "title", "label",
                                                "catalog_number", "other_text")}
     if not readable(d):
@@ -224,12 +258,12 @@ def name_crop(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, 
     cands = candidates_for(con, d, entry.get("candidates", []), cfg)
     if not cands:
         return
-    i = pick(client.ask(crop, verify_prompt(cands)), len(cands))
+    i = pick(client.ask(crop, verify_prompt(cands, cfg)), len(cands))
     entry["vlm_candidates"] = [c.text for c in cands]
     if i is None:
         return
 
-    if not title_fits(d, cands[i], cfg.get("min_title_ratio", 0)):
+    if not title_fits(d, cands[i], cfg.get("min_title_ratio", 0), cfg.get("split_sides", False)):
         entry["vlm_rejected"] = cands[i].text
         return
     if not artist_fits(d, cands[i], cfg.get("min_artist_ratio", 0),
@@ -260,7 +294,8 @@ def read_upside_down(d: dict, lines: list[ocr.Line], min_conf: float,
 
 def passes_gates(d: dict, c: catalog.Candidate, cfg: dict) -> bool:
     """Whether a candidate agrees with the title and artist read (see the two checks)."""
-    return title_fits(d, c, cfg.get("min_title_ratio", 0)) and artist_fits(
+    return title_fits(d, c, cfg.get("min_title_ratio", 0), cfg.get("split_sides", False)) \
+        and artist_fits(
         d, c, cfg.get("min_artist_ratio", 0), cfg.get("min_artist_name_len", 5))
 
 
@@ -272,7 +307,7 @@ def readable(d: dict) -> bool:
 _EDITION = re.compile(r"\b(?:vol|volume|part|pt|ii|iii|iv|two|three|[1-9])\b")
 
 
-def title_fits(d: dict, c: catalog.Candidate, min_ratio: float) -> bool:
+def title_fits(d: dict, c: catalog.Candidate, min_ratio: float, sides: bool = False) -> bool:
     """A pick must agree with the title the model read, if it read one. Small models pick
     another album by the same artist when the right one is not listed, so this is strict:
 
@@ -285,6 +320,11 @@ def title_fits(d: dict, c: catalog.Candidate, min_ratio: float) -> bool:
     """
     read = _fold(str(d.get("title") or ""))
     if not read or not min_ratio:
+        return True
+    # a single is filed as "A-side / B-side": the label read names one side
+    if sides and "/" in (c.title or "") and any(
+            title_fits(d, dataclasses.replace(c, title=side.strip()), min_ratio)
+            for side in (c.title or "").split("/")):
         return True
     cand = _fold(c.title or "")
     rn, cn = set(re.findall(r"\d+", read)), set(re.findall(r"\d+", cand))
@@ -380,7 +420,7 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
     t = time.time()
     with ThreadPoolExecutor(cfg.get("workers", 8)) as ex:
         for n, _ in enumerate(ex.map(lambda e: client.ask(run_dir / e["crop"],
-                                                          EXTRACT_PROMPT), asked), 1):
+                                                          extract_prompt(cfg)), asked), 1):
             if n % 10 == 0:
                 log(f"vlm: {n}/{len(asked)}")
     client.save()
@@ -388,7 +428,7 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
         for e in asked:
             if e.get("method") != "ocr":
                 continue
-            d = parse_json(client.ask(run_dir / e["crop"], EXTRACT_PROMPT))
+            d = parse_json(client.ask(run_dir / e["crop"], extract_prompt(cfg)))
             named = catalog.Candidate("", 0, e.get("artist"), e.get("title"), None, 0.0)
             if readable(d) and not title_fits(d, named, cfg.get("min_title_ratio", 0)):
                 e["ocr_overruled"] = named.text
@@ -398,18 +438,18 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
     ocr_lines = ocr._load_cache(run_dir / ocr.CACHE_NAME)
     flip_conf = cfg.get("max_upside_down_conf", 1.01)
     if hasattr(con, "prefetch"):  # this step's catalog searches, side by side
-        reads = [parse_json(client.ask(run_dir / e["crop"], EXTRACT_PROMPT)) for e in todo]
+        reads = [parse_json(client.ask(run_dir / e["crop"], extract_prompt(cfg))) for e in todo]
         con.prefetch((q for d in reads if readable(d) for q in search_queries(d)),
                      cfg["search_candidates"], cfg["fts_candidates"],
                      cfg.get("retitle_ratio", 90), cfg.get("search_workers", 8))
     # Verify prompts depend on catalog searches: build them, then call in parallel.
     prompts = []
     for e in todo:
-        d = parse_json(client.ask(run_dir / e["crop"], EXTRACT_PROMPT))
+        d = parse_json(client.ask(run_dir / e["crop"], extract_prompt(cfg)))
         ok = readable(d) and not read_upside_down(d, ocr_lines.get(e["crop"], []), flip_conf)
         cands = candidates_for(con, d, e.get("candidates", []), cfg) if ok else []
         if cands:
-            prompts.append((run_dir / e["crop"], verify_prompt(cands)))
+            prompts.append((run_dir / e["crop"], verify_prompt(cands, cfg)))
     with ThreadPoolExecutor(cfg.get("workers", 8)) as ex:
         list(ex.map(lambda a: client.ask(*a), prompts))
     client.save()

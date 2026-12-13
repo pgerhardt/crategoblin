@@ -1,0 +1,128 @@
+"""45s mode: a job uploaded as a stack of 7-inch singles (jobs.kind = '45')."""
+import base64
+import json
+import sqlite3
+
+from fastapi.testclient import TestClient
+
+from crategoblin import config, evalscore
+from crategoblin.identify import catalog, claude, vlm
+from crategoblin.web.app import create_app
+from crategoblin.web.worker import job_env
+
+CFG = {"web": {"data_dir": "web", "chunk_mb": 10, "max_upload_mb": 5, "poll_seconds": 2,
+               "thumb_px": 40, "max_active_jobs": 9}}
+B64 = lambda s: base64.b64encode(s.encode()).decode()
+
+
+def test_singles_tables_apply_to_45s_jobs_only():
+    cfg = config.load(config.DEFAULT_PATH)
+    lp, s = config.for_kind(cfg, "lp"), config.for_kind(cfg, "45")
+    assert lp is cfg and lp["formats"]["allowed"] == ["LP"]
+    assert s["kind"] == "45" and s["formats"]["allowed"] == ['7"']
+    assert s["vlm"]["prompt"] == "label" and s["vlm"]["catno_first"]
+    assert s["vlm"]["model"] == cfg["vlm"]["model"]        # other keys kept
+    assert not s["good_listen"]["enabled"] and cfg["good_listen"]["enabled"]
+    assert s["video"]["min_segment_seconds"] < cfg["video"]["min_segment_seconds"]
+
+
+def test_the_environment_names_the_kind(monkeypatch, tmp_path):
+    monkeypatch.setenv("CG_KIND", "45")
+    assert "CG_KIND" not in job_env(type("J", (), {"kind": "lp"})())
+    assert job_env(type("J", (), {"kind": "45"})())["CG_KIND"] == "45"
+    assert config.load()["formats"]["allowed"] == ['7"']
+    monkeypatch.delenv("CG_KIND")
+    assert config.load()["formats"]["allowed"] == ["LP"]
+
+
+def test_an_upload_says_its_kind(tmp_path):
+    c = TestClient(create_app(CFG, tmp_path, lambda *a: None, start_worker=False))
+    kinds = {}
+    for meta in ("45", "lp", "", "78"):
+        h = {"Tus-Resumable": "1.0.0", "Upload-Length": "10",
+             "Upload-Metadata": f"filename {B64(f'IMG_{meta or 1}.MOV')}"
+             + (f",kind {B64(meta)}" if meta else "")}
+        r = c.post("/files", headers=h)
+        assert r.status_code == 201, r.text
+        kinds[meta] = r.headers["X-Job"]
+    db = sqlite3.connect(tmp_path / "web" / "jobs.db")
+    got = dict(db.execute("select id, kind from jobs").fetchall())
+    assert [got[kinds[k]] for k in ("45", "lp", "", "78")] == ["45", "lp", "lp", "lp"]
+    assert "IMG_45 · 45s" in c.get("/upload").text
+
+
+def tiny_catalog(tmp_path):
+    db = tmp_path / "c.db"
+    con = sqlite3.connect(db)
+    con.executescript(catalog.SCHEMA)
+    con.executemany("INSERT INTO releases VALUES (?,?,?,?,?,?,?,?,?)", [
+        (1, None, "Billy Joe Royal", "Down In The Boondocks / Oh, What A Night", "Columbia",
+         "4-43305", "US", 1965, '7"'),
+        (2, None, "Someone Else", "Another Song / B", "Okeh", "4-43305", "US", 1966, '7"'),
+        (3, None, "Billy Joe Royal", "Down In The Boondocks", "Columbia", "CS 9203", "US",
+         1965, "LP")])
+    con.execute("INSERT INTO releases_fts(releases_fts) VALUES ('rebuild')")
+    con.commit()
+    con.close()
+    return catalog.Catalog(db, ['7"'])
+
+
+def test_a_catalog_number_finds_the_pressing_on_its_label(tmp_path):
+    cat = tiny_catalog(tmp_path)
+    ids = lambda catno, label="": [c.id for c in catalog.by_catno(cat, catno, label)]
+    assert ids("4-43305", "Columbia") == [1]
+    assert sorted(ids("4-43305")) == [1, 2]
+    assert ids("443305", "Columbia") == [1]       # the dash not read
+    assert ids("4 43305", "COLUMBIA RECORDS") == [1]
+    assert ids("CS 9203") == []                   # an LP: not a 7-inch
+    assert ids("43") == [] and ids("") == []
+
+
+def test_a_label_reading_is_matched_by_number_then_by_side(tmp_path):
+    cat = tiny_catalog(tmp_path)
+    cfg = {**config.for_kind(config.load(config.DEFAULT_PATH), "45")["vlm"]}
+    read = {"is_record": True, "artist": "Billy Joe Royal", "title": "Down In The Boondocks",
+            "label": "Columbia", "catalog_number": "4-43305", "other_text": ""}
+    got = vlm.candidates_for(cat, read, [], cfg)
+    assert got and (got[0].kind, got[0].id) == ("release", 1)
+    side = catalog.Candidate("release", 1, "Billy Joe Royal",
+                             "Down In The Boondocks / Oh, What A Night", 1965, 0.0)
+    assert vlm.title_fits(read, side, 85, sides=True)
+    assert vlm.title_fits({**read, "title": "Oh, What A Night"}, side, 85, sides=True)
+    assert not vlm.title_fits({**read, "title": "Hush"}, side, 85, sides=True)
+    assert vlm.extract_prompt(cfg) == vlm.SINGLES_EXTRACT_PROMPT
+    assert vlm.extract_prompt({}) == vlm.EXTRACT_PROMPT
+    assert "A-side / B-side" in vlm.verify_prompt([side], cfg)
+    assert "centre label" in claude.prompt_for([side], cfg)
+    assert "centre label" not in claude.prompt_for([side], {})
+
+
+def test_cg_eval_takes_a_45s_key(tmp_path):
+    key = tmp_path / "45s.csv"
+    key.write_text("t_start,t_end,artist,title,alt_artist,alt_title,label,catno,master_id,"
+                   "confidence,notes,release_id\n"
+                   "1.0,2.0,Billy Joe Royal,Down In The Boondocks,,,Columbia,4-43305,,high,,1\n"
+                   "3.0,4.0,The Monkees,I'm A Believer,,,Colgems,66-1002,,high,,\n")
+    truth = evalscore.load_truth(key)
+    assert truth[0].release_id == "1"
+    by_id = {"t": 1.5, "artist": "Billy Joe Royal", "title": "x", "release_id": "1"}
+    other = {**by_id, "release_id": "2", "title": "Down In The Boondocks / Oh, What A Night"}
+    assert evalscore.same_record(truth[0], by_id)
+    assert not evalscore.same_record(truth[0], other)      # another pressing named
+    b_side = {"t": 3.5, "artist": "The Monkees", "title": "(I'm Not Your) Steppin' Stone / "
+              "I'm A Believer"}
+    assert evalscore.same_record(truth[1], b_side)
+    assert not evalscore.same_record(truth[1], {**b_side, "title": "Daydream Believer / X"})
+    (tmp_path / "p.json").write_text(json.dumps([by_id, b_side]))
+    r = evalscore.score(truth, evalscore.load_predictions(tmp_path / "p.json"))
+    assert r.right == 2 and r.wrong == 0
+
+
+def test_the_details_show_the_catalog_number(tmp_path):
+    from test_ratings import done_job
+
+    app, c, job, recs = done_job(tmp_path)
+    recs[0]["catno"] = "4-43305"
+    (app.state.store.run_dir(job) / "ranked.json").write_text(json.dumps(recs))
+    page = c.get(f"/jobs/{job}/results").text
+    assert "Catalog no." in page and "4-43305" in page

@@ -84,7 +84,7 @@ def title_of(job) -> str:
 def listed_as(job) -> str:
     """The Recent list: the camera's file name and when it was filmed ('IMG_5962 · 10:36 am'),
     so a video can be found in the camera roll."""
-    stem = Path(job.name).stem
+    stem = Path(job.name).stem + (" · 45s" if getattr(job, "kind", "lp") == "45" else "")
     if not job.recorded:
         return stem
     return f"{stem} · {title_of(job)}"
@@ -440,14 +440,16 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             raise HTTPException(400, "Upload-Length required") from None
         if not 0 < size <= limit:
             raise HTTPException(413, "video too large")
-        name = _metadata(h.get("Upload-Metadata", "")).get("filename", "video.mov")
+        meta = _metadata(h.get("Upload-Metadata", ""))
+        name = meta.get("filename", "video.mov")
         name = Path(name).name[:120] or "video.mov"
         if Path(name).suffix.lower() not in VIDEO_TYPES:
             raise HTTPException(415, "not a video file")
         if store.active(request.state.user) >= int(web.get("max_active_jobs", 3)):
             raise HTTPException(429, "finish or wait for the videos already sent")
-        job = store.create(name, size, request.state.user)
-        flow.filed(job, _metadata(h.get("Upload-Metadata", "")).get("visit", ""))
+        # "kind 45" in the metadata: a stack of 7-inch singles (45s mode); LP otherwise
+        job = store.create(name, size, request.state.user, meta.get("kind", "lp"))
+        flow.filed(job, meta.get("visit", ""))
         store.video(job).touch()
         return Response(status_code=201, headers={
             **TUS, "Location": f"/files/{job.id}", "X-Job": job.id})

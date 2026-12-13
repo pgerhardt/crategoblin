@@ -38,6 +38,20 @@ entries is that record, by number, or 0 if none of them is:
 Set confident to false if you cannot tell which record it is or cannot read the cover \
 well. Answer with JSON only."""
 
+# 45s mode ([singles.vlm] prompt = "label", which the Claude step reads too): a stack of 7-inch singles
+SINGLES_PROMPT = """You are looking at a photo of a stack of 7-inch singles (45s) in a \
+thrift store. Identify the single at the front: read its round centre label (often seen \
+through the hole of a paper sleeve) or its picture sleeve. Ignore records behind it and \
+ones already flipped forward.
+
+Read its artist and the A-side title as printed. Then say which of these catalog entries \
+is that record, by number, or 0 if none of them is (entries name both sides as \
+"A-side / B-side"):
+{choices}
+
+Set confident to false if you cannot tell which record it is or cannot read the label \
+well. Answer with JSON only."""
+
 SCHEMA = {
     "type": "object",
     "properties": {
@@ -227,10 +241,11 @@ class Asker:
         tmp.replace(self.cache_path)
 
 
-def prompt_for(cands: list[catalog.Candidate]) -> str:
+def prompt_for(cands: list[catalog.Candidate], cfg: dict | None = None) -> str:
     lines = [f"{i}. {c.artist or '?'} - {c.title or '?'}" + (f" ({c.year})" if c.year else "")
              for i, c in enumerate(cands, 1)]
-    return PROMPT.format(choices="\n".join(lines) or "(no entries)")
+    text = SINGLES_PROMPT if (cfg or {}).get("prompt") == "label" else PROMPT
+    return text.format(choices="\n".join(lines) or "(no entries)")
 
 
 def answer(r: dict | None) -> dict:
@@ -263,7 +278,7 @@ def try_model(asker: Asker, con: sqlite3.Connection, crop: Path, entry: dict, cf
     cands = _cands(con, read, entry, cfg)
     d: dict = {}
     for attempt in range(2):
-        d = answer(asker.ask(crop, model, prompt_for(cands), escalation))
+        d = answer(asker.ask(crop, model, prompt_for(cands, cfg), escalation))
         if not d or d.get("is_record") is False:
             return None, d
         if vlm.read_upside_down(d, lines, cfg.get("max_upside_down_conf", 1.01)):
