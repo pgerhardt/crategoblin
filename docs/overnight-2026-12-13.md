@@ -98,3 +98,28 @@ CrateGoblin to surface records like this even if they're worth practically nothi
   returns for most 45s (year, label, style), and the short reason already says those.
 - **One-word rule:** no Keepers word; money words stay first (WANT LIST > FLIP >
   PRESSING > WANTED). **Question for pmg:** should a top Keeper alert, or get a word?
+
+## 2. 45s matching and price guards (no code change)
+
+- The label-agreement rule (m22) holds on all five 45s stacks after tonight's re-price:
+  sure counts 2/30/30/8/16, unchanged by the side-title rule.
+- Faron Young "I Can't Dance" $50: one copy listed, priced from it, so it stays in Check
+  these with "price from one listing" and is not a Flip. A conservative "common copy"
+  estimate for singles would need Discogs price suggestions (a seller-account call) or
+  sold data we do not have; left as is. **Question for pmg:** show such records as
+  "1 copy listed at $50" instead of a price?
+
+## 3. Catalog cover art (branch m27-cover-art)
+
+- Sure records show the Discogs picture of the release that stands for them (the
+  release itself, or the album's most-owned pressing); Check these keep the video still,
+  and a thumbs-down puts the still back. The details view shows catalog and still side
+  by side (both load only when opened).
+- `cg art RUN` is the last stage, after the list is up: release data from the read-only
+  cache, each image downloaded once from i.discogs.com only, 1 s apart, kept under
+  data/art (600 px and a 144 px thumbnail; ~85 KB per release) and served by the app at
+  /art/<release> behind its sign-in. The phone never loads Discogs. [art] enabled = false
+  turns it off.
+- 45s: the single's own release picture (label or sleeve), as Discogs has it.
+- IMG_5964: 26 covers in 30 s; by eye the pictures match the labels (Ronnie Self
+  Columbia 4-40989, Tommy Roe sleeve, Leroy Van Dyke Dot ...).

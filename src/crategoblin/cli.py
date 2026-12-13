@@ -387,6 +387,24 @@ def cmd_keepers(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_art(args: argparse.Namespace) -> int:
+    """Discogs cover art for a run's sure records (display only): run/art.json."""
+    from crategoblin.identify.claude import load_env
+    from crategoblin.price import art, discogs
+
+    cfg = config.load()
+    acfg = cfg.get("art") or {}
+    run = Path(args.run_dir)
+    if not acfg.get("enabled", False):
+        (run / art.FILE).write_text("{}")
+        print("art: off")
+        return 0
+    load_env(ROOT / ".env")
+    client = discogs.Client(cfg["discogs"], ROOT / cfg["discogs"]["cache_dir"])
+    art.run(run, client, acfg, ROOT / acfg.get("dir", "data/art"), int(cfg["web"]["thumb_px"]))
+    return 0
+
+
 def cmd_ratings(args: argparse.Namespace) -> int:
     cfg = config.load()
     db = ROOT / cfg["web"]["data_dir"] / "jobs.db"
@@ -499,6 +517,10 @@ def main(argv: list[str] | None = None) -> int:
     sv = sub.add_parser("serve", help="run the web app (upload, progress, results)")
     sv.add_argument("--port", type=int, help="default: [web] port")
     sv.set_defaults(fn=cmd_serve)
+
+    ar = sub.add_parser("art", help="Discogs cover art for a run's sure records (display)")
+    ar.add_argument("run_dir")
+    ar.set_defaults(fn=cmd_art)
 
     kp = sub.add_parser("keepers", help="keeper scores for a run's sure records (after rank)")
     kp.add_argument("run_dir")

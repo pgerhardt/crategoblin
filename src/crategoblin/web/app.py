@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from crategoblin.price import keeper
+from crategoblin.price import art, keeper
 from crategoblin.price import wanted as most_wanted
 from crategoblin.web import verdicts
 from crategoblin.web.flow import Flow
@@ -317,7 +317,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         rated = store.ratings(request.state.user, job_id,
                               {rkey(r): (r["kind"], str(r["id"])) for r in recs})
         recs = verdicts.apply(recs, rated, rkey)  # the owner's thumbs settle unsure names
-        most_wanted.annotate(keeper.merge(recs, f.parent), cfg.get("most_wanted"))
+        most_wanted.annotate(art.merge(keeper.merge(recs, f.parent), f.parent),
+                             cfg.get("most_wanted"))
         sure = [r for r in recs if not r.get("check") and not r.get("check_pressing")]
         if sort == "listen":  # "Good listen" (early version): best rated first
             sure.sort(key=lambda r: -(r.get("good_listen") or 0))
@@ -421,6 +422,20 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
                 if hit:
                     return str(hit.get("method") or "")
         return ""
+
+    art_dir = root / (cfg.get("art") or {}).get("dir", "data/art")
+
+    @app.get("/art/{rid}")
+    def cover_art(rid: str, t: int = 0):
+        """A catalog cover picture fetched by `cg art` (Discogs, kept on the box)."""
+        if not rid.isdigit():
+            raise HTTPException(404)
+        f = art_dir / f"{rid}.jpg"
+        f = art.thumb_path(f) if t else f
+        if not f.exists():
+            raise HTTPException(404)
+        return FileResponse(f, media_type="image/jpeg",
+                            headers={"Cache-Control": "max-age=604800"})
 
     @app.get("/jobs/{job_id}/still/{name}")
     def still(request: Request, job_id: str, name: str):

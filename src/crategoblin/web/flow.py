@@ -15,7 +15,7 @@ from urllib.parse import parse_qs
 from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
-from crategoblin.price import keeper
+from crategoblin.price import art, keeper
 from crategoblin.price import wanted as most_wanted
 from crategoblin.web import verdicts
 from crategoblin.web.push import alert_for, rank, wanted
@@ -24,7 +24,8 @@ from crategoblin.web.visits import Visit
 HERE = Path(__file__).parent
 # share of the bar each stage fills (the rest of the time is mostly these)
 STAGES = {"Finding records": (0, 30), "Naming them": (30, 70), "Pricing": (70, 95),
-          "Cover pictures": (95, 98), "Keepers": (98, 100)}
+          "Cover pictures": (95, 97), "Keepers": (97, 98),
+          "Cover art": (98, 100)}
 OF = re.compile(r"(\d+) of (\d+)")
 FILTERS = {"flip": "Flip", "pressing": "Check pressing", "quest": "Want list",
            "wanted": "Most wanted", "keeper": "Keepers", "listen": "Good listen"}
@@ -122,8 +123,9 @@ class Flow:
             if job.status != "running" or not f.exists():
                 return []
         try:
-            k = f.parent / keeper.FILE
-            mtime = (f.stat().st_mtime, k.stat().st_mtime if k.exists() else 0)
+            k, a = f.parent / keeper.FILE, f.parent / art.FILE
+            mtime = (f.stat().st_mtime, k.stat().st_mtime if k.exists() else 0,
+                     a.stat().st_mtime if a.exists() else 0)
         except OSError:
             return []
         with self._lock:
@@ -134,7 +136,7 @@ class Flow:
             recs = json.loads(f.read_text())
         except (OSError, ValueError):
             return []
-        most_wanted.annotate(keeper.merge(recs, f.parent), self.mw)
+        most_wanted.annotate(art.merge(keeper.merge(recs, f.parent), f.parent), self.mw)
         with self._lock:
             self._ranked[f] = (mtime, recs)
         return recs

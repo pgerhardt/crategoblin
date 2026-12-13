@@ -407,3 +407,36 @@ def test_keepers_sort_and_chip(tmp_path, filmed):
     assert rec.index(top) < rec.index(sure[0]["title"])
     chip = c.get("/finds?f=keeper").text
     assert "Keepers" in chip and top in chip
+
+
+def test_sure_records_show_catalog_art_and_unsure_keep_the_still(tmp_path, filmed):
+    from crategoblin.price import art
+
+    app, c, _ = make(tmp_path)
+    filmed[1] = (1_765_500_000.0, 60.0)
+    job = upload(c, video(1))
+    app.state.worker.run_one()
+    run = app.state.store.run_dir(job)
+    recs = json.loads((run / "ranked.json").read_text())
+    sure = next(r for r in recs if not r["check"])
+    unsure = next(r for r in recs if r["check"])
+    (run / "art.json").write_text(json.dumps({f"{sure['kind']}-{sure['id']}": "123",
+                                              f"{unsure['kind']}-{unsure['id']}": "456"}))
+    page = c.get(f"/jobs/{job}/results").text
+    assert 'src="/art/123?t=1"' in page and 'data-src="/art/123"' in page
+    assert "/art/456" not in page
+    d = tmp_path / "data" / "art"
+    d.mkdir(parents=True, exist_ok=True)
+    art.save(art_jpeg(), d / "123.jpg", 600, 144)
+    assert c.get("/art/123?t=1").headers["content-type"] == "image/jpeg"
+    assert c.get("/art/456").status_code == 404 and c.get("/art/..%2Fx").status_code == 404
+
+
+def art_jpeg():
+    import io
+
+    from PIL import Image
+
+    b = io.BytesIO()
+    Image.new("RGB", (60, 40)).save(b, "JPEG")
+    return b.getvalue()

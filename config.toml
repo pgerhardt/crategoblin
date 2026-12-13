@@ -243,6 +243,12 @@ list_ratio = 0.5           # listed under Most wanted from 1 want per 2 haves
 badge_ratio = 0.8          # "WANTED" on a sure record from 4 wants per 5 haves (after WANT LIST, FLIP)
 badge = true               # never an alert by itself
 
+[art]  # catalog cover art for sure matches (price/art.py); unsure ones keep the video still
+enabled = true             # last stage, after the list is up; false keeps the stills
+dir = "data/art"           # one picture per release, shared by every crate
+side = 600                 # px kept for the details view
+spacing_seconds = 1.0      # between image downloads from Discogs
+
 [keeper]  # "Keepers" (price/keeper.py): worth owning for the music, apart from price
 enabled = true             # last stage: one cached Discogs release read per sure record
 list_min = 2.5             # listed under Keepers in Finds from this score

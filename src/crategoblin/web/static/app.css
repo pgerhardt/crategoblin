@@ -98,6 +98,11 @@ a { color: inherit; }
 .still { display: block; margin: 0 0 12px; }
 .still img { display: block; width: 100%; height: auto; border-radius: 8px; background: var(--line); }
 .still img:not([src]) { aspect-ratio: 9 / 16; max-height: 60vh; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 12px; align-items: start; }
+.pair .still { margin: 0; }
+.pair figure { margin: 0; }
+.pair figure img { display: block; width: 100%; height: auto; border-radius: 8px; background: var(--line); aspect-ratio: 1; object-fit: cover; }
+.pair figcaption { font-size: 11px; color: var(--muted); margin-top: 2px; }
 .act { display: flex; align-items: center; justify-content: space-between; margin: 0 0 12px; }
 .rate { display: flex; gap: 4px; }
 .rate button { background: none; border: 0; padding: 8px; color: var(--muted); cursor: pointer; }

@@ -10,7 +10,7 @@
 <div class="list">
 {% for x in rows %}{% set r = x.r %}
 <a class="rec find" href="/jobs/{{ x.job.id }}/results?open={{ r.kind }}-{{ r.id }}"><span class="sum">
-  {% if r.crop %}<img class="th" src="/jobs/{{ x.job.id }}/thumb/{{ r.crop }}" alt="" loading="lazy" width="48" height="48">{% else %}<span class="th"></span>{% endif %}
+  {% if r.art %}<img class="th" src="/art/{{ r.art }}?t=1" alt="" loading="lazy" width="48" height="48">{% elif r.crop %}<img class="th" src="/jobs/{{ x.job.id }}/thumb/{{ r.crop }}" alt="" loading="lazy" width="48" height="48">{% else %}<span class="th"></span>{% endif %}
   <span class="names"><span class="title">{{ r.title }}</span><span class="artist">{{ r.artist }}</span><span class="where">{% if f == "wanted" %}{{ r.want|want_have(r.have) }} · {% elif f == "keeper" and r.keeper_why %}{{ r.keeper_why }} · {% endif %}{{ x.v|vname }} · Crate {{ x.n }}</span></span>
   <span class="right"><span class="price t-{{ r.tier or 'none' }}">{{ r.value|money }}</span>{% if x.badge %}<span class="badge">{{ x.badge }}</span>{% endif %}</span>
 </span></a>
