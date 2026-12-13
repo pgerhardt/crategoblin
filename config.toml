@@ -375,6 +375,33 @@ show_want = 50             # the reason names the wants from this many
 show_votes = 10            # ... and the rating from this many votes ...
 show_rating = 4.0          # ... at this or more
 
+[gems]  # "Gems" (price/gems.py): good records that never got popular; never a price or an alert
+enabled = true
+tags_path = "data/discogs/gems_tags.json.gz"  # genre/style counts from the dump (cg gems-build)
+m = 5                      # votes a rating needs to count as much as the prior
+prior = 3.6                # rating assumed with no votes
+good = 3.9                 # vote-weighted rating a gem needs at least (sampled, odd mix, rediscovered)
+loved = 4.3                # loved but rare: vote-weighted rating from ...
+loved_votes = 8            # ... at least this many votes ...
+loved_have = 400           # ... and at most this many owners
+odd_tag_min = 3000         # odd mix: both genres/styles common on their own (albums in the dump) ...
+odd_pair_max = 400         # ... seen together on at most this many albums ...
+odd_lift_max = 0.2         # ... and at most this share of what chance would give
+odd_votes = 5
+odd_have = 1500
+reissue_gap = 15           # rediscovered: next pressing this many years after the first ...
+reissue_ratio = 1.5        # ... wanted this much more than owned ...
+reissue_want = 50          # ... by at least this many
+rough = 4.0                # in the rough: vote-weighted rating ...
+rough_votes = 5
+rough_have = 250           # ... few owners ...
+rough_ratio = 1.0          # ... at least as many want it as have it ...
+rough_artist_max = 8       # ... an artist with few masters in the catalog, and no chart mention
+# Gem types (names, colours, which signal) are still being designed; each would be
+# [[gems.types]] key = "...", name = "...", colour = "#...", signal = "sampled|loved_rare|odd_mix|rediscovered|rough"
+# With none, every gem shows as a plain gem.
+types = []
+
 [keeper.styles]  # Discogs genres and styles: the best and the worst found count
 Rockabilly = 1.2
 "Rock & Roll" = 0.7

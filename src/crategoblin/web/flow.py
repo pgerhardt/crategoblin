@@ -16,7 +16,7 @@ from urllib.parse import parse_qs
 from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
-from crategoblin.price import art, keeper, sets, shiny
+from crategoblin.price import art, gems, keeper, sets, shiny
 from crategoblin.price import wanted as most_wanted
 from crategoblin.web import market, stores, verdicts
 from crategoblin.web.push import alert_for, rank, wanted
@@ -307,9 +307,9 @@ class Flow:
             if job.status != "running" or not f.exists():
                 return []
         try:
-            k, a = f.parent / keeper.FILE, f.parent / art.FILE
+            k, a, g = f.parent / keeper.FILE, f.parent / art.FILE, f.parent / gems.FILE
             mtime = (f.stat().st_mtime, k.stat().st_mtime if k.exists() else 0,
-                     a.stat().st_mtime if a.exists() else 0)
+                     a.stat().st_mtime if a.exists() else 0, g.stat().st_mtime if g.exists() else 0)
         except OSError:
             return []
         with self._lock:
@@ -320,6 +320,7 @@ class Flow:
             recs = json.loads(f.read_text())
         except (OSError, ValueError):
             return []
+        gems.merge(recs, f.parent)
         most_wanted.annotate(art.merge(keeper.merge(recs, f.parent), f.parent), self.mw)
         self.shiny.annotate(recs)
         market.annotate(recs, self.thin_listings)

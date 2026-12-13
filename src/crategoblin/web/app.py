@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from crategoblin.price import art, keeper
+from crategoblin.price import art, gems, keeper
 from crategoblin.price import wanted as most_wanted
 from crategoblin.web import market, review, verdicts
 from crategoblin.web.fixes import Fixes
@@ -466,7 +466,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             verdicts.apply(recs, rated, rkey), store.reviewed(request.state.user, job_id),
             rkey), thin_n)
         flow.shiny.annotate(most_wanted.annotate(
-            art.merge(keeper.merge(recs, f.parent), f.parent), cfg.get("most_wanted")))
+            art.merge(keeper.merge(gems.merge(recs, f.parent), f.parent), f.parent),
+            cfg.get("most_wanted")))
         flow.mark_sets(job, recs)  # one disc of a set: which of its discs the visit showed
         flow.mark_history(job, recs)  # a repeat visit: seen at this store before, or new
         if flow.foryou:  # For you: the person's own taste (owned records marked)
