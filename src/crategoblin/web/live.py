@@ -50,17 +50,27 @@ def order_key(r: dict):
 
 def merge(have: list[dict], new: list[dict], same_seconds: float) -> tuple[list[dict], list[dict]]:
     """Add a batch's records to the crate's list. A sure record naming the same album as a
-    sure one already there within `same_seconds` is the same cover sent twice and is
-    dropped. Returns (the whole list in ranking order, the records really added)."""
-    added = []
-    for r in new:
-        if not r.get("check") and any(
-                not h.get("check") and (h.get("kind"), str(h.get("id"))) ==
+    sure one already there within `same_seconds` is the same cover sent twice: one row
+    stays, at the earlier time (so the list does not depend on which batch finished
+    first when several are named side by side). Returns (the whole list in ranking
+    order, the records really added)."""
+    have, added = list(have), []
+
+    def same(h: dict, r: dict) -> bool:
+        return (not h.get("check") and (h.get("kind"), str(h.get("id"))) ==
                 (r.get("kind"), str(r.get("id")))
-                and abs((h.get("t") or 0) - (r.get("t") or 0)) <= same_seconds
-                for h in have + added):
+                and abs((h.get("t") or 0) - (r.get("t") or 0)) <= same_seconds)
+
+    for r in new:
+        if r.get("check"):
+            added.append(r)
             continue
-        added.append(r)
+        hit = next(((lst, i) for lst in (have, added) for i, h in enumerate(lst)
+                    if same(h, r)), None)
+        if hit is None:
+            added.append(r)
+        elif (r.get("t") or 0) < (hit[0][hit[1]].get("t") or 0):
+            hit[0][hit[1]] = r  # the earlier sighting keeps the row (no second alert)
     out = sorted(have + added, key=order_key)
     return out, added
 
@@ -121,7 +131,12 @@ class Live:
         """`on_find(job, records)`: records just added (alerts); `on_end(job)`: the crate
         is over and every still is named; `after(job)`: the slow extras (keepers, art)."""
         self.cfg = cfg.get("live") or {}
-        self.store, self.runner = store, runner
+        # one runner per worker thread ([live] workers resident processes, side by side:
+        # the model server batches their requests, the catalog has a connection each)
+        self.runners = list(runner) if isinstance(runner, (list, tuple)) else [runner]
+        self.store = store
+        self._inflight: dict[str, set[int]] = {}   # job -> stills a worker is naming
+        self._numbered: dict[str, int] = {}       # job -> last batch number handed out
         self.on_find, self.on_end, self.after = on_find, on_end, after
         self.batch_max = int(self.cfg.get("batch_max", 6))
         self.same_seconds = float(self.cfg.get("same_seconds", 4.0))
@@ -129,7 +144,7 @@ class Live:
         self._lock = threading.Lock()
         self._wake = threading.Event()
         self._stop = threading.Event()
-        self.thread: threading.Thread | None = None
+        self.threads: list[threading.Thread] = []
 
     # ---- files -------------------------------------------------------------------------
 
@@ -248,21 +263,46 @@ class Live:
         """Stills waiting anywhere: the video worker holds back between videos meanwhile."""
         return any(self.counts(j.id)[1] for j in self.jobs())
 
-    def step(self) -> bool:
+    def step(self, runner: BatchRunner | None = None) -> bool:
         """Name one batch of one live crate, or close a crate that is over. False when
-        there was nothing to do."""
+        there was nothing to do. Several workers may call this at once: each takes stills
+        no other worker holds."""
+        runner = runner or self.runners[0]
         for job in self.jobs():
             with self._lock:
                 st = self._state(job.id)
                 done = set(st.get("done", []))
-                todo = [s for s in self._stills(job.id) if s["seq"] not in done]
+                held = self._inflight.setdefault(job.id, set())
+                todo = [s for s in self._stills(job.id)
+                        if s["seq"] not in done and s["seq"] not in held][: self.batch_max]
+                closing = not todo and not held and not self._closed(job.id)
+                if todo:
+                    held.update(s["seq"] for s in todo)
+                    n = max(int(st.get("batches", 0)), self._numbered.get(job.id, 0)) + 1
+                    self._numbered[job.id] = n
+                elif closing:
+                    self._inflight.pop(job.id, None)
+                    held = None
             if todo:
-                self._batch(job, todo[: self.batch_max], st)
+                try:
+                    self._batch(job, todo, n, runner)
+                finally:
+                    with self._lock:
+                        self._inflight.get(job.id, set()).difference_update(
+                            s["seq"] for s in todo)
                 return True
-            if (self.complete(job.id) or self._quiet(job, st)) and not job.deleted_at:
+            if closing and (self.complete(job.id) or self._quiet(job, st)) \
+                    and not job.deleted_at:
+                with self._lock:  # one worker closes it
+                    if self._closed(job.id) or self._inflight.get(job.id):
+                        continue
+                    (self.dir(job.id) / "closing").touch()
                 self._close(job)
                 return True
         return False
+
+    def _closed(self, job_id: str) -> bool:
+        return (self.dir(job_id) / "closing").exists()
 
     def _quiet(self, job: Job, st: dict) -> bool:
         """No still for [live] close_minutes (the app was closed mid-crate): it is over."""
@@ -270,8 +310,7 @@ class Live:
                    + [s.get("at", 0) for s in self._stills(job.id)[-1:]])
         return time.time() - last > 60 * float(self.cfg.get("close_minutes", 30))
 
-    def _batch(self, job: Job, todo: list[dict], st: dict) -> None:
-        n = int(st.get("batches", 0)) + 1
+    def _batch(self, job: Job, todo: list[dict], n: int, runner: BatchRunner) -> None:
         bdir = self.dir(job.id) / f"b{n:04d}"
         if bdir.exists():
             shutil.rmtree(bdir)
@@ -289,28 +328,37 @@ class Live:
         (bdir / "predictions.json").write_text(json.dumps(preds, indent=1))
         t0 = time.time()
         try:
-            got = self.runner(job, bdir)
+            got = runner(job, bdir)
         except Exception as e:  # noqa: BLE001 - one bad batch never stops the crate
-            tries = st.setdefault("tries", {})
-            key = ",".join(str(s["seq"]) for s in todo)
-            tries[key] = tries.get(key, 0) + 1
-            st["batches"] = n
-            st.setdefault("errors", []).append(f"b{n:04d}: {str(e)[:200]}")
-            if tries[key] > self.retries:  # give up on these stills; they stay on disk
-                st["done"] = sorted(set(st.get("done", [])) | {s["seq"] for s in todo})
-                st["failed"] = st.get("failed", 0) + len(todo)
             with self._lock:
-                self._save_state(job.id, st)
+                self._failed(job, todo, n, e)
             print(f"live {job.id} batch b{n:04d} failed: {e}", flush=True)
             return
-        self._add_usage(job.id, bdir)
+        self._named(job, todo, n, got, t0, bdir)
+
+    def _failed(self, job: Job, todo: list[dict], n: int, e: Exception) -> None:
+        """Under the lock: count the try; past [live] retries the stills are given up."""
+        st = self._state(job.id)
+        tries = st.setdefault("tries", {})
+        key = ",".join(str(s["seq"]) for s in todo)
+        tries[key] = tries.get(key, 0) + 1
+        st["batches"] = max(int(st.get("batches", 0)), n)
+        st.setdefault("errors", []).append(f"b{n:04d}: {str(e)[:200]}")
+        if tries[key] > self.retries:  # give up on these stills; they stay on disk
+            st["done"] = sorted(set(st.get("done", [])) | {s["seq"] for s in todo})
+            st["failed"] = st.get("failed", 0) + len(todo)
+        self._save_state(job.id, st)
+
+    def _named(self, job: Job, todo: list[dict], n: int, got: list[dict], t0: float,
+               bdir: Path) -> None:
         with self._lock:
+            self._add_usage(job.id, bdir)
             have = self._ranked(job.id)
             recs, added = merge(have, got, self.same_seconds)
             self._write_ranked(job.id, recs)
             st = self._state(job.id)
             st["done"] = sorted(set(st.get("done", [])) | {s["seq"] for s in todo})
-            st["batches"] = n
+            st["batches"] = max(int(st.get("batches", 0)), n)
             st.setdefault("timing", []).append(
                 {"batch": n, "stills": len(todo), "seconds": round(time.time() - t0, 2),
                  "first_arrived": min(s.get("at", t0) for s in todo), "named_at": time.time()})
@@ -361,23 +409,27 @@ class Live:
                              name="cg-live-after").start()
 
     def start(self) -> None:
-        self.thread = threading.Thread(target=self._loop, daemon=True, name="cg-live")
-        self.thread.start()
+        self.threads = [threading.Thread(target=self._loop, args=(r,), daemon=True,
+                                         name=f"cg-live-{i}")
+                        for i, r in enumerate(self.runners)]
+        for t in self.threads:
+            t.start()
 
     def stop(self) -> None:
         self._stop.set()
         self._wake.set()
-        stop = getattr(self.runner, "stop", None)
-        if stop:
-            stop()
+        for r in self.runners:
+            stop = getattr(r, "stop", None)
+            if stop:
+                stop()
 
     def poke(self) -> None:
         self._wake.set()
 
-    def _loop(self) -> None:
+    def _loop(self, runner: BatchRunner) -> None:
         while not self._stop.is_set():
             try:
-                busy = self.step()
+                busy = self.step(runner)
             except Exception as e:  # noqa: BLE001 - the loop must outlive any one crate
                 print(f"live loop: {e}", flush=True)
                 busy = False

@@ -240,6 +240,7 @@ still_quality = 0.85       # JPEG quality on the phone
 still_max_mb = 6           # a still bigger than this is refused
 max_stills = 3000          # stills one crate may hold (a whole long bin is a few hundred)
 batch_max = 6              # stills named together at most (more waiting: the next batch)
+workers = 3                # batches named side by side (one resident process each; 1: median 39 s, 3: 8 s)
 same_seconds = 4.0         # the same album named again this close in time is the same cover
 close_minutes = 30         # a crate with no still this long is over (the app closed mid-crate)
 retries = 2                # a batch that fails is tried this many more times, then skipped

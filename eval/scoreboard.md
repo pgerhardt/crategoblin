@@ -216,3 +216,9 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-13 05:16 | m40-label-number-IMG_5966-1080p | 10 | 70.0 | 0.0 | 0.0 | 70.0 | 0.0 | 45s: B-side read named by label number when artist fits; format mark before catalog no. dropped |
 | 2026-12-13 05:16 | m40-label-number-IMG_5967-1080p | 27 | 77.8 | 0.0 | 0.0 | 66.7 | 11.1 | 45s: B-side read named by label number when artist fits; format mark before catalog no. dropped |
 | 2026-12-13 09:33 | live-api-IMG_5955 | 68 | 94.1 | 0.0 | 0.0 | 92.3 | 1.5 | live API: 77 segmenter stills at 1024 px, one per second, local naming only (no Claude) |
+| 2026-12-13 09:53 | live-speed-base-w1-b6-IMG_5955 | 68 | 94.1 | 0.0 | 0.0 | 92.3 | 1.5 | live speed baseline: 1 worker, batches of 6 (median 38.6 s) |
+| 2026-12-13 09:53 | live-speed-w2-b6-IMG_5955 | 68 | 95.6 | 0.0 | 0.0 | 93.8 | 1.5 | 2 workers, batches of 6 (median 11.1 s; before the earlier-sighting merge fix) |
+| 2026-12-13 09:53 | live-speed-m-w2-b6-1-IMG_5955 | 68 | 94.1 | 0.0 | 0.0 | 92.3 | 1.5 | 2 workers, batches of 6, earlier sighting kept (median 10.9 s) |
+| 2026-12-13 09:53 | live-speed-m-w3-b6-1-IMG_5955 | 68 | 95.6 | 0.0 | 0.0 | 92.3 | 3.1 | 3 workers, batches of 6, earlier sighting kept (median 7.8 s) - kept |
+| 2026-12-13 09:56 | live-speed-m-w3-b6-2-IMG_5955 | 68 | 92.6 | 0.0 | 0.0 | 89.2 | 3.1 | 3 workers, batches of 6, repeat on new JPEG bytes (median 8.0 s; Mantovani read as Volume 1, Kaempfert misread) |
+| 2026-12-13 09:56 | live-speed-m-w3-b6-q84-IMG_5955 | 68 | 95.6 | 0.0 | 0.0 | 93.8 | 1.5 | 3 workers on the baseline's exact JPEG bytes: same accuracy test (speed not comparable: model server cache) |

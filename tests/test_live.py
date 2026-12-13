@@ -286,3 +286,40 @@ def test_live_worker_command_runs_identify_then_rank(tmp_path, monkeypatch, caps
     assert cli.main(["live-worker"]) == 0
     assert seen == [("identify", True, False), ("rank", None)]
     assert '@@live {"ok": true}' in capsys.readouterr().out
+
+
+def test_merge_keeps_the_earlier_sighting_whatever_order_batches_finish():
+    a = {"kind": "master", "id": 7, "t": 74.9, "title": "Gold"}
+    b = {"kind": "master", "id": 7, "t": 77.0, "title": "Gold"}
+    one, _ = merge([], [a, b], 4.0)
+    late, added = merge([b], [a], 4.0)
+    assert [r["t"] for r in one] == [r["t"] for r in late] == [74.9]
+    assert added == []                      # the row was already alerted once
+
+
+def test_two_workers_name_each_still_once(tmp_path):
+    import threading
+
+    seen, lock = [], threading.Lock()
+
+    def slow(job, batch):
+        preds = json.loads((batch / "predictions.json").read_text())
+        time.sleep(0.05)
+        with lock:
+            seen.extend(p["crop"] for p in preds)
+        return []
+
+    app = create_app(CFG, tmp_path, stub_runner, start_worker=False, live_runner=[slow, slow])
+    c = TestClient(app)
+    job = c.post("/api/live/crates", json={}).json()["id"]
+    for i in range(7):
+        still(c, job, i, float(i))
+    live = app.state.live
+    threads = [threading.Thread(target=lambda r=r: [live.step(r) for _ in range(6)])
+               for r in live.runners]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert sorted(seen) == sorted(set(seen)) and len(seen) == 7
+    assert live.counts(job) == (7, 0)
