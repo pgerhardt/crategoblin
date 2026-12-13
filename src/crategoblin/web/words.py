@@ -28,3 +28,27 @@ def plain(line: str) -> str | None:
         if m:
             return words.format(*m.groups())
     return None
+
+
+# One name per thing, everywhere: tabs, views, chips, badges, groups, alerts, settings.
+# Templates and alert text take their labels from here (Jinja global `w`), so a name is
+# changed in one place (docs/nav-spec.md, "Names").
+W = {
+    # tabs
+    "dig": "Dig", "finds": "Finds", "review": "Review", "visits": "Visits",
+    "settings": "Settings", "favorites": "Favorites",
+    # views (what "best" means) and the Music chips
+    "value": "Value", "demand": "Demand", "music": "Music", "order": "Crate order",
+    "all": "All", "essentials": "Essentials", "top": "Top rated", "foryou": "For you",
+    # badges and groups
+    "b_wantlist": "WANTLIST", "b_demand": "IN DEMAND", "b_flip": "FLIP",
+    "b_shiny": "SHINY?", "b_pressing": "PRESSING",  # alerts also say ESSENTIALS
+    "wantlist": "Wantlist", "on_wantlist": "On your wantlist", "in_demand": "In demand",
+    "to_review": "To review", "check_pressing": "Check pressing", "flip": "Flip",
+    "shiny": "Shiny",
+    # one verdict control
+    "right": "Right", "wrong": "Wrong", "hold": "Hold",
+    # alert settings
+    "a_gold": "{tier} and up", "a_wantlist": "Wantlist matches", "a_demand": "In demand",
+    "a_shiny": "Shiny pressings", "a_essentials": "Essentials",
+}

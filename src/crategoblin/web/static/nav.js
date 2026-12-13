@@ -31,6 +31,80 @@
 
   function plain(url) { location.href = url; }
 
+  // ---- Tabs, trails and back ----------------------------------------------------------
+  // The highlighted tab is the tab the person is in (not the section a URL belongs to);
+  // each tab remembers the last page seen in it (its trail); ‹ goes back to where the
+  // person came from when that was a page of this app in this session, and otherwise to
+  // the top of the current tab. Kept in history.state ({cgTab, cgN}: the tab, and how
+  // many in-app pages lie behind this one) and in sessionStorage (trails, and the
+  // tab and depth handed to the next plain page load).
+  var TOPS = { dig: "/", finds: "/finds", review: "/review", visits: "/visits" };
+  function ssGet(k) { try { return window.sessionStorage.getItem(k); } catch (e) { return null; } }
+  function ssSet(k, v) { try { window.sessionStorage.setItem(k, v); } catch (e) { /* private mode */ } }
+  function serverTab() { return document.body.getAttribute("data-tab") || null; }
+  function state(more) {
+    history.replaceState(Object.assign({}, history.state || {}, { cg: 1 }, more || {}), "");
+  }
+  var cur = { tab: null, n: 0 };
+  var next = null;  // {tab, n} for the page being opened in place
+
+  function mark() {  // remember and show the tab the person is in
+    if (!cur.tab) cur.tab = serverTab() || ssGet("cgTab");
+    state({ cgTab: cur.tab, cgN: cur.n });
+    if (cur.tab) { ssSet("cgTrail:" + cur.tab, pathOf(location.href)); ssSet("cgTab", cur.tab); }
+    var nav = document.querySelector("nav.tabs");
+    if (nav && cur.tab) Array.prototype.forEach.call(nav.querySelectorAll("a[data-tab]"), function (a) {
+      if (a.getAttribute("data-tab") === cur.tab) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    });
+  }
+  function fromState() {
+    var st = history.state || {};
+    if (st.cgTab) { cur = { tab: st.cgTab, n: st.cgN || 0 }; return true; }
+    return false;
+  }
+  (function arrive() {  // a page loaded in full: from the history, a link in the app, or cold
+    if (fromState()) return mark();
+    var p = null;
+    try { p = JSON.parse(ssGet("cgPending") || "null"); } catch (e) { p = null; }
+    ssSet("cgPending", "");
+    var inApp = document.referrer && new URL(document.referrer).origin === location.origin;
+    if (p && inApp && Date.now() - p.at < 20000) cur = { tab: p.tab || serverTab(), n: p.n };
+    else cur = { tab: serverTab(), n: 0 };  // cold: a push alert, a shared link, typed
+    mark();
+  })();
+  window.addEventListener("pageshow", function (e) { if (e.persisted && fromState()) mark(); });
+
+  function saveScroll() { state({ sy: window.scrollY }); }
+  // open `url` as the next page in tab `tab`
+  function open(url, tab) {
+    // a tab tapped starts afresh in that tab: its ‹ goes to the tab's top, not to the other tab
+    var to = { tab: tab || cur.tab, n: tab ? 0 : cur.n + 1 };
+    saveScroll();
+    if (live() || away()) { next = to; return go(url, null, true); }
+    ssSet("cgPending", JSON.stringify({ tab: to.tab, n: to.n, at: Date.now() }));
+    plain(url);
+  }
+  window.cgOpen = open;
+
+  document.addEventListener("click", function (e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var t = e.target.closest && e.target.closest("nav.tabs a[data-tab], a.back");
+    if (!t) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (t.classList.contains("back")) {
+      if (cur.n > 0) return history.back();
+      return open(TOPS[cur.tab] || t.getAttribute("href") || "/", cur.tab);
+    }
+    var tab = t.getAttribute("data-tab");
+    if (tab === cur.tab) {  // the current tab again: its top screen, scrolled to the top
+      if (pathOf(location.href) === TOPS[tab]) return window.scrollTo(0, 0);
+      return open(TOPS[tab], tab);
+    }
+    open(ssGet("cgTrail:" + tab) || TOPS[tab], tab);
+  }, true);
+
   function setFrame(title, cls, nav) {
     document.title = title;
     document.body.className = cls;
@@ -132,10 +206,19 @@
           if (doc) { home.main.removeAttribute("data-cg-keep"); home.path = null; }
           if (!swap(html)) throw new Error("no content");
         }
-        if (push) history.pushState({ cg: 1, swapped: 1 }, "", to);
-        else history.replaceState({ cg: 1, swapped: 1 }, "", to);
+        var back = !push && history.state && history.state.cgTab ? history.state : null;
+        if (push) {
+          var n = next || { tab: cur.tab, n: cur.n + 1 };
+          history.pushState({ cg: 1, swapped: 1, cgTab: n.tab, cgN: n.n }, "", to);
+          cur = { tab: n.tab, n: n.n };
+        } else {
+          history.replaceState(Object.assign({}, back || {}, { cg: 1, swapped: 1 }), "", to);
+          if (back) cur = { tab: back.cgTab, n: back.cgN || 0 };
+        }
+        next = null;
         shown = pathOf(to);
-        after(to);
+        mark();
+        if (back && back.sy != null) window.scrollTo(0, back.sy); else after(to);
       });
     }).catch(function () { plain(url); });
   }
@@ -150,14 +233,17 @@
     if (!a || a.target || a.hasAttribute("download") || a.hasAttribute("data-no-nav")) return;
     var href = a.getAttribute("href");
     if (!href || href.charAt(0) === "#" || !pageUrl(a.href)) return;
-    if (!live() && !away()) return;  // nothing to keep alive: a plain link
     e.preventDefault();
-    go(a.href, null, true);
+    open(a.href);
   });
 
   document.addEventListener("submit", function (e) {
     var f = e.target;
-    if (e.defaultPrevented || !live() && !away()) return;
+    if (e.defaultPrevented) return;
+    saveScroll();
+    ssSet("cgPending", JSON.stringify({ tab: cur.tab, n: cur.n + 1, at: Date.now() }));
+    if (!live() && !away()) return;
+    next = { tab: cur.tab, n: cur.n + 1 };
     if (f.hasAttribute("data-no-nav") || f.querySelector("input[type=file]")) return;
     var action = f.getAttribute("action") || location.href;
     if (!pageUrl(action)) return;

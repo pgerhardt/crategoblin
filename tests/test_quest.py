@@ -64,12 +64,12 @@ def test_matches_by_pressing_and_by_album():
 
 def test_want_list_beats_flip_and_unsure_names_never_alert():
     sure = {"title": "T", "artist": "A", "value": 30, "tier": "black", "quest": True, "flip": True}
-    assert badge(sure) == "WANT LIST" and is_find(sure, "gold")
+    assert badge(sure) == "WANTLIST" and is_find(sure, "gold")
     unsure = {**sure, "check": True, "name_read": None}
     read = {**sure, "check": True, "name_read": True}
     assert not is_find(unsure, "gold") and is_find(read, "gold")
     assert alert_for([unsure], "gold", "Crate 1") is None
-    assert "WANT LIST" in alert_for([read], "gold", "Crate 1")["body"]
+    assert "WANTLIST" in alert_for([read], "gold", "Crate 1")["body"]
     assert alert_for([{**sure, "quest": False, "tier": "black"}], "gold", "Crate 1") is None
 
 
@@ -81,5 +81,5 @@ def test_results_show_one_badge_and_the_want_and_owned_lines(tmp_path):
     recs[1].update(owned="another pressing of this album")
     (app.state.store.run_dir(job) / "ranked.json").write_text(json.dumps(recs))
     page = c.get(f"/jobs/{job}/results").text
-    assert page.count(">WANT LIST<") == 1 and "this pressing · also a FLIP" in page
+    assert page.count(">WANTLIST<") == 1 and "this pressing · also a FLIP" in page
     assert "You own this" in page and "another pressing of this album" in page

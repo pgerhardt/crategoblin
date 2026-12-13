@@ -219,6 +219,9 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     assets = {f.name: Markup(f.read_text().replace("</", "<\\/"))
               for f in (HERE / "static").iterdir() if f.suffix in (".css", ".js")}
     pages.env.globals["inline"] = assets.__getitem__
+    from crategoblin.web.words import W
+
+    pages.env.globals["w"] = W  # one name per thing (words.W)
     limit = int(web["max_upload_mb"]) * 1024 * 1024
     fp_mb = float(web.get("fingerprint_mb", 2))
     stale_days = float((cfg.get("discogs") or {}).get("cache_days", 7))

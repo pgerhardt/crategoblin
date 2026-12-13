@@ -8,7 +8,7 @@
   {% endfor %}
 </ol>
 {% if job.status == 'queued' %}<p class="quiet">Waiting for the previous video to finish.</p>
-{% elif job.status == 'uploading' %}<p class="quiet">Uploaded {{ (100 * job.received // job.size) if job.size else 0 }}%. If it stops moving, pick the same video again on the Record page to resume.</p>
+{% elif job.status == 'uploading' %}<p class="quiet">Uploaded {{ (100 * job.received // job.size) if job.size else 0 }}%. If it stops moving, pick the same video again on the {{ w.dig }} tab to resume.</p>
 {% elif job.status == 'failed' %}<p class="err">{{ job.error }}</p>
 {% elif job.detail %}<p class="quiet">{{ job.detail }}</p>{% endif %}
 {% if best %}

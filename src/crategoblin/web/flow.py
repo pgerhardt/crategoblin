@@ -21,6 +21,7 @@ from crategoblin.price import wanted as most_wanted
 from crategoblin.web import market, stores, verdicts
 from crategoblin.web.push import alert_for, rank, wanted
 from crategoblin.web.visits import Visit
+from crategoblin.web.words import W
 
 HERE = Path(__file__).parent
 # share of the bar each stage fills (the rest of the time is mostly these)
@@ -28,11 +29,11 @@ STAGES = {"Finding records": (0, 30), "Naming them": (30, 70), "Pricing": (70, 9
           "Cover pictures": (95, 97), "Keepers": (97, 98),
           "Cover art": (98, 100)}
 OF = re.compile(r"(\d+) of (\d+)")
-FILTERS = {"flip": "Flip", "pressing": "Check pressing", "quest": "Want list",
-           "wanted": "Most wanted", "keeper": "Keepers", "shiny": "Shiny",
-           "listen": "Good listen", "foryou": "For you", "favorites": "Favorites"}
-SORTS = {"value": "Price", "wanted": "Most wanted", "keeper": "Keepers",
-         "listen": "Good listen", "foryou": "For you"}
+FILTERS = {"flip": W["flip"], "pressing": W["check_pressing"], "quest": W["wantlist"],
+           "wanted": W["demand"], "keeper": W["essentials"], "shiny": W["shiny"],
+           "listen": W["top"], "foryou": W["foryou"], "favorites": W["favorites"]}
+SORTS = {"value": W["value"], "wanted": W["demand"], "keeper": W["essentials"],
+         "listen": W["top"], "foryou": W["foryou"]}
 SORT_KEY = {"value": "value", "wanted": "mw_score", "keeper": "keeper",
             "listen": "good_listen", "foryou": "for_you"}
 
@@ -48,17 +49,17 @@ def is_find(r: dict, min_tier: str) -> bool:
 def badge(r: dict) -> str:
     """The one small word a find gets."""
     if r.get("quest"):
-        return "WANT LIST"
+        return W["b_wantlist"]
     if r.get("set_badge"):  # one disc of a set, or a set to check: before any money word
         return r["set_badge"]
     if r.get("flip"):
         return "FLIP"
     if r.get("check_pressing"):
-        return "PRESSING"
+        return W["b_pressing"]
     if r.get("shiny"):  # a pressing collectors look for exists: check the runout
         return "SHINY?"
     if r.get("mw_hot"):  # many want it, few have it: a hint, never an alert
-        return "WANTED"
+        return W["b_demand"]
     return ""
 
 
@@ -533,14 +534,14 @@ class Flow:
             if v:
                 card = self.visit_card(v)
                 return pages.TemplateResponse(request, "capture.html", {
-                    "tab": "record", "card": card, "next": len(card["rows"]) + 1,
+                    "tab": "dig", "card": card, "next": len(card["rows"]) + 1,
                     "hidden": len(visits.hidden(v.id)), "poll": web["poll_seconds"],
                     "chunk": int(web["chunk_mb"]) * 1024 * 1024,
                     "fp_mb": float(web.get("fingerprint_mb", 2)),
                     "wait_s": float(web.get("upload_wait_seconds", 20))})
             last = next(iter(visits.all(who)), None)
             return pages.TemplateResponse(request, "start.html", {
-                "tab": "record", "last": self.visit_card(last) if last else None,
+                "tab": "dig", "last": self.visit_card(last) if last else None,
                 "places": self.places.on})
 
         @app.post("/visits")
@@ -675,7 +676,7 @@ class Flow:
                 "discogs": request.query_params.get("discogs", ""),
                 "usage": self.accounts.usage(request.state.user),
                 "unknown_n": len(self.unknowns.of(request.state.user)),
-                "tab": "record", "saved": bool(saved), "phones": self.push.count(request.state.user),
+                "tab": "dig", "saved": bool(saved), "phones": self.push.count(request.state.user),
                 "kinds": [(k, label.format(tier=self.min_tier.capitalize()), on[k])
                           for k, label, _ in KINDS]})
 
