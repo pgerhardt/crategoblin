@@ -128,10 +128,11 @@ def test_visit_numbers_crates_by_filming_and_hides_short_clips(tmp_path, filmed)
     for row in rows:
         assert re.search(r'<img class="th"[^>]* width="48" height="48"', row), row
         assert 'class="names"' in row and 'class="title"' in row, row
-    rv = c.get(f"/visits/{vid}/review").text   # every crate of the visit, one card each
-    assert f'href="/visits/{vid}/review"' in c.get(f"/visits/{vid}").text
-    assert rv.count('class="rv"') >= 2 and f'data-job="{first}"' in rv and f'data-job="{second}"' in rv
-    assert c.get(f"/visits/{vid}/review?only=unsure").status_code == 200
+    rv = c.get(f"/visits/{vid}/review")   # the Review queue, filtered to this visit
+    assert rv.status_code == 200 and str(rv.url).endswith(f"/review?visit={vid}")
+    assert f'href="/review?visit={vid}"' in c.get(f"/visits/{vid}").text
+    for job in (first, second):  # each crate's own Review still has every record
+        assert f'data-job="{job}"' in c.get(f"/jobs/{job}/review").text
     c.post(f"/jobs/{first}/label", data={"label": "Jazz bin"})
     assert "Jazz bin" in c.get(f"/visits/{vid}/crates").text
     c.post(f"/visits/{vid}/end")

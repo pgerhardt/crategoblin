@@ -1,14 +1,22 @@
 {% extends "base.html" %}
 {% block title %}Review · {{ heading }} · crategoblin{% endblock %}
 {% block body %}
+{% if queue %}
+<header class="top rv-top">{% if back %}<a class="back" href="{{ back }}" aria-label="Back">‹</a>{% endif %}<h1>Review{% if heading %} · {{ heading }}{% endif %}</h1>
+  <span class="count" id="rv-progress" aria-live="polite" data-rated="{{ n_rated - (cards|selectattr('verdict')|list|length) }}" data-all="{{ n_all }}">{{ n_rated }} of {{ n_all }}</span></header>
+<nav class="chips" aria-label="Which records">{% set sep = "&" if visit else "?" %}<a href="{{ base }}"{% if not rated %} aria-current="true"{% endif %}>Waiting</a><a href="{{ base }}{{ sep|safe }}rated=1"{% if rated %} aria-current="true"{% endif %}>Rated</a>{% if visit %}<a href="/review">All visits</a>{% endif %}</nav>
+{% if not cards %}<p class="quiet">{% if rated %}Nothing rated yet.{% else %}Nothing waits for you. Records the app is unsure of land here.{% endif %}</p>{% endif %}
+{% else %}
 <header class="top rv-top"><a class="back" href="{{ back }}" aria-label="Back">‹</a><h1>Review · {{ heading }}</h1>
   <span class="count" id="rv-progress" aria-live="polite">{{ cards|selectattr("verdict")|list|length }} of {{ cards|length }}</span></header>
 <nav class="chips" aria-label="Which records"><a href="{{ base }}"{% if only != 'unsure' and not at %} aria-current="true"{% endif %}>All</a><a href="{{ base }}?only=unsure"{% if only == 'unsure' %} aria-current="true"{% endif %}>Unsure only</a>{% if at %}<a aria-current="true">Picked</a>{% endif %}</nav>
 {% if not cards %}<p class="quiet">Nothing to review here.</p>{% endif %}
+{% endif %}
 <div class="rv-list">
 {% for c in cards %}{% set r = c.r %}
+{% if c.group %}<h2 class="rv-group"><a href="/jobs/{{ c.job.id }}/results">{{ c.group }}</a><span>{{ c.group_n }}</span></h2>{% endif %}
 <section class="rv" id="rv-{{ c.job.id }}-{{ c.rkey }}" data-job="{{ c.job.id }}" data-rkey="{{ c.rkey }}" data-v="{{ c.verdict }}">
-  <p class="rv-n quiet">{{ loop.index }} of {{ cards|length }} · {{ r.t|mmss }} in the video</p>
+  <p class="rv-n quiet">{% if not queue %}{{ loop.index }} of {{ cards|length }} · {% endif %}{{ r.t|mmss }} in the video{% if queue and (r.check or r.check_pressing) %} · {{ (r.why or ["unsure"])|join(", ") }}{% endif %}</p>
   <div class="rv-pics">
     {% if c.label_img %}<a href="/jobs/{{ c.job.id }}/labelimg/{{ c.label_img }}" target="_blank"><img src="/jobs/{{ c.job.id }}/labelimg/{{ c.label_img }}" alt="Label" loading="lazy"></a>{% endif %}
     {% if c.crop %}<a href="/jobs/{{ c.job.id }}/still/{{ c.crop }}" target="_blank"><img src="/jobs/{{ c.job.id }}/still/{{ c.crop }}" alt="Frame" loading="lazy"></a>{% endif %}

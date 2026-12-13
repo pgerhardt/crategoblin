@@ -117,6 +117,8 @@ class Flow:
         self.thin_listings = int((cfg.get("price_trust") or {}).get("thin_listings", 1))
         self.unknowns = None  # web/unknown.Unknowns, set by the app
         self.foryou = None  # web/foryou.ForYou, set by the app
+        self.keys_dir: Path | None = None  # eval/truth, set by the app
+        self._waiting: dict[str, tuple[float, int]] = {}  # person -> (when, records waiting)
         self.shiny = shiny.Shiny(Path((cfg.get("shiny") or {}).get(
             "db_path", "data/discogs/shiny.db")), cfg.get("shiny") or {})  # app: under root
         self.hours = float(self.web.get("visit_hours", 8))
@@ -133,6 +135,38 @@ class Flow:
         pages.env.filters["vname"] = visit_name
 
     # ---- reading results --------------------------------------------------------------
+
+    def review_groups(self, owner: str, only=None) -> tuple[list[dict], int, int]:
+        """[{label, cards}] per crate in the Review queue (newest visit first), and how many
+        records are in it in all and already rated."""
+        from crategoblin.web import review
+
+        groups, n_all, n_rated = [], 0, 0
+        for v in ([only] if only else self.visits.all(owner)):
+            for c in self.visits.crates(v.id):
+                if c.job.status != "done" or c.job.deleted_at:
+                    continue
+                q = review.queue(self.ranked(c.job), review.key_doubts(self.keys_dir, c.job.name))
+                if not q:
+                    continue
+                q.sort(key=lambda pr: pr[0])  # unsure first, then key doubts; by time within
+                cards = review.cards(c.job, self.store.run_dir(c.job.id), [r for _, r in q],
+                                     self.store.reviewed(owner, c.job.id))
+                n_all += len(cards)
+                n_rated += sum(1 for x in cards if x["verdict"])
+                kind = " · 45s" if c.job.kind == "45" else ""
+                groups.append({"label": f"{visit_name(v)} · Crate {c.n}{kind}", "cards": cards})
+        return groups, n_all, n_rated
+
+    def waiting(self, owner: str, fresh: bool = False) -> int:
+        """How many records wait in this person's Review queue (kept a minute)."""
+        now = time.time()
+        hit = self._waiting.get(owner)
+        if hit and not fresh and now - hit[0] < 60:
+            return hit[1]
+        _, n_all, n_rated = self.review_groups(owner)
+        self._waiting[owner] = (now, n_all - n_rated)
+        return n_all - n_rated
 
     def ranked(self, job) -> list[dict]:
         """A finished crate's records, each set among them marked against the discs seen
@@ -661,23 +695,36 @@ class Flow:
             self.accounts.unlink(request.state.user)
             return RedirectResponse("/settings?discogs=unlinked", 303)
 
-        @app.get("/visits/{vid}/review", response_class=HTMLResponse)
-        def review_visit(request: Request, vid: str, only: str = ""):
-            """Review every crate of a visit, crate by crate."""
-            from crategoblin.web import review
-
+        @app.get("/visits/{vid}/review")
+        def review_visit(request: Request, vid: str):
+            """A visit's Review: the one queue, filtered to this visit."""
             v = mine(request, vid)
-            only = "unsure" if only == "unsure" else "all"
+            return RedirectResponse(f"/review?visit={v.id}", 303)
+
+        @app.get("/review", response_class=HTMLResponse)
+        def review_queue(request: Request, visit: str = "", rated: str = ""):
+            """Everything waiting for this person's verdict, across all visits: the app's
+            unsure records first, then those the answer key is unsure of; newest visit
+            first, grouped by visit and crate. Rated records leave the queue ("Rated"
+            shows them again)."""
+            v = mine(request, visit) if visit else None
+            groups, n_all, n_rated = self.review_groups(request.state.user, v)
             cards = []
-            for c in self.visits.crates(v.id):
-                if c.job.status != "done":
-                    continue
-                cards += review.cards(c.job, self.store.run_dir(c.job.id),
-                                      review.pick(self.ranked(c.job), only),
-                                      self.store.reviewed(request.state.user, c.job.id))
+            for g in groups:
+                show = [c for c in g["cards"] if bool(c["verdict"]) == bool(rated)]
+                for i, c in enumerate(show):
+                    c["group"] = g["label"] if i == 0 else ""
+                    c["group_n"] = len(show)
+                cards += show
             return pages.TemplateResponse(request, "review.html", {
-                "tab": "visits", "only": only, "at": "", "heading": visit_name(v),
-                "back": f"/visits/{v.id}", "base": f"/visits/{v.id}/review", "cards": cards})
+                "tab": "review", "only": "", "at": "", "queue": True, "rated": bool(rated),
+                "visit": v, "heading": visit_name(v) if v else "", "n_all": n_all,
+                "n_rated": n_rated, "back": f"/visits/{v.id}" if v else "",
+                "base": "/review" + (f"?visit={v.id}" if v else ""), "cards": cards})
+
+        @app.get("/review/count")
+        def review_count(request: Request):
+            return JSONResponse({"waiting": self.waiting(request.state.user, fresh=True)})
 
         # ---- deleting: soft (hidden everywhere, kept on disk), confirmed, undoable ----
 

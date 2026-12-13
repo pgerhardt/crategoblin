@@ -123,6 +123,12 @@ body.tabbed main { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   min-height: 44px; justify-content: center; text-decoration: none; font-size: 11px;
   font-weight: 600; color: var(--muted); }
 .tabs a[aria-current] { color: var(--fg); }
+.tabs a { position: relative; }
+.tabs .badge { position: absolute; top: -4px; left: calc(50% + 6px); min-width: 16px; height: 16px; padding: 0 4px;
+  border-radius: 8px; background: #e5484d; color: #fff; font-size: 10px; line-height: 16px; font-weight: 700; text-align: center; }
+.rv-group { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; margin: 22px 0 6px;
+  color: var(--muted); }
+.rv-group a { color: inherit; text-decoration: none; }
 .tabs svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; }
 .tabs .rec-tab { width: 52px; height: 52px; min-width: 0; border-radius: 50%; background: #e5484d; }
 .tabs .rec-tab span { width: 18px; height: 18px; border-radius: 50%; background: #fff; }

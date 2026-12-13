@@ -56,6 +56,41 @@ def pick(recs: list[dict], only: str, at: str = "") -> list[dict]:
     return [r for r in recs if unsure(r)] if only == "unsure" else recs
 
 
+DOUBT = ("low", "medium")  # answer-key rows whose own confidence is not high
+
+
+def key_doubts(keys: Path | None, video: str) -> list[tuple[float, float]]:
+    """Time spans of the answer key rows for this video (eval/truth/<stem>.csv) that the
+    key itself marks low or medium confidence: worth pmg's verdict."""
+    if not keys:
+        return []
+    f = keys / f"{Path(video).stem}.csv"
+    if not f.is_file():
+        return []
+    out = []
+    with f.open(newline="") as fh:
+        for row in csv.DictReader(fh):
+            if (row.get("confidence") or "").strip().lower() in DOUBT:
+                try:
+                    out.append((float(row["t_start"]), float(row["t_end"])))
+                except (KeyError, ValueError):
+                    continue
+    return out
+
+
+def queue(recs: list[dict], doubts: list[tuple[float, float]]) -> list[tuple[int, dict]]:
+    """The records of one crate that wait for a verdict, with their priority: 0 = the app
+    is unsure (Check these / Check pressing), 1 = the answer key itself is unsure."""
+    out = []
+    for r in sorted(recs, key=lambda r: float(r.get("t") or 0)):
+        t = float(r.get("t") or 0)
+        if unsure(r):
+            out.append((0, r))
+        elif any(lo - 0.6 <= t <= hi + 0.6 for lo, hi in doubts):
+            out.append((1, r))
+    return out
+
+
 def cards(job, run: Path, recs: list[dict], done: dict[str, dict]) -> list[dict]:
     """One card per record: what to show and the verdict already given (if any)."""
     reads = reads_by_crop(run)

@@ -286,6 +286,9 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     from crategoblin.web.unknown import Unknowns
 
     flow.unknowns = Unknowns(store)  # Milestone 11: covers the app could not name
+    flow.keys_dir = root / "eval" / "truth"  # answer keys: their unsure rows join Review
+    pages.env.globals["review_waiting"] = lambda request: flow.waiting(
+        getattr(request.state, "user", "") or "")
     flow.shiny.db = root / flow.shiny.db
     flow.shiny.catalog = root / (cfg.get("catalog") or {}).get("db_path", "none")
     from crategoblin.web.stores import Masters

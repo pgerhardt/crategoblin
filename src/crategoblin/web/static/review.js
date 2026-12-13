@@ -6,7 +6,8 @@
     var all = document.querySelectorAll(".rv"), done = 0;
     all.forEach(function (c) { if (c.dataset.v !== "0") done++; });
     var p = document.getElementById("rv-progress");
-    if (p) p.textContent = done + " of " + all.length;
+    if (p && p.dataset.all) p.textContent = (Number(p.dataset.rated) + done) + " of " + p.dataset.all;
+    else if (p) p.textContent = done + " of " + all.length;
   }
   function send(card, v, correction) {
     var body = "rkey=" + encodeURIComponent(card.dataset.rkey) + "&verdict=" + v;
@@ -50,6 +51,7 @@
     });
   });
   list.addEventListener("submit", function (e) {
+    if (!e.target.classList.contains("rv-fix")) return;  // "Save as unknown cover" posts itself
     e.preventDefault();
     var card = e.target.closest(".rv");
     send(card, -1, e.target.querySelector("input").value).then(function () { next(card); })
