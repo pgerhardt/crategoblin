@@ -221,3 +221,46 @@ the records around it. Screenshot: reports/screens/find-it-390.png.
 Since item 3, a sure record's list picture is the catalog cover, so a mid-flip frame
 only shows on unsure rows (Check these). The video crop of a record is already the one
 its name was read from (the highest-confidence sighting); not changed further.
+
+## 7b + 8. Records read clearly but missing from the list (branch m30-read-rows)
+
+Reading the misses of the two weakest videos (283205C9 wire bins, IMG_5960) and the
+short sightings in IMG_5955: the biggest cause by far is not segmentation but naming.
+The crop was cut out, the local model (and Claude) read a clean artist and title ("Harry
+Chapin - Cotton Patch Gospel", "The Gospelaires - Where the Roses Never Fade", "Bill
+Michael - Inspirational Songs and Messages", "Up With People!"), but the catalog search
+found no candidate close enough, so the crop got no name and was dropped from the list.
+Many are small church/private pressings, some are not on Discogs as masters at all.
+
+Two changes, in [read_rows]:
+- `by_title`: look the title read (or a part of it, split at ":" " - " "/") up in the
+  catalog; if exactly one album has that title and the OCR text shows its artist, that is
+  the name ("Symphony for Soul: The Total Eclipse" read, arranged by Mort Garson ->
+  The Total Eclipse, Symphony For Soul, master 727946). It is then priced as usual.
+- read rows: otherwise the read itself becomes an unsure row under "Check these", no
+  price, "not found on Discogs", with a "Search Discogs" link.
+Both only for a clear read: the local model read it, Claude (if asked) agrees, and the
+crop's OCR text shows the title and the artist. Measured first without the artist rule:
++4 wrong rows (Frank Sinatra read off a Capitol sampler, "Bowmar" the label as artist,
+a "Vol. 4" the key does not have), so the artist must show too. Off for 45s (no 45s key
+measured).
+
+cg rank on copies of the 8 live LP runs (same predictions, scoreboard m30-rerank-*):
+
+| key | found | right | wrong |
+|---|---|---|---|
+| IMG_5922 | 93.0 = | 93.0 = | 0.0 = |
+| IMG_5926 | 88.6 -> 89.3 | 84.9 -> 85.6 | 3.6 = |
+| 283205C9 | 76.3 -> 83.1 | 72.9 -> 79.7 | 3.4 = |
+| IMG_5954 | 84.4 = | 84.4 = | 0.0 = |
+| IMG_5955 | 92.6 = | 92.3 = | 0.0 = |
+| IMG_5960 | 87.2 -> 91.0 | 81.8 -> 85.7 | 5.2 = |
+| IMG_5961 | 90.6 = | 88.2 = | 3.9 = |
+| IMG_5962 | 87.2 = | 82.6 = | 4.3 = |
+
+No key worse. Up With People (IMG_5955) is not listed after all: its two readings
+disagree (Claude: "The Sing-Out Musical...", local model: "Up with People!").
+Remaining misses on the two weak videos: wrong reads by both models (Curly Putman read
+as "Carly Putnam"), covers flipped forward (Mac Davis printed upside down), and very
+short sightings (Sousa Forever!, 0.3 s) that segmentation drops: a shorter minimum
+segment is being measured.

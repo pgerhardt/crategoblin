@@ -711,3 +711,117 @@ def line(i: int, p: Priced, details: bool = False) -> str:
         if p.errors:
             text += "\n       " + "; ".join(p.errors)
     return text
+
+
+def _squash(s: str) -> str:
+    """Letters and digits only, lower case: OCR runs words together ("TheRoses")."""
+    return re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFKD", s or "").lower())
+
+
+def _agree(a: str, b: str, ratio: float) -> bool:
+    """Two readings of one name agree: close, or one's words all within the other's
+    ("The Gospelaires" in "The Gospelaires Quartet")."""
+    if fuzz.ratio(_squash(a), _squash(b)) >= ratio:
+        return True
+    wa, wb = set(utils.default_process(a).split()), set(utils.default_process(b).split())
+    wa, wb = wa - {"the", "and", "of"}, wb - {"the", "and", "of"}
+    return bool(wa and wb) and (wa <= wb or wb <= wa)
+
+
+def _clear_read(e: dict, cfg: dict) -> tuple[str, str, str] | None:
+    """(artist, title, squashed OCR text) of an unnamed crop read clearly: the local model
+    read it, Claude (if asked) agrees, and the crop's OCR text shows the title and (cfg
+    artist_shown) the artist, so a guess never counts."""
+    if _key(e):
+        return None
+    ratio, min_len = cfg.get("min_ratio", 85), cfg.get("min_len", 5)
+    d = e.get("vlm_read") if isinstance(e.get("vlm_read"), dict) else {}
+    c = e.get("claude_read") if isinstance(e.get("claude_read"), dict) else {}
+    artist = str(c.get("artist") or d.get("artist") or "").strip()
+    title = str(c.get("title") or d.get("title") or "").strip()
+    if not (artist and title) or e.get("vlm_upside_down") or d.get("is_record") is False:
+        return None
+    if not (d.get("artist") or d.get("title")) or c and not (
+            _agree(str(d.get("artist") or ""), artist, ratio)
+            and _agree(str(d.get("title") or ""), title, ratio)):
+        return None
+    text = _squash(e.get("ocr_text") or "")
+
+    def shown(name: str) -> bool:
+        n = _squash(name)
+        return len(n) >= min_len and len(text) >= min_len and fuzz.partial_ratio(n, text) >= ratio
+
+    if not shown(title) or cfg.get("artist_shown", True) and not shown(artist):
+        return None
+    return artist, title, text
+
+
+def by_title(preds: list[dict], con, cfg: dict) -> int:
+    """Name unnamed crops read clearly (see _clear_read) by the catalog album whose title
+    is the one read, or a part of it ("Symphony For Soul" in "Symphony for Soul: The Total
+    Eclipse"), and whose artist the OCR text shows: one such album only. The search read
+    the cover's words, not its title alone, and missed it. Returns how many were named."""
+    if not cfg.get("enabled", False) or not cfg.get("by_title", False) or con is None:
+        return 0
+    ratio, n = cfg.get("min_ratio", 85), 0
+    for e in preds:
+        read = _clear_read(e, cfg)
+        if not read:
+            continue
+        _, title, text = read
+        parts = [title, *(p for p in re.split(r"\s*(?::|/| - )\s*", title) if p != title)]
+        hits: dict[int, tuple[str, str, int | None]] = {}
+        for part in parts:
+            words = re.findall(r"\w+", part)
+            if len(_squash(part)) < cfg.get("min_len", 5) or not words:
+                continue
+            q = 'title:"' + " ".join(words) + '"'
+            try:
+                rows = con.execute(
+                    "SELECT m.master_id, m.artist, m.title, m.year FROM masters_fts f "
+                    "JOIN masters m ON m.master_id = f.rowid WHERE masters_fts MATCH ? "
+                    "LIMIT 200", (q,)).fetchall()
+            except Exception:  # noqa: BLE001 - an odd query, or a catalog without the table
+                rows = []
+            for mid, ma, mt, my in rows:
+                if _squash(mt) == _squash(part) and len(_squash(ma)) >= cfg.get("min_len", 5) \
+                        and fuzz.partial_ratio(_squash(ma), text) >= ratio:
+                    hits[mid] = (ma, mt, my)
+        if len(hits) == 1:
+            (mid, (ma, mt, my)), = hits.items()
+            e.update(master_id=mid, artist=ma, title=mt, year=my, method="vlm_title")
+            n += 1
+    return n
+
+
+def read_rows(preds: list[dict], named: list[Priced], cfg: dict) -> list[Priced]:
+    """Records the model read clearly (see _clear_read) but the catalog could not name
+    ("Cotton Patch Gospel", a church choir's own pressing): one unsure row each, unpriced,
+    so it is still in the list. A read naming a record already listed close by is that
+    record."""
+    if not cfg.get("enabled", False):
+        return []
+    ratio, fold = cfg.get("min_ratio", 85), cfg.get("fold_seconds", 2.0)
+    out: list[Priced] = []
+    for e in sorted(preds, key=lambda e: float(e["t"])):
+        read = _clear_read(e, cfg)
+        if not read:
+            continue
+        artist, title, _ = read
+        t, name = float(e["t"]), f"{artist} {title}"
+
+        def same(p: Priced, t: float = t, name: str = name) -> bool:
+            return abs(p.t - t) <= fold and fuzz.token_set_ratio(
+                f"{p.artist} {p.title}", name, processor=utils.default_process) >= ratio
+
+        if any(same(p) for p in named):
+            continue
+        prev = next((p for p in reversed(out) if same(p)), None)
+        if prev:
+            prev.sightings += 1
+            continue
+        p = Priced(t, artist, title, "read", f"t{round(t * 10)}")
+        p.crop, p.check, p.conf = e.get("crop") or "", True, 0.0
+        p.why, p.source, p.text = ["not found on Discogs"], "", e.get("ocr_text") or ""
+        out.append(p)
+    return out

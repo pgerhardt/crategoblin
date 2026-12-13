@@ -153,3 +153,19 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-12 21:35 | m25-mostwanted-IMG_5960 | 78 | 87.2 | 1.4 | 0.0 | 81.8 | 5.2 | m25 Most wanted + 45s side-title rule (off for LPs); ranked same vs main |
 | 2026-12-12 21:35 | m25-mostwanted-IMG_5961 | 53 | 90.6 | 4.0 | 0.0 | 88.2 | 3.9 | m25 Most wanted + 45s side-title rule (off for LPs); ranked same vs main |
 | 2026-12-12 21:35 | m25-mostwanted-IMG_5962 | 47 | 87.2 | 4.7 | 0.0 | 82.6 | 4.3 | m25 Most wanted + 45s side-title rule (off for LPs); ranked same vs main |
+| 2026-12-12 22:35 | m30-readrows-IMG_5922 | 43 | 93.0 | 0.0 | 0.0 | 93.0 | 0.0 | read rows on the live (Claude) run's predictions; vs live ranked.json |
+| 2026-12-12 22:35 | m30-readrows-IMG_5926 | 140 | 89.3 | 0.8 | 0.0 | 84.9 | 4.3 | read rows on the live (Claude) run's predictions; vs live ranked.json |
+| 2026-12-12 22:35 | m30-readrows-283205C9-C4E9-4468-8DDC-AF2A35B9F1DC | 59 | 83.1 | 2.0 | 0.0 | 79.7 | 3.4 | read rows on the live (Claude) run's predictions; vs live ranked.json |
+| 2026-12-12 22:35 | m30-readrows-IMG_5954 | 45 | 84.4 | 2.6 | 0.0 | 84.4 | 0.0 | read rows on the live (Claude) run's predictions; vs live ranked.json |
+| 2026-12-12 22:35 | m30-readrows-IMG_5955 | 68 | 92.6 | 0.0 | 0.0 | 92.3 | 0.0 | read rows on the live (Claude) run's predictions; vs live ranked.json |
+| 2026-12-12 22:35 | m30-readrows-IMG_5960 | 78 | 91.0 | 1.4 | 0.0 | 85.7 | 5.2 | read rows on the live (Claude) run's predictions; vs live ranked.json |
+| 2026-12-12 22:35 | m30-readrows-IMG_5961 | 53 | 90.6 | 4.0 | 0.0 | 88.2 | 3.9 | read rows on the live (Claude) run's predictions; vs live ranked.json |
+| 2026-12-12 22:35 | m30-readrows-IMG_5962 | 47 | 87.2 | 4.7 | 0.0 | 82.6 | 4.3 | read rows on the live (Claude) run's predictions; vs live ranked.json |
+| 2026-12-12 22:42 | m30-rerank-IMG_5922 | 43 | 93.0 | 0.0 | 0.0 | 93.0 | 0.0 | cg rank on a copy of the live run (Claude preds): read rows + title lookup |
+| 2026-12-12 22:42 | m30-rerank-IMG_5926 | 140 | 89.3 | 0.8 | 0.0 | 85.6 | 3.6 | cg rank on a copy of the live run (Claude preds): read rows + title lookup |
+| 2026-12-12 22:42 | m30-rerank-283205C9-C4E9-4468-8DDC-AF2A35B9F1DC | 59 | 83.1 | 2.0 | 0.0 | 79.7 | 3.4 | cg rank on a copy of the live run (Claude preds): read rows + title lookup |
+| 2026-12-12 22:42 | m30-rerank-IMG_5954 | 45 | 84.4 | 2.6 | 0.0 | 84.4 | 0.0 | cg rank on a copy of the live run (Claude preds): read rows + title lookup |
+| 2026-12-12 22:42 | m30-rerank-IMG_5955 | 68 | 92.6 | 0.0 | 0.0 | 92.3 | 0.0 | cg rank on a copy of the live run (Claude preds): read rows + title lookup |
+| 2026-12-12 22:42 | m30-rerank-IMG_5960 | 78 | 91.0 | 1.4 | 0.0 | 85.7 | 5.2 | cg rank on a copy of the live run (Claude preds): read rows + title lookup |
+| 2026-12-12 22:42 | m30-rerank-IMG_5961 | 53 | 90.6 | 4.0 | 0.0 | 88.2 | 3.9 | cg rank on a copy of the live run (Claude preds): read rows + title lookup |
+| 2026-12-12 22:42 | m30-rerank-IMG_5962 | 47 | 87.2 | 4.7 | 0.0 | 82.6 | 4.3 | cg rank on a copy of the live run (Claude preds): read rows + title lookup |

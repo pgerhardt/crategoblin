@@ -453,3 +453,21 @@ def test_details_show_neighbours_and_a_find_it_strip(tmp_path, filmed):
     assert "Next to it:" in page and f'href="#{recs[1]["kind"]}-{recs[1]["id"]}"' in page
     assert f'data-src="/jobs/{job}/frame/' in page
     assert c.get(f"/jobs/{job}/frame/-5").status_code in (404, 422)
+
+
+def test_a_read_only_row_renders_with_a_discogs_search(tmp_path, filmed):
+    app, c, _ = make(tmp_path)
+    filmed[1] = (1_765_500_000.0, 60.0)
+    job = upload(c, video(1))
+    app.state.worker.run_one()
+    path = app.state.store.run_dir(job) / "ranked.json"
+    recs = json.loads(path.read_text())
+    recs.append({**recs[0], "kind": "read", "id": "t169", "artist": "Harry Chapin",
+                 "title": "Cotton Patch Gospel", "value": None, "check": True, "t": 16.9,
+                 "why": ["not found on Discogs"], "conf": 0.0})
+    path.write_text(json.dumps(recs))
+    page = c.get(f"/jobs/{job}/results?open=read-t169").text
+    assert "Cotton Patch Gospel" in page and "discogs.com/search/?q=Harry%20Chapin" in page
+    for sort in ("wanted", "keeper", "listen"):
+        assert c.get(f"/jobs/{job}/results?sort={sort}").status_code == 200
+    assert c.get("/finds").status_code == 200 and c.get("/visits").status_code == 200

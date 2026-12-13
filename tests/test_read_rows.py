@@ -1,0 +1,75 @@
+from crategoblin.price.rank import Priced, read_rows
+
+CFG = {"enabled": True, "min_ratio": 85, "min_len": 5, "artist_shown": True, "fold_seconds": 2.0}
+
+
+def crop(t, artist, title, ocr, claude=None, **kw):
+    e = {"t": t, "crop": f"c{t}.jpg", "ocr_text": ocr,
+         "vlm_read": {"is_record": True, "artist": artist, "title": title}, **kw}
+    if claude:
+        e["claude_read"] = {"artist": claude[0], "title": claude[1]}
+    return e
+
+
+def test_a_clear_read_discogs_cannot_name_still_gets_an_unsure_row():
+    preds = [
+        crop(16.9, "HARRY CHAPIN", "COTTON PATCH GOSPEL",
+             "COMPLETE MUSICAL SCORE BY HARRY CHAPIN | COTIONPATCH GOSPEL",
+             claude=("Harry Chapin", "Cotton Patch Gospel")),
+        crop(18.0, "Harry Chapin", "Cotton Patch Gospel", "HARRY CHAPIN | COTTON PATCH GOSPEL"),
+        crop(20.5, "The Gospelaires Quartet", "Where The Roses Never Fade",
+             "Where TheRoses | Never Fade | GOSPELAIRES",
+             claude=("The Gospelaires", "Where the Roses Never Fade")),
+    ]
+    rows = read_rows(preds, [], CFG)
+    assert [(r.artist, r.title, r.kind, r.check, r.sightings) for r in rows] == [
+        ("Harry Chapin", "Cotton Patch Gospel", "read", True, 2),
+        ("The Gospelaires", "Where the Roses Never Fade", "read", True, 1)]
+    assert rows[0].value is None and rows[0].why == ["not found on Discogs"]
+
+
+def test_guesses_are_not_listed():
+    named = [Priced(40.0, "Bill Justis", "Alley Cat", "master", "1")]
+    preds = [
+        crop(42.6, "Frank Sinatra", "The Full Spectrum of Sound",       # artist not on it
+             "CAPITOL | THE FULL SPECTRUM OF SOUND"),
+        crop(9.1, "EL JOHNSON", "", "E L", claude=("Eric Johnson", "Tones")),  # no title read
+        crop(7.6, "Crazy Katman", "Lonesome Country", "or curly Lulman | LONESOME COUNTRY",
+             claude=("Carly Putnam", "Lonesome Country")),               # readings disagree
+        crop(32.9, "", "", "d's | st | 2", claude=("Helen Reddy", "Greatest Hits")),
+        crop(15.1, "Mac Davis", "I Believe In Music", "MAC DAVIS I BELIEVE IN MUSIC",
+             vlm_upside_down=True),
+        crop(40.5, "Bill Justis", "Alley Cat", "BILL JUSTIS | ALLEY CAT"),  # already listed
+        {**crop(50, "Bill Michael", "Hymns", "BILL MICHAEL HYMNS"), "master_id": 9},  # named
+    ]
+    assert read_rows(preds, named, CFG) == []
+    assert read_rows(preds[:1], [], {**CFG, "enabled": False}) == []
+
+
+def test_a_clear_read_is_named_by_its_title_in_the_catalog():
+    import sqlite3
+
+    from crategoblin.price.rank import by_title
+
+    con = sqlite3.connect(":memory:")
+    con.executescript("""
+        CREATE TABLE masters (master_id INTEGER PRIMARY KEY, artist TEXT, title TEXT,
+                              year INTEGER, main_release_id INTEGER, fmts TEXT);
+        CREATE VIRTUAL TABLE masters_fts USING fts5(artist, title, content='masters',
+                                                    content_rowid='master_id');
+        INSERT INTO masters VALUES (727946, 'The Total Eclipse', 'Symphony For Soul', 1969, 1, 'LP'),
+                                   (5, 'Someone Else', 'Symphony For Soul Vol. 2', 1970, 2, 'LP'),
+                                   (6, 'Hunter', 'Pretend', 1980, 3, 'LP'),
+                                   (7, 'Hunters', 'Pretend', 1981, 4, 'LP');
+        INSERT INTO masters_fts(masters_fts) VALUES ('rebuild');
+    """)
+    eclipse = crop(66.8, "MORT GARSON", "Symphony for Soul The Total Eclipse",
+                   "SYMPHONY FOR SOUL | THE TOTAL ECLIPSE | ARRANGED & CONDUCTED BY MORT GARSON",
+                   claude=("Mort Garson", "Symphony for Soul: The Total Eclipse"))
+    pretend = crop(55.1, "Hunter", "PRETEND", "PRETEND Hunter CONSTRUCTIVE PLAYTHINGS")
+    preds = [eclipse, pretend]
+    assert by_title(preds, con, {**CFG, "by_title": True}) == 1
+    assert (eclipse["master_id"], eclipse["artist"], eclipse["method"]) == (
+        727946, "The Total Eclipse", "vlm_title")
+    assert "master_id" not in pretend                 # two albums of that title: left alone
+    assert by_title([pretend], con, {**CFG, "by_title": False}) == 0

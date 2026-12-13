@@ -25,6 +25,15 @@ partial_first = 5         # the first best-so-far list once this many records ar
 partial_every = 10        # ... then an update every N records
 fold_seconds = 2.0      # two crops this close naming the same album are one record
 
+[read_rows]  # a record read clearly that Discogs could not name still gets an unsure row
+enabled = true
+by_title = true           # first look it up in the catalog by the title read (one album only,
+                          # its artist shown on the cover): then it is named and priced
+min_ratio = 85            # its title must show in the crop's OCR text this well
+min_len = 5               # (names of this many letters at least)
+artist_shown = true       # ... and its artist (Claude and the local model both read "Frank
+                          # Sinatra" off a Capitol sampler that never names him)
+
 [budget]
 max_usd_per_video = 2.0
 
@@ -401,6 +410,9 @@ label_ratio = 70           # a catalog-number hit on another label than the one 
 split_sides = true         # a title read may match one side of an "A-side / B-side" release
 catno_label_exact = true   # catalog number and label both match: the pick step decides, no title check
 read_during_ocr = true     # the model reads every label while OCR runs (GPU and CPU side by side)
+
+[singles.read_rows]  # not measured on 45s keys yet: off
+enabled = false
 
 [singles.confidence]
 catno_agree = true         # a catalog-number match is sure only if the artist or a song read on the label agrees

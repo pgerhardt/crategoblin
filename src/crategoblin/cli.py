@@ -267,11 +267,16 @@ def cmd_rank(args: argparse.Namespace) -> int:
         vcfg = {**cfg["vlm"], "still_long_side": rcfg["pressing"].get("still_long_side", 1280)}
         reader = still_reader(run, Path(args.video), vcfg,
                               cfg["web"].get("still_window_seconds", 1.0) / 2)
+    rrcfg = {**cfg.get("read_rows", {}), "fold_seconds": cfg["ranking"].get("fold_seconds", 2.0)}
+    named_by_title = rank.by_title(preds, con, rrcfg)
+    if args.details and named_by_title:
+        print(f"{named_by_title} named by the title read")
     out = rank.price_run(client, preds, rcfg, quest, reader=reader,
                          log=lambda s: print(s, flush=True) if args.details else None,
                          con=con, partial=lambda snap: write_partial(run, snap), every=cfg["ranking"].get("partial_every", 10))
     for p in out:
         quest_mod.mark(p, lists)
+    out += rank.read_rows(preds, out, rrcfg)
     sure = [p for p in out if not p.check]
     check = [p for p in out if p.check]
     for i, p in enumerate(sure[: args.limit or None], 1):
