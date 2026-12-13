@@ -15,6 +15,12 @@
       var settled = r.headers.get("X-Settled");
       return r.text().then(function (html) {
         box.innerHTML = html;
+        if (window.cgListState && window.cgListState.crate) {  // keep the chosen crate lit
+          var on = box.querySelector('a.cchip[data-crate="' + window.cgListState.crate + '"]');
+          if (on) on.setAttribute("aria-current", "true");
+        }
+        if (settled && !box.dataset.settled && window.cgListReload) window.cgListReload();
+        if (settled) box.dataset.settled = "1"; else delete box.dataset.settled;
         if (!settled || window.cgUploading) schedule(every);
       });
     }).catch(function () { schedule(every * 3); });

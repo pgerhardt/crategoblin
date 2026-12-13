@@ -313,6 +313,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         cfg, root, client=fixes.client if "stories" in cfg else None)
     if "stories" not in cfg:
         stories.on = False  # no [stories] section (tests): never reach Wikipedia  # Milestone 11: covers the app could not name
+    flow.story_dir = root / (cfg.get("stories") or {}).get("cache_dir", "data/stories")
     flow.keys_dir = root / "eval" / "truth"  # answer keys: their unsure rows join Review
     pages.env.globals["review_waiting"] = lambda request: flow.waiting(
         getattr(request.state, "user", "") or "")
@@ -539,7 +540,11 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         job = job_or_404(job_id, request)
         from urllib.parse import parse_qs  # a one-field form: no form library needed
 
-        what = parse_qs((await request.body()).decode()[:200]).get("what", ["full"])[0]
+        got = parse_qs((await request.body()).decode()[:400])
+        what = got.get("what", ["full"])[0]
+        from crategoblin.web.flow import back_to
+
+        done = back_to(got.get("back", [""])[0], f"/jobs/{job_id}/results")
         if what not in ("full", "prices", "as45", "aslp"):
             raise HTTPException(400, "full, prices, as45 or aslp")
         kind = {"as45": "45", "aslp": "lp"}.get(what)
@@ -555,7 +560,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         store.update(job.id, status="queued", rerun=what, error="", stage="", detail="",
                      **({"kind": kind} if kind else {}))
         worker.poke()
-        return RedirectResponse(f"/jobs/{job_id}/results", 303)
+        return RedirectResponse(done, 303)
 
     @app.get("/jobs/{job_id}/thumb/{name}")
     def thumb(request: Request, job_id: str, name: str):

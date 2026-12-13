@@ -87,3 +87,10 @@ Same model later in the iOS code (not your job): share the label list with the w
 - Start an upload, move through all four tabs and open a record: the upload keeps going.
 - Deep link to a record with empty history: &lt; and close both land somewhere sensible.
 - Every old URL in flow.py and app.py still resolves.
+
+## Placement notes (from the spec's author, 2026-12-13, for steps 2 to 4)
+- Gems is the fifth Music chip (All | Essentials | Top rated | Gems | For you); the chip row scrolls sideways like the crate strip. Under Gems the gem mark is the row's one badge, with "Deep cut" in the hint line (not a second badge) when the record has a story.
+- Gem types (names, colours, rules) are being designed separately: the type layer is data ([gems] types in config.toml: key, name, colour, signal); until then every gem shows one neutral mark.
+- Favorites is the person's own list, not a ranking: its own route /favorites (old /finds?f=favorites redirects), opened from a heart beside the gear in the Finds header and from the player.
+- The player mini-bar sits above the tab bar on every tab; the record sheet and the ⋯ menu cover it, so the sheet's Right / Wrong / Hold bar stays at the bottom edge; lists get bottom padding for it; tapping the bar opens the player as a sheet so closing it never changes the trail.
+- "Why it's interesting" goes in the record sheet under the Music line, above Listen, collapsed to two lines with tap to expand, so price and Find it stay on the first screen.

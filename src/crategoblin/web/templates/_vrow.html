@@ -1,0 +1,24 @@
+{#- One record row, the same on every list (visit, Finds, Favorites). The list's views
+    show one hint and one badge of those below (static/vlist.js, app.css .vlist). -#}
+{% set r = x.r %}{% set open = "/jobs/" ~ x.job.id ~ "/results?open=" ~ r.kind ~ "-" ~ r.id %}
+{% set gt = gem_types.get(r.gem_type) if r.gem else none %}
+<a class="rec find" href="{{ open }}" data-k="{{ r.kind }}-{{ r.id }}" data-n="{{ x.n }}" data-crates=" {{ x.crates|sort|join(' ') }} " data-t="{{ r.t }}"
+  data-value="{{ r.value or 0 }}" data-thin="{{ 1 if r.thin else 0 }}" data-quest="{{ 1 if r.quest else 0 }}" data-hot="{{ 1 if r.mw_hot else 0 }}" data-mw="{{ r.mw_score or 0 }}"
+  data-keeper="{{ r.keeper if r.keeper is not none else -9 }}" data-listen="{{ r.good_listen if r.good_listen is not none else -9 }}" data-foryou="{{ r.for_you if r.for_you is not none else -9 }}"
+  data-gem="{{ r.gem_score if r.gem else -9 }}" data-new="{{ 1 if r.new_here else 0 }}"
+  data-bar="{{ 'v' if x.bar and x.bar.value }}{{ 'd' if x.bar and x.bar.demand }}{{ 'k' if x.bar and x.bar.keeper }}"
+  {%- if not r.check and r.kind != "read" and r.artist and r.title %} data-play="/jobs/{{ x.job.id }}/preview?t={{ "%.1f"|format(r.t) }}" data-open="{{ open }}#{{ r.kind }}-{{ r.id }}"{% endif %}><span class="sum">
+  {% if r.art %}<img class="th" src="/art/{{ r.art }}?t=1" alt="" loading="lazy" width="48" height="48">{% elif r.crop %}<img class="th" src="/jobs/{{ x.job.id }}/thumb/{{ r.crop }}" alt="" loading="lazy" width="48" height="48">{% else %}<span class="th"></span>{% endif %}
+  <span class="names"><span class="title">{{ r.title }}</span><span class="artist">{{ r.artist }}</span><span class="where">
+    {%- if r.want or r.have %}<span class="h h-demand">{{ r.want|want_have(r.have) }} · </span>{% endif %}
+    {%- if r.keeper_why %}<span class="h h-music">{{ r.keeper_why }} · </span><span class="h h-top">{{ r.keeper_why.split(' · ')[:2]|join(' · ') }} · </span>{% endif %}
+    {%- if r.for_you_why %}<span class="h h-foryou">{{ r.for_you_why }} · </span>{% endif %}
+    {%- if r.gem %}<span class="h h-gem">{% if x.story %}{{ w.deep_cut }} · {% endif %}{{ r.gem_why }} · </span>{% endif %}
+    {%- if where == "finds" %}{{ x.v|vname }} · {% endif %}{{ w.crate }} {{ x.n }}{% if where != "finds" %} · {{ r.t|mmss }}{% endif %}</span></span>
+  <span class="right">{{ r|price }}
+    {%- if x.badge %}<span class="badge b b-value{% if r.set_badge and x.badge == r.set_badge %} set{% endif %}">{{ x.badge }}</span>{% endif %}
+    {%- if r.quest %}<span class="badge b b-demand quest">{{ w.b_wantlist }}</span>{% elif r.mw_hot %}<span class="badge b b-demand">{{ w.b_demand }}</span>{% endif %}
+    {%- if r.rating and (r.votes or r.good_listen is not none) %}<span class="badge b b-music">★ {{ "%.1f"|format(r.rating) }}</span>{% endif %}
+    {%- if r.gem %}<span class="badge b b-gem gem"{% if gt and gt.colour %} style="--gem: {{ gt.colour }}"{% endif %}>◆ {{ gt.name if gt else w.gem }}</span>{% endif %}
+  </span>
+</span></a>

@@ -32,7 +32,7 @@
   <button type="button" class="pl-next" aria-label="Next"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M5 5l10 7-10 7z"/></svg></button>
   <button type="button" class="pl-heart" aria-label="Favorite this song" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/></svg></button>
   <button type="button" class="pl-close" aria-label="Close the player">×</button>
-  <p class="pl-foot"><span class="pl-where"></span> · 30-second previews from <a class="pl-apple" href="https://music.apple.com" target="_blank" rel="noopener">Apple Music</a></p>
+  <p class="pl-foot"><span class="pl-where"></span> · <a href="/favorites">{{ w.favorites }}</a> · 30-second previews from <a class="pl-apple" href="https://music.apple.com" target="_blank" rel="noopener">Apple Music</a></p>
   <audio preload="none"></audio>
 </div>
 <script>{{ inline("alerts.js") }}</script>

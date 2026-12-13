@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "_ui.html" import gear %}
+{% block title %}{{ w.favorites }} · crategoblin{% endblock %}
+{% block body %}
+<header class="top"><a class="back" href="/finds" aria-label="Back">‹</a><h1>{{ w.favorites }}{% if visit %} · {{ visit|vname }}{% endif %}</h1><span class="count">{{ rows|length }}</span></header>
+{% if rows %}<p><button type="button" class="play-list" data-play-list="main .list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>{{ w.play }}</button></p>{% endif %}
+<div class="list">
+{% for x in rows %}{% set r = x.r %}
+<a class="rec find" href="/jobs/{{ x.job.id }}/results?open={{ r.kind }}-{{ r.id }}"{% if not r.check and r.kind != "read" and r.artist and r.title %} data-play="/jobs/{{ x.job.id }}/preview?t={{ "%.1f"|format(r.t) }}" data-t="{{ r.t }}" data-open="/jobs/{{ x.job.id }}/results?open={{ r.kind }}-{{ r.id }}#{{ r.kind }}-{{ r.id }}"{% endif %}><span class="sum">
+  {% if r.art %}<img class="th" src="/art/{{ r.art }}?t=1" alt="" loading="lazy" width="48" height="48">{% elif r.crop %}<img class="th" src="/jobs/{{ x.job.id }}/thumb/{{ r.crop }}" alt="" loading="lazy" width="48" height="48">{% else %}<span class="th"></span>{% endif %}
+  <span class="names"><span class="title">{{ r.title }}</span><span class="artist">{{ r.artist }}</span><span class="where">{% if x.fav %}♥ {{ x.fav.track }} · {% endif %}{{ x.v|vname }} · {{ w.crate }} {{ x.n }} · {{ r.t|mmss }}</span></span>
+  <span class="right">{{ r|price }}{% if x.badge %}<span class="badge{% if x.r.set_badge and x.badge == x.r.set_badge %} set{% endif %}">{{ x.badge }}</span>{% endif %}</span>
+</span></a>
+{% else %}
+<p class="quiet">{{ w.no_favorites }}</p>
+{% endfor %}
+</div>
+{% endblock %}

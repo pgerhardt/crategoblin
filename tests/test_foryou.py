@@ -92,4 +92,5 @@ def test_web_for_you_is_the_box_persons_only(tmp_path):
     assert src.profile("alice@example.com").records == 3
     assert src.profile("bob@example.com") is None
     assert "For you" in c.get("/finds", headers=ALICE).text
-    assert "works for the box" in c.get("/finds?f=foryou", headers=BOB).text
+    page = c.get("/finds?by=music&music=foryou", headers=BOB).text
+    assert 'data-foryou="0"' in page and "needs your Discogs linked" in page

@@ -11,7 +11,7 @@ import secrets
 import threading
 import time
 from pathlib import Path
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlencode
 
 from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
@@ -34,8 +34,22 @@ FILTERS = {"flip": W["flip"], "pressing": W["check_pressing"], "quest": W["wantl
            "listen": W["top"], "foryou": W["foryou"], "favorites": W["favorites"]}
 SORTS = {"value": W["value"], "wanted": W["demand"], "keeper": W["essentials"],
          "listen": W["top"], "foryou": W["foryou"]}
+# the old Finds chips (?f=), as the view that replaced each
+OLD_FILTER = {"wanted": {"by": "demand"}, "quest": {"by": "demand"},
+              "keeper": {"by": "music", "music": "essentials"},
+              "listen": {"by": "music", "music": "top"},
+              "foryou": {"by": "music", "music": "foryou"}}
+# the old ?sort= of a visit, as the view that replaced it
+OLD_SORT = {"wanted": {"by": "demand"}, "keeper": {"by": "music", "music": "essentials"},
+            "listen": {"by": "music", "music": "top"},
+            "foryou": {"by": "music", "music": "foryou"}}
 SORT_KEY = {"value": "value", "wanted": "mw_score", "keeper": "keeper",
             "listen": "good_listen", "foryou": "for_you"}
+
+
+def back_to(url: str, default: str) -> str:
+    """Where a form sent from a visit returns to: that visit (never another site)."""
+    return url if url.startswith("/visits/") and "//" not in url else default
 
 
 def is_find(r: dict, min_tier: str) -> bool:
@@ -119,6 +133,10 @@ class Flow:
         self.unknowns = None  # web/unknown.Unknowns, set by the app
         self.foryou = None  # web/foryou.ForYou, set by the app
         self.keys_dir: Path | None = None  # eval/truth, set by the app
+        self.story_dir: Path | None = None  # data/stories, set by the app
+        # gem types still being designed: [[gems.types]] key, name, colour, signal
+        self.gem_types = {t["key"]: t for t in (cfg.get("gems") or {}).get("types") or []
+                          if t.get("key")}
         self._waiting: dict[str, tuple[float, int]] = {}  # person -> (when, records waiting)
         self.shiny = shiny.Shiny(Path((cfg.get("shiny") or {}).get(
             "db_path", "data/discogs/shiny.db")), cfg.get("shiny") or {})  # app: under root
@@ -193,9 +211,8 @@ class Flow:
             rows.append({"r": {**r, "check": False}, "job": job, "v": v, "n": c.n,
                          "badge": "", "fav": fav})
         v = self.visits.get(visit) if visit else None
-        return self.pages.TemplateResponse(request, "finds.html", {
-            "tab": "finds", "rows": rows, "f": "favorites", "filters": FILTERS,
-            "for_you_on": False, "min_tier": self.min_tier,
+        return self.pages.TemplateResponse(request, "favorites.html", {
+            "tab": "finds", "rows": rows,
             "visit": v if v and v.owner == owner else None})
 
     def fixed(self, owner: str, job, recs: list[dict]) -> list[dict]:
@@ -360,48 +377,97 @@ class Flow:
                 "check": sum(r["check"] for r in rows),
                 "finds": sum(r["finds"] for r in rows),
                 "best": best[1] if best else None,
+                "best_open": f"/jobs/{best[0].id}/results?open={best[1].get('kind')}-"
+                             f"{best[1].get('id')}" if best else "",
                 "busy": any(r["progress"] for r in rows)}
 
     def visit_records(self, owner: str, v: Visit, sort: str = "", only: str = "") -> dict:
         """Every record named in a visit's crates, one row per album or single (the
         owner's thumbs applied), dearest first or best listen first; unsure ones apart.
         On a repeat visit to a store each is marked new there or seen before; only="new"
-        keeps the new ones."""
-        rows, earlier = [], {}
-        for c in self.visits.crates(v.id):
-            if c.job.status != "done":
-                continue
-            recs = self.ranked(c.job)
-            kind = "45" if c.job.kind == "45" else ""
-            if kind not in earlier:
-                earlier[kind] = self.earlier(v, kind)
-            for r in recs:
-                r.pop("seen_before", None)
-                r.pop("new_here", None)
-            if earlier[kind]:
-                stores.history(recs, earlier[kind], self.masters)
-            rated = self.store.ratings(owner, c.job.id, {
-                verdicts.rkey(r): (r["kind"], str(r["id"])) for r in recs})
-            recs = self.fixed(owner, c.job, verdicts.apply(recs, rated))
-            for r in self.shiny.annotate(most_wanted.annotate(recs, self.mw)):
-                rows.append({"r": r, "job": c.job, "n": c.n, "badge": badge(r)})
-        if self.foryou:  # over the whole visit at once (what is common, judged across it)
-            self.foryou.annotate(owner, [x["r"] for x in rows])
+        keeps the new ones. Each row knows every crate of the visit it was seen in."""
+        crates = [(c.job, v, c) for c in self.visits.crates(v.id) if c.job.status == "done"]
+        rows = self.sightings(owner, crates, history=True)
         key = SORT_KEY.get(sort, "value")
         rows.sort(key=lambda x: (-(x["r"].get(key) or 0), x["n"], x["r"].get("t") or 0))
-        seen, sure, check = set(), [], []
-        for x in rows:  # an album seen in two crates (or twice in one) is listed once
-            k = (x["r"].get("kind"), x["r"].get("id"))
-            if k in seen:
-                continue
-            seen.add(k)
-            (check if x["r"].get("check") else sure).append(x)
-        new = sum(bool(x["r"].get("new_here")) for x in sure + check)
-        repeat = any("new_here" in x["r"] for x in sure + check)
+        sure = [x for x in rows if not x["r"].get("check")]
+        check = [x for x in rows if x["r"].get("check")]
+        new = sum(bool(x["r"].get("new_here")) for x in rows)
+        repeat = any("new_here" in x["r"] for x in rows)
         if only == "new":
             sure = [x for x in sure if x["r"].get("new_here")]
             check = [x for x in check if x["r"].get("new_here")]
         return {"sure": sure, "check": check, "new": new, "repeat": repeat}
+
+    def sightings(self, owner: str, crates: list, history: bool = False) -> list[dict]:
+        """One row per album per visit over finished crates [(job, visit, crate)], with
+        the owner's verdicts and fixes, demand, shiny, gems and For you, and what each
+        view needs: the bars it clears (`bar`), every crate it was seen in (`crates`),
+        the first crate and moment (`n`, `r.t`). Dearest first."""
+        rows, earlier = [], {}
+        for job, v, c in crates:
+            recs = self.ranked(job)
+            if history:
+                kind = "45" if job.kind == "45" else ""
+                if kind not in earlier:
+                    earlier[kind] = self.earlier(v, kind)
+                for r in recs:
+                    r.pop("seen_before", None)
+                    r.pop("new_here", None)
+                if earlier[kind]:
+                    stores.history(recs, earlier[kind], self.masters)
+            rated = self.store.ratings(owner, job.id, {
+                verdicts.rkey(r): (r["kind"], str(r["id"])) for r in recs})
+            recs = self.fixed(owner, job, verdicts.apply(recs, rated))
+            for r in self.shiny.annotate(most_wanted.annotate(recs, self.mw)):
+                rows.append({"r": r, "job": job, "v": v, "n": c.n, "badge": badge(r)})
+        if self.foryou:  # over the whole list at once (what is common, judged across it)
+            self.foryou.annotate(owner, [x["r"] for x in rows])
+        rows.sort(key=lambda x: (bool(x["r"].get("thin")), -(x["r"].get("value") or 0),
+                                 x["n"], x["r"].get("t") or 0))
+        by, once = {}, []
+        for x in rows:  # an album seen in two crates (or twice in one) is listed once
+            k = (x["v"].id, x["r"].get("kind"), x["r"].get("id"))
+            if k in by:
+                by[k]["crates"].add(x["n"])
+                continue
+            x["crates"] = {x["n"]}
+            by[k] = x
+            once.append(x)
+        for x in once:
+            r = x["r"]
+            sure = not r.get("check")
+            x["bar"] = {
+                "value": sure and not r.get("thin") and not r.get("set_missing")
+                and rank(r.get("tier")) >= rank(self.min_tier),
+                "demand": sure and bool(r.get("quest") or r.get("mw_hot")),
+                "keeper": sure and (r.get("keeper") or -9) >= self.keep_min}
+            x["story"] = sure and bool(r.get("gem")) and self.has_story(r)
+        return once
+
+    def visit_context(self, request, v: Visit, card: dict) -> dict:
+        """What the visit screen shows, live or past."""
+        who = request.state.user
+        return {"card": card, "poll": self.web["poll_seconds"],
+                "hidden": self.visits.hidden(v.id), "show": request.query_params.get("all"),
+                "repeat": self.repeat(v),
+                "others": [x for x in self.visits.all(who) if x.id != v.id],
+                "same_store": self.stores.links(who).get(v.id, ""),
+                "recs": self.visit_records(who, v), "for_you_on": self.for_you_on(who),
+                "gem_types": self.gem_types}
+
+    def for_you_on(self, owner: str) -> bool:
+        return bool(self.foryou and self.foryou.profile(owner))
+
+    def has_story(self, r: dict) -> bool:
+        """A checked story is waiting for this record (its "Deep cut" line)."""
+        if self.story_dir is None:
+            return False
+        f = self.story_dir / f"{r.get('kind')}-{r.get('id')}.json"
+        try:
+            return bool(json.loads(f.read_text()).get("sentences"))
+        except (OSError, ValueError):
+            return False
 
     def describe(self, job) -> str:
         """'Crate 1 at Goodwill on Lamar, Sat Dec 12' for a job filed in a visit."""
@@ -532,11 +598,11 @@ class Flow:
         def home(request: Request):
             who = request.state.user
             v = visits.open(who, self.hours)
-            if v:
+            if v:  # the live visit: the capture block on top of the visit screen
                 card = self.visit_card(v)
-                return pages.TemplateResponse(request, "capture.html", {
-                    "tab": "dig", "card": card, "next": len(card["rows"]) + 1,
-                    "hidden": len(visits.hidden(v.id)), "poll": web["poll_seconds"],
+                return pages.TemplateResponse(request, "visit.html", {
+                    **self.visit_context(request, v, card), "live": True,
+                    "tab": "dig", "next": len(card["rows"]) + 1,
                     "chunk": int(web["chunk_mb"]) * 1024 * 1024,
                     "fp_mb": float(web.get("fingerprint_mb", 2)),
                     "wait_s": float(web.get("upload_wait_seconds", 20))})
@@ -568,8 +634,9 @@ class Flow:
         @app.post("/jobs/{job_id}/label")
         async def label(request: Request, job_id: str):
             job = self.job_or_404(job_id, request)
-            visits.label(job.id, (await form(request)).get("label", ""))
-            return RedirectResponse(f"/jobs/{job.id}/results", 303)
+            f = await form(request)
+            visits.label(job.id, f.get("label", ""))
+            return RedirectResponse(back_to(f.get("back", ""), f"/jobs/{job.id}/results"), 303)
 
         @app.get("/visits", response_class=HTMLResponse)
         def all_visits(request: Request):
@@ -583,23 +650,26 @@ class Flow:
                                                                    "cards": cards})
 
         @app.get("/visits/{vid}", response_class=HTMLResponse)
-        def one_visit(request: Request, vid: str, view: str = "", sort: str = "",
-                      only: str = ""):
+        def one_visit(request: Request, vid: str, view: str = "", sort: str = ""):
             v = mine(request, vid)
-            card = self.visit_card(v)
-            # every record of the visit in one list first; the crates one tap away (and
-            # first while a crate is still on its way, so its progress shows)
-            view = view if view in ("records", "crates") else (
-                "crates" if card["busy"] or not card["records"] else "records")
+            if view or sort:  # the old chips and sort links: the same list, a view of it
+                q = dict(request.query_params)
+                q.pop("view", None)
+                by = OLD_SORT.get(q.pop("sort", ""), {})
+                return RedirectResponse(f"/visits/{v.id}" + ("?" + urlencode({**q, **by})
+                                                              if q or by else ""), 301)
             return pages.TemplateResponse(request, "visit.html", {
-                "tab": "visits", "card": card, "poll": web["poll_seconds"],
-                "hidden": visits.hidden(v.id), "show": request.query_params.get("all"),
-                "view": view, "sort": sort if sort in SORTS else "value", "sorts": SORTS,
-                "only": "new" if only == "new" else "", "repeat": self.repeat(v),
-                "others": [x for x in visits.all(request.state.user) if x.id != v.id],
-                "same_store": self.stores.links(request.state.user).get(v.id, ""),
-                "recs": self.visit_records(request.state.user, v, sort, only)
-                if view == "records" else None})
+                **self.visit_context(request, v, self.visit_card(v)), "live": False,
+                "tab": "visits"})
+
+        @app.get("/visits/{vid}/list", response_class=HTMLResponse)
+        def visit_list(request: Request, vid: str):
+            v = mine(request, vid)
+            recs = self.visit_records(request.state.user, v)
+            return pages.TemplateResponse(request, "_vlist.html", {
+                "sure": recs["sure"], "check": recs["check"], "scope": "visit",
+                "where": "visit", "for_you_on": self.for_you_on(request.state.user),
+                "gem_types": self.gem_types})
 
         @app.post("/visits/{vid}/store")
         async def same_store(request: Request, vid: str):
@@ -845,73 +915,25 @@ class Flow:
 
         @app.get("/finds", response_class=HTMLResponse)
         def finds(request: Request, f: str = "", visit: str = ""):
-            if f == "favorites":
-                return self.favorites_page(request, visit)
-            rows, listen, most, keep = [], f == "listen", f == "wanted", f == "keeper"
-            mine = f == "foryou"
-            crates = []
-            for job, v, c in visits.finished_jobs(request.state.user):
-                if visit and v.id != visit:
-                    continue
-                recs = self.ranked(job)
-                rated = self.store.ratings(request.state.user, job.id, {
-                    verdicts.rkey(r): (r["kind"], str(r["id"])) for r in recs})
-                crates.append((job, v, c, self.shiny.annotate(most_wanted.annotate(
-                    self.fixed(request.state.user, job, verdicts.apply(recs, rated)),
-                    self.mw))))
-            if mine and self.foryou:  # one pool: what is common is judged across them all
-                self.foryou.annotate(request.state.user,
-                                     [r for *_, recs in crates for r in recs])
-            for job, v, c, recs in crates:
-                for r in recs:
-                    if mine:  # For you: Good listen lifted by the person's own taste
-                        if r.get("for_you") is not None:
-                            rows.append({"r": r, "job": job, "v": v, "n": c.n,
-                                         "badge": badge(r)})
-                        continue
-                    if f == "shiny":  # Shiny: sure albums with a pressing worth checking
-                        if r.get("shiny"):
-                            rows.append({"r": r, "job": job, "v": v, "n": c.n,
-                                         "badge": badge(r)})
-                        continue
-                    if keep:  # Keepers: sure records worth owning for the music
-                        if not r.get("check") and (r.get("keeper") or -9) >= self.keep_min:
-                            rows.append({"r": r, "job": job, "v": v, "n": c.n,
-                                         "badge": badge(r)})
-                        continue
-                    if most:  # Most wanted: sure records many collectors want
-                        if not r.get("check") and r.get("mw_listed"):
-                            rows.append({"r": r, "job": job, "v": v, "n": c.n,
-                                         "badge": badge(r)})
-                        continue
-                    if listen:  # Good listen (early version): every sure record, best rated
-                        if not r.get("check") and r.get("good_listen") is not None:
-                            rows.append({"r": r, "job": job, "v": v, "n": c.n,
-                                         "badge": f"\u2605 {r.get('rating') or 0:.1f}"})
-                        continue
-                    if not is_find(r, self.min_tier):
-                        continue
-                    kind = ("quest" if r.get("quest") else "flip" if r.get("flip") else
-                            "pressing" if r.get("check_pressing") else "tier")
-                    if f in FILTERS and kind != f:
-                        continue
-                    rows.append({"r": r, "job": job, "v": v, "n": c.n, "badge": badge(r)})
-            key = ("good_listen" if listen else "for_you" if mine else "mw_score" if most
-                   else "keeper" if keep else "value")
-            rows.sort(key=lambda x: -(x["r"].get(key) or 0))
-            seen, once = set(), []
-            for x in rows:  # an album seen in two crates (or twice in one) is listed once
-                k = (x["v"].id, x["r"].get("kind"), x["r"].get("id"))
-                if k not in seen:
-                    seen.add(k)
-                    once.append(x)
-            rows = once
-            v = visits.get(visit) if visit else None
+            """Records across every visit that clear the current view's bar: the same row,
+            view switch and Music chips as a visit (static/vlist.js)."""
+            if f or visit:  # the old filter chips: the view that replaced each
+                if f == "favorites":
+                    return RedirectResponse("/favorites" + (f"?visit={visit}" if visit else ""), 301)
+                by = OLD_FILTER.get(f, {})
+                to = f"/visits/{visit}" if visit else "/finds"
+                return RedirectResponse(to + ("?" + urlencode(by) if by else ""), 301)
+            who = request.state.user
+            rows = self.sightings(who, visits.finished_jobs(who))
+            sure = [x for x in rows if not x["r"].get("check")]
             return pages.TemplateResponse(request, "finds.html", {
-                "tab": "finds", "rows": rows[:300], "f": f, "filters": FILTERS,
-                "for_you_on": bool(self.foryou and self.foryou.profile(request.state.user)),
-                "min_tier": self.min_tier,
-                "visit": v if v and v.owner == request.state.user else None})
+                "tab": "finds", "sure": sure, "check": [], "scope": "finds",
+                "where": "finds", "for_you_on": self.for_you_on(who),
+                "gem_types": self.gem_types})
+
+        @app.get("/favorites", response_class=HTMLResponse)
+        def favorites(request: Request, visit: str = ""):
+            return self.favorites_page(request, visit)
 
         @app.get("/places")
         def near(lat: float, lon: float):

@@ -53,3 +53,37 @@ def test_back_uses_history_and_tabs_keep_trails():
     assert "history.back()" in js and "cgTrail:" in js and "sessionStorage" in js
     assert set(W) >= {"dig", "value", "demand", "music", "essentials", "top", "foryou",
                       "right", "wrong", "hold", "to_review", "order"}
+
+
+def test_the_visit_screen_has_one_list_with_views_and_a_crate_strip(crate):  # noqa: F811
+    app, c, _job, _recs = crate
+    vid = app.state.store.db.execute("select id from visits").fetchone()[0]
+    page = c.get(f"/visits/{vid}", headers=ALICE_H).text
+    for b in ('data-by="value"', 'data-by="demand"', 'data-by="music"', 'data-by="order"',
+              'data-music="essentials"', 'data-music="top"', 'data-music="gems"',
+              'data-music="foryou"', 'id="crates"', 'data-crate="1"', 'class="menu"',
+              "Crate page (old)", "Re-run"):
+        assert b in page, b
+    for gone in ("Sort:", ">Good listens<", "Review these records"):
+        assert gone not in page, gone
+    assert c.get(f"/visits/{vid}/list", headers=ALICE_H).status_code == 200
+
+
+def test_old_urls_lead_to_their_views(crate):  # noqa: F811
+    _app, c, _job, _recs = crate
+    go = {"/finds?f=listen": "/finds?by=music&music=top",
+          "/finds?f=keeper": "/finds?by=music&music=essentials",
+          "/finds?f=wanted": "/finds?by=demand", "/finds?f=foryou": "/finds?by=music&music=foryou",
+          "/finds?f=shiny": "/finds", "/finds?f=favorites": "/favorites"}
+    for old, new in go.items():
+        r = c.get(old, headers=ALICE_H, follow_redirects=False)
+        assert r.status_code == 301 and r.headers["location"] == new, old
+    assert c.get("/favorites", headers=ALICE_H).status_code == 200
+    assert 'href="/favorites"' in c.get("/finds", headers=ALICE_H).text
+
+
+def test_menu_forms_return_to_the_visit(crate):  # noqa: F811
+    from crategoblin.web.flow import back_to
+    assert back_to("/visits/abc?crate=2", "/x") == "/visits/abc?crate=2"
+    assert back_to("https://evil.example/", "/x") == "/x"
+    assert back_to("/visits//evil", "/x") == "/x"
