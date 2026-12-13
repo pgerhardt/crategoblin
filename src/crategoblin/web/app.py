@@ -25,6 +25,7 @@ from crategoblin.price import wanted as most_wanted
 from crategoblin.web import market, review, verdicts
 from crategoblin.web.fixes import Fixes
 from crategoblin.web.flow import Flow
+from crategoblin.web.flow import badge as badge_of
 from crategoblin.web.places import Places
 from crategoblin.web.push import Push
 from crategoblin.web.store import Store, fingerprint, sha256_of
@@ -453,18 +454,14 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         favorites.set(request.state.user, job.id, t, on, r, song)
         return JSONResponse({"fav": on})
 
-    @app.get("/jobs/{job_id}/results", response_class=HTMLResponse)
-    def results(request: Request, job_id: str, open: str = "", seen: str = "",
-                sort: str = ""):
-        job = job_or_404(job_id, request)
-        f = store.run_dir(job_id) / "ranked.json"
-        if not f.exists():
-            return RedirectResponse(f"/jobs/{job_id}", 303)
+    def crate_recs(request: Request, job, f):
+        """A crate's records with everything its pages show: the person's verdicts and
+        fixes, markets, Music, sets, history, For you, and where each one is in the clip."""
         recs = json.loads(f.read_text())
-        rated = store.ratings(request.state.user, job_id,
+        rated = store.ratings(request.state.user, job.id,
                               {rkey(r): (r["kind"], str(r["id"])) for r in recs})
         recs = market.annotate(fixes.apply(  # thumbs, the owner's fixes, thin markets
-            verdicts.apply(recs, rated, rkey), store.reviewed(request.state.user, job_id),
+            verdicts.apply(recs, rated, rkey), store.reviewed(request.state.user, job.id),
             rkey), thin_n)
         flow.shiny.annotate(most_wanted.annotate(
             art.merge(keeper.merge(gems.merge(recs, f.parent), f.parent), f.parent),
@@ -473,6 +470,26 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         flow.mark_history(job, recs)  # a repeat visit: seen at this store before, or new
         if flow.foryou:  # For you: the person's own taste (owned records marked)
             flow.foryou.annotate(request.state.user, recs)
+        # each record's neighbours in the crate (by time in the clip), to find it again
+        order = sorted((r for r in recs if r.get("t") is not None), key=lambda r: r["t"])
+        has_video = store.video(job).exists() and job.rerun != "upload"
+        for i, r in enumerate(order):
+            r["prev_rec"] = order[i - 1] if i else None
+            r["next_rec"] = order[i + 1] if i + 1 < len(order) else None
+            span = float(web.get("find_seconds", 1.5))
+            end = float(job.seconds or r["t"] + span)
+            r["find_ms"] = [int(1000 * max(0.0, min(end - 0.1, r["t"] + d)))
+                            for d in (-span, 0.0, span)] if has_video else []
+        return recs, rated
+
+    @app.get("/jobs/{job_id}/results", response_class=HTMLResponse)
+    def results(request: Request, job_id: str, open: str = "", seen: str = "",
+                sort: str = ""):
+        job = job_or_404(job_id, request)
+        f = store.run_dir(job_id) / "ranked.json"
+        if not f.exists():
+            return RedirectResponse(f"/jobs/{job_id}", 303)
+        recs, rated = crate_recs(request, job, f)
         sure = [r for r in recs if not r.get("check") and not r.get("check_pressing")]
         if sort == "listen":  # "Good listen" (early version): best rated first
             sure.sort(key=lambda r: -(r.get("good_listen") or 0))
@@ -485,16 +502,6 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             sure.sort(key=lambda r: -(r.get("keeper") if r.get("keeper") is not None else -9))
         pressing = [r for r in recs if r.get("check_pressing") and not r.get("check")]
         check = [r for r in recs if r.get("check")]
-        # each record's neighbours in the crate (by time in the clip), to find it again
-        order = sorted((r for r in recs if r.get("t") is not None), key=lambda r: r["t"])
-        has_video = store.video(job).exists() and job.rerun != "upload"
-        for i, r in enumerate(order):
-            r["prev_rec"] = order[i - 1] if i else None
-            r["next_rec"] = order[i + 1] if i + 1 < len(order) else None
-            span = float(web.get("find_seconds", 1.5))
-            end = float(job.seconds or r["t"] + span)
-            r["find_ms"] = [int(1000 * max(0.0, min(end - 0.1, r["t"] + d)))
-                            for d in (-span, 0.0, span)] if has_video else []
         # ?open=master-123 opens that record's details (a link to one record)
         priced = f.stat().st_mtime
         return pages.TemplateResponse(request, "results.html", {
@@ -503,6 +510,41 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             "unknown": flow.unknowns.saved(request.state.user, job.id), "rated": rated, "seen": bool(seen), "sort": sort, "where": visits.crate_of(job), "priced": priced, "poll": web["poll_seconds"], "compact": True,
             "stale": time.time() - priced > stale_days * 86400,
             "can_redo": job.status == "done" and store.video(job).exists()})
+
+    @app.get("/jobs/{job_id}/sheet", response_class=HTMLResponse)
+    def sheet(request: Request, job_id: str, t: str = ""):
+        """One record's sheet (a partial the list pages show over themselves): decision
+        first, then where to find it, demand, music, listen, and the rest under More."""
+        job = job_or_404(job_id, request)
+        f = store.run_dir(job_id) / "ranked.json"
+        if not f.exists():
+            raise HTTPException(404)
+        recs, rated = crate_recs(request, job, f)
+        r = next((r for r in recs if rkey(r) == t), None)
+        if r is None:
+            raise HTTPException(404, "no such record")
+        fix = store.reviewed(request.state.user, job_id).get(t) or {}
+        return pages.TemplateResponse(request, "_sheet.html", {
+            "r": r, "job": job, "k": t, "v": rated.get(t, 0), "fix": fix,
+            "where": visits.crate_of(job), "badge": badge_of(r),
+            "unknown": flow.unknowns.saved(request.state.user, job.id)})
+
+    @app.get("/r/{job_id}/{key}")
+    def record_link(request: Request, job_id: str, key: str, t: str = ""):
+        """A link to one record (alerts, Best so far): its sheet over its visit, in Dig
+        while that visit is open."""
+        job = job_or_404(job_id, request)
+        f = store.run_dir(job_id) / "ranked.json"
+        recs = json.loads(f.read_text()) if f.exists() else []
+        r = next((r for r in recs if rkey(r) == t), None) or next(
+            (r for r in recs if f"{r.get('kind')}-{r.get('id')}" == key), None)
+        if r is None:
+            return RedirectResponse(f"/jobs/{job_id}/results", 303)
+        where = visits.crate_of(job)
+        live = visits.open(request.state.user, flow.hours)
+        page = (f"/jobs/{job_id}/results" if not where else
+                "/" if live and live.id == where[0].id else f"/visits/{where[0].id}")
+        return RedirectResponse(f"{page}#rec={job_id}/{rkey(r)}", 303)
 
     @app.get("/jobs/{job_id}/review", response_class=HTMLResponse)
     def review_job(request: Request, job_id: str, only: str = "", at: str = ""):

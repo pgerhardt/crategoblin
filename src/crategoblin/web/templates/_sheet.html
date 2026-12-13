@@ -1,0 +1,59 @@
+{#- One record's sheet, shown over the list it was opened from (static/sheet.js).
+    Decision first: cover and names; price, tier, badge; why unsure; Find it; Demand;
+    Music; why it's interesting; Listen; the rest under More. Bottom bar: Right / Wrong /
+    Hold, the same stored verdicts as Review (1, -1, 2). -#}
+{% set crate = ("Crate " ~ where[1].n) if where else (job|title) %}
+<div class="sh" data-job="{{ job.id }}" data-rkey="{{ k }}" data-v="{{ v }}">
+  <div class="sh-head">
+    {% if r.art %}<img class="sh-cover" src="/art/{{ r.art }}" alt="">{% elif r.crop %}<img class="sh-cover" src="/jobs/{{ job.id }}/still/{{ r.crop }}" alt="">{% endif %}
+    <h2 class="sh-name">{{ r.title or "unnamed" }}<span>{{ r.artist }}</span></h2>
+  </div>
+  <p class="sh-money">{{ r|price_long }}{% if r.tier and not r.thin %} · {{ r.tier }}{% endif %}{% if badge %} <span class="badge">{{ badge }}</span>{% endif %}</p>
+  {% if r.check or r.check_pressing %}<p class="sh-unsure">{{ w.to_review }}: {{ (r.why or ["unsure"])|join(", ") }}</p>{% endif %}
+  {% if r.check_pressing and not r.check and r.value_upside %}<p class="quiet">Common pressing · {{ r.value_upside|money }} {{ r.upside_if }}</p>{% endif %}
+
+  <h3>Find it</h3>
+  <p>{{ crate }} · {{ r.t|mmss }}{% set where_in = r.t|in_crate(job.seconds) %}{% if where_in %} · {{ where_in }}{% endif %}</p>
+  {% if r.find_ms %}<div class="around" aria-label="Around it in the clip">{% for ms in r.find_ms %}<img src="/jobs/{{ job.id }}/frame/{{ ms }}" alt="" width="120" loading="lazy">{% endfor %}</div>{% endif %}
+  {% if r.prev_rec or r.next_rec %}<p class="quiet">Next to it: {% if r.prev_rec %}‹ {{ r.prev_rec.title or "unnamed" }}{% endif %}{% if r.prev_rec and r.next_rec %} · {% endif %}{% if r.next_rec %}{{ r.next_rec.title or "unnamed" }} ›{% endif %}</p>{% endif %}
+
+  <h3>{{ w.demand }}</h3>
+  <p>{{ "{:,}".format(r.want or 0) }} want · {{ "{:,}".format(r.have or 0) }} have{% if r.quest %} · {{ w.b_wantlist }}: {{ r.quest_match or "album on your wantlist" }}{% elif r.mw_hot %} · {{ w.b_demand }}{% endif %}</p>
+
+  {% if r.rating or r.keeper_why or r.for_you_why or r.gem %}<h3>{{ w.music }}</h3>
+  <p>{% if r.rating %}★ {{ "%.1f"|format(r.rating) }}{% if r.votes %} by {{ r.votes }}{% endif %}{% endif %}{% if r.keeper_why %}{% if r.rating %} · {% endif %}{{ r.keeper_why }}{% endif %}</p>
+  {% if r.for_you_why %}<p>{{ w.foryou }}: {{ r.for_you_why }}</p>{% endif %}
+  {% if r.gem %}<p>◆ {{ w.gem }}: {{ r.gem_why }}</p>{% endif %}{% endif %}
+  {% if r.kind in ("master", "release") and not r.check %}<div class="story sh-story" data-url="/jobs/{{ job.id }}/story?t={{ k }}"></div>{% endif %}
+  {% if r.kind != "read" and r.artist and r.title %}<div class="listen" data-url="/jobs/{{ job.id }}/preview?t={{ k }}"><a class="quiet-link" href="{{ r.artist|spotify(r.title) }}" target="_blank" rel="noopener">Spotify</a></div>{% endif %}
+
+  <details class="sh-more"><summary>{{ w.more }}</summary>
+  <dl class="more">
+    {% if r.tells %}<dt>Pressing</dt><dd>{% for t in r.tells %}{{ t }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% if r.pressing %}<br>{{ r.pressing }}{% endif %}</dd>{% elif r.pressing %}<dt>Pressing</dt><dd>{{ r.pressing }}</dd>{% endif %}
+    {% if r.shiny %}<dt>{{ w.b_shiny }}</dt><dd>A pressing collectors look for exists; check yours:{% for h in r.shiny %}<br>{{ h }}{% endfor %}</dd>{% endif %}
+    {% if r.set_line %}<dt>Set</dt><dd>{{ r.set_line }}{% if r.set_sides %}<br>This one: {% for s in r.set_sides %}side {{ s }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</dd>{% endif %}
+    {% if r.sleeve %}<dt>Sleeve</dt><dd>{{ r.sleeve }}</dd>{% endif %}
+    {% if r.seen_before %}<dt>Seen here before</dt><dd>{% for s in r.seen_before %}{% if not loop.first %}<br>{% endif %}{{ s.started|weekday }}, {{ s.started|when }} · Crate {{ s.crate }} · {{ s.t|mmss }}{% endfor %}</dd>{% elif r.new_here %}<dt>At this store</dt><dd>New: not seen on an earlier visit</dd>{% endif %}
+    {% if r.owned or r.own_this %}<dt>You own this</dt><dd>{{ r.owned or "in your Discogs collection" }}</dd>{% endif %}
+    <dt>For sale</dt><dd>{{ "{:,}".format(r.for_sale or 0) }}</dd>
+    {% if r.catno %}<dt>Catalog no.</dt><dd>{{ r.catno }}</dd>{% endif %}
+    {% if r.corrected %}<dt>Corrected by you</dt><dd>{{ r.corrected }}</dd>{% endif %}
+    <dt>Price</dt><dd>{{ r.source or "no price" }}{% if r.value_high and (r.value_high|money) != (r.value|money) %} · {{ r.value|money }} to {{ r.value_high|money }} depending on pressing{% endif %}{% if r.trust == 'low' %} · low trust{% endif %}</dd>
+    <dt>Match</dt><dd>{{ "%.2f"|format(r.conf or 0) }}{% if r.why %} · {{ r.why|join(", ") }}{% endif %}</dd>
+  </dl>
+  <p>{% if r.kind == "read" and not r.fixed_url %}<a href="https://www.discogs.com/search/?q={{ (r.artist ~ ' ' ~ r.title)|urlencode }}&type=all" target="_blank" rel="noopener">Search Discogs</a>{% else %}<a href="{{ r.fixed_url or 'https://www.discogs.com/' ~ r.kind ~ '/' ~ r.id }}" target="_blank" rel="noopener">Open on Discogs</a>{% endif %}
+    · <a href="/jobs/{{ job.id }}/results?open={{ r.kind }}-{{ r.id }}#{{ r.kind }}-{{ r.id }}" data-sheet-leave>{{ w.crate_page_old }}</a></p>
+  </details>
+
+  <div class="sh-bar">
+    <div class="rv-btns" role="group" aria-label="Verdict">
+      <button type="button" data-v="1" aria-pressed="{{ 'true' if v == 1 else 'false' }}">{{ w.right }}</button>
+      <button type="button" data-v="-1" aria-pressed="{{ 'true' if v == -1 else 'false' }}">{{ w.wrong }}</button>
+      <button type="button" data-v="2" aria-pressed="{{ 'true' if v == 2 else 'false' }}">{{ w.hold }}</button>
+    </div>
+    <form class="sh-fix"{% if v != -1 %} hidden{% endif %}><input name="correction" value="{{ fix.correction or '' }}" maxlength="200" placeholder="Real name (optional): Artist - Title" aria-label="Real name"><button>Save</button></form>
+    {% if unknown.get(k) %}<p class="quiet sh-unknown-done"{% if v != -1 %} hidden{% endif %}><a href="/unknown#u-{{ unknown[k] }}">Saved as an unknown cover</a></p>
+    {% else %}<form class="sh-unknown" method="post" action="/jobs/{{ job.id }}/unknown"{% if v != -1 %} hidden{% endif %}><input type="hidden" name="t" value="{{ k }}"><input name="link" maxlength="200" placeholder="Discogs link (optional)" aria-label="Discogs link"><button class="ghost">Save as unknown cover</button></form>{% endif %}
+    <p class="sh-saved quiet" aria-live="polite"></p>
+  </div>
+</div>

@@ -35,9 +35,20 @@
   <p class="pl-foot"><span class="pl-where"></span> · <a href="/favorites">{{ w.favorites }}</a> · 30-second previews from <a class="pl-apple" href="https://music.apple.com" target="_blank" rel="noopener">Apple Music</a></p>
   <audio preload="none"></audio>
 </div>
+<div id="sheet" class="sheet" hidden>
+  <div class="sheet-back"></div>
+  <section class="sheet-panel" role="dialog" aria-modal="true" aria-label="Record">
+    <div class="sheet-top"><span class="sheet-grip" aria-hidden="true"></span>
+      <button type="button" class="sheet-prev" aria-label="Previous record">‹</button><span class="sheet-count"></span><button type="button" class="sheet-next" aria-label="Next record">›</button>
+      <button type="button" class="sheet-close" aria-label="Close">✕</button></div>
+    <div class="sheet-body"></div>
+  </section>
+</div>
 <script>{{ inline("alerts.js") }}</script>
 <script data-cg-once>{{ inline("nav.js") }}</script>
 <script data-cg-once>{{ inline("player.js") }}</script>
+<script data-cg-once>{{ inline("still.js") }}</script>
+<script data-cg-once>{{ inline("sheet.js") }}</script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

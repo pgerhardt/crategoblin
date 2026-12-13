@@ -25,7 +25,7 @@
 </header>
 <p class="quiet sub-head">{{ v.started|weekday }}{% if not live %}, {{ v.started|when }}{% endif %} · {{ card.records }} {{ w.records }}{% if card.check %} · <a href="/review?visit={{ v.id }}">{{ card.check }} {{ w.to_review_n }}</a>{% endif %}{% if repeat %} · <a href="/stores/{{ repeat.store.id }}">{{ w.visit_n_here.format(n=repeat.nth) }}</a>{% endif %}{% if recs and recs.repeat %} · <button type="button" class="linkish only-new" aria-pressed="false">{{ recs.new }} {{ w.new }}</button>{% endif %}</p>
 {% if live %}
-{% if card.best %}{% set b = card.best %}<a class="best-so-far" href="{{ card.best_open }}"><span class="quiet">{{ w.best_so_far }}:</span> {{ b|price }} <b>{{ b.title }}</b></a>{% endif %}
+{% if card.best %}{% set b = card.best %}<a class="best-so-far" href="{{ card.best_open }}" data-sheet-open="{{ card.best_sheet }}"><span class="quiet">{{ w.best_so_far }}:</span> {{ b|price }} <b>{{ b.title }}</b></a>{% endif %}
 <label class="kind45 seg2"><input type="checkbox" id="kind45"><span class="lp">{{ w.lps }}</span><span class="s45">{{ w.s45 }}</span></label>
 <label class="record">
   <input type="file" accept="video/*" multiple id="file" hidden>

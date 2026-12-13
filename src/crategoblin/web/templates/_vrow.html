@@ -2,7 +2,7 @@
     show one hint and one badge of those below (static/vlist.js, app.css .vlist). -#}
 {% set r = x.r %}{% set open = "/jobs/" ~ x.job.id ~ "/results?open=" ~ r.kind ~ "-" ~ r.id %}
 {% set gt = gem_types.get(r.gem_type) if r.gem else none %}
-<a class="rec find" href="{{ open }}" data-k="{{ r.kind }}-{{ r.id }}" data-n="{{ x.n }}" data-crates=" {{ x.crates|sort|join(' ') }} " data-t="{{ r.t }}"
+<a class="rec find" href="{{ open }}" data-sheet="/jobs/{{ x.job.id }}/sheet?t={{ "%.1f"|format(r.t) }}" data-k="{{ r.kind }}-{{ r.id }}" data-n="{{ x.n }}" data-crates=" {{ x.crates|sort|join(' ') }} " data-t="{{ r.t }}"
   data-value="{{ r.value or 0 }}" data-thin="{{ 1 if r.thin else 0 }}" data-quest="{{ 1 if r.quest else 0 }}" data-hot="{{ 1 if r.mw_hot else 0 }}" data-mw="{{ r.mw_score or 0 }}"
   data-keeper="{{ r.keeper if r.keeper is not none else -9 }}" data-listen="{{ r.good_listen if r.good_listen is not none else -9 }}" data-foryou="{{ r.for_you if r.for_you is not none else -9 }}"
   data-gem="{{ r.gem_score if r.gem else -9 }}" data-new="{{ 1 if r.new_here else 0 }}"
