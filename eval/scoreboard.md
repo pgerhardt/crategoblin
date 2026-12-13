@@ -177,3 +177,19 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-12 23:02 | m32-flipped-IMG_5960 | 78 | 91.0 | 1.4 | 0.0 | 85.7 | 5.2 | cg rank on a copy of the live run: flipped covers (Claude's upright read) on top of m30 |
 | 2026-12-12 23:02 | m32-flipped-IMG_5961 | 53 | 90.6 | 4.0 | 0.0 | 88.2 | 3.9 | cg rank on a copy of the live run: flipped covers (Claude's upright read) on top of m30 |
 | 2026-12-12 23:02 | m32-flipped-IMG_5962 | 47 | 87.2 | 4.7 | 0.0 | 82.6 | 4.3 | cg rank on a copy of the live run: flipped covers (Claude's upright read) on top of m30 |
+| 2026-12-12 22:36 | m34-seg03-IMG_5922 | 43 | 86.0 | 0.0 | 0.0 | 86.0 | 0.0 | segment min 0.3 vs 0.2, local naming, read rows (m30) |
+| 2026-12-12 22:37 | m34-seg02-IMG_5922 | 43 | 88.4 | 2.6 | 0.0 | 88.4 | 0.0 | segment min 0.3 vs 0.2, local naming, read rows (m30) |
+| 2026-12-12 22:39 | m34-seg03-IMG_5926 | 140 | 80.0 | 0.9 | 0.0 | 78.4 | 2.2 | segment min 0.3 vs 0.2, local naming, read rows (m30) |
+| 2026-12-12 22:42 | m34-seg02-IMG_5926 | 140 | 80.7 | 0.9 | 0.0 | 79.1 | 2.2 | segment min 0.3 vs 0.2, local naming, read rows (m30) |
+| 2026-12-12 22:43 | m34-seg03-283205C9-C4E9-4468-8DDC-AF2A35B9F1DC | 59 | 72.9 | 2.3 | 0.0 | 72.9 | 0.0 | segment min 0.3 vs 0.2, local naming, read rows (m30) |
+| 2026-12-12 22:45 | m34-seg02-283205C9-C4E9-4468-8DDC-AF2A35B9F1DC | 59 | 74.6 | 2.2 | 0.0 | 74.6 | 0.0 | segment min 0.3 vs 0.2, local naming, read rows (m30) |
+| 2026-12-12 22:48 | m34-seg03-IMG_5954 | 45 | 80.0 | 2.7 | 0.0 | 77.8 | 2.2 | segment min 0.3 vs 0.2, local naming, read rows (m30) |
+| 2026-12-12 22:51 | m34-seg02-IMG_5954 | 45 | 80.0 | 5.3 | 0.0 | 77.8 | 2.2 | segment min 0.3 vs 0.2, local naming, read rows (m30) |
+| 2026-12-12 22:53 | m34-seg03-IMG_5955 | 68 | 91.2 | 0.0 | 0.0 | 89.2 | 1.5 | segment min 0.3 vs 0.2, local naming, read rows (m30) |
+| 2026-12-12 22:55 | m34-seg02-IMG_5955 | 68 | 92.6 | 0.0 | 0.0 | 90.8 | 1.5 | segment min 0.3 vs 0.2, local naming, read rows (m30) |
+| 2026-12-12 22:58 | m34-seg03-IMG_5960 | 78 | 84.6 | 1.5 | 0.0 | 76.6 | 7.8 | segment min 0.3 vs 0.2, local naming, read rows (m30) |
+| 2026-12-12 23:01 | m34-seg02-IMG_5960 | 78 | 83.3 | 3.0 | 0.0 | 75.3 | 7.8 | segment min 0.3 vs 0.2, local naming, read rows (m30) |
+| 2026-12-12 23:06 | m34-seg03-IMG_5961 | 53 | 86.8 | 2.1 | 0.0 | 82.4 | 5.9 | segment min 0.3 vs 0.2, local naming, read rows (m30) |
+| 2026-12-12 23:10 | m34-seg02-IMG_5961 | 53 | 84.9 | 4.2 | 2.1 | 80.4 | 5.9 | segment min 0.3 vs 0.2, local naming, read rows (m30) |
+| 2026-12-12 23:12 | m34-seg03-IMG_5962 | 47 | 80.9 | 0.0 | 0.0 | 71.7 | 8.7 | segment min 0.3 vs 0.2, local naming, read rows (m30) |
+| 2026-12-12 23:14 | m34-seg02-IMG_5962 | 47 | 80.9 | 0.0 | 0.0 | 71.7 | 8.7 | segment min 0.3 vs 0.2, local naming, read rows (m30) |

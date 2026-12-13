@@ -342,3 +342,24 @@ its Records chip, delete page and "Keep it", rename the visit on the sending pag
 of every page: 9 pages screenshotted at 390 px from main and from this branch on the
 same data: identical, apart from cover thumbnails still loading and the "Turn on alerts"
 button, which comes and goes between runs of main itself.
+
+## 13. Shorter minimum segment for LPs: measured, not adopted
+
+[video] min_segment_seconds 0.3 (now) vs 0.2, every LP key segmented and named again
+with the local models only (no Claude), read rows on (scoreboard m34-seg03-*, m34-seg02-*):
+
+| key | crops 0.3 -> 0.2 | right % 0.3 -> 0.2 | wrong % | duplicates % |
+|---|---|---|---|---|
+| IMG_5922 | 59 -> 71 | 86.0 -> 88.4 | 0.0 = | 0.0 -> 2.6 |
+| IMG_5926 | 155 -> 167 | 78.4 -> 79.1 | 2.2 = | 0.9 = |
+| 283205C9 | 75 -> 96 | 72.9 -> 74.6 | 0.0 = | 2.3 -> 2.2 |
+| IMG_5954 | 49 -> 53 | 77.8 = | 2.2 = | 2.7 -> 5.3 |
+| IMG_5955 | 77 -> 80 | 89.2 -> 90.8 | 1.5 = | 0.0 = |
+| IMG_5960 | 90 -> 99 | 76.6 -> 75.3 | 7.8 = | 1.5 -> 3.0 |
+| IMG_5961 | 70 -> 78 | 82.4 -> 80.4 | 5.9 = | 2.1 -> 4.2 |
+| IMG_5962 | 70 -> 85 | 71.7 = | 8.7 = | 0.0 = |
+
+Better on four keys, worse on two (a record cut in two names worse than whole), more
+duplicates. The rule was "right up, wrong flat on all keys": not shipped. A better path
+for the brief sightings (Sousa Forever!, 0.3 s) is probably a second look only at gaps
+between segments, not a lower floor everywhere.
