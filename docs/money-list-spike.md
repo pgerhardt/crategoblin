@@ -75,3 +75,77 @@ poorly. Not good enough to flag a find.
 
 Needs pmg's OK: downloading an embedding model's weights (1), and a standing nightly
 Discogs drip for the list (reads only, within the rate limit).
+
+## Part 2: a learned embedding (2026-12-13)
+
+pmg approved one image model. **DINOv2-base** (Meta, facebook/dinov2-base, Apache-2.0),
+the onnx-community ONNX export: data/models/dinov2-base/onnx/model.onnx, 346 MB. It runs
+with onnxruntime-gpu on GPU 0, beside vLLM on GPU 1. Script: eval/spike/money_list_embed.py
+(`CG_ROOT=<checkout> python eval/spike/money_list_embed.py 150`, then `hybrid(20)`).
+
+**Index**: the 463 covers in data/art plus **1,997 distractor covers**. The distractors are
+random LP masters from 1950-85, fetched read-only through the app's Discogs client and art
+step at 1 image per second (eval/spike/money_list_distractors.py, seed 7, in
+data/money-spike/distractors). They took about 70 minutes: two calls per cover (master,
+then image). At that rate a 30,000-cover list is about 17 hours of drip.
+
+**Queries**: 150 video crops whose cover is in the index, plus 50 whose cover is not. The
+second group counts false matches. "Right" means the same cover the app's name points
+to, so it inherits the app's own naming errors.
+
+**Storage and speed**:
+- A cover is 81 KB with its thumbnail (162 MB for 2,000).
+- An embedding is 768 floats: 1.5 KB at half precision, about 45 MB for 30,000 covers.
+- Embedding takes 4.8 ms per cover to index and 3.5-6 ms per query.
+- Brute-force search over 30,000 is under a millisecond on the GPU.
+
+### Embedding alone (cosine similarity)
+
+| query image | top-1 | top-5 | at sim >= 0.7: right / wrong / false |
+|---|---|---|---|
+| raw crop, centre 224 | 23/150 | 42/150 | 4 / 14 / 11 of 50 |
+| raw crop, whole | 7/150 | 12/150 | 2 / 14 / 11 of 50 |
+| app's straightened cover, whole | 38/150 | 59/150 | 7 / 17 / 12 of 50 |
+| **app's straightened cover, centre 224** | **56/150 (37%)** | **65/150 (43%)** | 17 / 15 / 12 of 50 |
+
+The straightened covers in run/covers/ help a lot (2.4x the raw crop at top-1). Even so,
+no similarity threshold separates right from wrong. Recall also drops as the index grows:
+the same query set scored 67/150 top-1 with only ~40 distractors.
+
+### Hybrid: embedding shortlist, then ORB geometry
+
+The embedding's top 20 are re-checked with ORB + RANSAC. The score is inlier count.
+
+| rule | right | wrong | false match (cover not in index) |
+|---|---|---|---|
+| best of 20, any score | 56/150 | 94 | - |
+| 15+ inliers | 39/150 (26%) | 4 | 5/50 (10%) |
+| 20+ inliers | 31/150 (21%) | 4 | 2/50 (4%) |
+| 30+ inliers | 14/150 (9%) | 1 | 1/50 (2%) |
+
+98 ms per query, no matter how large the index. ORB alone (Part 1) took 0.8 s per crop
+against 435 covers and grows with the list: about a minute per crop at 30,000. So the
+hybrid makes cover matching affordable at money-list scale, with recall and wrong rate
+about what ORB alone gave on a tiny index.
+
+### Verdict
+
+- **Not good enough to flag a money-list find on its own.** At the 15+ inlier rule it
+  finds about one in four covers, and 1 in 10 crops whose cover is not on the list still
+  match something. A money-list alert must almost never be false, so this would need the
+  local VLM to verify the top 5 (43% ceiling) before anything is shown.
+- **As a third naming vote for ordinary records: small help, not worth wiring yet.** At 15+
+  inliers the cover agrees with the app's name 39 times and disagrees 4 times. It only has
+  an opinion on about 30% of records, and those are mostly the clear, front-facing covers
+  that OCR and the VLM already name. Where it could earn its keep is as a tie-break on
+  "check" rows. That needs keyed measurement first.
+- **What would move it**:
+  - A stronger embedding: DINOv2-large or SigLIP, at 1-1.5 GB of weights. Each is a new
+    download that needs pmg's OK.
+  - Indexing several crops per cover (whole, top band, centre).
+  - Using more than one video frame per record.
+
+  The straightened cover was the biggest single gain, so crop quality matters more than
+  the model.
+
+No matching is deployed.
