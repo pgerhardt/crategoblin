@@ -11,6 +11,10 @@ data/cover-model/runs/NAME/; the score to data/cover-model/runs/NAME/score.json.
 """
 from __future__ import annotations
 
+import os
+
+os.environ.setdefault("HF_HUB_OFFLINE", "1")  # weights are local; never ask the Hub
+os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 import argparse
 import json
 import sqlite3
