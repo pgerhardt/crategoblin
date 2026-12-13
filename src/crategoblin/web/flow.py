@@ -168,6 +168,14 @@ class Flow:
         self._waiting[owner] = (now, n_all - n_rated)
         return n_all - n_rated
 
+    fixes = None  # web.fixes.Fixes, set by the app
+
+    def fixed(self, owner: str, job, recs: list[dict]) -> list[dict]:
+        """The owner's catalog-number and name fixes shown (web.fixes)."""
+        if self.fixes is None:
+            return recs
+        return self.fixes.apply(recs, self.store.reviewed(owner, job.id), verdicts.rkey)
+
     def ranked(self, job) -> list[dict]:
         """A finished crate's records, each set among them marked against the discs seen
         in the whole visit (sets.annotate)."""
@@ -345,8 +353,8 @@ class Flow:
                 stores.history(recs, earlier[kind], self.masters)
             rated = self.store.ratings(owner, c.job.id, {
                 verdicts.rkey(r): (r["kind"], str(r["id"])) for r in recs})
-            for r in self.shiny.annotate(most_wanted.annotate(verdicts.apply(recs, rated),
-                                                              self.mw)):
+            recs = self.fixed(owner, c.job, verdicts.apply(recs, rated))
+            for r in self.shiny.annotate(most_wanted.annotate(recs, self.mw)):
                 rows.append({"r": r, "job": c.job, "n": c.n, "badge": badge(r)})
         if self.foryou:  # over the whole visit at once (what is common, judged across it)
             self.foryou.annotate(owner, [x["r"] for x in rows])
@@ -818,7 +826,8 @@ class Flow:
                 rated = self.store.ratings(request.state.user, job.id, {
                     verdicts.rkey(r): (r["kind"], str(r["id"])) for r in recs})
                 crates.append((job, v, c, self.shiny.annotate(most_wanted.annotate(
-                    verdicts.apply(recs, rated), self.mw))))
+                    self.fixed(request.state.user, job, verdicts.apply(recs, rated)),
+                    self.mw))))
             if mine and self.foryou:  # one pool: what is common is judged across them all
                 self.foryou.annotate(request.state.user,
                                      [r for *_, recs in crates for r in recs])

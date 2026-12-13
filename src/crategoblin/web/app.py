@@ -9,6 +9,7 @@ from __future__ import annotations
 import ipaddress
 import json
 import re
+import threading
 import time
 from contextlib import asynccontextmanager
 from datetime import UTC
@@ -22,6 +23,7 @@ from fastapi.templating import Jinja2Templates
 from crategoblin.price import art, keeper
 from crategoblin.price import wanted as most_wanted
 from crategoblin.web import market, review, verdicts
+from crategoblin.web.fixes import Fixes
 from crategoblin.web.flow import Flow
 from crategoblin.web.places import Places
 from crategoblin.web.push import Push
@@ -147,7 +149,7 @@ def video_magic(head: bytes) -> bool:
 def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
                access=None, places_fetch=None, push_send=None,
                live_runner=None, discogs_link=None, foryou_src=None,
-               preview_fetch=None) -> FastAPI:
+               preview_fetch=None, fixes_src=None) -> FastAPI:
     """`access` verifies Cloudflare Access tokens; built from [web] when require_access is
     true and none is given (tests pass one with a fake key server)."""
     web = cfg["web"]
@@ -281,6 +283,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     # ---- pages ----------------------------------------------------------------------
 
     flow = Flow(cfg, store, visits, places, push, pages, job_or_404, worker)
+    fixes = fixes_src or Fixes(cfg, root)  # the owner's corrections, shown at read time
+    flow.fixes = fixes
     from crategoblin.web.discogs_link import Link
 
     flow.accounts, flow.discogs = accounts, discogs_link or Link()
@@ -398,7 +402,9 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         recs = json.loads(f.read_text())
         rated = store.ratings(request.state.user, job_id,
                               {rkey(r): (r["kind"], str(r["id"])) for r in recs})
-        recs = market.annotate(verdicts.apply(recs, rated, rkey), thin_n)  # thumbs, thin markets
+        recs = market.annotate(fixes.apply(  # thumbs, the owner's fixes, thin markets
+            verdicts.apply(recs, rated, rkey), store.reviewed(request.state.user, job_id),
+            rkey), thin_n)
         flow.shiny.annotate(most_wanted.annotate(
             art.merge(keeper.merge(recs, f.parent), f.parent), cfg.get("most_wanted")))
         flow.mark_sets(job, recs)  # one disc of a set: which of its discs the visit showed
@@ -538,6 +544,10 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             "version": VERSION,
             "correction": (form.get("correction") or "").strip()[:200] or None,
             "catno_fix": (form.get("catno") or "").strip()[:60] or None})
+        fix = store.reviewed(request.state.user, job.id).get(rkey(r)) or {}
+        if fix.get("catno_fix") or fix.get("correction"):
+            # price the pressing the fix names now (read-only), so pages draw from the cache
+            threading.Thread(target=fixes.warm, args=(r, fix), daemon=True).start()
         return JSONResponse({"verdict": verdict})
 
     def method_of(job_id: str, crop: str) -> str:

@@ -26,6 +26,7 @@
     <dt>Wanted / owned on Discogs</dt><dd>{{ "{:,}".format(r.want) }} / {{ "{:,}".format(r.have) }}</dd>
     <dt>For sale</dt><dd>{{ "{:,}".format(r.for_sale) }}</dd>
     {% if r.catno %}<dt>Catalog no.</dt><dd>{{ r.catno }}</dd>{% endif %}
+    {% if r.corrected %}<dt>Corrected by you</dt><dd>{{ r.corrected }}{% if r.corrected_was.catno and r.corrected_was.catno != r.catno %} · app read {{ r.corrected_was.catno }}{% endif %}{% if r.corrected_was.title and r.corrected_was.title != r.title %} · app said {{ r.corrected_was.artist }} – {{ r.corrected_was.title }}{% endif %}</dd>{% endif %}
     <dt>Price</dt><dd>{% if r.thin %}{{ r|price_long }} · {% endif %}{{ r.source or "no price" }}{% if r.value_high and (r.value_high|money) != (r.value|money) %} · {{ r.value|money }} to {{ r.value_high|money }} depending on pressing{% endif %}{% if r.trust == 'low' %} · low trust{% endif %}</dd>
     {% if r.tells %}<dt>Pressing</dt><dd>{% for t in r.tells %}{{ t }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% if r.pressing %}<br>{{ r.pressing }}{% endif %}</dd>{% elif r.pressing %}<dt>Pressing</dt><dd>{{ r.pressing }}</dd>{% endif %}
     {% if r.shiny %}<dt>Shiny?</dt><dd>A pressing collectors look for exists; check yours:{% for h in r.shiny %}<br>{{ h }}{% endfor %}</dd>{% endif %}
@@ -36,7 +37,7 @@
   {% if unknown.get(k) %}<p class="quiet"><a href="/unknown#u-{{ unknown[k] }}">Saved as an unknown cover</a></p>
   {% elif r.kind == "read" or v == -1 %}<form class="unknown" method="post" action="/jobs/{{ job.id }}/unknown"><input type="hidden" name="t" value="{{ k }}"><input name="link" maxlength="200" placeholder="Discogs link (optional)" aria-label="Discogs link"><input name="name" maxlength="200" placeholder="Or the real name (optional)" aria-label="Real name"><button class="ghost">Save as unknown cover</button></form>{% endif %}
   <div class="act">
-    {% if r.kind == "read" %}<a class="discogs" href="https://www.discogs.com/search/?q={{ (r.artist ~ ' ' ~ r.title)|urlencode }}&type=all" target="_blank" rel="noopener">Search Discogs</a>{% else %}<a class="discogs" href="https://www.discogs.com/{{ r.kind }}/{{ r.id }}" target="_blank" rel="noopener">Open on Discogs</a>{% endif %}
+    {% if r.kind == "read" and not r.fixed_url %}<a class="discogs" href="https://www.discogs.com/search/?q={{ (r.artist ~ ' ' ~ r.title)|urlencode }}&type=all" target="_blank" rel="noopener">Search Discogs</a>{% else %}<a class="discogs" href="{{ r.fixed_url or 'https://www.discogs.com/' ~ r.kind ~ '/' ~ r.id }}" target="_blank" rel="noopener">Open on Discogs</a>{% endif %}
     <span class="rate" data-rkey="{{ k }}">
       <button type="button" data-v="1" aria-label="Good catch" aria-pressed="{{ 'true' if v == 1 else 'false' }}"><svg viewBox="0 0 24 24"><path d="M7 10v11H3V10zm2 11h8.6a2 2 0 0 0 2-1.6l1.3-7A2 2 0 0 0 19 10h-5.3l.8-4.2A2.1 2.1 0 0 0 12.4 3L9 10z"/></svg></button>
       <button type="button" data-v="-1" aria-label="Wrong" aria-pressed="{{ 'true' if v == -1 else 'false' }}"><svg viewBox="0 0 24 24"><path d="M17 14V3h4v11zm-2-11H6.4a2 2 0 0 0-2 1.6l-1.3 7A2 2 0 0 0 5 14h5.3l-.8 4.2a2.1 2.1 0 0 0 2.1 2.8L15 14z"/></svg></button>
