@@ -28,7 +28,7 @@ struct CaptureView: View {
         }
         .preferredColorScheme(.dark)
         .task {
-            await AVCaptureDevice.requestAccess(for: .video)
+            _ = await AVCaptureDevice.requestAccess(for: .video)
             live.camera.configure(quality: settings.quality)
             live.camera.start()
             await live.connect()

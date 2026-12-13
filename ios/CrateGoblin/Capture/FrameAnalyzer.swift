@@ -1,6 +1,7 @@
 import CoreImage
 import CoreVideo
 import Foundation
+import ImageIO
 
 /// Turns a camera frame into what the segmenter needs, the same way the box does
 /// (segment.py): the cover band of a 320 px wide upright frame, a 16 x 12 RGB signature
