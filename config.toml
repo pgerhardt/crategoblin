@@ -249,6 +249,10 @@ contact = "https://crategoblin.com"  # VAPID "sub": who runs this box, for push 
 [pricing]  # the exact pressing in the crate is not known: price what a common copy asks
 common_pressings = 3   # cheapest asking price among this many most-owned vinyl pressings
 
+[sets]  # records sold as 2+ discs (price/sets.py): badge, discs seen in the visit
+enabled = true             # cached release requests after pricing (most already read by pricing)
+pressings = 3              # a master is a set when most of its common pressings (up to this many) are
+
 [good_listen]  # "Good listen" sort (early version): Discogs rating, not price
 enabled = true             # one cached release request per sure record, after pricing
 m = 10                     # votes a rating needs before it counts as much as the prior
@@ -420,6 +424,7 @@ catno_label_exact = true   # catalog number and label both match: the pick step 
 label_catno = true         # also read the catalog number off the label cut out of the frame (labelcrop)
 upside_down_exact = true   # a label's text runs at every angle: no "flipped cover" guard when number and label find the pressing
 exact_only = true          # number and label find the pressing: the model picks among those only
+sleeve = true              # ask per named 45: loose, plain/company or picture sleeve (97% on 36 hand-checked)
 exact_artist = true        # ... and if the model picks none (a B-side read), one record whose artist fits is it
 exact_artist_ratio = 85    # artist read vs the credit (rapidfuzz token_set_ratio, folded)
 catno_prefixes = ["45", "45EP", "EP", "45RPM", "STEREO", "MONO"]  # format marks read before a catalog number ("45EP SPA-7-12")

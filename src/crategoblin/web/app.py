@@ -338,6 +338,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         recs = market.annotate(verdicts.apply(recs, rated, rkey), thin_n)  # thumbs, thin markets
         flow.shiny.annotate(most_wanted.annotate(
             art.merge(keeper.merge(recs, f.parent), f.parent), cfg.get("most_wanted")))
+        flow.mark_sets(job, recs)  # one disc of a set: which of its discs the visit showed
         sure = [r for r in recs if not r.get("check") and not r.get("check_pressing")]
         if sort == "listen":  # "Good listen" (early version): best rated first
             sure.sort(key=lambda r: -(r.get("good_listen") or 0))

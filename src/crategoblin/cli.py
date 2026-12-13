@@ -139,6 +139,7 @@ def rank_config(cfg: dict) -> dict:
     rcfg["price_guard"] = cfg.get("price_guard", {})
     rcfg["pressing"] = cfg.get("pressing", {})
     rcfg["good_listen"] = cfg.get("good_listen", {})
+    rcfg["sets"] = cfg.get("sets", {})
     # lookups take [album]; the pressings checked per master ride along with it
     rcfg["album"] = {**cfg["album"], **cfg.get("pricing", {}),
                      "formats": cfg.get("formats", {})}
@@ -191,6 +192,10 @@ def cmd_identify(args: argparse.Namespace) -> int:
         preds = vlm.identify_run(run, con, vcfg, preds)
         if warmer:
             warmer.add(preds)
+        if vcfg.get("sleeve"):  # 45s: loose, plain sleeve or picture sleeve (identify/sleeve.py)
+            from crategoblin.identify import sleeve
+
+            print(f"sleeve: {sleeve.mark(run, preds, vcfg)} answered", flush=True)
     use_claude = getattr(args, "claude", False) or cfg["claude"]["enabled"]
     if use_claude:
         from crategoblin.identify import claude

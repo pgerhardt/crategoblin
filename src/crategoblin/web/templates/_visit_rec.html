@@ -1,5 +1,5 @@
 {% set r = x.r %}<a class="rec find" href="/jobs/{{ x.job.id }}/results?open={{ r.kind }}-{{ r.id }}"><span class="sum">
   {% if r.art %}<img class="th" src="/art/{{ r.art }}?t=1" alt="" loading="lazy" width="48" height="48">{% elif r.crop %}<img class="th" src="/jobs/{{ x.job.id }}/thumb/{{ r.crop }}" alt="" loading="lazy" width="48" height="48">{% else %}<span class="th"></span>{% endif %}
   <span class="names"><span class="title">{{ r.title }}</span><span class="artist">{{ r.artist }}</span><span class="where">{% if sort == 'wanted' and r.mw_score %}{{ r.want|want_have(r.have) }} · {% elif sort == 'keeper' and r.keeper_why %}{{ r.keeper_why }} · {% endif %}Crate {{ x.n }} · {{ r.t|mmss }}</span></span>
-  <span class="right">{{ r|price }}{% if sort == 'listen' and r.good_listen is not none %}<span class="badge">★ {{ "%.1f"|format(r.rating or 0) }}</span>{% elif x.badge %}<span class="badge">{{ x.badge }}</span>{% endif %}</span>
+  <span class="right">{{ r|price }}{% if sort == 'listen' and r.good_listen is not none %}<span class="badge">★ {{ "%.1f"|format(r.rating or 0) }}</span>{% elif x.badge %}<span class="badge{% if x.r.set_badge and x.badge == x.r.set_badge %} set{% endif %}">{{ x.badge }}</span>{% endif %}</span>
 </span></a>

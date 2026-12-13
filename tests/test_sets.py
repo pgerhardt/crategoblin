@@ -1,0 +1,99 @@
+"""Sets (2+ discs) and loose/sleeved 45s, offline."""
+import json
+from types import SimpleNamespace
+
+from PIL import Image
+
+from crategoblin.identify import sleeve
+from crategoblin.price import sets
+from crategoblin.web.flow import badge, is_find
+from crategoblin.web.push import why_alert
+
+TWO_LP = {"formats": [{"name": "Vinyl", "qty": "2", "descriptions": ["LP", "Compilation"]}],
+          "tracklist": [{"position": p, "type_": "track"} for p in ("A1", "A2", "B1", "C1", "D1")]}
+BOX45 = {"formats": [{"name": "Vinyl", "qty": "3", "descriptions": ['7"', "45 RPM"]},
+                     {"name": "Box Set", "qty": "1"}],
+         "tracklist": [{"position": p} for p in ("1A", "1B", "2A", "2B", "3A", "3B")]}
+
+
+def test_info_reads_discs_box_and_sides():
+    assert sets.info(TWO_LP) == {"discs": 2, "box": False, "sides": ["A", "B", "C", "D"]}
+    assert sets.info(BOX45)["box"] and sets.info(BOX45)["sides"][2] == "2A"
+    assert sets.info({"formats": [{"name": "Vinyl", "qty": "1"}]}) is None
+
+
+def test_disc_of_a_side():
+    assert sets.disc_of("C", ["A", "B", "C", "D"], 2) == 2
+    assert sets.disc_of("3", [], 2) == 2 and sets.disc_of("2B", [], 3) == 2
+    assert sets.disc_of("E", ["A", "B", "C", "D"], 2) is None
+
+
+def test_seen_and_hint_from_the_label():
+    s = sets.seen("ALBUM EBF-182 | SIDE 3 | (F3-182)", [])
+    assert s["sides"] == ["3"] and sets.hint(s)
+    assert sets.seen("", [{"other_text": "Record 2 of 3"}])["of"] == 3
+    assert sets.seen("", [], "EKS-45709-C")["sides"] == ["C"]
+    assert not sets.hint(sets.seen("Side 1 | 45 RPM | Side A", []))
+
+
+def rec(t, **kw):
+    return {"kind": "release", "id": 7, "t": t, "title": "x", "flip": True, "tier": "gold", **kw}
+
+
+def test_a_45_set_with_a_disc_not_seen_is_no_find_and_no_flip():
+    one = rec(5.0, set={"discs": 2, "box": False, "sides": ["A", "B", "C", "D"]},
+              set_seen={"sides": ["C"], "discs": [], "of": 0})
+    sets.annotate([("45", "Crate 2", "j2", one)])
+    assert one["set_badge"] == "SET · 1 OF 2" and one["set_missing"] and not one["flip"]
+    assert "not seen: disc 1" in one["set_line"] and "complete set" in one["set_line"]
+    assert badge(one) == "SET · 1 OF 2" and not is_find(one, "gold")
+    assert why_alert(one, "gold", {"gold": True}, 3.0) == ""
+    assert badge({**one, "quest": True}) == "WANT LIST"  # the want list stays first
+
+
+def test_its_companion_in_another_crate_completes_it():
+    a = rec(5.0, set={"discs": 2, "box": False, "sides": ["A", "B", "C", "D"]},
+            set_seen={"sides": ["C"], "discs": [], "of": 0})
+    b = rec(9.0, set={"discs": 2, "box": False, "sides": ["A", "B", "C", "D"]},
+            set_seen={"sides": ["A"], "discs": [], "of": 0})
+    sets.annotate([("45", "Crate 1", "j1", b), ("45", "Crate 2", "j2", a)])
+    assert a["set_badge"] == "SET · ALL 2" and not a["set_missing"] and a["flip"]
+    assert a["set_rows"][0]["job"] == "j1" and a["set_rows"][0]["where"] == "Crate 1"
+
+
+def test_an_lp_set_is_never_called_incomplete():
+    r = rec(1.0, set={"discs": 2, "box": False, "sides": []}, set_seen={})
+    sets.annotate([("", "Crate 1", "j1", r)])
+    assert r["set_badge"] == "2-DISC SET" and not r["set_missing"]
+    assert "Check all 2 discs are inside" in r["set_line"] and is_find(r, "gold")
+
+
+def test_a_label_saying_side_3_flags_a_record_discogs_lists_alone():
+    r = rec(1.0, set={}, set_seen={"sides": ["3"], "discs": [], "of": 0})
+    sets.annotate([("45", "Crate 1", "j1", r)])
+    assert r["set_badge"] == "SET?" and "side 3" in r["set_line"]
+
+
+def test_mark_a_master_only_when_most_common_pressings_are_sets():
+    rels = {1: TWO_LP, 2: TWO_LP, 3: {"formats": [{"name": "Vinyl", "qty": "1"}]}}
+    client = SimpleNamespace(release=lambda rid: rels[int(rid)])
+    p = SimpleNamespace(kind="master", id=9, common_ids=["1", "2", "3"], text="", reads=[],
+                        catno="", set={})
+    sets.mark(client, p)
+    assert p.set["discs"] == 2
+    p.common_ids, p.set = ["3", "1"], {}
+    sets.mark(client, p)
+    assert p.set == {}
+
+
+def test_sleeve_asks_once_per_named_crop(tmp_path):
+    Image.new("RGB", (8, 8)).save(tmp_path / "c1.jpg")
+    calls = []
+
+    def transport(messages, cfg):
+        calls.append(1)
+        return json.dumps({"sleeve": "loose"})
+    entries = [{"crop": "c1.jpg", "method": "vlm"}, {"crop": "c1.jpg"}]
+    cfg = {"model": "test/model-1", "image_long_side": 64, "workers": 2}
+    assert sleeve.mark(tmp_path, entries, cfg, transport) == 1
+    assert entries[0]["sleeve"] == "loose" and "sleeve" not in entries[1] and calls == [1]

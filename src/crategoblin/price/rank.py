@@ -80,6 +80,9 @@ class Priced:
     catno: str = ""                   # catalog number read off the label (45s mode)
     names: list = field(default_factory=list)  # the matched release's artists and track titles
     catnos: list = field(default_factory=list)  # the matched release's catalog numbers
+    set: dict = field(default_factory=dict)      # 2+ vinyl discs: {"discs", "box", "sides"} (sets.py)
+    set_seen: dict = field(default_factory=dict)  # sides/discs read off its label (sets.py)
+    sleeve: str = ""                  # 45s: "loose", "picture sleeve", ... (identify/sleeve.py)
     errors: list[str] = field(default_factory=list)
 
     @property
@@ -362,6 +365,8 @@ def records(preds: list[dict], ccfg: dict | None = None) -> list[Priced]:
             for k in ("vlm_read", "claude_read"):
                 if isinstance(e.get(k), dict):
                     p.reads.append(e[k])
+        sleeves = [e["sleeve"] for e in es if e.get("sleeve")]
+        p.sleeve = max(set(sleeves), key=sleeves.count) if sleeves else ""
         p.text = " ".join(filter(None, [e.get("ocr_text") or "" for e in es] + [
             str(r.get("other_text") or "") for r in p.reads]))
         p.catno = next((str(r["catalog_number"]).strip() for r in p.reads
@@ -424,6 +429,10 @@ def price_run(client: Client, preds: list[dict], cfg: dict, quest_masters: set[s
         from crategoblin.price.listen import listen_pass
 
         listen_pass(client, out, cfg["good_listen"], log)
+    if (cfg.get("sets") or {}).get("enabled"):
+        from crategoblin.price.sets import set_pass
+
+        set_pass(client, out, log, int(cfg["sets"].get("pressings", 3)))
     return out
 
 

@@ -52,7 +52,8 @@ def why_alert(r: dict, min_tier: str, on: dict[str, bool], keeper_min: float) ->
         return "WANT LIST"
     if r.get("check"):
         return ""
-    if on.get("gold", True) and not r.get("thin") and rank(r.get("tier")) >= rank(min_tier):
+    if (on.get("gold", True) and not r.get("thin") and not r.get("set_missing")
+            and rank(r.get("tier")) >= rank(min_tier)):
         return "FLIP" if r.get("flip") else "money"
     if on.get("wanted") and r.get("mw_hot") and not r.get("check_pressing"):
         return "WANTED"

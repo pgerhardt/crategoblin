@@ -15,7 +15,7 @@ from urllib.parse import parse_qs
 from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
-from crategoblin.price import art, keeper, shiny
+from crategoblin.price import art, keeper, sets, shiny
 from crategoblin.price import wanted as most_wanted
 from crategoblin.web import market, verdicts
 from crategoblin.web.push import alert_for, rank, wanted
@@ -37,8 +37,9 @@ SORT_KEY = {"value": "value", "wanted": "mw_score", "keeper": "keeper",
 
 
 def is_find(r: dict, min_tier: str) -> bool:
-    """Worth a look: a flip, a want-list hit, a dearer pressing to check, or min_tier+."""
-    return wanted(r) or not r.get("check") and bool(
+    """Worth a look: a flip, a want-list hit, a dearer pressing to check, or min_tier+.
+    One disc of a set whose other discs were not seen is none (its price is the set's)."""
+    return wanted(r) or not r.get("check") and not r.get("set_missing") and bool(
         r.get("flip") or r.get("check_pressing")
         or not r.get("thin") and rank(r.get("tier")) >= rank(min_tier))
 
@@ -47,6 +48,8 @@ def badge(r: dict) -> str:
     """The one small word a find gets."""
     if r.get("quest"):
         return "WANT LIST"
+    if r.get("set_badge"):  # one disc of a set, or a set to check: before any money word
+        return r["set_badge"]
     if r.get("flip"):
         return "FLIP"
     if r.get("check_pressing"):
@@ -124,6 +127,25 @@ class Flow:
     # ---- reading results --------------------------------------------------------------
 
     def ranked(self, job) -> list[dict]:
+        """A finished crate's records, each set among them marked against the discs seen
+        in the whole visit (sets.annotate)."""
+        return self.mark_sets(job, self._load(job))
+
+    def mark_sets(self, job, recs: list[dict]) -> list[dict]:
+        """Mark the records of `job` that belong to a set, with the discs seen across its
+        visit's crates (or the crate alone, outside a visit)."""
+        where = self.visits.crate_of(job)
+        crates = self.visits.crates(where[0].id) if where else []
+        rows = [(job.kind or "", f"Crate {where[1].n}" if where else "this crate", job.id, r)
+                for r in recs]
+        for c in crates:
+            if c.job.id != job.id and c.job.status == "done":
+                rows += [(c.job.kind or "", f"Crate {c.n}", c.job.id, r)
+                         for r in self._load(c.job)]
+        sets.annotate(rows)
+        return recs
+
+    def _load(self, job) -> list[dict]:
         """A finished crate's records (read once per change on disk)."""
         f = self.store.run_dir(job.id) / "ranked.json"
         if job.status != "done" or not f.exists():
