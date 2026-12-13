@@ -1,0 +1,368 @@
+"""Live crates: the iPhone app sends one still per record while a crate is being filmed.
+
+The phone spots each new cover, keeps its sharpest frame and posts it here (about 1024 px,
+the size that named as well as 4K in the stills-only test). Each still is saved into the
+crate's run folder like a segmenter crop; a background thread names and prices whatever
+has arrived, a few stills at a time, through one long-lived `cg live-worker` process (OCR
+engine, catalog and Discogs client stay open between batches), merges the results into
+the crate's ranked.json and sends an alert per new find at once. The full video can follow
+later (on Wi-Fi): it re-runs the crate the normal way, with the Claude fallback, and its
+results replace the live ones when they are ready.
+
+Files of a live crate, under the job's folder:
+  run/crop_SSSS_TTTT.Ts.jpg  one still per record, named like segmenter crops
+  run/ranked.json            the live list so far (the full run replaces it)
+  live/stills.jsonl          one line per still: seq, crop, t, sharpness, phone text
+  live/state.json            which stills are done, batches run, failures
+  live/ended                 the phone said the crate is over (its length inside)
+  live/bNNNN/                one batch as `cg identify` / `cg rank` see it
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+from crategoblin.web.store import Job, Store
+
+STATUS = "live"  # a job's status while its stills arrive and are named
+# (job, batch folder holding crops + predictions.json) -> the batch's ranked records
+BatchRunner = Callable[[Job, Path], list[dict]]
+
+
+def crop_name(seq: int, t: float) -> str:
+    return f"crop_{seq:04d}_{t:06.1f}s.jpg"
+
+
+def order_key(r: dict):
+    """rank.price_run's order: sure first, then pressing checks, big, want list, score."""
+    pressing = bool(r.get("check_pressing")) and not r.get("check")
+    return (bool(r.get("check")), pressing, not r.get("big"), not r.get("quest"),
+            -((r.get("value_upside") or 0) - (r.get("value") or 0)) if r.get("check_pressing")
+            else -(r.get("score") or 0))
+
+
+def merge(have: list[dict], new: list[dict], same_seconds: float) -> tuple[list[dict], list[dict]]:
+    """Add a batch's records to the crate's list. A sure record naming the same album as a
+    sure one already there within `same_seconds` is the same cover sent twice and is
+    dropped. Returns (the whole list in ranking order, the records really added)."""
+    added = []
+    for r in new:
+        if not r.get("check") and any(
+                not h.get("check") and (h.get("kind"), str(h.get("id"))) ==
+                (r.get("kind"), str(r.get("id")))
+                and abs((h.get("t") or 0) - (r.get("t") or 0)) <= same_seconds
+                for h in have + added):
+            continue
+        added.append(r)
+    out = sorted(have + added, key=order_key)
+    return out, added
+
+
+class Resident:
+    """One `cg live-worker` child, kept running between batches, so the OCR engine, the
+    catalog and the Discogs client are opened once. Restarted if it dies."""
+
+    def __init__(self, cfg: dict, timeout: float = 300.0, cmd: list[str] | None = None):
+        self.cfg, self.timeout = cfg, timeout
+        self.cmd = cmd or [sys.executable, "-m", "crategoblin.cli", "live-worker"]
+        self.p: subprocess.Popen | None = None
+        self._lock = threading.Lock()
+
+    def _start(self) -> subprocess.Popen:
+        env = dict(os.environ)
+        env.pop("CG_KIND", None)
+        return subprocess.Popen(self.cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, bufsize=1, env=env)
+
+    def __call__(self, job: Job, batch: Path) -> list[dict]:
+        with self._lock:
+            if self.p is None or self.p.poll() is not None:
+                self.p = self._start()
+            req = {"run": str(batch), "kind": getattr(job, "kind", "lp") or "lp",
+                   "vlm": bool((self.cfg.get("web") or {}).get("use_vlm", True))}
+            self.p.stdin.write(json.dumps(req) + "\n")
+            self.p.stdin.flush()
+            t0 = time.time()
+            with (batch / "log.txt").open("a") as log:
+                for line in self.p.stdout:
+                    if line.startswith("@@live "):
+                        res = json.loads(line[7:])
+                        if not res.get("ok"):
+                            raise RuntimeError(res.get("error", "live worker failed"))
+                        break
+                    log.write(line)
+                    if time.time() - t0 > self.timeout:
+                        self.stop()
+                        raise RuntimeError("live worker took too long")
+                else:
+                    self.p = None
+                    raise RuntimeError("live worker stopped")
+        f = batch / "ranked.json"
+        return json.loads(f.read_text()) if f.exists() else []
+
+    def stop(self) -> None:
+        if self.p and self.p.poll() is None:
+            self.p.kill()
+        self.p = None
+
+
+class Live:
+    def __init__(self, cfg: dict, store: Store, runner: BatchRunner,
+                 on_find: Callable[[Job, list[dict]], None] | None = None,
+                 on_end: Callable[[Job], None] | None = None,
+                 after: Callable[[Job], None] | None = None):
+        """`on_find(job, records)`: records just added (alerts); `on_end(job)`: the crate
+        is over and every still is named; `after(job)`: the slow extras (keepers, art)."""
+        self.cfg = cfg.get("live") or {}
+        self.store, self.runner = store, runner
+        self.on_find, self.on_end, self.after = on_find, on_end, after
+        self.batch_max = int(self.cfg.get("batch_max", 6))
+        self.same_seconds = float(self.cfg.get("same_seconds", 4.0))
+        self.retries = int(self.cfg.get("retries", 2))
+        self._lock = threading.Lock()
+        self._wake = threading.Event()
+        self._stop = threading.Event()
+        self.thread: threading.Thread | None = None
+
+    # ---- files -------------------------------------------------------------------------
+
+    def dir(self, job_id: str) -> Path:
+        return self.store.dir(job_id) / "live"
+
+    def _stills(self, job_id: str) -> list[dict]:
+        f = self.dir(job_id) / "stills.jsonl"
+        if not f.exists():
+            return []
+        out = []
+        for line in f.read_text().splitlines():
+            try:
+                out.append(json.loads(line))
+            except ValueError:
+                continue
+        return out
+
+    def _state(self, job_id: str) -> dict:
+        f = self.dir(job_id) / "state.json"
+        try:
+            return json.loads(f.read_text()) if f.exists() else {}
+        except ValueError:
+            return {}
+
+    def _save_state(self, job_id: str, st: dict) -> None:
+        f = self.dir(job_id) / "state.json"
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text(json.dumps(st))
+        tmp.replace(f)
+
+    def _ranked(self, job_id: str) -> list[dict]:
+        f = self.store.run_dir(job_id) / "ranked.json"
+        try:
+            return json.loads(f.read_text()) if f.exists() else []
+        except ValueError:
+            return []
+
+    def _write_ranked(self, job_id: str, recs: list[dict]) -> None:
+        f = self.store.run_dir(job_id) / "ranked.json"
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text(json.dumps(recs, indent=1))
+        tmp.replace(f)
+
+    # ---- what the phone calls ----------------------------------------------------------
+
+    def create(self, owner: str, kind: str = "lp") -> Job:
+        job = self.store.create("live.mov", 0, owner, kind)
+        self.store.update(job.id, status=STATUS, stage="Live", detail="")
+        self.dir(job.id).mkdir(parents=True, exist_ok=True)
+        self.store.run_dir(job.id).mkdir(parents=True, exist_ok=True)
+        self._write_ranked(job.id, [])
+        return self.store.get(job.id)
+
+    def add_still(self, job: Job, seq: int, t: float, sharp: float, jpeg: bytes,
+                  text: list[str] | None = None) -> bool:
+        """Keep one still (once per seq: the phone retries until it hears back). False
+        when this seq was already here."""
+        with self._lock:
+            if any(s["seq"] == seq for s in self._stills(job.id)):
+                return False
+            name = crop_name(seq, t)
+            run = self.store.run_dir(job.id)
+            run.mkdir(parents=True, exist_ok=True)
+            tmp = run / (name + ".part")
+            tmp.write_bytes(jpeg)
+            tmp.replace(run / name)
+            line = {"seq": seq, "crop": name, "t": round(t, 2), "sharpness": round(sharp, 1),
+                    "at": round(time.time(), 2), "text": (text or [])[:40]}
+            with (self.dir(job.id) / "stills.jsonl").open("a") as f:
+                f.write(json.dumps(line) + "\n")
+        self._wake.set()
+        return True
+
+    def end(self, job: Job, seconds: float | None) -> None:
+        (self.dir(job.id) / "ended").write_text(json.dumps({"seconds": seconds,
+                                                            "at": time.time()}))
+        fresh = self.store.get(job.id) or job
+        if seconds and not fresh.seconds:  # the video's own length wins when it came first
+            self.store.update(job.id, seconds=float(seconds))
+        self._wake.set()
+
+    def ended(self, job_id: str) -> bool:
+        return (self.dir(job_id) / "ended").exists()
+
+    def counts(self, job_id: str) -> tuple[int, int]:
+        """(stills received, stills still waiting to be named)."""
+        with self._lock:
+            stills = self._stills(job_id)
+            done = set(self._state(job_id).get("done", []))
+        return len(stills), sum(1 for s in stills if s["seq"] not in done)
+
+    # ---- the background thread ---------------------------------------------------------
+
+    def jobs(self) -> list[Job]:
+        with self.store._lock:
+            rows = self.store.db.execute("select * from jobs where status = ? "
+                                         "order by created", (STATUS,)).fetchall()
+        return [Job(*r) for r in rows]
+
+    def busy(self) -> bool:
+        """Stills waiting anywhere: the video worker holds back between videos meanwhile."""
+        return any(self.counts(j.id)[1] for j in self.jobs())
+
+    def step(self) -> bool:
+        """Name one batch of one live crate, or close a crate that is over. False when
+        there was nothing to do."""
+        for job in self.jobs():
+            with self._lock:
+                st = self._state(job.id)
+                done = set(st.get("done", []))
+                todo = [s for s in self._stills(job.id) if s["seq"] not in done]
+            if todo:
+                self._batch(job, todo[: self.batch_max], st)
+                return True
+            if (self.ended(job.id) or self._quiet(job, st)) and not job.deleted_at:
+                self._close(job)
+                return True
+        return False
+
+    def _quiet(self, job: Job, st: dict) -> bool:
+        """No still for [live] close_minutes (the app was closed mid-crate): it is over."""
+        last = max([job.created] + [t.get("named_at", 0) for t in st.get("timing", [])])
+        return time.time() - last > 60 * float(self.cfg.get("close_minutes", 30))
+
+    def _batch(self, job: Job, todo: list[dict], st: dict) -> None:
+        n = int(st.get("batches", 0)) + 1
+        bdir = self.dir(job.id) / f"b{n:04d}"
+        if bdir.exists():
+            shutil.rmtree(bdir)
+        bdir.mkdir(parents=True)
+        run = self.store.run_dir(job.id)
+        preds = []
+        for s in todo:
+            src = run / s["crop"]
+            try:
+                os.link(src, bdir / s["crop"])
+            except OSError:
+                shutil.copy(src, bdir / s["crop"])
+            preds.append({"t": s["t"], "t_start": s["t"], "t_end": s["t"],
+                          "sharpness": s.get("sharpness", 0.0), "crop": s["crop"]})
+        (bdir / "predictions.json").write_text(json.dumps(preds, indent=1))
+        t0 = time.time()
+        try:
+            got = self.runner(job, bdir)
+        except Exception as e:  # noqa: BLE001 - one bad batch never stops the crate
+            tries = st.setdefault("tries", {})
+            key = ",".join(str(s["seq"]) for s in todo)
+            tries[key] = tries.get(key, 0) + 1
+            st["batches"] = n
+            st.setdefault("errors", []).append(f"b{n:04d}: {str(e)[:200]}")
+            if tries[key] > self.retries:  # give up on these stills; they stay on disk
+                st["done"] = sorted(set(st.get("done", [])) | {s["seq"] for s in todo})
+                st["failed"] = st.get("failed", 0) + len(todo)
+            with self._lock:
+                self._save_state(job.id, st)
+            print(f"live {job.id} batch b{n:04d} failed: {e}", flush=True)
+            return
+        with self._lock:
+            have = self._ranked(job.id)
+            recs, added = merge(have, got, self.same_seconds)
+            self._write_ranked(job.id, recs)
+            st = self._state(job.id)
+            st["done"] = sorted(set(st.get("done", [])) | {s["seq"] for s in todo})
+            st["batches"] = n
+            st.setdefault("timing", []).append(
+                {"batch": n, "stills": len(todo), "seconds": round(time.time() - t0, 2),
+                 "first_arrived": min(s.get("at", t0) for s in todo), "named_at": time.time()})
+            self._save_state(job.id, st)
+        waiting = self.counts(job.id)[1]
+        self.store.update(job.id, detail=f"{len(recs)} records, {waiting} waiting")
+        print(f"live {job.id} b{n:04d}: {len(todo)} stills in {time.time() - t0:.1f}s, "
+              f"{len(added)} new records", flush=True)
+        if added and self.on_find:
+            try:
+                self.on_find(self.store.get(job.id) or job, added)
+            except Exception as e:  # noqa: BLE001 - an alert never stops naming
+                print(f"live alert for {job.id} not sent: {e}", flush=True)
+
+    def _close(self, job: Job) -> None:
+        """Every still is named and the phone has stopped: the crate is done. If its video
+        arrived meanwhile, it goes on to the full run."""
+        fresh = self.store.get(job.id) or job
+        st = self._state(job.id)
+        fields = {"status": "done", "stage": "Done", "detail": "", "finished": time.time(),
+                  "error": (f"{st['failed']} pictures could not be read"
+                            if st.get("failed") else "")}
+        if fresh.rerun == "full":  # the whole video is here: run it now
+            fields.update(status="queued")
+        self.store.update(job.id, **fields)
+        job = self.store.get(job.id) or job
+        if self.on_end:
+            try:
+                self.on_end(job)
+            except Exception as e:  # noqa: BLE001
+                print(f"live end for {job.id}: {e}", flush=True)
+        if self.after and job.status == "done":
+            threading.Thread(target=self.after, args=(job,), daemon=True,
+                             name="cg-live-after").start()
+
+    def start(self) -> None:
+        self.thread = threading.Thread(target=self._loop, daemon=True, name="cg-live")
+        self.thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        self._wake.set()
+        stop = getattr(self.runner, "stop", None)
+        if stop:
+            stop()
+
+    def poke(self) -> None:
+        self._wake.set()
+
+    def _loop(self) -> None:
+        while not self._stop.is_set():
+            try:
+                busy = self.step()
+            except Exception as e:  # noqa: BLE001 - the loop must outlive any one crate
+                print(f"live loop: {e}", flush=True)
+                busy = False
+            if not busy:
+                self._wake.wait(1.0)
+                self._wake.clear()
+
+
+def extras(store: Store) -> Callable[[Job], None]:
+    """After a live crate closes: keeper scores and catalog cover art, as for a video."""
+    from crategoblin.web.worker import job_env
+
+    def run(job: Job) -> None:
+        run_dir = store.run_dir(job.id)
+        for args in (["keepers", str(run_dir)], ["art", str(run_dir)]):
+            subprocess.run([sys.executable, "-m", "crategoblin.cli", *args], env=job_env(job),
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    return run

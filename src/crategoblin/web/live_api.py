@@ -1,0 +1,234 @@
+"""JSON API for the iPhone app (live crates). Same sign-in as the pages: Cloudflare Access
+online (a service token for the app), or the LAN / Tailscale listener at home.
+
+  GET  /api/live/hello                    who, the open visit, the segmenter's settings
+  POST /api/live/visits                   start a visit {name, lat, lon}
+  POST /api/live/visits/{vid}/end
+  POST /api/live/crates                   a new live crate {visit, kind}
+  POST /api/live/crates/{id}/stills?seq=&t=&sharp=   one JPEG still (body), once per seq
+  POST /api/live/crates/{id}/end?seconds=
+  GET  /api/live/crates/{id}              the crate's records so far
+  GET  /api/live/crates/{id}/video        bytes of the full video received so far
+  PUT  /api/live/crates/{id}/video?offset=&size=&name=   one piece of the full video
+"""
+from __future__ import annotations
+
+import base64
+import json
+import re
+import threading
+import time
+from pathlib import Path
+
+from fastapi import HTTPException, Request
+from fastapi.responses import JSONResponse
+
+from crategoblin.web import market
+from crategoblin.web.live import STATUS, Live
+from crategoblin.web.store import fingerprint, sha256_of
+
+MAX_STILL = 6 * 1024 * 1024
+VIDEO_SUFFIX = {".mov", ".mp4", ".m4v"}
+
+
+def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, job_or_404,
+           video_magic, version: str) -> None:
+    web = cfg["web"]
+    lcfg = cfg.get("live") or {}
+    limit = int(web["max_upload_mb"]) * 1024 * 1024
+
+    def mine_visit(request: Request, vid: str):
+        v = visits.get(vid) if re.fullmatch(r"[0-9a-f]{12}", vid or "") else None
+        if not v or v.owner != request.state.user:
+            raise HTTPException(404, "no such visit")
+        return v
+
+    async def body_json(request: Request) -> dict:
+        try:
+            data = json.loads((await request.body())[:4000] or b"{}")
+        except ValueError:
+            raise HTTPException(400, "JSON body expected") from None
+        return data if isinstance(data, dict) else {}
+
+    def visit_json(v) -> dict | None:
+        if not v:
+            return None
+        from crategoblin.web.flow import visit_name
+
+        return {"id": v.id, "name": visit_name(v), "named": bool(v.name),
+                "started": v.started, "crates": len(visits.crates(v.id))}
+
+    def crate_job(request: Request, job_id: str):
+        job = job_or_404(job_id, request)
+        if not live.dir(job.id).is_dir():
+            raise HTTPException(404, "not a live crate")
+        return job
+
+    @app.get("/api/live/hello")
+    def hello(request: Request):
+        v = visits.open(request.state.user, flow.hours)
+        vid = cfg["video"]
+        return {"user": request.state.user, "version": version, "visit": visit_json(v),
+                "segment": {k: vid[k] for k in ("analysis_fps", "analysis_width",
+                                                "still_threshold", "merge_threshold",
+                                                "min_segment_seconds", "best_frame_trim")},
+                "still": {"long_side": int(lcfg.get("still_px", 1024)),
+                          "quality": float(lcfg.get("still_quality", 0.85))},
+                "video_chunk_mb": int(lcfg.get("video_chunk_mb", 16)),
+                "tiers": cfg.get("tiers", {}), "alert_tier": flow.min_tier}
+
+    @app.post("/api/live/visits")
+    async def start_visit(request: Request):
+        f = await body_json(request)
+
+        def num(x):
+            try:
+                return float(x)
+            except (TypeError, ValueError):
+                return None
+
+        lat, lon = num(f.get("lat")), num(f.get("lon"))
+        if lat is None or lon is None:
+            lat = lon = None
+        v = visits.start(request.state.user, str(f.get("name") or "").strip(), lat, lon)
+        if not v.name and lat is not None and places.on:
+            def look():
+                found = places.near(lat, lon)
+                if found:
+                    visits.place(v.id, found[0]["name"], lat, lon)
+            threading.Thread(target=look, daemon=True, name="cg-place").start()
+        return visit_json(v)
+
+    @app.post("/api/live/visits/{vid}/end")
+    def end_visit(request: Request, vid: str):
+        visits.end(mine_visit(request, vid).id)
+        return {"ok": True}
+
+    @app.post("/api/live/crates")
+    async def new_crate(request: Request):
+        f = await body_json(request)
+        job = live.create(request.state.user, "45" if str(f.get("kind")) == "45" else "lp")
+        flow.filed(job, str(f.get("visit") or ""))
+        where = visits.crate_of(job)
+        return {"id": job.id, "kind": job.kind, "n": where[1].n if where else None,
+                "visit": where[0].id if where else None}
+
+    @app.post("/api/live/crates/{job_id}/stills")
+    async def still(request: Request, job_id: str, seq: int, t: float, sharp: float = 0.0):
+        job = crate_job(request, job_id)
+        if not 0 <= seq < 100000 or not 0 <= t < 24 * 3600:
+            raise HTTPException(400, "seq or t out of range")
+        body = await request.body()
+        if len(body) > MAX_STILL:
+            raise HTTPException(413, "still too large")
+        if body[:3] != b"\xff\xd8\xff":
+            raise HTTPException(415, "JPEG expected")
+        text: list[str] = []
+        raw = request.headers.get("X-CG-Text", "")
+        if raw:
+            try:
+                got = json.loads(base64.urlsafe_b64decode(raw[:12000] + "==="))
+                text = [str(x)[:200] for x in got][:40] if isinstance(got, list) else []
+            except ValueError:
+                text = []
+        if job.status != STATUS:
+            known = any(s["seq"] == seq for s in live._stills(job.id))
+            if known:
+                return {"ok": True, "new": False}
+            raise HTTPException(409, "crate is closed")
+        new = live.add_still(job, seq, t, sharp, body, text)
+        received, waiting = live.counts(job.id)
+        return {"ok": True, "new": new, "received": received, "waiting": waiting}
+
+    @app.post("/api/live/crates/{job_id}/end")
+    def end_crate(request: Request, job_id: str, seconds: float | None = None):
+        job = crate_job(request, job_id)
+        live.end(job, seconds)
+        return {"ok": True}
+
+    @app.get("/api/live/crates/{job_id}")
+    def crate(request: Request, job_id: str):
+        job = crate_job(request, job_id)
+        recs = market.annotate(flow.ranked(job), flow.thin_listings)
+        received, waiting = live.counts(job.id)
+        from crategoblin.price.rank import money
+        from crategoblin.web.flow import badge, is_find
+
+        rows = []
+        for r in recs[: int(lcfg.get("list_max", 60))]:
+            rows.append({"t": r.get("t"), "artist": r.get("artist"), "title": r.get("title"),
+                         "value": r.get("value"), "money": money(r.get("value")),
+                         "tier": r.get("tier"), "badge": badge(r), "check": bool(r.get("check")),
+                         "find": is_find(r, flow.min_tier), "thin": bool(r.get("thin")),
+                         "thumb": f"/jobs/{job.id}/thumb/{r['crop']}" if r.get("crop") else "",
+                         "url": f"/jobs/{job.id}/results?open={r.get('kind')}-{r.get('id')}"})
+        return {"id": job.id, "status": job.status, "received": received, "waiting": waiting,
+                "ended": live.ended(job.id), "records": rows,
+                "video": {"received": job.received if job.rerun == "upload" or
+                          store.video(job).exists() else 0, "size": job.size},
+                "url": f"/jobs/{job.id}/results"}
+
+    # ---- the full video, in pieces (tus-like: the offset must match what is here) -----
+
+    @app.get("/api/live/crates/{job_id}/video")
+    def video_offset(request: Request, job_id: str):
+        job = crate_job(request, job_id)
+        uploading = job.rerun == "upload"
+        done = not uploading and store.video(job).exists() and job.size > 0
+        return {"offset": job.received if (uploading or done) else 0, "size": job.size,
+                "complete": done}
+
+    @app.put("/api/live/crates/{job_id}/video")
+    async def video_piece(request: Request, job_id: str, offset: int, size: int,
+                          name: str = "crate.mov"):
+        job = crate_job(request, job_id)
+        suffix = Path(name).suffix.lower()
+        if suffix not in VIDEO_SUFFIX:
+            raise HTTPException(415, "not a video file")
+        if not 0 < size <= limit:
+            raise HTTPException(413, "video too large")
+        if job.rerun != "upload":
+            if store.video(job).exists() and job.size == size and job.received == size:
+                return {"offset": size, "complete": True}  # already here
+            if job.rerun or job.status not in (STATUS, "done"):
+                raise HTTPException(409, "not now")
+            store.update(job.id, name=f"crate{suffix}", size=size, received=0, rerun="upload")
+            job = store.get(job.id)
+            store.video(job).write_bytes(b"")
+        if size != job.size:
+            raise HTTPException(409, "size changed")
+        if offset != job.received:
+            return JSONResponse({"offset": job.received}, status_code=409)
+        body = await request.body()
+        if offset + len(body) > size:
+            raise HTTPException(413, "more bytes than size")
+        path = store.video(job)
+        if offset == 0 and len(body) >= 12 and not video_magic(body[:12]):
+            raise HTTPException(415, "not a video file")
+        with path.open("r+b") as fh:
+            fh.seek(offset)
+            fh.write(body)
+        got = offset + len(body)
+        if got < size:
+            store.update(job.id, received=got)
+            return {"offset": got, "complete": False}
+        from starlette.concurrency import run_in_threadpool
+
+        from crategoblin.video.decode import recorded
+
+        fp = await run_in_threadpool(fingerprint, path, size, float(web.get("fingerprint_mb", 2)))
+        sha = await run_in_threadpool(sha256_of, path)
+        when, seconds = recorded(path)
+        fresh = store.get(job.id)
+        fields = {"received": got, "fingerprint": fp, "sha256": sha, "recorded": when,
+                  "rerun": "full", "error": ""}
+        if seconds:
+            fields["seconds"] = seconds
+        if fresh.status == "done":
+            fields["status"] = "queued"  # a live crate still naming stills queues on close
+        store.update(job.id, **fields)
+        live.poke()
+        worker.poke()
+        print(f"live {job.id} video complete: {size} bytes at {time.strftime('%H:%M:%S')}",
+              flush=True)
+        return {"offset": got, "complete": True}

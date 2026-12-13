@@ -1,0 +1,274 @@
+"""Live crates from the iPhone app, offline: the naming worker is stubbed."""
+import base64
+import json
+import shutil
+import time
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("fastapi")
+from fastapi.testclient import TestClient
+
+from crategoblin.web.app import create_app
+from crategoblin.web.live import merge
+
+FIX = Path(__file__).parent / "fixtures"
+CFG = {"web": {"data_dir": "web", "chunk_mb": 10, "max_upload_mb": 5, "poll_seconds": 2,
+               "thumb_px": 40, "min_clip_seconds": 5, "max_active_jobs": 9},
+       "video": {"analysis_fps": 10, "analysis_width": 320, "still_threshold": 12.0,
+                 "merge_threshold": 14.0, "min_segment_seconds": 0.3, "best_frame_trim": 0.2},
+       "places": {"provider": "none"}, "push": {"min_tier": "gold"},
+       "live": {"batch_max": 2, "same_seconds": 4.0, "retries": 1}}
+JPEG = (FIX / "web_crop.jpg").read_bytes()
+RANKED = json.loads((FIX / "web_ranked.json").read_text())
+
+
+def by_title(title):
+    return next(r for r in RANKED if r["title"].startswith(title))
+
+
+class Namer:
+    """Stands in for `cg live-worker`: names each still from a table keyed by seq."""
+
+    def __init__(self):
+        self.names, self.calls, self.fail = {}, [], 0
+
+    def __call__(self, job, batch):
+        preds = json.loads((batch / "predictions.json").read_text())
+        self.calls.append([p["crop"] for p in preds])
+        if self.fail:
+            self.fail -= 1
+            raise RuntimeError("model server down")
+        out = []
+        for p in preds:
+            seq = int(p["crop"].split("_")[1])
+            if seq in self.names:
+                out.append({**self.names[seq], "t": p["t"], "crop": p["crop"]})
+        return out
+
+
+def stub_runner(job, video_path, run_dir, progress):
+    run_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy(FIX / "web_ranked.json", run_dir / "ranked.json")
+    shutil.copy(FIX / "web_crop.jpg", run_dir / "crop_0001_0001.0s.jpg")
+
+
+@pytest.fixture
+def filmed(monkeypatch):
+    from crategoblin.video import decode
+    monkeypatch.setattr(decode, "recorded", lambda path: (1_000_000.0, 42.0))
+    monkeypatch.setattr(decode, "located", lambda path: None)
+
+
+def make(tmp_path, sent=None):
+    namer = Namer()
+
+    def send(sub, payload):
+        sent.append(json.loads(payload))
+        return 201
+
+    app = create_app(CFG, tmp_path, stub_runner, start_worker=False, live_runner=namer,
+                     push_send=send if sent is not None else None)
+    c = TestClient(app)
+    if sent is not None:
+        c.post("/push/subscribe", content=json.dumps(
+            {"endpoint": "https://push.example/phone", "keys": {"p256dh": "x", "auth": "y"}}))
+    return app, c, namer
+
+
+def still(c, job, seq, t, body=JPEG, text=None):
+    h = {"Content-Type": "image/jpeg"}
+    if text:
+        h["X-CG-Text"] = base64.urlsafe_b64encode(json.dumps(text).encode()).decode()
+    return c.post(f"/api/live/crates/{job}/stills?seq={seq}&t={t}&sharp=500", content=body,
+                  headers=h)
+
+
+def wait_for(sent, n):
+    for _ in range(100):
+        if len(sent) >= n:
+            return
+        time.sleep(0.02)
+
+
+def test_hello_serves_the_segmenter_settings_and_open_visit(tmp_path):
+    _, c, _ = make(tmp_path)
+    h = c.get("/api/live/hello").json()
+    assert h["visit"] is None and h["segment"]["still_threshold"] == 12.0
+    assert h["still"]["long_side"] == 1024 and h["alert_tier"] == "gold"
+    v = c.post("/api/live/visits", content=json.dumps({"name": "Goodwill on Lamar"})).json()
+    assert v["name"] == "Goodwill on Lamar"
+    assert c.get("/api/live/hello").json()["visit"]["id"] == v["id"]
+
+
+def test_stills_are_named_in_batches_and_alerted_once_each(tmp_path):
+    sent = []
+    app, c, namer = make(tmp_path, sent)
+    live = app.state.live
+    vid = c.post("/api/live/visits", content=b'{"name": "Hillcrest"}').json()["id"]
+    crate = c.post("/api/live/crates", content=json.dumps({"visit": vid})).json()
+    assert crate["n"] == 1 and crate["visit"] == vid
+    job = crate["id"]
+    namer.names = {0: by_title("Love Is"), 1: by_title("Concierto"),
+                   2: by_title("Love Is"), 3: by_title("Four Centuries")}
+    for seq, t in ((0, 1.0), (1, 2.5), (2, 3.0), (3, 9.0)):
+        assert still(c, job, seq, t, text=["LOVE IS"]).json()["new"]
+    assert not still(c, job, 1, 2.5).json()["new"]          # a retry of the same still
+    assert still(c, job, 4, 5.0, body=b"GIF89a").status_code == 415
+    assert live.busy() and not app.state.worker.run_one()   # live stills go first
+    assert live.step() and namer.calls[0] == ["crop_0000_0001.0s.jpg", "crop_0001_0002.5s.jpg"]
+    wait_for(sent, 1)
+    time.sleep(0.1)
+    titles = sorted(m["title"] for m in sent)
+    assert titles == ["Crate 1: FLIP"], titles   # Concierto: gold, but a thin market
+    assert "Love Is" in next(m for m in sent if "FLIP" in m["title"])["body"]
+    assert live.step()                                       # seq 2 (same album, 2 s on) + 3
+    recs = json.loads((app.state.store.run_dir(job) / "ranked.json").read_text())
+    assert [r["title"][:10] for r in recs] == ["Love Is...", "Concierto ", "Four Centu"]
+    assert not live.step()
+    time.sleep(0.1)
+    assert len(sent) == 1                                    # no repeat, no alert for "check"
+    st = c.get(f"/api/live/crates/{job}").json()
+    assert st["status"] == "live" and st["received"] == 4 and st["waiting"] == 0
+    assert st["records"][0]["badge"] == "FLIP" and st["records"][0]["find"]
+    assert st["records"][-1]["check"]
+    # pages still work for a crate that has no video
+    for page in ("/", f"/visits/{vid}", f"/jobs/{job}/results", f"/jobs/{job}"):
+        assert c.get(page).status_code == 200, page
+    assert "Live" in c.get(f"/jobs/{job}/results").text
+    assert c.get(f"/jobs/{job}/thumb/crop_0000_0001.0s.jpg").status_code == 200
+    # the crate ends: done, and nothing more is accepted
+    assert c.post(f"/api/live/crates/{job}/end?seconds=12.5").json()["ok"]
+    assert live.step() and app.state.store.get(job).status == "done"
+    assert app.state.store.get(job).seconds == 12.5
+    assert still(c, job, 9, 10.0).status_code == 409
+    assert still(c, job, 3, 9.0).json() == {"ok": True, "new": False}
+    time.sleep(0.1)
+    assert len(sent) == 1                                    # crate_done sends nothing new
+
+
+def test_a_failing_batch_is_retried_then_skipped(tmp_path):
+    app, c, namer = make(tmp_path)
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    still(c, job, 0, 1.0)
+    namer.fail = 5
+    assert app.state.live.step() and app.state.live.counts(job) == (1, 1)
+    assert app.state.live.step() and app.state.live.counts(job) == (1, 0)
+    c.post(f"/api/live/crates/{job}/end")
+    app.state.live.step()
+    assert "could not be read" in app.state.store.get(job).error
+
+
+def test_full_video_follows_and_its_run_alerts_only_new_finds(tmp_path, filmed):
+    sent = []
+    app, c, namer = make(tmp_path, sent)
+    job = c.post("/api/live/crates", content=b'{"kind": "lp"}').json()["id"]
+    namer.names = {0: by_title("Concierto")}
+    still(c, job, 0, 1.0)
+    app.state.live.step()
+    data = b"\x00\x00\x00\x18ftypqt  " + b"v" * 30
+    assert c.get(f"/api/live/crates/{job}/video").json()["offset"] == 0
+    r = c.put(f"/api/live/crates/{job}/video?offset=0&size={len(data)}&name=IMG_1.MOV",
+              content=data[:20])
+    assert r.json() == {"offset": 20, "complete": False}
+    assert "Full video on its way: 47%" in c.get(f"/jobs/{job}/results").text
+    assert c.put(f"/api/live/crates/{job}/video?offset=5&size={len(data)}",
+                 content=data[5:]).status_code == 409           # wrong offset: told where
+    assert c.get(f"/api/live/crates/{job}/video").json()["offset"] == 20
+    r = c.put(f"/api/live/crates/{job}/video?offset=20&size={len(data)}&name=IMG_1.MOV",
+              content=data[20:])
+    assert r.json()["complete"]
+    s = app.state.store
+    assert s.get(job).status == "live" and s.get(job).rerun == "full"   # stills first
+    c.post(f"/api/live/crates/{job}/end?seconds=40")
+    app.state.live.step()
+    assert s.get(job).status == "queued"
+    assert app.state.worker.run_one() and s.get(job).status == "done"
+    wait_for(sent, 1)
+    time.sleep(0.1)
+    # the full run (with the Claude fallback) finds Love Is: one message for it
+    assert len(sent) == 1 and "1 find" in sent[0]["title"] and "Love Is" in sent[0]["body"]
+    app.state.worker.on_done(s.get(job))
+    time.sleep(0.1)
+    assert len(sent) == 1
+    assert s.get(job).seconds == 42.0 and (s.dir(job) / "run.prev").is_dir()
+    assert c.get(f"/jobs/{job}/results").status_code == 200
+    assert c.get(f"/api/live/crates/{job}/video").json()["complete"]
+
+
+def test_a_crate_left_open_closes_itself(tmp_path):
+    app, c, _ = make(tmp_path)
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    assert not app.state.live.step()
+    app.state.store.update(job, created=time.time() - 3600)
+    assert app.state.live.step() and app.state.store.get(job).status == "done"
+
+
+def test_other_peoples_crates_are_not_found(tmp_path):
+    app, c, _ = make(tmp_path)
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    app.state.store.update(job, owner="someone@else")
+    assert still(c, job, 0, 1.0).status_code == 404
+    assert c.get(f"/api/live/crates/{job}").status_code == 404
+
+
+def test_merge_keeps_one_row_per_cover():
+    a = {**by_title("Love Is"), "t": 1.0}
+    b = {**by_title("Love Is"), "t": 30.0}          # same album later: a second copy
+    recs, added = merge([a], [{**a, "t": 2.0}, b], 4.0)
+    assert added == [b] and len(recs) == 2
+
+
+CHILD = r'''
+import json, sys
+from pathlib import Path
+for line in sys.stdin:
+    req = json.loads(line)
+    run = Path(req["run"])
+    print("naming", run.name, flush=True)
+    if req["kind"] == "45":
+        print("@@live " + json.dumps({"ok": False, "error": "no 45s here"}), flush=True)
+        continue
+    preds = json.loads((run / "predictions.json").read_text())
+    (run / "ranked.json").write_text(json.dumps([{"title": p["crop"], "t": p["t"]} for p in preds]))
+    print("@@live " + json.dumps({"ok": True}), flush=True)
+'''
+
+
+def test_resident_worker_answers_batch_after_batch(tmp_path):
+    import sys
+
+    from crategoblin.web.live import Resident
+    from crategoblin.web.store import Job
+
+    r = Resident({"web": {}}, cmd=[sys.executable, "-c", CHILD])
+    job = Job("a" * 12, "live.mov", 0, 0, "live", "", "", "", 0.0, 0.0, None)
+    for n in (1, 2):
+        b = tmp_path / f"b{n}"
+        b.mkdir()
+        (b / "predictions.json").write_text(json.dumps([{"crop": f"c{n}.jpg", "t": float(n)}]))
+        assert r(job, b) == [{"title": f"c{n}.jpg", "t": float(n)}]
+        assert "naming" in (b / "log.txt").read_text()
+    first = r.p.pid
+    job.kind = "45"
+    with pytest.raises(RuntimeError, match="no 45s"):
+        r(job, tmp_path / "b1")
+    assert r.p.pid == first                      # the same process all along
+    r.stop()
+
+
+def test_live_worker_command_runs_identify_then_rank(tmp_path, monkeypatch, capsys):
+    import io
+
+    from crategoblin import cli
+
+    seen = []
+    monkeypatch.setattr(cli, "_keep_open", lambda: None)
+    monkeypatch.setattr(cli, "cmd_identify", lambda a: seen.append(("identify", a.vlm,
+                                                                     a.claude)) or 0)
+    monkeypatch.setattr(cli, "cmd_rank", lambda a: seen.append(("rank", a.video)) or 0)
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps({"run": str(tmp_path)}) + "\n"))
+    assert cli.main(["live-worker"]) == 0
+    assert seen == [("identify", True, False), ("rank", None)]
+    assert '@@live {"ok": true}' in capsys.readouterr().out

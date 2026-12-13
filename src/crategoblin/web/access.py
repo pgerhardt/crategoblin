@@ -31,12 +31,16 @@ class AccessError(Exception):
 
 class Access:
     def __init__(self, team_domain: str, aud: str, cache_minutes: float = 60,
-                 fetch: CertsFetch = urllib_certs, clock: Callable[[], float] = time.time):
+                 fetch: CertsFetch = urllib_certs, clock: Callable[[], float] = time.time,
+                 services: dict[str, str] | None = None):
         if not team_domain or not aud:
             raise ValueError("[web] access_team_domain and access_aud are required "
                              "when require_access is true")
         self.issuer = f"https://{team_domain.removeprefix('https://').rstrip('/')}"
         self.aud, self.fetch, self.clock = aud, fetch, clock
+        # an Access service token (the iPhone app) signs in as the person it belongs to:
+        # its Client ID ("common_name" in the token) -> that person's email
+        self.services = {k: v.lower() for k, v in (services or {}).items()}
         self.ttl = cache_minutes * 60
         self._keys: dict[str, object] = {}
         self._at = -1e18
@@ -69,6 +73,8 @@ class Access:
         except jwt.PyJWTError as e:
             raise AccessError(type(e).__name__) from None
         email = str(claims.get("email") or "")
+        if not email and claims.get("common_name") in self.services:
+            return self.services[claims["common_name"]]
         if not email:
             raise AccessError("token has no email")
         return email.lower()

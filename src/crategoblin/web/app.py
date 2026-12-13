@@ -145,7 +145,8 @@ def video_magic(head: bytes) -> bool:
 
 
 def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
-               access=None, places_fetch=None, push_send=None) -> FastAPI:
+               access=None, places_fetch=None, push_send=None,
+               live_runner=None) -> FastAPI:
     """`access` verifies Cloudflare Access tokens; built from [web] when require_access is
     true and none is given (tests pass one with a fake key server)."""
     web = cfg["web"]
@@ -153,12 +154,19 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     visits = Visits(store, float(web.get("min_clip_seconds", 5)))
     places = Places(cfg.get("places") or {}, fetch=places_fetch)
     push = Push(store, cfg.get("push") or {}, send=push_send)
-    worker = Worker(store, runner, on_done=lambda job: crate_done(job))
+    from crategoblin.web import live as live_mod
+
+    live_runner = live_runner or live_mod.Resident(cfg)
+    live = live_mod.Live(cfg, store, live_runner, on_find=lambda job, recs: live_found(job, recs),
+                         on_end=lambda job: crate_done(job) if job.status == "done" else None,
+                         after=live_mod.extras(store) if start_worker else None)
+    worker = Worker(store, runner, on_done=lambda job: crate_done(job), hold=live.busy)
     if access is None and web.get("require_access"):
         from crategoblin.web.access import Access
 
         access = Access(web["access_team_domain"], web["access_aud"],
-                        web.get("access_certs_minutes", 60))
+                        web.get("access_certs_minutes", 60),
+                        services=web.get("access_service_owners") or {})
     @asynccontextmanager
     async def lifespan(_app):
         if start_worker:
@@ -167,12 +175,14 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             threading.Thread(target=store.backfill_hashes, args=(fp_mb,), daemon=True,
                              name="cg-backfill").start()
             worker.start()
+            live.start()
         yield
         worker.stop()
+        live.stop()
 
     app = FastAPI(title="crategoblin", docs_url=None, redoc_url=None, openapi_url=None,
                   lifespan=lifespan)
-    app.state.store, app.state.worker = store, worker
+    app.state.store, app.state.worker, app.state.live = store, worker, live
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     pages = Jinja2Templates(directory=HERE / "templates")
     pages.env.filters["money"] = money
@@ -265,7 +275,13 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     flow.shiny.db = root / flow.shiny.db
     flow.shiny.catalog = root / (cfg.get("catalog") or {}).get("db_path", "none")
     crate_done = flow.crate_done
+    live_found = flow.live_found
     flow.routes(app)
+    from crategoblin.web import live_api
+
+    live_api.routes(app, cfg=cfg, store=store, visits=visits, places=places, flow=flow,
+                    worker=worker, live=live, job_or_404=job_or_404, video_magic=video_magic,
+                    version=VERSION)
 
     @app.get("/upload", response_class=HTMLResponse)
     def home(request: Request):
@@ -301,7 +317,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         if job.status == "short":  # too short to be a crate: back to its visit
             v = flow.visit_of(job)
             return RedirectResponse(f"/visits/{v.id}?all=1" if v else "/", 303)
-        if job.status == "done" or (
+        if job.status in ("done", "live") or (
                 job.rerun and (store.run_dir(job_id) / "ranked.json").exists()):
             return RedirectResponse(f"/jobs/{job_id}/results", 303)
         return pages.TemplateResponse(request, "job.html", {
@@ -350,13 +366,14 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         check = [r for r in recs if r.get("check")]
         # each record's neighbours in the crate (by time in the clip), to find it again
         order = sorted((r for r in recs if r.get("t") is not None), key=lambda r: r["t"])
+        has_video = store.video(job).exists() and job.rerun != "upload"
         for i, r in enumerate(order):
             r["prev_rec"] = order[i - 1] if i else None
             r["next_rec"] = order[i + 1] if i + 1 < len(order) else None
             span = float(web.get("find_seconds", 1.5))
             end = float(job.seconds or r["t"] + span)
             r["find_ms"] = [int(1000 * max(0.0, min(end - 0.1, r["t"] + d)))
-                            for d in (-span, 0.0, span)]
+                            for d in (-span, 0.0, span)] if has_video else []
         # ?open=master-123 opens that record's details (a link to one record)
         priced = f.stat().st_mtime
         return pages.TemplateResponse(request, "results.html", {

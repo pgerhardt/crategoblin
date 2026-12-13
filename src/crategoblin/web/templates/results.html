@@ -73,7 +73,13 @@
 {% endif %}
 <div class="foot">
 <p>{{ job.name }}{% if job.seconds %} · {{ job.seconds|mmss }} video{% endif %} · prices from {{ priced|day }}<br>Prices are lowest asking prices on <a href="https://www.discogs.com" target="_blank" rel="noopener">Discogs</a>, not sale prices.</p>
-{% if job.rerun %}
+{% if job.status == 'live' %}
+<p class="hint">Live: records appear here as the phone sends them{% if job.detail %} · {{ job.detail }}{% endif %}.</p>
+<script>setTimeout(function () { if (!document.querySelector("details.rec[open]")) location.reload(); }, {{ poll * 2500 }});</script>
+{% endif %}
+{% if job.rerun == 'upload' %}
+<p class="hint">Full video on its way: {{ (100 * job.received / job.size)|int if job.size else 0 }}%. A full run follows.</p>
+{% elif job.rerun and job.status != 'live' %}
 <div id="progress" data-url="/jobs/{{ job.id }}/progress" data-every="{{ poll }}">{% include "_progress.html" %}</div>
 {% elif can_redo %}
 {% if job.error %}<p class="err">{{ job.error }}</p>{% endif %}
@@ -85,4 +91,4 @@
 <a class="quiet-link" href="/jobs/{{ job.id }}/delete">Delete this crate</a>
 </div>
 {% endblock %}
-{% block scripts %}<script>{{ inline("still.js") }}</script><script>{{ inline("rate.js") }}</script>{% if job.rerun %}<script>{{ inline("poll.js") }}</script>{% endif %}{% endblock %}
+{% block scripts %}<script>{{ inline("still.js") }}</script><script>{{ inline("rate.js") }}</script>{% if job.rerun and job.rerun != 'upload' %}<script>{{ inline("poll.js") }}</script>{% endif %}{% endblock %}

@@ -499,6 +499,73 @@ def cmd_deleted(args: argparse.Namespace) -> int:
     return 0
 
 
+def _keep_open() -> None:
+    """In a long-lived process: open the OCR engine, the catalog and the Discogs client
+    once and hand the same ones to every later `cmd_identify` / `cmd_rank` call."""
+    from crategoblin.identify import catalog, ocr
+    from crategoblin.price import discogs
+
+    engines, cats, clients = {}, {}, {}
+    make_engine, make_cat, make_client = ocr.rapidocr_engine, catalog.connect, discogs.Client
+
+    def engine(*a, **k):
+        key = repr((a, sorted(k.items())))
+        if key not in engines:
+            engines[key] = make_engine(*a, **k)
+        return engines[key]
+
+    def connect(db_path, allowed=None):
+        key = (str(db_path), tuple(allowed or ()))
+        if key not in cats:
+            cats[key] = make_cat(db_path, allowed)
+        return cats[key]
+
+    def client(cfg, cache_dir, *a, **k):
+        key = (json.dumps(cfg, sort_keys=True, default=str), str(cache_dir), a, repr(k))
+        if key not in clients:
+            clients[key] = make_client(cfg, cache_dir, *a, **k)
+        return clients[key]
+
+    ocr.rapidocr_engine, catalog.connect, discogs.Client = engine, connect, client
+
+
+def cmd_live_worker(args: argparse.Namespace) -> int:
+    """Name and price batches of live stills, one request per stdin line, for the web app
+    (web/live.py): {"run": batch folder, "kind": "lp" or "45", "vlm": bool}. Answers each
+    with one line '@@live {"ok": ...}' after the batch's ranked.json is written. Local
+    naming only: the Claude fallback comes with the crate's full video."""
+    import contextlib
+    import os
+    import traceback
+
+    _keep_open()
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            req = json.loads(line)
+            run = Path(req["run"])
+            if req.get("kind") == "45":
+                os.environ["CG_KIND"] = "45"
+            else:
+                os.environ.pop("CG_KIND", None)
+            with contextlib.redirect_stdout(sys.stderr):
+                cmd_identify(argparse.Namespace(run_dir=str(run), out=None, db=None,
+                                                vlm=bool(req.get("vlm", True)), claude=False,
+                                                model=None, base_url=None))
+                pred = next((run / n for n in ("predictions_vlm.json", "predictions_ocr.json")
+                             if (run / n).exists()), None)
+                cmd_rank(argparse.Namespace(run_dir=str(run), predictions=str(pred) if pred
+                                            else None, details=True, no_liquidity=False,
+                                            no_guard=False, limit=None, video=None))
+            print("@@live " + json.dumps({"ok": True}), flush=True)
+        except Exception as e:  # noqa: BLE001 - answer and wait for the next batch
+            traceback.print_exc(file=sys.stderr)
+            print("@@live " + json.dumps({"ok": False, "error": str(e)[:300]}), flush=True)
+    return 0
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     from crategoblin.web.app import serve
 
@@ -610,6 +677,9 @@ def main(argv: list[str] | None = None) -> int:
     ide.add_argument("--model", help="override [vlm] model")
     ide.add_argument("--base-url", help="override [vlm] base_url")
     ide.set_defaults(fn=cmd_identify)
+
+    lw = sub.add_parser("live-worker", help="name live stills for the web app (stdin/stdout)")
+    lw.set_defaults(fn=cmd_live_worker)
 
     args = p.parse_args(argv)
     return args.fn(args)

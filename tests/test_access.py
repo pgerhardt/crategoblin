@@ -193,3 +193,14 @@ def test_no_route_is_open_without_access_or_from_outside_the_lan(tmp_path):
     for c in (loopback, outside):
         for method, path in routes:
             assert c.request(method, path).status_code == 403, (method, path)
+
+
+def test_service_token_signs_in_as_its_owner():
+    now = int(time.time())
+    claims = {"common_name": "abc.access", "aud": [AUD], "iss": f"https://{TEAM}",
+              "iat": now, "exp": now + 300}
+    svc = jwt.encode(claims, KEY, algorithm="RS256", headers={"kid": "k1"})
+    assert Access(TEAM, AUD, fetch=certs, services={"abc.access": "Me@Example.com"}
+                  ).verify(svc) == "me@example.com"
+    with pytest.raises(AccessError):
+        Access(TEAM, AUD, fetch=certs).verify(svc)

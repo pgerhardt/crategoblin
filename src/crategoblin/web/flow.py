@@ -70,6 +70,8 @@ def progress(job, idle: float = 0.0, pause_s: float = 30.0) -> tuple[int, str] |
         if idle > pause_s:
             return pct, f"Paused at {pct}%"
         return pct, f"Uploading {pct}%"
+    if job.status == "live":  # stills arriving from the phone, named as they come
+        return 100, "Live · " + (job.detail or "waiting for the first record")
     if job.status == "queued":
         return 0, "Waiting its turn"
     if job.status == "running" and not job.rerun:
@@ -148,7 +150,8 @@ class Flow:
     def _load(self, job) -> list[dict]:
         """A finished crate's records (read once per change on disk)."""
         f = self.store.run_dir(job.id) / "ranked.json"
-        if job.status != "done" or not f.exists():
+        # a live crate's list grows as stills are named; a re-run keeps the old list up
+        if job.status not in ("done", "live") and not job.rerun or not f.exists():
             f = self.store.run_dir(job.id) / "ranked.partial.json"
             if job.status != "running" or not f.exists():
                 return []
@@ -291,13 +294,49 @@ class Flow:
             where = self.visits.crate_of(job)
             name = (f"Crate {where[1].n}, {visit_name(where[0])}" if where else
                     job.name)
-            msg = alert_for(self.ranked(job), self.min_tier, name, self.push.settings(job.owner),
+            recs = self.ranked(job)
+            key = job.id
+            if self.live_crate(job):  # finds already sent live are not sent again
+                sent = self.push.claimed(job.id + ":")
+                recs = [r for r in recs if self.find_key(job, r) not in sent]
+                self.push.claim([self.find_key(job, r) for r in recs])
+                key = f"{job.id}:full:{int(job.finished or time.time())}"
+            msg = alert_for(recs, self.min_tier, name, self.push.settings(job.owner),
                             self.keeper_alert)
             if msg:
                 msg["url"] = f"/jobs/{job.id}/results"
-                self.push.later(job.id, job.owner, msg)
+                self.push.later(key, job.owner, msg)
         except Exception as e:  # noqa: BLE001 - an alert never fails a crate
             print(f"alert for {job.id} not sent: {e}", flush=True)
+
+    def live_crate(self, job) -> bool:
+        return (self.store.dir(job.id) / "live").is_dir()
+
+    @staticmethod
+    def find_key(job, r: dict) -> str:
+        return f"{job.id}:{r.get('kind')}:{r.get('id')}"
+
+    def live_found(self, job, added: list[dict]) -> None:
+        """Records a live crate just named: one alert per new find, right away."""
+        if not self.push.on or job.deleted_at:
+            return
+        from crategoblin.price.rank import money
+        from crategoblin.web.push import DEFAULTS, why_alert
+
+        on = {**DEFAULTS, **self.push.settings(job.owner)}
+        where = self.visits.crate_of(job)
+        crate = f"Crate {where[1].n}" if where else "Live crate"
+        recs = market.annotate([dict(r) for r in added], self.thin_listings)
+        self.shiny.annotate(most_wanted.annotate(recs, self.mw))
+        for r in self.mark_sets(job, recs):
+            why = why_alert(r, self.min_tier, on, self.keeper_alert)
+            if not why or not self.push.claim([self.find_key(job, r)]):
+                continue
+            tag = (r.get("tier") or "").capitalize() if why == "money" else why
+            self.push.send_later(job.owner, {
+                "title": f"{crate}: {tag}",
+                "body": f"{r.get('title')}, {r.get('artist')}, {money(r.get('value'))}",
+                "url": f"/jobs/{job.id}/results?open={r.get('kind')}-{r.get('id')}"})
 
     # ---- routes -----------------------------------------------------------------------
 

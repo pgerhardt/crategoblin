@@ -107,9 +107,11 @@ def claude_usd(run_dir: Path) -> float:
 
 class Worker:
     def __init__(self, store: Store, runner: Runner, idle_seconds: float = 1.0,
-                 on_done: Callable[[Job], None] | None = None):
+                 on_done: Callable[[Job], None] | None = None,
+                 hold: Callable[[], bool] | None = None):
         self.store, self.runner, self.idle = store, runner, idle_seconds
         self.on_done = on_done  # called once a video's first run has finished
+        self.hold = hold  # True: wait before starting another video (live stills first)
         self._wake = threading.Event()
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
@@ -128,6 +130,8 @@ class Worker:
 
     def run_one(self) -> bool:
         """Run the oldest queued job; False when the queue is empty."""
+        if self.hold and self.hold():
+            return False
         job = self.store.next_queued()
         if not job:
             return False
@@ -180,6 +184,9 @@ class Worker:
             usd = job.usd + (claude_usd(run) if job.rerun == "full" else 0.0)
             s.update(job.id, status="done", stage="Done", detail="", rerun="", usd=usd,
                      finished=time.time())
+            if self.on_done and (s.dir(job.id) / "live").is_dir():
+                # a live crate's video has had its full run: send the finds it adds
+                self.on_done(s.get(job.id))
         except Exception as e:  # noqa: BLE001 - the old results stay
             shutil.rmtree(nxt, ignore_errors=True)
             s.update(job.id, status="done", stage="Done", detail="", rerun="",

@@ -229,8 +229,20 @@ lan_trusted_proxies = []    # peers whose X-Forwarded-For is believed (none by d
 access_team_domain = ""    # e.g. "yourteam.cloudflareaccess.com"
 access_aud = ""            # the Access application's AUD tag
 access_certs_minutes = 60  # how long to keep the team's signing keys
+access_service_owners = {} # iPhone app online: Access service token Client ID -> owner email
+                           # (set in the box's site.toml, not here)
 adopt_ownerless = false    # single-person box: the first (and only) person to sign in gets
                            # the jobs made before sign-in was turned on
+
+[live]  # live crates from the iPhone app (web/live.py): one still per record, named as it comes
+still_px = 1024            # long side of each still the phone sends (the stills-only test's size)
+still_quality = 0.85       # JPEG quality on the phone
+batch_max = 6              # stills named together at most (more waiting: the next batch)
+same_seconds = 4.0         # the same album named again this close in time is the same cover
+close_minutes = 30         # a crate with no still this long is over (the app closed mid-crate)
+retries = 2                # a batch that fails is tried this many more times, then skipped
+list_max = 60              # records the app's crate view gets
+video_chunk_mb = 16        # the full video is sent in pieces this big (Cloudflare caps 100 MB)
 
 [places]  # which store is here, for naming a visit (OpenStreetMap, free, no key)
 provider = "osm"           # "osm" (sends the phone's location to overpass-api.de) or "none"

@@ -179,17 +179,35 @@ class Push:
         except WebPushException as e:
             return e.response.status_code if e.response is not None else 0
 
+    def claim(self, keys: list[str]) -> list[str]:
+        """Of these alert keys (a job id, or 'job:kind:id' for one live record), the ones
+        not alerted before, now marked as alerted."""
+        new = []
+        with self._lock:
+            for k in keys:
+                if not self.db.execute("select 1 from alerted where job = ?", (k,)).fetchone():
+                    self.db.execute("insert into alerted (job, at) values (?, ?)",
+                                    (k, time.time()))
+                    new.append(k)
+            self.db.commit()
+        return new
+
+    def claimed(self, prefix: str) -> set[str]:
+        with self._lock:
+            return {r[0] for r in self.db.execute(
+                "select job from alerted where job like ?", (prefix + "%",))}
+
     def notify_once(self, job_id: str, owner: str, msg: dict) -> int:
         """Send `msg` to every phone of this person, once per job; returns phones
         reached. A phone that has unsubscribed (404 / 410) is forgotten."""
+        if not self.claim([job_id]):
+            return 0
+        return self.send_all(owner, msg)
+
+    def send_all(self, owner: str, msg: dict) -> int:
         with self._lock:
-            if self.db.execute("select 1 from alerted where job = ?", (job_id,)).fetchone():
-                return 0
-            self.db.execute("insert into alerted (job, at) values (?, ?)",
-                            (job_id, time.time()))
             subs = self.db.execute("select endpoint, sub from push where owner = ?",
                                    (owner,)).fetchall()
-            self.db.commit()
         payload, reached = json.dumps(msg), 0
         for endpoint, sub in subs:
             status = self._deliver(json.loads(sub), payload)
@@ -204,6 +222,10 @@ class Push:
     def later(self, *args) -> None:
         """notify_once without holding up the caller (the push service may be slow)."""
         threading.Thread(target=self.notify_once, args=args, daemon=True,
+                         name="cg-push").start()
+
+    def send_later(self, owner: str, msg: dict) -> None:
+        threading.Thread(target=self.send_all, args=(owner, msg), daemon=True,
                          name="cg-push").start()
 
 
