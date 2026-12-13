@@ -297,6 +297,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     # ---- pages ----------------------------------------------------------------------
 
     flow = Flow(cfg, store, visits, places, push, pages, job_or_404, worker)
+    app.state.flow = flow
     fixes = fixes_src or Fixes(cfg, root)  # the owner's corrections, shown at read time
     flow.fixes = fixes
     from crategoblin.web.discogs_link import Link

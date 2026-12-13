@@ -174,18 +174,29 @@ class Flow:
                 n_all += len(cards)
                 n_rated += sum(1 for x in cards if x["verdict"])
                 kind = " · 45s" if c.job.kind == "45" else ""
-                groups.append({"label": f"{visit_name(v)} · Crate {c.n}{kind}", "cards": cards})
+                label = f"{visit_name(v)} · Crate {c.n}{kind}"
+                for x in cards:
+                    x["where"] = label
+                groups.append({"label": label, "cards": cards})
         return groups, n_all, n_rated
 
+    def at_stake(self, card: dict) -> bool:
+        """A waiting record that would be min_tier or better if its name is right: the
+        ones the Review tab's badge counts."""
+        r = card["r"]
+        return not card["verdict"] and rank(r.get("tier")) >= rank(self.min_tier)
+
     def waiting(self, owner: str, fresh: bool = False) -> int:
-        """How many records wait in this person's Review queue (kept a minute)."""
+        """How many records wait in this person's Review queue that would be min_tier or
+        better if right (kept a minute): the Review tab's badge."""
         now = time.time()
         hit = self._waiting.get(owner)
         if hit and not fresh and now - hit[0] < 60:
             return hit[1]
-        _, n_all, n_rated = self.review_groups(owner)
-        self._waiting[owner] = (now, n_all - n_rated)
-        return n_all - n_rated
+        groups, _, _ = self.review_groups(owner)
+        n = sum(self.at_stake(c) for g in groups for c in g["cards"])
+        self._waiting[owner] = (now, n)
+        return n
 
     fixes = None  # web.fixes.Fixes, set by the app
     favorites = None  # web.favorites.Favorites, set by the app
@@ -647,8 +658,17 @@ class Flow:
                 if not v.name and card["rows"]:
                     self.name_soon(v, card["rows"][0]["job"])
                 cards.append(card)
-            return pages.TemplateResponse(request, "visits.html", {"tab": "visits",
-                                                                   "cards": cards})
+            return pages.TemplateResponse(request, "visits.html", {
+                "tab": "visits", "cards": cards,
+                "n_deleted": len(visits.deleted(request.state.user))})
+
+        @app.get("/visits/deleted", response_class=HTMLResponse)
+        def recently_deleted(request: Request):
+            """Visits this person deleted, newest first, each with Restore."""
+            rows = [{"id": vid, "name": name, "at": at, "crates": n}
+                    for vid, _, name, at, n in visits.deleted(request.state.user)]
+            return pages.TemplateResponse(request, "deleted.html", {
+                "tab": "visits", "rows": rows})
 
         @app.get("/visits/{vid}", response_class=HTMLResponse)
         def one_visit(request: Request, vid: str, view: str = "", sort: str = ""):
@@ -812,18 +832,14 @@ class Flow:
         @app.get("/review", response_class=HTMLResponse)
         def review_queue(request: Request, visit: str = "", rated: str = ""):
             """Everything waiting for this person's verdict, across all visits: the app's
-            unsure records first, then those the answer key is unsure of; newest visit
-            first, grouped by visit and crate. Rated records leave the queue ("Rated"
-            shows them again)."""
+            unsure records and those the answer key is unsure of, the most money at stake
+            first. Rated records leave the queue ("Rated" shows them again)."""
             v = mine(request, visit) if visit else None
             groups, n_all, n_rated = self.review_groups(request.state.user, v)
-            cards = []
-            for g in groups:
-                show = [c for c in g["cards"] if bool(c["verdict"]) == bool(rated)]
-                for i, c in enumerate(show):
-                    c["group"] = g["label"] if i == 0 else ""
-                    c["group_n"] = len(show)
-                cards += show
+            # money at stake first: the price if the name is right, dearest first
+            cards = sorted((c for g in groups for c in g["cards"]
+                            if bool(c["verdict"]) == bool(rated)),
+                           key=lambda c: -(c["r"].get("value") or 0))
             return pages.TemplateResponse(request, "review.html", {
                 "tab": "review", "only": "", "at": "", "queue": True, "rated": bool(rated),
                 "visit": v, "heading": visit_name(v) if v else "", "n_all": n_all,

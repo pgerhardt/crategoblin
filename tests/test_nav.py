@@ -122,3 +122,15 @@ def test_the_sheet_saves_the_same_verdicts_as_review(crate):  # noqa: F811
         assert f'data-v="{v}" aria-pressed="true"' in s, v
     js = (STATIC / "sheet.js").read_text()
     assert '"/jobs/" + sh.dataset.job + "/rate"' in js and "#rec=" in js
+
+
+def test_deleted_visits_can_be_restored_from_visits(crate):  # noqa: F811
+    app, c, _job, _recs = crate
+    vid = app.state.store.db.execute("select id from visits").fetchone()[0]
+    assert "Recently deleted" not in c.get("/visits", headers=ALICE_H).text
+    c.post(f"/visits/{vid}/delete", headers=ALICE_H)
+    assert "Recently deleted (1)" in c.get("/visits", headers=ALICE_H).text
+    page = c.get("/visits/deleted", headers=ALICE_H).text
+    assert f'action="/visits/{vid}/restore"' in page
+    c.post(f"/visits/{vid}/restore", headers=ALICE_H)
+    assert "Recently deleted" not in c.get("/visits", headers=ALICE_H).text

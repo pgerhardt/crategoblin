@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Recently deleted · crategoblin{% endblock %}
+{% block body %}
+<header class="top"><a class="back" href="/visits" aria-label="Back">‹</a><h1>Recently deleted</h1></header>
+{% for x in rows %}
+<form class="deleted-row" method="post" action="/visits/{{ x.id }}/restore">
+  <span><b>{{ x.name }}</b><span class="quiet">{{ x.crates }} crate{{ '' if x.crates == 1 else 's' }} · deleted {{ x.at|weekday }}, {{ x.at|when }}</span></span>
+  <button class="ghost">Restore</button>
+</form>
+{% else %}
+<p class="quiet">Nothing deleted.</p>
+{% endfor %}
+{% endblock %}
