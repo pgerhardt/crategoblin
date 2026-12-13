@@ -51,7 +51,8 @@ ADDED = {"recorded": "real", "seconds": "real", "owner": "text not null default 
          "sha256": "text not null default ''",       # the whole video's SHA-256
          "rerun": "text not null default ''",        # '', 'full' or 'prices' while redoing
          "same_as": "text not null default ''",      # a repeat upload: the job it repeats
-         "kind": "text not null default 'lp'"}       # 'lp', or '45' for a stack of singles
+         "kind": "text not null default 'lp'",       # 'lp', or '45' for a stack of singles
+         "deleted_at": "real"}                        # set: deleted by its owner (kept on disk)
 
 
 @dataclass
@@ -75,6 +76,7 @@ class Job:
     rerun: str = ""
     same_as: str = ""
     kind: str = "lp"                 # "lp", or "45": a stack of 7-inch singles
+    deleted_at: float | None = None  # deleted by its owner: hidden everywhere, kept on disk
 
 
 def fingerprint(path: Path, size: int, mb: float) -> str:
@@ -172,7 +174,7 @@ class Store:
         with self._lock:
             row = self.db.execute(
                 f"select * from jobs where owner = ? and {where} and id != ? and same_as = ''"
-                " and status in ('done', 'queued', 'running') order by created desc limit 1",
+                " and deleted_at is null and status in ('done', 'queued', 'running') order by created desc limit 1",
                 (owner, *args, not_id)).fetchone()
         return Job(*row) if row else None
 
@@ -241,15 +243,16 @@ class Store:
         """This person's latest jobs, never anyone else's."""
         with self._lock:
             rows = self.db.execute("select * from jobs where owner = ? and same_as = '' "
-                                   "order by created desc limit ?", (owner, n)).fetchall()
+                                   "and deleted_at is null order by created desc limit ?",
+                                   (owner, n)).fetchall()
         return [Job(*r) for r in rows]
 
     def active(self, owner: str) -> int:
         """Jobs of this person still uploading, queued or running."""
         with self._lock:
             return self.db.execute(
-                "select count(*) from jobs where owner = ? and status in "
-                "('uploading', 'queued', 'running')", (owner,)).fetchone()[0]
+                "select count(*) from jobs where owner = ? and deleted_at is null and "
+                "status in ('uploading', 'queued', 'running')", (owner,)).fetchone()[0]
 
     def update(self, job_id: str, **fields) -> None:
         cols = ", ".join(f"{k} = ?" for k in fields)

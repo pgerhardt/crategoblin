@@ -199,3 +199,5 @@ button { font: inherit; }
 .kind45 { display: flex; gap: 8px; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; margin: 8px 0; }
 .kind45 input { width: 20px; height: 20px; }
 .kind45:has(input:checked) { color: var(--fg, inherit); font-weight: 600; outline: 2px solid currentColor; border-radius: 8px; padding: 6px 10px; }
+.ghost.danger { color: #b00020; border-color: #b00020; }
+.quiet-link { display: block; margin-top: 28px; text-align: center; color: var(--muted); font-size: 13px; }

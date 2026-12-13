@@ -79,6 +79,8 @@ class Visits:
         self.db, self._lock = store.db, store._lock
         with self._lock:
             self.db.executescript(SCHEMA)
+            if "deleted_at" not in {r[1] for r in self.db.execute("pragma table_info(visits)")}:
+                self.db.execute("alter table visits add column deleted_at real")
             self.db.commit()
 
     # ---- visits ---------------------------------------------------------------------
@@ -98,7 +100,8 @@ class Visits:
     def get(self, vid: str) -> Visit | None:
         with self._lock:
             row = self.db.execute("select id, owner, name, lat, lon, started, ended, day "
-                                  "from visits where id = ?", (vid,)).fetchone()
+                                  "from visits where id = ? and deleted_at is null",
+                                  (vid,)).fetchone()
         return Visit(*row) if row else None
 
     def open(self, owner: str, hours: float) -> Visit | None:
@@ -108,6 +111,7 @@ class Visits:
             row = self.db.execute(
                 "select id, owner, name, lat, lon, started, ended, day from visits "
                 "where owner = ? and ended is null and day = '' and started > ? "
+                "and deleted_at is null "
                 "order by started desc limit 1", (owner, time.time() - hours * 3600)
             ).fetchone()
         return Visit(*row) if row else None
@@ -138,9 +142,10 @@ class Visits:
         with self._lock:
             rows = self.db.execute(
                 "select id, owner, name, lat, lon, started, ended, day from visits v "
-                "where owner = ? and exists (select 1 from crates c join jobs j "
-                "on j.id = c.job where c.visit = v.id) or (owner = ? and day = '' "
-                "and ended is null) order by started desc", (owner, owner)).fetchall()
+                "where deleted_at is null and (owner = ? and exists (select 1 from crates c "
+                "join jobs j on j.id = c.job where c.visit = v.id and j.deleted_at is null) "
+                "or (owner = ? and day = '' and ended is null)) order by started desc",
+                (owner, owner)).fetchall()
         return [Visit(*r) for r in rows]
 
     # ---- crates ---------------------------------------------------------------------
@@ -162,7 +167,8 @@ class Visits:
         with self._lock:
             rows = self.db.execute(
                 f"select j.*, c.label from crates c join jobs j on j.id = c.job "
-                f"where c.visit = ? and not ({self.hide})", (vid,)).fetchall()
+                f"where c.visit = ? and j.deleted_at is null and not ({self.hide})",
+                (vid,)).fetchall()
         crates = sorted(((Job(*r[:-1]), r[-1]) for r in rows), key=lambda jl: wall(jl[0]))
         seen, kept = set(), []
         for job, label in crates:  # the same video sent again before repeats were caught
@@ -179,7 +185,8 @@ class Visits:
         with self._lock:
             rows = self.db.execute(
                 "select j.* from crates c join jobs j on j.id = c.job where c.visit = ? "
-                f"and {self.short} order by j.created", (vid,)).fetchall()
+                f"and j.deleted_at is null and {self.short} order by j.created",
+                (vid,)).fetchall()
         return [Job(*r) for r in rows]
 
     def crate_of(self, job: Job) -> tuple[Visit, Crate] | None:
@@ -198,8 +205,8 @@ class Visits:
         from another page) into one made-up visit per filming day."""
         with self._lock:
             rows = self.db.execute(
-                "select * from jobs where owner = ? and same_as = '' and id not in "
-                "(select job from crates)", (owner,)).fetchall()
+                "select * from jobs where owner = ? and same_as = '' and deleted_at is null "
+                "and id not in (select job from crates)", (owner,)).fetchall()
         n = 0
         for job in (Job(*r) for r in rows):
             if job.status == "uploading":
@@ -222,6 +229,41 @@ class Visits:
                 self.db.commit()
             n += 1
         return n
+
+    # ---- deleting (soft: rows and files stay; `cg visits` lists and restores) -------
+
+    def delete(self, vid: str) -> float:
+        """Hide a visit and its crates everywhere. The jobs keep the same time as the
+        visit, so restoring it brings back exactly these."""
+        now = time.time()
+        with self._lock:
+            self.db.execute("update visits set deleted_at = ?, ended = coalesce(ended, ?) "
+                            "where id = ?", (now, now, vid))
+            self.db.execute("update jobs set deleted_at = ? where deleted_at is null and id in "
+                            "(select job from crates where visit = ?)", (now, vid))
+            self.db.commit()
+        return now
+
+    def restore(self, vid: str) -> bool:
+        with self._lock:
+            row = self.db.execute("select deleted_at from visits where id = ?",
+                                  (vid,)).fetchone()
+            if not row or row[0] is None:
+                return False
+            self.db.execute("update jobs set deleted_at = null where deleted_at = ? and id in "
+                            "(select job from crates where visit = ?)", (row[0], vid))
+            self.db.execute("update visits set deleted_at = null where id = ?", (vid,))
+            self.db.commit()
+        return True
+
+    def deleted(self, owner: str = "") -> list[tuple[str, str, str, float, int]]:
+        """(visit id, owner, name or day, deleted_at, crates) of deleted visits."""
+        with self._lock:
+            return self.db.execute(
+                "select v.id, v.owner, coalesce(nullif(v.name, ''), v.day), v.deleted_at, "
+                "(select count(*) from crates c where c.visit = v.id) from visits v "
+                "where v.deleted_at is not null and (? = '' or v.owner = ?) "
+                "order by v.deleted_at desc", (owner, owner)).fetchall()
 
     def finished_jobs(self, owner: str) -> list[tuple[Job, Visit, Crate]]:
         """Every finished crate of this person, with its visit and number."""

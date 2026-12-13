@@ -338,6 +338,45 @@ def cmd_ratings(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_deleted(args: argparse.Namespace) -> int:
+    """List what was deleted in the web app, or bring a visit or crate back."""
+    import sqlite3
+    import time as _time
+
+    from crategoblin.web.store import Store
+    from crategoblin.web.visits import Visits
+
+    cfg = config.load()
+    root = ROOT / cfg["web"]["data_dir"]
+    if not (root / "jobs.db").exists():
+        print("no web data")
+        return 1
+    store = Store(root)
+    visits = Visits(store)
+    if args.restore:
+        if visits.restore(args.restore):
+            print(f"visit {args.restore} restored")
+            return 0
+        job = store.get(args.restore)
+        if job and job.deleted_at:
+            store.update(job.id, deleted_at=None)
+            print(f"crate {job.id} restored")
+            return 0
+        print(f"nothing deleted with id {args.restore}")
+        return 1
+    when = lambda t: _time.strftime("%Y-%m-%d %H:%M", _time.localtime(t))
+    for vid, _owner, name, at, n in visits.deleted():
+        print(f"visit {vid}  {name or '(unnamed)'}  {n} crates  deleted {when(at)}")
+    with sqlite3.connect(f"file:{root / 'jobs.db'}?mode=ro", uri=True) as con:
+        rows = con.execute(
+            "select j.id, j.name, j.deleted_at from jobs j left join crates c on c.job = j.id "
+            "left join visits v on v.id = c.visit where j.deleted_at is not null and "
+            "(v.deleted_at is null or v.deleted_at != j.deleted_at)").fetchall()
+    for jid, name, at in rows:
+        print(f"crate {jid}  {name}  deleted {when(at)}")
+    return 0
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     from crategoblin.web.app import serve
 
@@ -415,6 +454,10 @@ def main(argv: list[str] | None = None) -> int:
     ex.add_argument("--stale", action="store_true",
                     help="include ratings of matches a re-run has since changed")
     ex.set_defaults(fn=cmd_ratings)
+
+    de = sub.add_parser("deleted", help="visits and crates deleted in the web app; restore one")
+    de.add_argument("--restore", metavar="ID", help="a visit or crate id to bring back")
+    de.set_defaults(fn=cmd_deleted)
 
     ide = sub.add_parser("identify", help="name the crops of a `cg segment` run")
     ide.add_argument("run_dir")

@@ -255,3 +255,49 @@ def test_good_listens_sort_by_score_and_can_be_one_visits(tmp_path, filmed):
     vid = app.state.store.db.execute("select id from visits").fetchone()[0]
     assert sure[0] in c.get(f"/finds?f=listen&visit={vid}").text
     assert c.get("/finds?f=listen&visit=0123456789ab").text.count("★ ") == 0
+
+
+def test_deleting_a_visit_hides_it_everywhere_and_can_be_undone(tmp_path, filmed):
+    app, c, _ = make(tmp_path)
+    c.post("/visits", data={"name": "Goodwill on Lamar"})
+    vid = app.state.store.db.execute("select id from visits").fetchone()[0]
+    filmed[1], filmed[2] = (1_000_100.0, 80.0), (1_000_200.0, 90.0)
+    a, b = upload(c, video(1), "IMG_1.MOV", vid), upload(c, video(2), "IMG_2.MOV", vid)
+    while app.state.worker.run_one():
+        pass
+    assert "Love Is" in c.get("/finds").text
+    assert "Delete visit" in c.get(f"/visits/{vid}").text
+    ask = c.get(f"/visits/{vid}/delete").text                 # a confirm step, not a dialog
+    assert "2 crates" in ask and f'action="/visits/{vid}/delete"' in ask
+    assert c.get(f"/visits/{vid}").status_code == 200          # nothing happens on GET
+    r = c.post(f"/visits/{vid}/delete", follow_redirects=False)
+    assert r.status_code == 303 and "Undo" in c.get(r.headers["location"]).text
+    assert "Goodwill on Lamar" not in c.get("/visits").text
+    assert "Love Is" not in c.get("/finds").text and "Love Is" not in c.get("/finds?f=listen").text
+    assert "IMG_1" not in c.get("/upload").text                # Recent
+    assert c.get(f"/visits/{vid}").status_code == 404
+    assert c.get(f"/jobs/{a}/results").status_code == 404
+    assert "Start visit" in c.get("/").text                    # no longer the open visit
+    store = app.state.store
+    assert store.video(store.get(a)).exists()                  # nothing removed on disk
+    assert store.same_video(store.get(a).owner, sha256=store.get(a).sha256) is None  # can be sent again
+    c.post(f"/visits/{vid}/restore")                           # undo
+    assert "Goodwill on Lamar" in c.get("/visits").text and "Love Is" in c.get("/finds").text
+    # one crate on its own, from its results page
+    assert "Delete this crate" in c.get(f"/jobs/{b}/results").text
+    c.post(f"/jobs/{b}/delete")
+    assert c.get(f"/jobs/{b}/results").status_code == 404
+    assert f"/jobs/{a}" in c.get(f"/visits/{vid}/crates").text
+    assert f"/jobs/{b}" not in c.get(f"/visits/{vid}/crates").text
+    c.post(f"/jobs/{b}/restore")
+    assert f"/jobs/{b}" in c.get(f"/visits/{vid}/crates").text
+
+
+def test_only_the_owner_can_delete(tmp_path, filmed):
+    app, c, _ = make(tmp_path)
+    c.post("/visits", data={"name": "Mine"})
+    vid = app.state.store.db.execute("select id from visits").fetchone()[0]
+    app.state.store.db.execute("update visits set owner = 'someone-else'")
+    app.state.store.db.commit()
+    assert c.post(f"/visits/{vid}/delete").status_code == 404
+    assert c.post(f"/visits/{vid}/restore").status_code == 404

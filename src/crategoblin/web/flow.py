@@ -201,8 +201,8 @@ class Flow:
     def crate_done(self, job) -> None:
         """A crate's first run finished: tell the phone if it found anything good."""
         try:
-            if not self.push.on:
-                return
+            if not self.push.on or (self.store.get(job.id) or job).deleted_at:
+                return  # (a crate deleted while it ran finishes hidden, without an alert)
             where = self.visits.crate_of(job)
             name = (f"Crate {where[1].n}, {visit_name(where[0])}" if where else
                     job.name)
@@ -294,6 +294,78 @@ class Flow:
             return pages.TemplateResponse(request, "visit.html", {
                 "tab": "visits", "card": self.visit_card(v), "poll": web["poll_seconds"],
                 "hidden": visits.hidden(v.id), "show": request.query_params.get("all")})
+
+        # ---- deleting: soft (hidden everywhere, kept on disk), confirmed, undoable ----
+
+        def deleted_visit(request: Request, vid: str) -> tuple[str, float]:
+            with self.store._lock:
+                row = self.store.db.execute("select owner, deleted_at from visits where id = ?",
+                                      (vid,)).fetchone() if re.fullmatch(r"[0-9a-f]{12}", vid) else None
+            if not row or row[0] != request.state.user:
+                raise HTTPException(404, "no such visit")
+            return row
+
+        @app.get("/visits/{vid}/delete", response_class=HTMLResponse)
+        def ask_delete_visit(request: Request, vid: str):
+            v = mine(request, vid)
+            n = len(visits.crates(v.id))
+            return pages.TemplateResponse(request, "delete.html", {
+                "tab": "visits", "heading": "Delete visit", "back": f"/visits/{v.id}",
+                "action": f"/visits/{v.id}/delete",
+                "what": f"{visit_name(v)} and its {n} crate{'' if n == 1 else 's'} will "
+                        "leave Visits, Finds and alerts."})
+
+        @app.post("/visits/{vid}/delete")
+        def delete_visit(request: Request, vid: str):
+            v = mine(request, vid)
+            visits.delete(v.id)
+            return RedirectResponse(f"/visits/{v.id}/deleted", 303)
+
+        @app.get("/visits/{vid}/deleted", response_class=HTMLResponse)
+        def visit_deleted(request: Request, vid: str):
+            deleted_visit(request, vid)
+            return pages.TemplateResponse(request, "delete.html", {
+                "tab": "visits", "heading": "Visit deleted", "back": "/visits",
+                "done": "The visit is gone from your lists.", "undo": f"/visits/{vid}/restore"})
+
+        @app.post("/visits/{vid}/restore")
+        def restore_visit(request: Request, vid: str):
+            deleted_visit(request, vid)
+            visits.restore(vid)
+            return RedirectResponse(f"/visits/{vid}", 303)
+
+        def own_job(request: Request, job_id: str):
+            job = self.store.get(job_id) if re.fullmatch(r"[0-9a-f]{12}", job_id) else None
+            if not job or job.owner != request.state.user:
+                raise HTTPException(404, "no such job")
+            return job
+
+        @app.get("/jobs/{job_id}/delete", response_class=HTMLResponse)
+        def ask_delete_job(request: Request, job_id: str):
+            job = self.job_or_404(job_id, request)
+            return pages.TemplateResponse(request, "delete.html", {
+                "tab": "visits", "heading": "Delete crate", "back": f"/jobs/{job.id}/results",
+                "action": f"/jobs/{job.id}/delete",
+                "what": f"{job.name} will leave its visit, Finds and alerts."})
+
+        @app.post("/jobs/{job_id}/delete")
+        def delete_job(request: Request, job_id: str):
+            job = self.job_or_404(job_id, request)
+            self.store.update(job.id, deleted_at=time.time())
+            return RedirectResponse(f"/jobs/{job.id}/deleted", 303)
+
+        @app.get("/jobs/{job_id}/deleted", response_class=HTMLResponse)
+        def job_deleted(request: Request, job_id: str):
+            own_job(request, job_id)
+            return pages.TemplateResponse(request, "delete.html", {
+                "tab": "visits", "heading": "Crate deleted", "back": "/visits",
+                "done": "The crate is gone from your lists.", "undo": f"/jobs/{job_id}/restore"})
+
+        @app.post("/jobs/{job_id}/restore")
+        def restore_job(request: Request, job_id: str):
+            own_job(request, job_id)
+            self.store.update(job_id, deleted_at=None)
+            return RedirectResponse(f"/jobs/{job_id}/results", 303)
 
         @app.get("/visits/{vid}/crates", response_class=HTMLResponse)
         def crates(request: Request, vid: str):

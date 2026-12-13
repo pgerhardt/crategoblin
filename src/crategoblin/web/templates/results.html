@@ -75,6 +75,7 @@
   · {% if job.kind == '45' %}<button name="what" value="aslp">Re-run as LPs</button>{% else %}<button name="what" value="as45">Re-run as 45s</button>{% endif %}
 </form>
 {% endif %}
+<a class="quiet-link" href="/jobs/{{ job.id }}/delete">Delete this crate</a>
 </div>
 {% endblock %}
 {% block scripts %}<script>{{ inline("still.js") }}</script><script>{{ inline("rate.js") }}</script>{% if job.rerun %}<script>{{ inline("poll.js") }}</script>{% endif %}{% endblock %}

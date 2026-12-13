@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block body %}
+<header class="top"><a class="back" href="{{ back }}" aria-label="Back">‹</a><h1>{{ heading }}</h1></header>
+{% if done %}
+<p>{{ done }}</p>
+<form method="post" action="{{ undo }}"><button class="ghost">Undo</button></form>
+<p class="quiet"><a href="/visits">Visits</a></p>
+{% else %}
+<p>{{ what }}</p>
+<p class="quiet">Nothing is erased from the box: the videos and results are kept, and this can be undone.</p>
+<form method="post" action="{{ action }}"><button class="ghost danger">{{ heading }}</button></form>
+<p class="quiet"><a href="{{ back }}">Keep it</a></p>
+{% endif %}
+{% endblock %}

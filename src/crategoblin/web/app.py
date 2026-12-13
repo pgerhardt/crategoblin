@@ -237,7 +237,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     def job_or_404(job_id: str, request: Request):
         """The job, if it is this person's; anyone else's is 'no such job'."""
         job = store.get(job_id) if re.fullmatch(r"[0-9a-f]{12}", job_id) else None
-        if not job or job.owner != request.state.user:
+        if not job or job.owner != request.state.user or job.deleted_at:
             raise HTTPException(404, "no such job")
         return dated(job)
 
