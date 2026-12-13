@@ -424,10 +424,12 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         job = job_or_404(job_id, request)
         r = shown(request, job, t)
         if r.get("check") or not stories.on:
-            return JSONResponse({"sentences": [], "plain": "", "sources": []})
+            return JSONResponse({"sentences": [], "plain": "", "sources": [],
+                                 "checked": False})
         got = stories.story(r, kind45=job.kind == "45")
         return JSONResponse({k: got.get(k) or [] for k in ("sentences", "sources")}
-                            | {"plain": got.get("plain") or ""},
+                            | {"plain": got.get("plain") or "",
+                               "checked": bool(got.get("checked"))},
                             headers={"Cache-Control": "private, max-age=600"})
 
     @app.post("/jobs/{job_id}/favorite")

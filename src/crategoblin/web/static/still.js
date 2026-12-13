@@ -44,6 +44,7 @@
           a.href = x.url; a.target = "_blank"; a.rel = "noopener"; a.textContent = x.name;
           src.appendChild(a);
         });
+        if (s.checked) src.appendChild(document.createTextNode(", checked by Claude"));
         box.appendChild(src);
       }
     }).catch(function () {});

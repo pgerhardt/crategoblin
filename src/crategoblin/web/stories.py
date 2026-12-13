@@ -31,7 +31,8 @@ DEFAULTS = {"enabled": True, "cache_dir": "data/stories", "wiki_gap_s": 1.0,
             "wiki_timeout_s": 10, "wiki_chars": 3500, "min_sentences": 1, "max_sentences": 4,
             "title_min": 88, "artist_min": 88, "llm_max_tokens": 400,
             "claude_fallback": False, "claude_model": "claude-haiku-5-5",
-            "claude_max_usd_per_story": 0.005}
+            "claude_max_usd_per_story": 0.005,
+            "ahead": False, "claude_check": False}
 UA = "record-stories/0.1"  # no names or contacts
 WIKI = "https://en.wikipedia.org/w/api.php"
 
@@ -80,6 +81,10 @@ COMMON = {"a", "an", "the", "this", "that", "these", "those", "it", "its", "his"
 SUPER = re.compile(r"\b(best|greatest|biggest|first|most|only|legendary|iconic|famous|"
                    r"classic|seminal|landmark|influential|acclaimed|definitive|rare|"
                    r"rarest|highest|top)\b", re.IGNORECASE)
+# with only Discogs notes to go on, a sentence must be about the music or its history
+MUSIC = re.compile(r"\b(recorded|recording session|written|wrote|composed|hit|charts?|film|"
+                   r"movie|picture|tour|concert|live at|originally|award|grammy|debut|"
+                   r"banned|withdrawn|soundtrack|session)\b", re.IGNORECASE)
 YEAR = re.compile(r"\b(1[89]\d\d|20\d\d)s?\b")
 NUM = re.compile(r"\b\d[\d,.]*\b")
 QUOTE = re.compile(r"(?:^|(?<=\s))[\"“‘]([^\"”’]{2,80})[\"”’]|(?:^|(?<=\s))'([^']{2,80})'"
@@ -151,7 +156,7 @@ def plain_line(f: dict) -> str:
 
 class Stories:
     def __init__(self, cfg: dict, root: Path, client=None, wiki_fetch=None, llm=None,
-                 claude=None):
+                 claude=None, checker=None):
         """`client`: the Discogs client (read-only). `wiki_fetch(params) -> dict`,
         `llm(prompt) -> str` and `claude(prompt) -> (text, usd)` are replaced in tests."""
         self.cfg = {**DEFAULTS, **(cfg.get("stories") or {})}
@@ -164,9 +169,13 @@ class Stories:
         self._claude = claude
         if claude is None and self.cfg["claude_fallback"] and cfg.get("claude"):
             self._claude = claude_writer(cfg["claude"], root, self.cfg)
+        self._checker = checker
+        if checker is None and self.cfg["claude_check"] and cfg.get("claude"):
+            self._checker = claude_checker(cfg["claude"], root, self.cfg)
         self._lock = threading.Lock()
         self._last = 0.0
         self._writing: dict[str, threading.Lock] = {}
+        self._kind45 = False
         self.refused = False  # Wikipedia said no to an anonymous request: stop asking
 
     # ---- the network -----------------------------------------------------------------
@@ -299,8 +308,17 @@ class Stories:
         except Exception:  # noqa: BLE001 - Wikipedia away or refusing: no Wikipedia facts
             return None
         a_min, t_min = float(self.cfg["artist_min"]), float(self.cfg["title_min"])
-        # an exact title before a disambiguated one ("Andy Williams" before "... (guitarist)")
-        hits = sorted(hits, key=lambda h: "(" in h.get("title", ""))
+        # a page named for what is wanted first: "X (album)" / "X (song)" / "X (band)",
+        # then a bare title, then other namesakes ("Andy Williams (guitarist)")
+        kinds = (r"\((?:[^)]*\s)?(?:singer|musician|band|group|duo|composer|pianist|"
+                 r"conductor|bandleader|entertainer|rapper)\)" if about_artist
+                 else r"\((?:[^)]*\s)?(?:song|single)\)" if self._kind45
+                 else r"\((?:[^)]*\s)?(?:album|ep|soundtrack)\)")
+
+        def rank(h: dict) -> int:
+            t = h.get("title", "")
+            return 0 if re.search(kinds, t, re.IGNORECASE) else 1 if "(" not in t else 2
+        hits = sorted(hits, key=rank)
         for h in hits:
             title = h.get("title", "")
             bare = re.sub(r"\s*\([^)]*\)$", "", title)
@@ -330,6 +348,7 @@ class Stories:
     def facts(self, rec: dict, kind45: bool) -> dict:
         artist, title = clean_artist(rec.get("artist") or ""), rec.get("title") or ""
         d = self.discogs(str(rec.get("kind") or ""), str(rec.get("id") or ""))
+        self._kind45 = kind45
         song = clean_title(title)
         wiki = []
         if artist and song and artist.lower() not in ("various", "various artists"):
@@ -397,6 +416,11 @@ class Stories:
                                kind="a 45 single" if kind45 else "an LP", facts=f["text"])
         said = self._ask(prompt, self._llm)[: int(self.cfg["max_sentences"])]
         kept, dropped = self.check(said, f["text"], self._llm)
+        if not f["wiki"]:  # Discogs notes only: about the music or its history, or nothing
+            trivia = [s for s in kept if not MUSIC.search(s)]
+            kept = [s for s in kept if s not in trivia]
+            dropped += [{"sentence": s, "missing": ["pressing detail, not a story"]}
+                        for s in trivia]
         by = "local"
         usd = 0.0
         if (len(kept) < int(self.cfg["min_sentences"]) and notable
@@ -408,9 +432,29 @@ class Stories:
             usd = sum(spent)
             if len(kept2) > len(kept):
                 kept, dropped, by = kept2, dropped + dropped2, "claude"
+        checked = False
+        if kept and self._checker:  # Claude reads each kept sentence: pass, fix or drop
+            spent = []
+            verdicts = self._checker(f["text"], kept, spent)
+            usd += sum(spent)
+            if verdicts is not None:
+                checked, final = True, []
+                for s, v in zip(kept, verdicts):
+                    fixed = (v.get("fixed") or "").strip()
+                    if v.get("verdict") == "pass":
+                        final.append(s)
+                    elif v.get("verdict") == "fix" and fixed and supported(fixed, f["text"])[0]:
+                        final.append(fixed)
+                        dropped.append({"sentence": s, "fixed": fixed,
+                                        "missing": [f"claude: {v.get('why') or 'fixed'}"]})
+                    else:
+                        dropped.append({"sentence": s,
+                                        "missing": [f"claude: {v.get('why') or 'dropped'}"]})
+                kept = final
         if len(kept) < int(self.cfg["min_sentences"]):
             kept, by = [], "plain"
-        return {**base, "sentences": kept, "dropped": dropped, "by": by, "usd": round(usd, 6)}
+        return {**base, "sentences": kept, "dropped": dropped, "by": by, "usd": round(usd, 6),
+                "checked": checked}
 
     @staticmethod
     def check(sentences: list[str], text: str, ask=None) -> tuple[list[str], list[dict]]:
@@ -489,6 +533,67 @@ def claude_writer(ccfg: dict, root: Path, scfg: dict):
     return write
 
 
+CHECK = """You check short notes about records against the facts they were written from.
+
+Facts:
+{facts}
+
+Sentences:
+{sentences}
+
+For each sentence decide:
+- "pass": every claim is stated in the facts, about the same subject.
+- "fix": a claim is wrong or not stated but the rest is; give the sentence with only that \
+part removed or corrected from the facts.
+- "drop": otherwise.
+Look hardest for: a clause attached to the wrong subject (who did what, which record sold \
+or charted); a pressing's release year used as the year of some other event (a concert, \
+a recording); and guesses (side or track positions, causes, firsts, praise) the facts do \
+not state. Answer with JSON only:
+{{"results": [{{"n": 1, "verdict": "pass", "fixed": "", "why": ""}}]}}"""
+
+
+def claude_checker(ccfg: dict, root: Path, scfg: dict):
+    """Claude (Haiku) as a second reader: pass, fix or drop each sentence the local model
+    kept. Metered like the writer: per-story cap in [stories], all-time cap in [claude]."""
+    from crategoblin.identify.claude import Meter, sdk_sender
+    from crategoblin.identify.vlm import parse_json
+
+    send = sdk_sender(ccfg)
+    model = scfg["claude_model"]
+
+    def check(facts: str, sentences: list[str], spent: list[float]) -> list[dict] | None:
+        if not sentences:
+            return []
+        prompt = CHECK.format(facts=facts, sentences="\n".join(
+            f"{n}. {x}" for n, x in enumerate(sentences, 1)))
+        max_tokens = 2000 + 400 * len(sentences)  # room to think, then the JSON
+        meter = Meter(ccfg, float(scfg["claude_max_usd_per_story"]),
+                      root / ccfg.get("ledger", "data/claude_spend.json"))
+        worst = meter.worst_case(model, max_tokens, len(prompt) // 3 + 200)
+        if not meter.reserve(worst):
+            return None  # over a cap: no second reader
+        try:
+            r = send(model, {"max_tokens": max_tokens, "output_config": {"effort": "low"},
+                             "messages": [{"role": "user", "content": prompt}]})
+        except Exception:  # noqa: BLE001 - Claude away: no second reader
+            meter.release(worst)
+            return None
+        meter.release(worst)
+        usd = meter.cost(model, r["input_tokens"], r["output_tokens"])
+        meter.add(model, usd)
+        spent.append(usd)
+        got = parse_json(r["text"]).get("results")
+        if not isinstance(got, list):
+            return None
+        by_n = {int(x.get("n", 0)): x for x in got if isinstance(x, dict)
+                and str(x.get("n", "")).isdigit()}
+        return [by_n.get(n, {"verdict": "drop", "why": "not answered"})
+                for n in range(1, len(sentences) + 1)]
+
+    return check
+
+
 BUSY = ("select 1 from jobs where deleted_at is null and (status in "
         "('queued', 'running', 'uploading', 'live') or rerun != '') limit 1")
 
@@ -502,8 +607,8 @@ def warm(stories: Stories, store, stop, every_s: float = 900, per_job: int = 5,
             return store.db.execute(BUSY).fetchone() is not None
 
     while not stop.wait(every_s):
-        if not stories.on:
-            continue
+        if not stories.on or not stories.cfg["ahead"]:
+            continue  # ahead-of-time writing is off: stories are written when opened
         with store._lock:
             rows = store.db.execute(
                 "select id, kind from jobs where deleted_at is null and status = 'done' "

@@ -143,5 +143,51 @@ def test_the_details_ask_for_a_story_and_the_route_is_owner_only(tmp_path):
     k = f"{float(recs[0]['t']):.1f}"
     assert f'class="story" data-url="/jobs/{job}/story?t={k}"' in page
     r = c.get(f"/jobs/{job}/story?t={k}", headers=ALICE)
-    assert r.status_code == 200 and r.json() == {"sentences": [], "sources": [], "plain": ""}
+    assert r.status_code == 200 and r.json() == {"sentences": [], "sources": [], "plain": "",
+                                                 "checked": False}
     assert c.get(f"/jobs/{job}/story?t={k}", headers=BOB).status_code == 404
+
+
+def test_claude_checks_each_kept_sentence_pass_fix_or_drop(tmp_path):
+    seen = []
+
+    def checker(facts, sentences, spent):
+        seen.append(sentences)
+        spent.append(0.0005)
+        return [{"verdict": "fix", "fixed": "Columbia promoted it in September 1957."},
+                {"verdict": "drop", "why": "the wrong subject"}]
+
+    s = Stories({"stories": {"wiki_gap_s": 0}}, tmp_path, client=FakeDiscogs(),
+                wiki_fetch=wiki([]), llm=lambda p: json.dumps({"claims": [
+                    {"claim": "x", "quote": "actively promoted by Columbia in September 1957"}],
+                    "supported": True}) if p.startswith("Facts:") else json.dumps(
+                    {"sentences": ["It was promoted by Columbia in September 1957.",
+                                   "Columbia promoted it in September 1957."]}),
+                checker=checker)
+    got = s.story(REC, kind45=True)
+    assert len(seen) == 1 and got["checked"] and got["usd"] == 0.0005
+    assert got["sentences"] == ["Columbia promoted it in September 1957."]
+    assert len(got["dropped"]) == 2
+
+
+def test_no_answer_from_claude_keeps_the_local_check(tmp_path):
+    s = Stories({"stories": {"wiki_gap_s": 0}}, tmp_path, client=FakeDiscogs(),
+                wiki_fetch=wiki([]), llm=writer([
+                    "\"Ain't I'm a Dog\" was promoted by Columbia in September 1957."]),
+                checker=lambda facts, sentences, spent: None)
+    got = s.story(REC, kind45=True)
+    assert got["sentences"] and got["checked"] is False
+
+
+def test_discogs_notes_only_gives_a_plain_line_over_pressing_trivia(tmp_path):
+    class Notes(FakeDiscogs):
+        def release(self, rid):
+            return {**super().release(rid), "notes": "Columbia red label, 170 grams."}
+
+    def nothing(params):
+        return {"query": {"search": []}}
+    llm = writer(["Columbia in September 1957 pressed it on a red label."])
+    s = Stories({"stories": {"wiki_gap_s": 0}}, tmp_path, client=Notes(),
+                wiki_fetch=nothing, llm=llm)
+    got = s.story(REC, kind45=True)
+    assert got["sentences"] == [] and got["plain"]
