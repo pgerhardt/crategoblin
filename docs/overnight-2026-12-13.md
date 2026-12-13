@@ -177,3 +177,17 @@ only, and the full live pipeline (with Claude).
   without pmg's OK. **Question for pmg:** install them?
 - Monkees company-sleeve misread: not attempted (the rules tried earlier fired on right
   records; the open idea needs a measured pass on all keys).
+
+### Shiny, checked on the built table (2,143,048 rows: 1.09M cut credits, 354k runouts, 691k promos, 6.9k audiophile labels; 185 MB)
+
+- Right on known cases: Led Zeppelin II -> "cut by Bob Ludwig (look for RL in the
+  runout): Atlantic SD 8236, 1969"; Blue Train -> Van Gelder on Blue Note BLP 1577; Aja ->
+  Bernie Grundman, then the MFSL.
+- Tightened after looking at the live crates: studio stamps (STERLING, TML) are on most
+  70s major-label pressings, so only RL and Van Gelder/RVG count as runout tokens; "RL
+  43519" style RCA catalog numbers are not Robert Ludwig; only pressings from the album's
+  first 10 years count ([shiny] within_years), so a 2017 Sundazed recut does not flag the
+  album.
+- On tonight's 715 sure LP albums it now flags 3: The Highwaymen (Van Gelder, UA 1960),
+  Al Hirt on Audio Fidelity, and one likely false hit (a 1960 UK HMV Steve Lawrence 45
+  whose runout has "RL"). Rare by design.

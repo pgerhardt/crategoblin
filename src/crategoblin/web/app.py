@@ -260,6 +260,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
 
     flow = Flow(cfg, store, visits, places, push, pages, job_or_404, worker)
     flow.shiny.db = root / flow.shiny.db
+    flow.shiny.catalog = root / (cfg.get("catalog") or {}).get("db_path", "none")
     crate_done = flow.crate_done
     flow.routes(app)
 

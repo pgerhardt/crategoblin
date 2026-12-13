@@ -108,7 +108,8 @@ def _match(text: str, names: Iterable[str]) -> str | None:
     return None
 
 
-def hints(con: sqlite3.Connection, master_id, cfg: dict, limit: int = 3) -> list[str]:
+def hints(con: sqlite3.Connection, master_id, cfg: dict, limit: int = 3,
+          first_year: int | None = None) -> list[str]:
     """What to look for, for an album with a Shiny pressing: ["RL (Robert Ludwig) in the
     runout: Columbia KCS 9914, 1969", ...]; empty when it has none."""
     try:
@@ -127,15 +128,20 @@ def hints(con: sqlite3.Connection, master_id, cfg: dict, limit: int = 3) -> list
         bits = [b for b in (label, catno) if b]
         return " ".join(bits) + (f", {year}" if year else "")
 
+    within = cfg.get("within_years")
     for kind, detail, label, catno, year in rows:
+        if within is not None and first_year and (not year or year > first_year + within):
+            continue  # a modern reissue cut by a noted engineer is not the one to look for
         line = None
         if kind == "cut":
             who = _match(detail, cutters)
             if who:
                 line = f"cut by {who} (look for {cutters[who]} in the runout)"
         elif kind == "runout":
+            # "RL 43519" is an RCA catalog number, not Robert Ludwig: a token followed by
+            # digits is part of a number
             tok = next((t for t in tokens if re.search(
-                r"\b" + re.escape(t) + r"\b", detail if t.isupper() and len(t) <= 4
+                r"\b" + re.escape(t) + r"\b(?![\s-]*\d)", detail if t.isupper() and len(t) <= 4
                 else detail.upper())), None)
             if tok:
                 line = f"{tok} ({tokens[tok]}) in the runout"
@@ -155,10 +161,10 @@ def hints(con: sqlite3.Connection, master_id, cfg: dict, limit: int = 3) -> list
 class Shiny:
     """Read-only lookups of the side table, remembered per album (thread-safe)."""
 
-    def __init__(self, db: Path, cfg: dict):
+    def __init__(self, db: Path, cfg: dict, catalog: Path | None = None):
         import threading
 
-        self.db, self.cfg, self._con = db, cfg, None
+        self.db, self.cfg, self._con, self.catalog = db, cfg, None, catalog
         self._memo: dict[str, list[str]] = {}
         self._lock = threading.Lock()
 
@@ -174,9 +180,21 @@ class Shiny:
                     return []
                 self._con = sqlite3.connect(f"file:{self.db}?mode=ro", uri=True,
                                             check_same_thread=False)
-            h = hints(self._con, master_id, self.cfg)
+            h = hints(self._con, master_id, self.cfg, first_year=self._first_year(master_id))
             self._memo[key] = h
             return h
+
+    def _first_year(self, master_id) -> int | None:
+        if not self.catalog or not self.catalog.exists():
+            return None
+        try:
+            c = sqlite3.connect(f"file:{self.catalog}?mode=ro", uri=True)
+            row = c.execute("SELECT year FROM masters WHERE master_id = ?",
+                            (int(master_id),)).fetchone()
+            c.close()
+        except (sqlite3.Error, ValueError, TypeError):
+            return None
+        return row[0] if row and row[0] else None
 
     def annotate(self, recs: list[dict]) -> list[dict]:
         """r["shiny"]: what to look for, on sure album matches with a Shiny pressing."""

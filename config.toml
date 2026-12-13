@@ -253,6 +253,7 @@ spacing_seconds = 1.0      # between image downloads from Discogs
 enabled = true
 db_path = "data/discogs/shiny.db"   # side table from the releases dump (cg shiny-build)
 promo = false              # promos are common: listed only when this is true
+within_years = 10          # only pressings from the album's first decade (not modern audiophile reissues)
 labels = ["Mobile Fidelity", "Analogue Productions", "Classic Records", "Audio Fidelity",
           "Nautilus", "Sheffield Lab", "Speakers Corner", "Music Matters"]
 
@@ -270,14 +271,11 @@ labels = ["Mobile Fidelity", "Analogue Productions", "Classic Records", "Audio F
 "George Peckham" = "PORKY or PECKO"
 "Chris Bellman" = "Bellman"
 
-[shiny.runout]  # a token in the matrix / runout text -> who it means
+[shiny.runout]  # a token in the matrix / runout text -> who it means. Studio stamps such
+# as STERLING or TML are on most major-label pressings of the 70s, so they are not listed
 RL = "Robert Ludwig"
 "VAN GELDER" = "Rudy Van Gelder"
 RVG = "Rudy Van Gelder"
-STERLING = "Sterling Sound"
-PORKY = "George Peckham"
-PECKO = "George Peckham"
-TML = "The Mastering Lab"
 
 [keeper]  # "Keepers" (price/keeper.py): worth owning for the music, apart from price
 enabled = true             # last stage: one cached Discogs release read per sure record
