@@ -52,11 +52,13 @@
     }).catch(function () { return null; });
   }
 
-  // 45s mode: the "kind 45" upload metadata; the switch is remembered on this phone
+  // 45s mode: the "kind 45" upload metadata. The choice belongs to the visit: each new
+  // visit starts on LPs (remembered on this phone, per visit)
   var k45 = document.getElementById("kind45");
+  var kindKey = "cg-kind:" + (window.VISIT || "");
   if (k45) {
-    k45.checked = localStorage.getItem("cg-kind") === "45";
-    k45.addEventListener("change", function () { localStorage.setItem("cg-kind", k45.checked ? "45" : "lp"); });
+    k45.checked = localStorage.getItem(kindKey) === "45";
+    k45.addEventListener("change", function () { localStorage.setItem(kindKey, k45.checked ? "45" : "lp"); });
   }
   // the kind is taken when the clips are picked, so flipping the switch while earlier
   // clips still wait their turn does not change them
@@ -157,7 +159,7 @@
   // a paused upload in the crate list: tapping it opens the picker; picking the same clip
   // carries on from where it stopped (the box matches it by name and size)
   document.addEventListener("click", function (e) {
-    var a = e.target.closest && e.target.closest("a.crate.paused");
+    var a = e.target.closest && e.target.closest("a.cchip.paused");
     if (!a) return;
     e.preventDefault();
     input.click();

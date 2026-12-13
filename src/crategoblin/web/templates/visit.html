@@ -1,35 +1,52 @@
 {% extends "base.html" %}
+{% from "_ui.html" import gear %}
 {% block title %}{{ card.v|vname }} · crategoblin{% endblock %}
 {% block body %}
+{#- One screen for a visit, live (the Dig tab) or past: header, sub-line, the capture
+    block while live, the crate strip, then the list with its views (docs/nav-spec.md). -#}
 {% set v = card.v %}
-<header class="top"><a class="back" href="/visits" aria-label="Visits">‹</a>
-  <details class="rename"><summary><h1>{{ v|vname }}</h1></summary>
-    <form method="post" action="/visits/{{ v.id }}/name"><input name="name" value="{{ v.name }}" maxlength="80" placeholder="Store name" aria-label="Store name"><button>Save</button></form>
-    {% if others %}<form method="post" action="/visits/{{ v.id }}/store"><label class="quiet" for="same-store">Same store as</label> <select id="same-store" name="to"><option value=""{% if not same_store %} selected{% endif %}>Found automatically</option><option value="-"{% if same_store == '-' %} selected{% endif %}>A store of its own</option>{% for o in others %}<option value="{{ o.id }}"{% if same_store == o.id %} selected{% endif %}>{{ o|vname }} · {{ o.started|when }}</option>{% endfor %}</select><button>Save</button></form>{% endif %}
+<header class="top visit-top">{% if not live %}<a class="back" href="/visits" aria-label="Back">‹</a>{% endif %}
+  <h1>{{ v|vname }}</h1>{% if live %}{{ gear() }}{% endif %}
+  <details class="menu"><summary aria-label="{{ w.more }}">⋯</summary>
+    <div class="menu-box">
+      <form method="post" action="/visits/{{ v.id }}/name"><label class="quiet" for="vname">{{ w.rename }}</label><input id="vname" name="name" value="{{ v.name }}" maxlength="80" placeholder="Store name"><button>Save</button></form>
+      {% if others %}<form method="post" action="/visits/{{ v.id }}/store"><label class="quiet" for="same-store">{{ w.same_store }}</label> <select id="same-store" name="to"><option value=""{% if not same_store %} selected{% endif %}>Found automatically</option><option value="-"{% if same_store == '-' %} selected{% endif %}>A store of its own</option>{% for o in others %}<option value="{{ o.id }}"{% if same_store == o.id %} selected{% endif %}>{{ o|vname }} · {{ o.started|when }}</option>{% endfor %}</select><button>Save</button></form>{% endif %}
+      {% if hidden %}<a href="/visits/{{ v.id }}?all=1">{{ w.short_clips }} ({{ hidden|length }})</a>{% endif %}
+      {% for c in card.rows %}<div class="for-crate" data-for-crate="{{ c.n }}" hidden>
+        <form method="post" action="/jobs/{{ c.id }}/label"><input type="hidden" name="back" value="/visits/{{ v.id }}?crate={{ c.n }}"><label class="quiet" for="clabel{{ c.n }}">{{ w.name_crate }}</label><input id="clabel{{ c.n }}" name="label" value="{{ c.label }}" maxlength="60" placeholder="e.g. Jazz bin"><button>Save</button></form>
+        {% if c.done %}<form method="post" action="/jobs/{{ c.id }}/rerun"><input type="hidden" name="back" value="/visits/{{ v.id }}?crate={{ c.n }}"><button name="what" value="full">{{ w.rerun }}</button>{% if c.job.kind == '45' %}<button name="what" value="aslp">{{ w.rerun_lp }}</button>{% else %}<button name="what" value="as45">{{ w.rerun_45 }}</button>{% endif %}<button name="what" value="prices">{{ w.refresh_prices }}</button></form>{% endif %}
+        <a href="/jobs/{{ c.id }}/delete">{{ w.delete_crate }}</a>
+        <a href="/jobs/{{ c.id }}/results">{{ w.crate_page_old }}</a>
+      </div>{% endfor %}
+      {% if live %}<form method="post" action="/visits/{{ v.id }}/end"><button class="ghost">{{ w.end_visit }}</button></form>{% endif %}
+      <a href="/visits/{{ v.id }}/delete">{{ w.delete_visit }}</a>
+    </div>
   </details>
 </header>
-<p class="quiet sub-head">{{ v.started|weekday }}, {{ v.started|when }} · {{ card.records }} records{% if card.finds %} · {{ card.finds }} finds{% endif %}{% if card.check %} · {{ card.check }} {{ w.to_review|lower }}{% endif %}{% if repeat %} · <a href="/stores/{{ repeat.store.id }}">visit {{ repeat.nth }} here</a>{% endif %}</p>
-<nav class="chips" aria-label="This visit"><a href="/visits/{{ v.id }}?view=records"{% if view == 'records' and not only %} aria-current="true"{% endif %}>Records</a>{% if repeat %}<a href="/visits/{{ v.id }}?view=records&amp;only=new"{% if only %} aria-current="true"{% endif %}>New{% if recs and recs.repeat %} {{ recs.new }}{% endif %}</a>{% endif %}<a href="/visits/{{ v.id }}?view=crates"{% if view == 'crates' %} aria-current="true"{% endif %}>Crates</a><a href="/finds?visit={{ v.id }}">Finds</a><a href="/finds?f=listen&amp;visit={{ v.id }}">{{ w.top }}</a><a href="/finds?f=shiny&amp;visit={{ v.id }}">{{ w.shiny }}</a><a href="/review?visit={{ v.id }}">Review</a></nav>
-{% if view == 'records' %}
-<p class="quiet sort"><button type="button" class="play-list" data-play-list="main"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>Play</button> Sort: {% for k, name in sorts.items() %}{% if not loop.first %} · {% endif %}{% if sort == k %}<b>{{ name }}</b>{% else %}<a href="?view=records{{ '' if k == 'value' else '&sort=' ~ k }}{{ '&only=new' if only else '' }}">{{ name }}</a>{% endif %}{% endfor %}{% if card.busy %} · <a href="?view=crates">crates still working</a>{% endif %}</p>
-<div class="list">
-{% for x in recs.sure %}{% include "_visit_rec.html" %}{% endfor %}
-{% if recs.check %}<h2 class="section">{{ w.to_review }}</h2>
-{% for x in recs.check %}{% include "_visit_rec.html" %}{% endfor %}{% endif %}
-{% if not recs.sure and not recs.check %}<p class="quiet">{% if only %}Nothing new since {{ repeat.last|vname }}.{% else %}No records named yet.{% endif %}</p>{% endif %}
-</div>
-{% else %}
-<div class="crates" id="crates" data-url="/visits/{{ v.id }}/crates" data-every="{{ poll }}"{% if not card.busy %} data-settled="1"{% endif %}>{% include "_crates.html" %}</div>
+<p class="quiet sub-head">{{ v.started|weekday }}{% if not live %}, {{ v.started|when }}{% endif %} · {{ card.records }} {{ w.records }}{% if card.check %} · <a href="/review?visit={{ v.id }}">{{ card.check }} {{ w.to_review_n }}</a>{% endif %}{% if repeat %} · <a href="/stores/{{ repeat.store.id }}">{{ w.visit_n_here.format(n=repeat.nth) }}</a>{% endif %}{% if recs and recs.repeat %} · <button type="button" class="linkish only-new" aria-pressed="false">{{ recs.new }} {{ w.new }}</button>{% endif %}</p>
+{% if live %}
+{% if card.best %}{% set b = card.best %}<a class="best-so-far" href="{{ card.best_open }}"><span class="quiet">{{ w.best_so_far }}:</span> {{ b|price }} <b>{{ b.title }}</b></a>{% endif %}
+<label class="kind45 seg2"><input type="checkbox" id="kind45"><span class="lp">{{ w.lps }}</span><span class="s45">{{ w.s45 }}</span></label>
+<label class="record">
+  <input type="file" accept="video/*" multiple id="file" hidden>
+  <span class="dot"><small>RECORD</small>{{ w.crate }} {{ next }}</span>
+</label>
+<p class="quiet center">Record, or pick clips you filmed in Camera (full quality)</p>
+<ul class="queue" id="queue"></ul>
+<p class="quiet center" id="stay" hidden>Uploads keep going while you look around the app. Closing it, reloading or locking the phone pauses them.</p>
+<p class="quiet" id="alerts" hidden></p>
 {% endif %}
-{% if hidden %}
-{% if show %}
-<h2 class="section">Short clips</h2>
+{% if card.rows or live %}<div class="strip" id="crates" data-url="/visits/{{ v.id }}/crates" data-every="{{ poll }}"{% if not card.busy %} data-settled="1"{% endif %}>{% include "_crates.html" %}</div>{% endif %}
+<div id="vlist-box" data-url="/visits/{{ v.id }}/list">{% if recs %}{% with sure=recs.sure, check=recs.check, scope="visit", where="visit" %}{% include "_vlist.html" %}{% endwith %}{% endif %}</div>
+{% if hidden and show %}
+<h2 class="section">{{ w.short_clips }}</h2>
 <ul class="jobs">{% for j in hidden %}<li><a href="/jobs/{{ j.id }}/results"><span class="job-name">{{ j.name }}</span><span class="job-state">{{ "%.1f"|format(j.seconds or 0) }} s</span></a></li>{% endfor %}</ul>
-{% else %}
-<p class="quiet"><a href="?view=crates&amp;all=1">{{ hidden|length }} short clip{{ '' if hidden|length == 1 else 's' }} hidden</a></p>
 {% endif %}
-{% endif %}
-{% if not v.ended and not v.day %}<form method="post" action="/visits/{{ v.id }}/end"><button class="ghost">End visit</button></form>{% endif %}
-<a class="quiet-link" href="/visits/{{ v.id }}/delete">Delete visit</a>
 {% endblock %}
-{% block scripts %}{% if view != 'records' %}<script>{{ inline("crates.js") }}</script>{% endif %}{% endblock %}
+{% block scripts %}
+{% if live %}<script>window.CHUNK = {{ chunk }}; window.FP_MB = {{ fp_mb }}; window.VISIT = "{{ card.v.id }}"; window.WAIT_S = {{ wait_s }};</script>{% endif %}
+<script>{{ inline("crates.js") }}</script>
+<script>{{ inline("vlist.js") }}</script>
+{% if live %}<script data-cg-once>{{ inline("tus.js") }}</script>
+<script>{{ inline("capture.js") }}</script>{% endif %}
+{% endblock %}

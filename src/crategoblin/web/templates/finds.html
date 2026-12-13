@@ -1,28 +1,8 @@
 {% extends "base.html" %}
 {% from "_ui.html" import gear %}
-{% block title %}Finds · crategoblin{% endblock %}
+{% block title %}{{ w.finds }} · crategoblin{% endblock %}
 {% block body %}
-<header class="top">{% if visit %}<a class="back" href="/visits/{{ visit.id }}" aria-label="{{ visit|vname }}">‹</a>{% endif %}<h1>{{ filters[f] if f in filters else w.finds }}{% if visit %} · {{ visit|vname }}{% endif %}</h1><span class="count">{{ rows|length }}</span>{% if not visit %}{{ gear() }}{% endif %}</header>
-<nav class="chips" aria-label="Show">
-  {% set vq = "&visit=" ~ visit.id if visit else "" %}
-  <a href="/finds?{{ vq[1:] }}"{% if not f %} aria-current="true"{% endif %}>All</a>
-  {% for k, name in filters.items() %}<a href="/finds?f={{ k }}{{ vq }}"{% if f == k %} aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}
-</nav>
-{% if rows %}<p><button type="button" class="play-list" data-play-list="main .list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>Play {{ "favorites" if f == "favorites" else "these" }}</button></p>{% endif %}
-<div class="list">
-{% for x in rows %}{% set r = x.r %}
-<a class="rec find" href="/jobs/{{ x.job.id }}/results?open={{ r.kind }}-{{ r.id }}"{% if not r.check and r.kind != "read" and r.artist and r.title %} data-play="/jobs/{{ x.job.id }}/preview?t={{ "%.1f"|format(r.t) }}" data-t="{{ r.t }}" data-open="/jobs/{{ x.job.id }}/results?open={{ r.kind }}-{{ r.id }}#{{ r.kind }}-{{ r.id }}"{% endif %}><span class="sum">
-  {% if r.art %}<img class="th" src="/art/{{ r.art }}?t=1" alt="" loading="lazy" width="48" height="48">{% elif r.crop %}<img class="th" src="/jobs/{{ x.job.id }}/thumb/{{ r.crop }}" alt="" loading="lazy" width="48" height="48">{% else %}<span class="th"></span>{% endif %}
-  <span class="names"><span class="title">{{ r.title }}</span><span class="artist">{{ r.artist }}</span><span class="where">{% if f == "wanted" %}{{ r.want|want_have(r.have) }} · {% elif f == "keeper" and r.keeper_why %}{{ r.keeper_why }} · {% elif f == "foryou" and r.for_you_why %}{{ r.for_you_why }} · {% elif f == "favorites" and x.fav %}♥ {{ x.fav.track }} · {% endif %}{{ x.v|vname }} · Crate {{ x.n }}{% if f == "favorites" %} · {{ r.t|mmss }}{% endif %}</span></span>
-  <span class="right">{{ r|price }}{% if x.badge %}<span class="badge{% if x.r.set_badge and x.badge == x.r.set_badge %} set{% endif %}">{{ x.badge }}</span>{% endif %}</span>
-</span></a>
-{% else %}
-<p class="quiet">{% if f == "favorites" %}No favorites yet: tap the heart in the player while a song plays.{% elif f == "foryou" %}{% if for_you_on %}No rated records here yet.{% else %}For you needs your Discogs collection: it works for the box's own Discogs account for now.{% endif %}{% elif f == "listen" %}No ratings yet for these crates.{% elif f == "wanted" %}Nothing many collectors want yet.{% elif f == "keeper" %}No keepers picked yet.{% elif f == "shiny" %}No album here has a pressing collectors look for.{% else %}Nothing at {{ min_tier|capitalize }} or above yet{% if f %} in this group{% endif %}.{% endif %}</p>
-{% endfor %}
-</div>
-{% if f == "shiny" %}<p class="quiet">Shiny (early version): albums with a pressing collectors look for (a noted cutting engineer, an audiophile label). Yours may or may not be it: open a record to see what to look for in the runout. A hint, not a price.</p>{% endif %}
-{% if f == "keeper" %}<p class="quiet">{{ w.essentials }} (early version): records worth owning for the music, whatever they sell for. From Discogs ratings, wants, the year and the style; not a price.</p>{% endif %}
-{% if f == "wanted" %}<p class="quiet">{{ w.demand }}: records many Discogs collectors want and few have. A hint to pick up, not a price.</p>{% endif %}
-{% if f == "foryou" and rows %}<p class="quiet">{{ w.foryou }} (early version): {{ w.top }}, lifted when a record shares an artist, label, style or decade with your Discogs collection and want list. Records you own are left out.</p>{% endif %}
-{% if f == "listen" %}<p class="quiet">{{ w.top }} is an early version: Discogs ratings, weighted by how many voted.</p>{% endif %}
+<header class="top"><h1>{{ w.finds }}</h1><a class="gear heart" href="/favorites" aria-label="{{ w.favorites }}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/></svg></a>{{ gear() }}</header>
+{% include "_vlist.html" %}
 {% endblock %}
+{% block scripts %}<script>{{ inline("vlist.js") }}</script>{% endblock %}

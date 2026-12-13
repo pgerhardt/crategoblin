@@ -104,7 +104,7 @@ def test_visit_numbers_crates_by_filming_and_hides_short_clips(tmp_path, filmed)
     c.post("/visits", data={"name": "Goodwill on Lamar", "lat": "30.27", "lon": "-97.75"})
     home = c.get("/").text
     assert "Goodwill on Lamar" in home and "Crate 1" in home
-    assert "45s: a stack of 7-inch singles" in home  # the 45s switch on the Record page
+    assert 'id="kind45"' in home and ">45s<" in home  # the LPs | 45s switch on Dig
     vid = app.state.store.db.execute("select id from visits").fetchone()[0]
     filmed[2] = (1_000_200.0, 90.0)   # filmed second, sent first
     filmed[1] = (1_000_100.0, 80.0)
@@ -113,10 +113,10 @@ def test_visit_numbers_crates_by_filming_and_hides_short_clips(tmp_path, filmed)
     first = upload(c, video(1), "IMG_1.MOV")       # no visit named: the open one
     upload(c, video(3), "IMG_3.MOV", vid)
     crates = c.get(f"/visits/{vid}/crates").text
-    assert crates.index(f"/jobs/{first}") < crates.index(f"/jobs/{second}")
+    assert crates.index(f'data-job="{first}"') < crates.index(f'data-job="{second}"')
     assert "Crate 3" not in crates
     page = c.get(f"/visits/{vid}").text
-    assert "1 short clip hidden" in page
+    assert "Short clips (1)" in page
     assert "IMG_3.MOV" in c.get(f"/visits/{vid}?all=1").text
     assert "Crate 3" in c.get("/").text                    # the next one to record
     while app.state.worker.run_one():
@@ -148,8 +148,10 @@ def test_loose_videos_get_a_visit_per_day_and_finds_list_them(tmp_path, filmed):
     assert "Videos, " in page and "1 crate" in page
     finds = c.get("/finds").text
     assert "Love Is..." in finds and "Crate 1" in finds and "FLIP" in finds
-    assert "Love Is..." in c.get("/finds?f=flip").text
-    assert "Love Is..." not in c.get("/finds?f=quest").text
+    # the old filter chips lead to the view that replaced each
+    assert c.get("/finds?f=flip", follow_redirects=False).headers["location"] == "/finds"
+    assert c.get("/finds?f=quest", follow_redirects=False).headers["location"] == "/finds?by=demand"
+    assert 'data-bar="v' in finds  # it clears the Value bar: shown in Finds
     assert c.get(f"/jobs/{job}/results").status_code == 200
 
 
@@ -220,7 +222,7 @@ def test_short_clips_sent_before_the_rule_are_hidden_too(tmp_path, filmed):
     page = c.get("/visits").text
     assert "1 crate " in page or "1 crate ·" in page
     vid = app.state.store.db.execute("select id from visits").fetchone()[0]
-    assert "1 short clip hidden" in c.get(f"/visits/{vid}").text
+    assert "Short clips (1)" in c.get(f"/visits/{vid}").text
     assert c.get("/finds").text.count("Love Is...") == 1
 
 
@@ -234,7 +236,7 @@ def test_old_repeat_uploads_are_one_crate(tmp_path, filmed):
         pass
     vid = app.state.store.db.execute("select id from visits").fetchone()[0]
     crates = c.get(f"/visits/{vid}/crates").text
-    assert f"/jobs/{a}" in crates and f"/jobs/{b}" not in crates
+    assert f'data-job="{a}"' in crates and f'data-job="{b}"' not in crates
 
 
 def test_a_busy_map_server_is_asked_again_not_remembered_as_empty(monkeypatch):
@@ -259,13 +261,16 @@ def test_good_listens_sort_by_score_and_can_be_one_visits(tmp_path, filmed):
     for i, r in enumerate(recs):
         r["rating"], r["good_listen"] = 3.0 + i / 2, 3.0 + i / 2
     f.write_text(json.dumps(recs))
-    page = c.get("/finds?f=listen").text
-    sure = [r["title"] for r in sorted(recs, key=lambda r: -r["good_listen"]) if not r["check"]]
-    at = [page.index(t) for t in sure]
-    assert at == sorted(at) and "★ " in page
+    # Top rated is a Music chip now, sorted on the phone by each row's data-listen
+    assert c.get("/finds?f=listen", follow_redirects=False).headers["location"] == \
+        "/finds?by=music&music=top"
+    page = c.get("/finds?by=music&music=top").text
+    import re
+    got = [float(x) for x in re.findall(r'data-listen="([-\d.]+)"', page)]
+    assert got and max(got) > 3 and "★ " in page
     vid = app.state.store.db.execute("select id from visits").fetchone()[0]
-    assert sure[0] in c.get(f"/finds?f=listen&visit={vid}").text
-    assert c.get("/finds?f=listen&visit=0123456789ab").text.count("★ ") == 0
+    assert c.get(f"/finds?f=listen&visit={vid}", follow_redirects=False).headers[
+        "location"] == f"/visits/{vid}?by=music&music=top"
 
 
 def test_deleting_a_visit_hides_it_everywhere_and_can_be_undone(tmp_path, filmed):
@@ -298,10 +303,10 @@ def test_deleting_a_visit_hides_it_everywhere_and_can_be_undone(tmp_path, filmed
     assert "Delete this crate" in c.get(f"/jobs/{b}/results").text
     c.post(f"/jobs/{b}/delete")
     assert c.get(f"/jobs/{b}/results").status_code == 404
-    assert f"/jobs/{a}" in c.get(f"/visits/{vid}/crates").text
-    assert f"/jobs/{b}" not in c.get(f"/visits/{vid}/crates").text
+    assert f'data-job="{a}"' in c.get(f"/visits/{vid}/crates").text
+    assert f'data-job="{b}"' not in c.get(f"/visits/{vid}/crates").text
     c.post(f"/jobs/{b}/restore")
-    assert f"/jobs/{b}" in c.get(f"/visits/{vid}/crates").text
+    assert f'data-job="{b}"' in c.get(f"/visits/{vid}/crates").text
 
 
 def test_only_the_owner_can_delete(tmp_path, filmed):
@@ -340,7 +345,7 @@ def test_a_stopped_upload_shows_paused_and_picks_up_where_it_stopped(tmp_path, f
     v = store.video(store.get(loc.split("/")[-1]))
     os.utime(v, (time.time() - 120, time.time() - 120))     # nothing new for two minutes
     rows = c.get(f"/visits/{vid}/crates").text
-    assert "Paused at 29% · tap to resume" in rows and 'class="crate paused"' in rows
+    assert "Paused at 29% · tap to resume" in rows and 'class="cchip paused' in rows
     again = c.post("/files", headers=head)                   # the same clip picked again
     assert again.status_code == 201 and again.headers["Location"] == loc
     assert c.patch(loc, content=data, headers={**T, "Content-Type": "application/offset+octet-stream",
@@ -358,19 +363,20 @@ def test_a_visit_opens_on_all_its_records_dearest_first(tmp_path, filmed):
     filmed[1], filmed[2] = (1_000_100.0, 80.0), (1_000_200.0, 90.0)
     a = upload(c, video(1), "IMG_1.MOV", vid)
     upload(c, video(2), "IMG_2.MOV", vid)
-    # while a crate is on its way the crates come first, so its progress shows
-    assert 'aria-current="true">Crates' in c.get(f"/visits/{vid}").text
+    # while a crate is on its way its chip in the strip shows the progress
+    assert 'class="cchip working"' in c.get(f"/visits/{vid}").text
     while app.state.worker.run_one():
         pass
     page = c.get(f"/visits/{vid}").text
-    assert 'aria-current="true">Records' in page and "Crate 1 ·" in page
+    assert "Crate 1 ·" in page and 'id="crates"' in page and 'id="vlist"' in page
     assert page.index("Love Is") < page.index("To review") < page.index("Four Centuries")
-    assert page.count("Love Is...") == 1                   # the same album in two crates: once
+    assert page.count('class="title">Love Is...') == 1      # the same album in two crates: once
+    assert 'data-crates=" 1 2 "' in page                    # ... under both crate chips
     assert f"/jobs/{a}/results?open=" in page
-    assert 'id="crates"' not in page
-    crates = c.get(f"/visits/{vid}?view=crates").text
-    assert 'id="crates"' in crates and "Records</a>" in crates
-    assert c.get(f"/visits/{vid}?sort=listen").status_code == 200
+    assert c.get(f"/visits/{vid}?view=crates", follow_redirects=False).headers[
+        "location"] == f"/visits/{vid}"
+    assert c.get(f"/visits/{vid}?sort=listen", follow_redirects=False).headers[
+        "location"] == f"/visits/{vid}?by=music&music=top"
     c.post(f"/jobs/{a}/delete")                            # a deleted crate drops out
     assert "Crate 1 ·" in c.get(f"/visits/{vid}").text      # (the other is now crate 1)
 
@@ -391,10 +397,10 @@ def test_most_wanted_sort_and_chip(tmp_path, filmed):
     assert "<b>Demand</b>" in page and f"{100 * len(sure)} want · 120 have" in page
     assert page.index('class="title">' + top) < page.index('class="title">' + sure[0]["title"])
     vid = app.state.store.db.execute("select id from visits").fetchone()[0]
-    rec = c.get(f"/visits/{vid}?view=records&sort=wanted").text
-    assert rec.index(top) < rec.index(sure[0]["title"]) and "want · 120 have" in rec
-    chip = c.get("/finds?f=wanted").text
-    assert "Demand" in chip and top in chip and "IN DEMAND" in chip
+    rec = c.get(f"/visits/{vid}?by=demand").text   # sorted on the phone by data-mw
+    assert "want · 120 have" in rec and 'class="h h-demand"' in rec
+    chip = c.get("/finds?by=demand").text
+    assert top in chip and "IN DEMAND" in chip and 'data-hot="1"' in chip
 
 
 def test_keepers_sort_and_chip(tmp_path, filmed):
@@ -414,9 +420,9 @@ def test_keepers_sort_and_chip(tmp_path, filmed):
     assert "<b>Essentials</b>" in page and f"why {len(sure) - 1}" in page
     assert page.index('class="title">' + top) < page.index('class="title">' + sure[0]["title"])
     vid = app.state.store.db.execute("select id from visits").fetchone()[0]
-    rec = c.get(f"/visits/{vid}?view=records&sort=keeper").text
-    assert rec.index(top) < rec.index(sure[0]["title"])
-    chip = c.get("/finds?f=keeper").text
+    rec = c.get(f"/visits/{vid}?by=music&music=essentials").text
+    assert f'data-keeper="{float(len(sure) + 2)}"' in rec and f"why {len(sure) - 1}" in rec
+    chip = c.get("/finds?by=music&music=essentials").text
     assert "Essentials" in chip and top in chip
 
 
@@ -498,40 +504,3 @@ def test_every_page_carries_the_in_app_navigation_that_keeps_uploads_going(tmp_p
     home = c.get("/").text
     assert '<script data-cg-once>' in home and 'id="queue"' in home and 'id="file"' in home
     assert "keep going while you look around the app" in home
-
-
-def test_the_visit_sort_links_change_the_order_when_followed(tmp_path, filmed):
-    """Follow each sort link as the page writes it (escaping included): the sort named is
-    the one shown, and the records come in its order."""
-    import html
-    import re
-    app, c, _ = make(tmp_path)
-    filmed[1] = (1_765_500_000.0, 60.0)
-    job = upload(c, video(1))
-    app.state.worker.run_one()
-    run = app.state.store.run_dir(job)
-    recs = json.loads((run / "ranked.json").read_text())
-    sure = [r for r in recs if not r["check"]]
-    assert len(sure) >= 2
-    for i, r in enumerate(sure):   # the cheapest is the most wanted and the best keeper
-        r["value"], r["want"], r["have"] = 10.0 * (len(sure) - i), 100 * (i + 1), 120
-    (run / "ranked.json").write_text(json.dumps(recs))
-    (run / "keepers.json").write_text(json.dumps({
-        f"{r['kind']}-{r['id']}": {"keeper": float(i + 3), "why": "", "rating": 0,
-                                    "votes": 0, "good_listen": None}
-        for i, r in enumerate(sure)}))
-    vid = app.state.store.db.execute("select id from visits").fetchone()[0]
-    base = f"/visits/{vid}"
-    page = c.get(f"{base}?view=records").text
-    links = {html.unescape(n): html.unescape(h) for h, n in
-                 re.findall(r'<a href="(\?view=records[^"]*)">([^<]+)</a>', page)}
-    first, last = sure[0]["title"], sure[-1]["title"]
-    assert page.index(first) < page.index(last)              # Price: dearest first
-    assert {"Demand", "Essentials", "Top rated"} <= set(links)
-    assert all("amp;" not in h for h in links.values()), links  # one escaping, not two
-    for name in ("Demand", "Essentials"):
-        href = links[name]
-        assert "amp;" not in href, href
-        got = c.get(base + href).text
-        assert f"<b>{name}</b>" in got
-        assert got.index(last) < got.index(first), name     # the order changed

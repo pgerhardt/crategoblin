@@ -86,6 +86,8 @@
     plain(url);
   }
   window.cgOpen = open;
+  // a page changed its own URL in place (a view or a filter): the tab's trail follows
+  window.cgMarkTrail = function () { if (cur.tab) ssSet("cgTrail:" + cur.tab, pathOf(location.href)); };
 
   document.addEventListener("click", function (e) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

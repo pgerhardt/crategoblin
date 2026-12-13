@@ -1,0 +1,25 @@
+{#- The list of a visit (or of Finds): view switch, Music chips, rows that clear the
+    view's bar, then the rest; "To review" folded at the end. Sorting, bars and the crate
+    filter happen on the phone (static/vlist.js); the URL keeps the state. -#}
+<div class="vlist" id="vlist" data-scope="{{ scope }}" data-foryou="{{ 1 if for_you_on else 0 }}">
+<div class="viewbar">
+<nav class="seg views" aria-label="Best by">
+  <button type="button" data-by="value">{{ w.value }}</button><button type="button" data-by="demand">{{ w.demand }}</button><button type="button" data-by="music">{{ w.music }}</button>{% if scope == "visit" %}<button type="button" data-by="order" hidden>{{ w.order }}</button>{% endif %}
+</nav>
+<button type="button" class="play-list" data-play-list="#vlist .rows" aria-label="{{ w.play }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg></button>
+</div>
+<nav class="chips mchips" aria-label="{{ w.music }}" hidden>
+  <button type="button" data-music="all">{{ w.all }}</button><button type="button" data-music="essentials">{{ w.essentials }}</button><button type="button" data-music="top">{{ w.top }}</button><button type="button" data-music="gems">{{ w.gems }}</button><button type="button" data-music="foryou">{{ w.foryou }}</button>
+</nav>
+<div class="rows">
+{% for x in sure %}{% include "_vrow.html" %}{% endfor %}
+</div>
+<p class="quiet empty" hidden></p>
+{% if check %}<details class="review-group"><summary>{{ w.to_review }} <span class="count">{{ check|length }}</span></summary>
+<div class="list">{% for x in check %}{% include "_vrow.html" %}{% endfor %}</div></details>{% endif %}
+<template class="t-divider"><h2 class="section divider">{{ w.below_bar }}</h2></template>
+<template class="t-group-quest"><h2 class="section divider">{{ w.on_wantlist }}</h2></template>
+<template class="t-group-hot"><h2 class="section divider">{{ w.in_demand }}</h2></template>
+<template class="t-empty-foryou">{{ w.empty_foryou }}</template>
+<template class="t-empty">{{ w.empty }}</template>
+</div>

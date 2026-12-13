@@ -411,6 +411,44 @@ def cmd_keepers(args: argparse.Namespace) -> int:
     tmp.write_text(json.dumps(done))
     tmp.replace(out)
     print(f"keepers: {len(done)} scored ({client.requests} Discogs requests)")
+    _gems(run, recs, client, con, cfg)  # the releases are cached by now: no new requests
+    return 0
+
+
+def _gems(run: Path, recs: list, client, con, cfg: dict) -> int:
+    """run/gems.json from the cached releases (see price/gems.py)."""
+    from crategoblin.price import gems, keeper
+
+    gcfg = cfg.get("gems") or {}
+    if not gcfg.get("enabled", True):
+        gems.write(run, {})
+        return 0
+    tags = gems.load_tags(ROOT / gcfg.get("tags_path", "data/discogs/gems_tags.json.gz"))
+    story_dir = ROOT / (cfg.get("stories") or {}).get("cache_dir", "data/stories")
+    found = gems.for_run(recs, lambda rid: client.get(f"/releases/{rid}", max_age_days=1e6),
+                         con, gcfg, tags, story_dir,
+                         lambda a: keeper.artist_masters(con, a))
+    gems.write(run, found)
+    print(f"gems: {len(found)}")
+    return len(found)
+
+
+def cmd_gems(args: argparse.Namespace) -> int:
+    """Gems for finished runs, from cached data only (a backfill; no Discogs requests)."""
+    import sqlite3
+
+    from crategoblin.price import discogs
+
+    cfg = config.load()
+    client = discogs.Client(cfg["discogs"], ROOT / cfg["discogs"]["cache_dir"], token="")
+    db = ROOT / cfg["catalog"]["db_path"]
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    total = 0
+    for d in args.run_dirs:
+        run = Path(d)
+        if (run / "ranked.json").exists():
+            total += _gems(run, json.loads((run / "ranked.json").read_text()), client, con, cfg)
+    print(f"gems: {total} in {len(args.run_dirs)} runs ({client.requests} Discogs requests)")
     return 0
 
 
@@ -439,6 +477,16 @@ def cmd_shiny_build(args: argparse.Namespace) -> int:
     cfg = config.load()
     out = Path(args.out) if args.out else ROOT / cfg["shiny"]["db_path"]
     shiny.build(Path(args.releases), out, log=lambda s: print(s, flush=True))
+    return 0
+
+
+def cmd_gems_build(args: argparse.Namespace) -> int:
+    from crategoblin.price import gems
+
+    cfg = config.load()
+    out = Path(args.out) if args.out else ROOT / (cfg.get("gems") or {}).get(
+        "tags_path", "data/discogs/gems_tags.json.gz")
+    gems.build(Path(args.releases), out, log=lambda s: print(s, flush=True))
     return 0
 
 
@@ -670,6 +718,13 @@ def main(argv: list[str] | None = None) -> int:
     kp = sub.add_parser("keepers", help="keeper scores for a run's sure records (after rank)")
     kp.add_argument("run_dir")
     kp.set_defaults(fn=cmd_keepers)
+    gp = sub.add_parser("gems", help="gems for finished runs, from cached data only")
+    gp.add_argument("run_dirs", nargs="+")
+    gp.set_defaults(fn=cmd_gems)
+    gb = sub.add_parser("gems-build", help="genre/style counts for gems from the releases dump")
+    gb.add_argument("releases")
+    gb.add_argument("--out", default=None)
+    gb.set_defaults(fn=cmd_gems_build)
 
     co = sub.add_parser("covers", help="straightened cover thumbnails for the web list")
     co.add_argument("run_dir")

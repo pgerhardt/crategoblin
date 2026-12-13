@@ -39,13 +39,25 @@ W = {
     "settings": "Settings", "favorites": "Favorites",
     # views (what "best" means) and the Music chips
     "value": "Value", "demand": "Demand", "music": "Music", "order": "Crate order",
-    "all": "All", "essentials": "Essentials", "top": "Top rated", "foryou": "For you",
+    "all": "All", "essentials": "Essentials", "top": "Top rated", "gems": "Gems",
+    "foryou": "For you", "gem": "Gem", "deep_cut": "Deep cut",
     # badges and groups
     "b_wantlist": "WANTLIST", "b_demand": "IN DEMAND", "b_flip": "FLIP",
     "b_shiny": "SHINY?", "b_pressing": "PRESSING",  # alerts also say ESSENTIALS
     "wantlist": "Wantlist", "on_wantlist": "On your wantlist", "in_demand": "In demand",
     "to_review": "To review", "check_pressing": "Check pressing", "flip": "Flip",
     "shiny": "Shiny",
+    # the visit screen
+    "crate": "Crate", "best_so_far": "Best so far", "lps": "LPs", "s45": "45s",
+    "new": "new", "below_bar": "Below the bar", "more": "More",
+    "rename": "Rename", "same_store": "Same store as…", "short_clips": "Short clips",
+    "end_visit": "End visit", "delete_visit": "Delete visit", "name_crate": "Name this crate",
+    "rerun": "Re-run", "rerun_45": "Re-run as 45s", "rerun_lp": "Re-run as LPs",
+    "refresh_prices": "Refresh prices", "delete_crate": "Delete this crate",
+    "crate_page_old": "Crate page (old)", "play": "Play", "empty": "Nothing here yet.",
+    "empty_foryou": "For you needs your Discogs linked (Settings) so it can see your collection.",
+    "no_favorites": "No favorites yet: tap the heart in the player while a song plays.",
+    "to_review_n": "to review", "visit_n_here": "visit {n} here", "records": "records",
     # one verdict control
     "right": "Right", "wrong": "Wrong", "hold": "Hold",
     # alert settings

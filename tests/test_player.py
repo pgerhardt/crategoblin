@@ -67,19 +67,19 @@ def test_heart_a_song_then_find_it_in_favorites_and_nobody_elses(crate):
     assert c.post(f"/jobs/{job}/favorite", data={"t": t, "on": "1"},
                   headers=ALICE_H).json() == {"fav": True}
     assert c.get(f"/jobs/{job}/preview?t={t}", headers=ALICE_H).json()["fav"] is True
-    fav = c.get("/finds?f=favorites", headers=ALICE_H).text
+    fav = c.get("/favorites", headers=ALICE_H).text
     assert "<h1>Favorites" in fav and got["track"] in fav and "Can&#39;t Slow Down" in fav
-    assert f'data-play="/jobs/{job}/preview?t={t}"' in fav and "Play favorites" in fav
+    assert f'data-play="/jobs/{job}/preview?t={t}"' in fav and "Play</button>" in fav
     # another person: not their job, not their favorites
     assert c.post(f"/jobs/{job}/favorite", data={"t": t, "on": "1"},
                   headers=BOB).status_code == 404
-    other = c.get("/finds?f=favorites", headers=BOB).text
+    other = c.get("/favorites", headers=BOB).text
     assert got["track"] not in other and "No favorites yet" in other
     # a record with no preview cannot be hearted; un-hearting clears it
     assert c.post(f"/jobs/{job}/favorite", data={"t": key(recs[1]), "on": "1"},
                   headers=ALICE_H).status_code == 409
     c.post(f"/jobs/{job}/favorite", data={"t": t, "on": "0"}, headers=ALICE_H)
-    assert "No favorites yet" in c.get("/finds?f=favorites", headers=ALICE_H).text
+    assert "No favorites yet" in c.get("/favorites", headers=ALICE_H).text
 
 
 def test_finds_and_visit_lists_carry_play_rows(crate):

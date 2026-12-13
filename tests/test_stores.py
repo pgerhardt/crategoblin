@@ -92,9 +92,8 @@ def test_a_repeat_visit_shows_new_records_history_and_gone(tmp_path, filmed):  #
     recs.append({**recs[0], "id": "5555", "title": "Brand New Arrival", "t": 30.0})
     f.write_text(json.dumps(recs))
     page = c.get(f"/visits/{v2}").text
-    assert f'href="/stores/{v1}">visit 2 here' in page and ">New 1<" in page
-    new = c.get(f"/visits/{v2}?view=records&only=new").text
-    assert "Brand New Arrival" in new and "Concierto" not in new
+    assert f'href="/stores/{v1}">visit 2 here' in page and ">1 new<" in page
+    assert page.count('data-new="1"') == 1   # the "1 new" toggle hides the rest, on the phone
     res = c.get(f"/jobs/{j2}/results").text
     assert "Seen here before" in res and f"/jobs/{j1}/results?open=" in res
     assert "New: not seen on an earlier visit" in res
