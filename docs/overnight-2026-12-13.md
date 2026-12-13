@@ -191,3 +191,19 @@ only, and the full live pipeline (with Claude).
 - On tonight's 715 sure LP albums it now flags 3: The Highwaymen (Van Gelder, UA 1960),
   Al Hirt on Audio Fidelity, and one likely false hit (a 1960 UK HMV Steve Lawrence 45
   whose runout has "RL"). Rare by design.
+
+### Monkees company-sleeve idea, measured and not adopted
+
+"Switch to another master by the same artist when the OCR text holds all of its title's
+words and none of the chosen title's": on the 8 LP keys it fires 18 times, almost all on
+right names (self-titled albums such as "The Kingston Trio #16" or "Frankie Laine", song
+titles printed on covers such as "Help Yourself"), and it does not fire on the Monkees
+case itself. Left open in docs/known-issues.md.
+
+## Questions for pmg (morning)
+
+1. Should WANTED, SHINY? or a top Keeper ever send an alert? (Tonight: never.)
+2. Fold Good listen into Keepers?
+3. Show single-listing prices as "1 copy listed at $50" instead of a price?
+4. Install the CUDA 13 / cuDNN 9 runtime from PyPI (nvidia-*-cu13, ~1.5 GB, into .venv,
+   no sudo) so OCR runs on the GPU? OCR is now the slowest step (~55 s of a 90 s stack).
