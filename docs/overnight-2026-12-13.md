@@ -415,3 +415,26 @@ Both 45s keys re-identified with local naming, current code vs this change
 (Judy Collins "Amazing Grace" now names the EKS-45709 master.) Other misses from section 17
 are misread numbers (Bell 45-159 for 45-150; the label's F3-352 instead of the album
 number EBF-352) or a number not on Discogs; not attempted tonight.
+
+## 19. 45s: prefer the entry holding the label's catalog number (measured, not shipped)
+
+Branch m37-catno-entry ([singles.vlm] prefer_catno_entry): when the model picks the
+song on another Discogs entry than the one the catalog number read off the label is on
+(same artist, a side title in common), name the label's pressing instead. Measured with
+local naming on the same segments and cached readings, main vs the branch:
+
+| key | right % | wrong % |
+|---|---|---|
+| IMG_5966 | 70.0 = | 0.0 = |
+| IMG_5967 | 48.1 = | 18.5 = |
+
+It swapped 8 records across the five 45s stacks (5963-5967), each to the same record's
+pressing with that number (Kay Starr 4542, Steve Lawrence 45-10,085, Streisand 1-11364,
+Happenings BTP-527, Earl Grant, Seals & Crofts, Glen Campbell, Steve Lawrence "Pretty
+Blue Eyes"); none newly wrong by eye. But the keys score both entries as right, and
+wrong did not fall, so by the rule it is not shipped. Prices moved for some (The
+Happenings $0.05 -> $0.50: the pressing's asking price instead of the master's lowest).
+The remaining wrong in IMG_5967 come from misread numbers (Bell 45-159 for 45-150, F3-352
+for EBF-352), the OCR path naming without reading the number (Lovin' Spoonful KA 225),
+and records not on Discogs: a better number reading, not this preference, is what would
+move them.
