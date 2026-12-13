@@ -249,6 +249,36 @@ dir = "data/art"           # one picture per release, shared by every crate
 side = 600                 # px kept for the details view
 spacing_seconds = 1.0      # between image downloads from Discogs
 
+[shiny]  # "Shiny" hint (price/shiny.py): the album has a pressing collectors look for
+enabled = true
+db_path = "data/discogs/shiny.db"   # side table from the releases dump (cg shiny-build)
+promo = false              # promos are common: listed only when this is true
+labels = ["Mobile Fidelity", "Analogue Productions", "Classic Records", "Audio Fidelity",
+          "Nautilus", "Sheffield Lab", "Speakers Corner", "Music Matters"]
+
+[shiny.cutters]  # a Lacquer Cut By / Mastered By credit -> what its runout shows
+"Robert Ludwig" = "RL"
+"Bob Ludwig" = "RL"
+"Rudy Van Gelder" = "VAN GELDER or RVG"
+"Bernie Grundman" = "BG"
+"Doug Sax" = "SAX or The Mastering Lab"
+"Kevin Gray" = "KG"
+"Stan Ricker" = "SR"
+"George Marino" = "Sterling or GM"
+"Greg Calbi" = "Sterling or GC"
+"Lee Hulko" = "Sterling or LH"
+"George Peckham" = "PORKY or PECKO"
+"Chris Bellman" = "Bellman"
+
+[shiny.runout]  # a token in the matrix / runout text -> who it means
+RL = "Robert Ludwig"
+"VAN GELDER" = "Rudy Van Gelder"
+RVG = "Rudy Van Gelder"
+STERLING = "Sterling Sound"
+PORKY = "George Peckham"
+PECKO = "George Peckham"
+TML = "The Mastering Lab"
+
 [keeper]  # "Keepers" (price/keeper.py): worth owning for the music, apart from price
 enabled = true             # last stage: one cached Discogs release read per sure record
 list_min = 2.5             # listed under Keepers in Finds from this score

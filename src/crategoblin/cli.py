@@ -405,6 +405,16 @@ def cmd_art(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_shiny_build(args: argparse.Namespace) -> int:
+    """The Shiny side table from the Discogs releases dump (vinyl only)."""
+    from crategoblin.price import shiny
+
+    cfg = config.load()
+    out = Path(args.out) if args.out else ROOT / cfg["shiny"]["db_path"]
+    shiny.build(Path(args.releases), out, log=lambda s: print(s, flush=True))
+    return 0
+
+
 def cmd_ratings(args: argparse.Namespace) -> int:
     cfg = config.load()
     db = ROOT / cfg["web"]["data_dir"] / "jobs.db"
@@ -517,6 +527,11 @@ def main(argv: list[str] | None = None) -> int:
     sv = sub.add_parser("serve", help="run the web app (upload, progress, results)")
     sv.add_argument("--port", type=int, help="default: [web] port")
     sv.set_defaults(fn=cmd_serve)
+
+    sb = sub.add_parser("shiny-build", help="Shiny side table from the releases dump")
+    sb.add_argument("releases", help="discogs_*_releases.xml.gz")
+    sb.add_argument("--out", help="default [shiny] db_path")
+    sb.set_defaults(fn=cmd_shiny_build)
 
     ar = sub.add_parser("art", help="Discogs cover art for a run's sure records (display)")
     ar.add_argument("run_dir")

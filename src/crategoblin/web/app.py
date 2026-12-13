@@ -126,6 +126,18 @@ def mmss(t: float) -> str:
     return f"{m}:{s:02d}"
 
 
+def in_crate(t: float, seconds: float | None) -> str:
+    """Where a record sits in its crate, from when it showed in the clip (flipping front
+    to back at an even pace): "near the front", "about 1/3 in", ... ; "" if unknown."""
+    if not seconds or seconds <= 0 or t is None:
+        return ""
+    f = max(0.0, min(1.0, float(t) / float(seconds)))
+    return ("near the front of the crate" if f < 0.15 else
+            "about 1/4 of the way in" if f < 0.3 else "about 1/3 of the way in" if f < 0.42
+            else "halfway in" if f < 0.58 else "about 2/3 of the way in" if f < 0.72 else
+            "about 3/4 of the way in" if f < 0.87 else "near the back of the crate")
+
+
 def video_magic(head: bytes) -> bool:
     """Whether a file starts like a phone video: MP4/MOV ('ftyp' box) or Matroska/WebM."""
     return (len(head) >= 12 and head[4:8] in (b"ftyp", b"wide", b"mdat", b"moov", b"free")
@@ -165,6 +177,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     pages = Jinja2Templates(directory=HERE / "templates")
     pages.env.filters["money"] = money
     pages.env.filters["mmss"] = mmss
+    pages.env.filters["in_crate"] = in_crate
     pages.env.filters["title"] = title_of
     pages.env.filters["listed"] = listed_as
     pages.env.filters["day"] = day
@@ -246,6 +259,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     # ---- pages ----------------------------------------------------------------------
 
     flow = Flow(cfg, store, visits, places, push, pages, job_or_404, worker)
+    flow.shiny.db = root / flow.shiny.db
     crate_done = flow.crate_done
     flow.routes(app)
 
@@ -317,8 +331,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         rated = store.ratings(request.state.user, job_id,
                               {rkey(r): (r["kind"], str(r["id"])) for r in recs})
         recs = verdicts.apply(recs, rated, rkey)  # the owner's thumbs settle unsure names
-        most_wanted.annotate(art.merge(keeper.merge(recs, f.parent), f.parent),
-                             cfg.get("most_wanted"))
+        flow.shiny.annotate(most_wanted.annotate(
+            art.merge(keeper.merge(recs, f.parent), f.parent), cfg.get("most_wanted")))
         sure = [r for r in recs if not r.get("check") and not r.get("check_pressing")]
         if sort == "listen":  # "Good listen" (early version): best rated first
             sure.sort(key=lambda r: -(r.get("good_listen") or 0))

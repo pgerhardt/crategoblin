@@ -15,7 +15,7 @@ from urllib.parse import parse_qs
 from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
-from crategoblin.price import art, keeper
+from crategoblin.price import art, keeper, shiny
 from crategoblin.price import wanted as most_wanted
 from crategoblin.web import verdicts
 from crategoblin.web.push import alert_for, rank, wanted
@@ -28,7 +28,8 @@ STAGES = {"Finding records": (0, 30), "Naming them": (30, 70), "Pricing": (70, 9
           "Cover art": (98, 100)}
 OF = re.compile(r"(\d+) of (\d+)")
 FILTERS = {"flip": "Flip", "pressing": "Check pressing", "quest": "Want list",
-           "wanted": "Most wanted", "keeper": "Keepers", "listen": "Good listen"}
+           "wanted": "Most wanted", "keeper": "Keepers", "shiny": "Shiny",
+           "listen": "Good listen"}
 SORTS = {"value": "Price", "wanted": "Most wanted", "keeper": "Keepers",
          "listen": "Good listen"}
 SORT_KEY = {"value": "value", "wanted": "mw_score", "keeper": "keeper",
@@ -49,6 +50,8 @@ def badge(r: dict) -> str:
         return "FLIP"
     if r.get("check_pressing"):
         return "PRESSING"
+    if r.get("shiny"):  # a pressing collectors look for exists: check the runout
+        return "SHINY?"
     if r.get("mw_hot"):  # many want it, few have it: a hint, never an alert
         return "WANTED"
     return ""
@@ -103,6 +106,8 @@ class Flow:
         self.min_tier = (cfg.get("push") or {}).get("min_tier", "gold")
         self.mw = cfg.get("most_wanted") or {}
         self.keep_min = float((cfg.get("keeper") or {}).get("list_min", 2.5))
+        self.shiny = shiny.Shiny(Path((cfg.get("shiny") or {}).get(
+            "db_path", "data/discogs/shiny.db")), cfg.get("shiny") or {})  # app: under root
         self.hours = float(self.web.get("visit_hours", 8))
         self._ranked: dict[Path, tuple[float, list[dict]]] = {}
         self._named: dict[str, float] = {}  # visit -> when its store was last looked up
@@ -137,6 +142,7 @@ class Flow:
         except (OSError, ValueError):
             return []
         most_wanted.annotate(art.merge(keeper.merge(recs, f.parent), f.parent), self.mw)
+        self.shiny.annotate(recs)
         with self._lock:
             self._ranked[f] = (mtime, recs)
         return recs
@@ -185,7 +191,8 @@ class Flow:
             recs = self.ranked(c.job)
             rated = self.store.ratings(owner, c.job.id, {
                 verdicts.rkey(r): (r["kind"], str(r["id"])) for r in recs})
-            for r in most_wanted.annotate(verdicts.apply(recs, rated), self.mw):
+            for r in self.shiny.annotate(most_wanted.annotate(verdicts.apply(recs, rated),
+                                                              self.mw)):
                 rows.append({"r": r, "job": c.job, "n": c.n, "badge": badge(r)})
         key = SORT_KEY.get(sort, "value")
         rows.sort(key=lambda x: (-(x["r"].get(key) or 0), x["n"], x["r"].get("t") or 0))
@@ -444,7 +451,13 @@ class Flow:
                 recs = self.ranked(job)
                 rated = self.store.ratings(request.state.user, job.id, {
                     verdicts.rkey(r): (r["kind"], str(r["id"])) for r in recs})
-                for r in most_wanted.annotate(verdicts.apply(recs, rated), self.mw):
+                for r in self.shiny.annotate(most_wanted.annotate(verdicts.apply(recs, rated),
+                                                                  self.mw)):
+                    if f == "shiny":  # Shiny: sure albums with a pressing worth checking
+                        if r.get("shiny"):
+                            rows.append({"r": r, "job": job, "v": v, "n": c.n,
+                                         "badge": badge(r)})
+                        continue
                     if keep:  # Keepers: sure records worth owning for the music
                         if not r.get("check") and (r.get("keeper") or -9) >= self.keep_min:
                             rows.append({"r": r, "job": job, "v": v, "n": c.n,

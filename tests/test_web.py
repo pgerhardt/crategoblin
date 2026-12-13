@@ -207,3 +207,12 @@ def test_each_run_keeps_its_timings(tmp_path):
     timing(run, "Naming them", start=10.0)
     timing(run, "Naming them", end=42.5)
     assert _json.loads((run / "timings.json").read_text())["stages"]["Naming them"]["seconds"] == 32.5
+
+
+def test_where_in_the_crate():
+    from crategoblin.web.app import in_crate
+
+    assert in_crate(5, 100) == "near the front of the crate"
+    assert in_crate(66, 100) == "about 2/3 of the way in"
+    assert in_crate(95, 100) == "near the back of the crate"
+    assert in_crate(5, None) == "" and in_crate(5, 0) == ""
