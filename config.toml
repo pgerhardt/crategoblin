@@ -29,6 +29,12 @@ fold_seconds = 2.0      # two crops this close naming the same album are one rec
 enabled = true
 by_title = true           # first look it up in the catalog by the title read (one album only,
                           # its artist shown on the cover): then it is named and priced
+flipped = true            # ... also for a crop whose title the OCR read upside down: a record
+                          # standing upside down, or Claude's reading of the one behind a cover
+                          # leaning forward (its title must be upright on the crop)
+near_names = false        # ... also when the two readings agree on the title but read the
+near_ratio = 90           # artist a letter or two apart: the album's artist must be this close
+                          # to one of them ("CELESTINO ROMERO" -> Celedonio Romero)
 min_ratio = 85            # its title must show in the crop's OCR text this well
 min_len = 5               # (names of this many letters at least)
 artist_shown = true       # ... and its artist (Claude and the local model both read "Frank

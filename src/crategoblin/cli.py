@@ -268,6 +268,15 @@ def cmd_rank(args: argparse.Namespace) -> int:
         reader = still_reader(run, Path(args.video), vcfg,
                               cfg["web"].get("still_window_seconds", 1.0) / 2)
     rrcfg = {**cfg.get("read_rows", {}), "fold_seconds": cfg["ranking"].get("fold_seconds", 2.0)}
+    from crategoblin.identify import ocr as ocr_mod
+
+    lines = ocr_mod._load_cache(run / ocr_mod.CACHE_NAME)
+    for e in preds:  # the upright text of a crop the model read upside down (rank.by_title)
+        if e.get("vlm_upside_down") and e.get("crop") in lines:
+            e["ocr_upright"] = " | ".join(
+                ln["text"] for ln in lines[e["crop"]]
+                if ln.get("upside_down", 0.0) < cfg["identify"].get("max_upside_down_conf", 0.95))
+            e["ocr_all"] = " | ".join(ln["text"] for ln in lines[e["crop"]])
     named_by_title = rank.by_title(preds, con, rrcfg)
     if args.details and named_by_title:
         print(f"{named_by_title} named by the title read")

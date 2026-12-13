@@ -287,3 +287,30 @@ to data/web/runprev-bak-20261212-2246/. Re-pricing also brings older crates up t
 current pricing rules (for example "lowest asking price over the 3 most-owned pressings"),
 so some small prices moved; scores on the keys were measured on fresh re-ranks and are
 unchanged apart from the gains above.
+
+## 14. Upside-down and flipped-forward covers (branch m32-near-names, live)
+
+Two kinds of crop end up with the "read upside down" flag: a record standing upside down
+in the crate, and a cover leaning forward over the next one, whose text is upside down
+on the crop (Mac Davis over "Joy Is Like The Rain"). Both were thrown away. Now, under
+[read_rows] flipped:
+- if both readings agree and the artist is upright on the crop, it is a clear read (its
+  own upside-down lines count as its text);
+- if Claude read another title that is upright on the crop, that is the record standing;
+  it is named only through the catalog (one album of that title, artist as Claude read).
+No new model calls: Claude already reads every crop left unnamed, and handles rotation;
+a second local read of the rotated crop would mostly read the leaning cover again.
+Measured (m32-flipped-*): 283205C9 79.7 -> 81.4 right (Joy Is Like The Rain); every
+other key unchanged, wrong flat on all.
+
+## 15. Near-miss artist names: measured, not adopted
+
+The idea: when the readings agree on the title and read the artist a letter or two apart
+("CELESTINO ROMERO" / "Celedonio Romero", "JOHNNY MADDUX" / "Johnny Maddox"), take the
+catalog spelling if exactly one album has that title. On the 8 keys it named one record
+(a Stokowski Masquerade Suite the key could not identify, so it scores as wrong) and
+none of the near misses: their albums are not in the catalog at all ("The Poet of the
+Guitar") or the title is shared by many ("When You're Smiling"). The code is there,
+switched off ([read_rows] near_names = false). The Curly Putman case is a different
+problem: the two readings disagree ("Crazy Katman" / "Carly Putnam") and the album's
+title is longer than what was read.

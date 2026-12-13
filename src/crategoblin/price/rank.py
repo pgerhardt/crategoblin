@@ -739,13 +739,24 @@ def _clear_read(e: dict, cfg: dict) -> tuple[str, str, str] | None:
     c = e.get("claude_read") if isinstance(e.get("claude_read"), dict) else {}
     artist = str(c.get("artist") or d.get("artist") or "").strip()
     title = str(c.get("title") or d.get("title") or "").strip()
-    if not (artist and title) or e.get("vlm_upside_down") or d.get("is_record") is False:
+    if not (artist and title) or d.get("is_record") is False:
         return None
+    if e.get("vlm_upside_down"):
+        # the title read is printed upside down on the crop: the record may stand upside
+        # down in the crate (Stuart Hamblen), or the one before it leans forward over it.
+        # Only the first, and only when both readings agree and the artist is upright
+        up = _squash(e.get("ocr_upright") or "")
+        if not (cfg.get("flipped") and c and len(up) >= min_len
+                and fuzz.partial_ratio(_squash(artist), up) >= ratio):
+            return None
     if not (d.get("artist") or d.get("title")) or c and not (
             _agree(str(d.get("artist") or ""), artist, ratio)
             and _agree(str(d.get("title") or ""), title, ratio)):
         return None
-    text = _squash(e.get("ocr_text") or "")
+    # OCR leaves out lines it reads upside down; for a record standing upside down they
+    # are its own
+    text = _squash((e.get("ocr_all") if e.get("vlm_upside_down") else None)
+                   or e.get("ocr_text") or "")
 
     def shown(name: str) -> bool:
         n = _squash(name)
@@ -756,40 +767,93 @@ def _clear_read(e: dict, cfg: dict) -> tuple[str, str, str] | None:
     return artist, title, text
 
 
+def _title_hits(con, title: str, cfg: dict, artist_ok: Callable[[str], bool]
+                ) -> dict[int, tuple[str, str, int | None]]:
+    """Catalog albums titled `title`, or a part of it ("Symphony For Soul" in "Symphony
+    for Soul: The Total Eclipse"), whose artist passes artist_ok."""
+    parts = [title, *(p for p in re.split(r"\s*(?::|/| - )\s*", title) if p != title)]
+    hits: dict[int, tuple[str, str, int | None]] = {}
+    for part in parts:
+        words = re.findall(r"\w+", part)
+        if len(_squash(part)) < cfg.get("min_len", 5) or not words:
+            continue
+        q = 'title:"' + " ".join(words) + '"'
+        try:
+            rows = con.execute(
+                "SELECT m.master_id, m.artist, m.title, m.year FROM masters_fts f "
+                "JOIN masters m ON m.master_id = f.rowid WHERE masters_fts MATCH ? "
+                "LIMIT 200", (q,)).fetchall()
+        except Exception:  # noqa: BLE001 - an odd query, or a catalog without the table
+            rows = []
+        for mid, ma, mt, my in rows:
+            if _squash(mt) == _squash(part) and len(_squash(ma)) >= cfg.get("min_len", 5) \
+                    and artist_ok(ma):
+                hits[mid] = (ma, mt, my)
+    return hits
+
+
+def _near_read(e: dict, cfg: dict) -> tuple[list[str], str, str] | None:
+    """([artists read], title, squashed OCR text) of an unnamed crop whose two readings
+    agree on the title (shown in the OCR text) but not quite on the artist ("CELESTINO
+    ROMERO" and "Celedonio Romero")."""
+    if _key(e):
+        return None
+    d = e.get("vlm_read") if isinstance(e.get("vlm_read"), dict) else {}
+    c = e.get("claude_read") if isinstance(e.get("claude_read"), dict) else {}
+    ratio, min_len = cfg.get("min_ratio", 85), cfg.get("min_len", 5)
+    if e.get("vlm_upside_down"):
+        # the local model read a cover leaning forward, upside down ("Mac Davis" over "Joy
+        # Is Like The Rain"); Claude read the one standing, whose title is upright
+        ct, ca = str(c.get("title") or "").strip(), str(c.get("artist") or "").strip()
+        up = _squash(e.get("ocr_upright") or "")
+        n = _squash(ct)
+        if not (cfg.get("flipped") and ct and ca and len(n) >= min_len and len(up) >= min_len
+                and fuzz.partial_ratio(n, up) >= ratio):
+            return None
+        return [ca], ct, up
+    if not cfg.get("near_names"):
+        return None
+    dt, ct = str(d.get("title") or "").strip(), str(c.get("title") or "").strip()
+    artists = [a for a in (str(c.get("artist") or "").strip(),
+                           str(d.get("artist") or "").strip()) if a]
+    if d.get("is_record") is False or not (dt and ct and artists) or not _agree(dt, ct, ratio):
+        return None
+    text = _squash(e.get("ocr_text") or "")
+    n = _squash(ct)
+    if len(n) < min_len or len(text) < min_len or fuzz.partial_ratio(n, text) < ratio:
+        return None
+    return artists, ct, text
+
+
 def by_title(preds: list[dict], con, cfg: dict) -> int:
-    """Name unnamed crops read clearly (see _clear_read) by the catalog album whose title
-    is the one read, or a part of it ("Symphony For Soul" in "Symphony for Soul: The Total
-    Eclipse"), and whose artist the OCR text shows: one such album only. The search read
-    the cover's words, not its title alone, and missed it. Returns how many were named."""
+    """Name unnamed crops by the catalog album titled as read, one such album only (see
+    _title_hits). For a clear read (see _clear_read) its artist must show in the OCR text;
+    otherwise (cfg near_names) the two readings must agree on the title, and the album's
+    artist must be what one of them read, give or take a letter or two ("Celedonio
+    Romero" for "CELESTINO ROMERO"; cfg near_ratio). The search read the cover's words,
+    not its title alone, and missed it. Returns how many were named."""
     if not cfg.get("enabled", False) or not cfg.get("by_title", False) or con is None:
         return 0
-    ratio, n = cfg.get("min_ratio", 85), 0
+    ratio, near, n = cfg.get("min_ratio", 85), cfg.get("near_ratio", 90), 0
     for e in preds:
-        read = _clear_read(e, cfg)
-        if not read:
+        if read := _clear_read(e, cfg):
+            text = read[2]
+            hits = _title_hits(con, read[1], cfg,
+                               lambda a, text=text: fuzz.partial_ratio(_squash(a), text) >= ratio)
+            how = "vlm_title"
+        elif nr := _near_read(e, cfg):
+            artists, title, _ = nr
+
+            def close(a: str, artists: list[str] = artists) -> bool:
+                return any(fuzz.token_set_ratio(a, r, processor=utils.default_process) >= near
+                           for r in artists if len(_squash(r)) >= cfg.get("min_len", 5))
+
+            hits, how = _title_hits(con, title, cfg, close), "vlm_near"
+        else:
             continue
-        _, title, text = read
-        parts = [title, *(p for p in re.split(r"\s*(?::|/| - )\s*", title) if p != title)]
-        hits: dict[int, tuple[str, str, int | None]] = {}
-        for part in parts:
-            words = re.findall(r"\w+", part)
-            if len(_squash(part)) < cfg.get("min_len", 5) or not words:
-                continue
-            q = 'title:"' + " ".join(words) + '"'
-            try:
-                rows = con.execute(
-                    "SELECT m.master_id, m.artist, m.title, m.year FROM masters_fts f "
-                    "JOIN masters m ON m.master_id = f.rowid WHERE masters_fts MATCH ? "
-                    "LIMIT 200", (q,)).fetchall()
-            except Exception:  # noqa: BLE001 - an odd query, or a catalog without the table
-                rows = []
-            for mid, ma, mt, my in rows:
-                if _squash(mt) == _squash(part) and len(_squash(ma)) >= cfg.get("min_len", 5) \
-                        and fuzz.partial_ratio(_squash(ma), text) >= ratio:
-                    hits[mid] = (ma, mt, my)
         if len(hits) == 1:
             (mid, (ma, mt, my)), = hits.items()
-            e.update(master_id=mid, artist=ma, title=mt, year=my, method="vlm_title")
+            e.update(master_id=mid, artist=ma, title=mt, year=my, method=how)
             n += 1
     return n
 

@@ -73,3 +73,39 @@ def test_a_clear_read_is_named_by_its_title_in_the_catalog():
         727946, "The Total Eclipse", "vlm_title")
     assert "master_id" not in pretend                 # two albums of that title: left alone
     assert by_title([pretend], con, {**CFG, "by_title": False}) == 0
+
+
+def test_a_flipped_cover_counts_only_as_the_reading_of_the_cover_standing():
+    import sqlite3
+
+    from crategoblin.price.rank import _clear_read, by_title
+
+    con = sqlite3.connect(":memory:")
+    con.executescript("""
+        CREATE TABLE masters (master_id INTEGER PRIMARY KEY, artist TEXT, title TEXT,
+                              year INTEGER, main_release_id INTEGER, fmts TEXT);
+        CREATE VIRTUAL TABLE masters_fts USING fts5(artist, title, content='masters',
+                                                    content_rowid='master_id');
+        INSERT INTO masters VALUES
+            (248959, 'The Medical Mission Sisters And Friends', 'Joy Is Like The Rain', 1966, 1, 'LP'),
+            (9, 'Mac Davis', 'I Believe In Music', 1971, 2, 'LP');
+        INSERT INTO masters_fts(masters_fts) VALUES ('rebuild');
+    """)
+    cfg = {**CFG, "by_title": True, "flipped": True}
+    # the local model read Mac Davis, printed upside down on the cover leaning forward;
+    # Claude read the cover standing, whose title is upright
+    joy = crop(15.1, "Mac Davis", "I Believe In Music", "Joy is like the Rain | TEN LEPERS",
+               claude=("The Medical Mission Sisters", "Joy Is Like The Rain"),
+               vlm_upside_down=True, ocr_upright="AVS-101 | Joy is like the Rain | TEN LEPERS",
+               ocr_all="Joy is like the Rain | Mac Davis I Believe In Music")
+    assert by_title([joy], con, cfg) == 1 and joy["master_id"] == 248959
+    # a record standing upside down: both readings agree and its artist is upright
+    hamblen = crop(53.3, "Stuart Hamblen", "I Believe", "COLUMBIA | StuartHamblen",
+                   claude=("Stuart Hamblen", "I Believe"), vlm_upside_down=True,
+                   ocr_upright="COLUMBIA | StuartHamblen", ocr_all="StuartHamblen | IBelieve")
+    assert _clear_read(hamblen, cfg)[:2] == ("Stuart Hamblen", "I Believe")
+    assert _clear_read(hamblen, {**cfg, "flipped": False}) is None
+    mac = crop(15.1, "Mac Davis", "I Believe In Music", "Joy is like the Rain",
+               claude=("Mac Davis", "I Believe In Music"), vlm_upside_down=True,
+               ocr_upright="Joy is like the Rain", ocr_all="Mac Davis I Believe In Music")
+    assert _clear_read(mac, cfg) is None and by_title([mac], con, cfg) == 0
