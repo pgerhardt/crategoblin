@@ -224,6 +224,8 @@ def candidates_for(con: sqlite3.Connection, d: dict, ocr_cands: list[dict], cfg:
         c.score = ocr.ocr_score(lines, c.text, head_lines=head) if lines else 0.0
     found.sort(key=lambda c: (-c.score, c.kind, c.id))  # ties broken the same way every run
     seen, out = set(), []
+    if exact and cfg.get("exact_only"):  # the label's own pressing: no title-search others
+        found = []
     for c in exact[:cfg["verify_candidates"]]:
         k = catalog.normalize(c.text)
         if k not in seen:
@@ -317,10 +319,10 @@ def name_crop(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, 
         entry["vlm_read"]["catalog_number_label"] = d["catalog_number"]
     if not readable(d):
         return
-    if read_upside_down(d, lines or [], cfg.get("max_upside_down_conf", 1.01)):
+    cands = candidates_for(con, d, entry.get("candidates", []), cfg)
+    if flipped(d, lines or [], cands, cfg):
         entry["vlm_upside_down"] = True
         return
-    cands = candidates_for(con, d, entry.get("candidates", []), cfg)
     if not cands:
         return
     i = pick(client.ask(crop, verify_prompt(cands, cfg)), len(cands))
@@ -350,6 +352,16 @@ def same_song(a: catalog.Candidate, b: catalog.Candidate, min_ratio: float = 90)
     def sides(c: catalog.Candidate) -> set[str]:
         return {_fold(t) for t in re.split(r"\s+/\s+", c.title or "") if _fold(t)}
     return any(fuzz.ratio(x, y) >= min_ratio for x in sides(a) for y in sides(b))
+
+
+def flipped(d: dict, lines: list[ocr.Line], cands: list[catalog.Candidate], cfg: dict) -> bool:
+    """The reading is of a cover flipped toward the camera (read_upside_down), unless the
+    catalog number and label read off a single's label find the pressing
+    ([singles.vlm] upside_down_exact): a label's text runs at every angle, and a number
+    on the label it was read with is the single in front."""
+    if cfg.get("upside_down_exact") and any(c.exact for c in cands):
+        return False
+    return read_upside_down(d, lines, cfg.get("max_upside_down_conf", 1.01))
 
 
 def read_upside_down(d: dict, lines: list[ocr.Line], min_conf: float,
@@ -547,7 +559,6 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
                     e.pop(k, None)
     todo = [e for e in entries if e.get("crop") and not e.get("method")]
     ocr_lines = ocr._load_cache(run_dir / ocr.CACHE_NAME)
-    flip_conf = cfg.get("max_upside_down_conf", 1.01)
     if hasattr(con, "prefetch"):  # this step's catalog searches, side by side
         reads = [read_crop(client, run_dir / e["crop"], cfg) for e in todo]
         con.prefetch((q for d in reads if readable(d) for q in search_queries(d)),
@@ -558,9 +569,8 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
     for e in todo:
         d = read_crop(client, run_dir / e["crop"], cfg)
         d = vote_catno(con, d, label_reads(client, run_dir, e["crop"], cfg), cfg)
-        ok = readable(d) and not read_upside_down(d, ocr_lines.get(e["crop"], []), flip_conf)
-        cands = candidates_for(con, d, e.get("candidates", []), cfg) if ok else []
-        if cands:
+        cands = candidates_for(con, d, e.get("candidates", []), cfg) if readable(d) else []
+        if cands and not flipped(d, ocr_lines.get(e["crop"], []), cands, cfg):
             prompts.append((run_dir / e["crop"], verify_prompt(cands, cfg)))
     with ThreadPoolExecutor(cfg.get("workers", 8)) as ex:
         list(ex.map(lambda a: client.ask(*a), prompts))

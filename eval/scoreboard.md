@@ -207,3 +207,7 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-13 01:34 | m38-label-1080p-IMG_5966 | 10 | 70.0 | 0.0 | 0.0 | 70.0 | 0.0 | 45s, local naming; label = catalog number also read off the label cut out of the frame, voted, checked in the catalog |
 | 2026-12-13 01:34 | m38-base-1080p-IMG_5967 | 27 | 55.6 | 0.0 | 0.0 | 29.6 | 25.9 | 45s, local naming; label = catalog number also read off the label cut out of the frame, voted, checked in the catalog |
 | 2026-12-13 01:34 | m38-label-1080p-IMG_5967 | 27 | 59.3 | 0.0 | 0.0 | 40.7 | 18.5 | 45s, local naming; label = catalog number also read off the label cut out of the frame, voted, checked in the catalog |
+| 2026-12-13 04:27 | m39-rotated-labels-IMG_5966-4k | 10 | 80.0 | 0.0 | 0.0 | 80.0 | 0.0 | 45s: no flipped-cover guard when catalog number + label find the pressing; exact hits only |
+| 2026-12-13 04:27 | m39-rotated-labels-IMG_5967-4k | 27 | 77.8 | 0.0 | 0.0 | 70.4 | 7.4 | 45s: no flipped-cover guard when catalog number + label find the pressing; exact hits only |
+| 2026-12-13 04:27 | m39-rotated-labels-IMG_5966-1080p | 10 | 70.0 | 0.0 | 0.0 | 70.0 | 0.0 | 45s: no flipped-cover guard when catalog number + label find the pressing; exact hits only |
+| 2026-12-13 04:27 | m39-rotated-labels-IMG_5967-1080p | 27 | 70.4 | 0.0 | 0.0 | 59.3 | 11.1 | 45s: no flipped-cover guard when catalog number + label find the pressing; exact hits only |

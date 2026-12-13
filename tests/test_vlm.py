@@ -175,3 +175,17 @@ def test_title_read_with_words_skipped_still_fits():
 def test_artist_gate_needs_more_than_a_first_name(read, artist, ok):
     c = catalog.Candidate("master", 1, artist, "Love Is...", None, 0.0)
     assert vlm.artist_fits({"artist": read}, c, 85) is ok
+
+
+def test_flipped_kept_when_label_number_finds_the_pressing():
+    """A single's label text runs at every angle: a catalog-number + label hit is the
+    single in front, not a flipped cover, when [singles.vlm] upside_down_exact is on."""
+    lines = [{"text": "Jim Croce Alabama Rain", "upside_down": 1.0}]
+    d = {"artist": "Jim Croce", "title": "Alabama Rain"}
+    exact = [catalog.Candidate("release", 1, "Jim Croce", "I Got A Name / Alabama Rain",
+                               1973, 0.0, 100.0, exact=True)]
+    loose = [catalog.Candidate("release", 2, "Jim Croce", "Alabama Rain", 1973, 0.0)]
+    cfg = {"max_upside_down_conf": 0.95, "upside_down_exact": True}
+    assert not vlm.flipped(d, lines, exact, cfg)
+    assert vlm.flipped(d, lines, loose, cfg)
+    assert vlm.flipped(d, lines, exact, {"max_upside_down_conf": 0.95})
