@@ -48,7 +48,12 @@ def test_an_upload_says_its_kind(tmp_path):
     db = sqlite3.connect(tmp_path / "web" / "jobs.db")
     got = dict(db.execute("select id, kind from jobs").fetchall())
     assert [got[kinds[k]] for k in ("45", "lp", "", "78")] == ["45", "lp", "lp", "lp"]
-    assert "IMG_45 · 45s" in c.get("/upload").text
+    page = c.get("/upload").text
+    assert "IMG_45 · 45s" in page
+    # the switch is on the page, unchecked unless this phone remembered it (shown, not hidden)
+    box = page[page.index('id="kind45"') - 40:page.index('id="kind45"') + 20]
+    assert 'type="checkbox"' in box and "checked" not in box and "hidden" not in box
+    assert "45s: a stack of 7-inch singles" in page
 
 
 def tiny_catalog(tmp_path):

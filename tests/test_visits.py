@@ -103,6 +103,7 @@ def test_visit_numbers_crates_by_filming_and_hides_short_clips(tmp_path, filmed)
     c.post("/visits", data={"name": "Goodwill on Lamar", "lat": "30.27", "lon": "-97.75"})
     home = c.get("/").text
     assert "Goodwill on Lamar" in home and "Crate 1" in home
+    assert "45s: a stack of 7-inch singles" in home  # the 45s switch on the Record page
     vid = app.state.store.db.execute("select id from visits").fetchone()[0]
     filmed[2] = (1_000_200.0, 90.0)   # filmed second, sent first
     filmed[1] = (1_000_100.0, 80.0)
