@@ -27,7 +27,7 @@ def test_tap_sets_switches_and_clears(tmp_path):
     rate = lambda v: c.post(f"/jobs/{job}/rate", data={"rkey": key(r), "verdict": v})
     assert rate(1).json() == {"verdict": 1}
     page = c.get(f"/jobs/{job}/results").text
-    assert 'data-v="1" aria-label="Good catch" aria-pressed="true"' in page
+    assert 'data-v="1" aria-pressed="true">Right<' in page and ">Wrong<" in page and ">Hold<" in page
     row = app.state.store.db.execute("select verdict, kind, id, title, value, conf, checked, "
                                      "crop, still, version from ratings").fetchone()
     assert row[:3] == (1, r["kind"], str(r["id"])) and row[3] == r["title"]

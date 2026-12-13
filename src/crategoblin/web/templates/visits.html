@@ -13,4 +13,5 @@
 {% else %}
 <p class="quiet">No visits yet. Start one from the {{ w.dig }} tab.</p>
 {% endfor %}
+{% if n_deleted %}<p class="deleted-link"><a href="/visits/deleted">Recently deleted ({{ n_deleted }})</a></p>{% endif %}
 {% endblock %}
