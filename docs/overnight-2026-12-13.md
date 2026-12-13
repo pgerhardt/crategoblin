@@ -438,3 +438,34 @@ The remaining wrong in IMG_5967 come from misread numbers (Bell 45-159 for 45-15
 for EBF-352), the OCR path naming without reading the number (Lovin' Spoonful KA 225),
 and records not on Discogs: a better number reading, not this preference, is what would
 move them.
+
+## 20. 45s: the catalog number read off the label alone (branch m38-label-catno, live)
+
+The frame goes to the model shrunk to 1024 px, where a label's small print is a few
+pixels high: "Bell 45-159" for 45-150, "F3-352" for EBF-352. Now (labelcrop.py) the label
+circle is found in the full-resolution still (Hough circle), cut out, and turned 0/90/180/270
+degrees; the model is asked for only the label name and catalog number on each turn. The
+frame's own number and the four label reads vote, and the winning number is used only if
+it is on that label in the catalog; otherwise the reading is left as it was. For a crop OCR
+already named, a voted number that belongs to another record overrules the OCR name.
+[singles.vlm] label_catno; 45s only, so LP keys cannot change. Cost: 4 more local model
+calls per single (IMG_5967: 70 s identify).
+
+Same segments and cached readings, main vs branch (scoreboard m38-*):
+
+| key | right % | wrong % |
+|---|---|---|
+| IMG_5966 | 70.0 = | 0.0 = |
+| IMG_5967 | 48.1 -> 51.9 | 18.5 -> 14.8 |
+| IMG_5966 at 1080p | 70.0 = | 0.0 = |
+| IMG_5967 at 1080p | 29.6 -> 40.7 | 25.9 -> 18.5 |
+
+(1080p: both keyed videos downscaled to 1080x1920 and run from segmenting on.) Fixed:
+David Cassidy "Cherish" (Bell 45-150), Lovin' Spoonful (KA 225 overrules OCR's John
+Sebastian), Gary Lewis "Jill" pressing (Liberty 55985); at 1080p also Judy Collins and
+Vic Dana. By eye on IMG_5963-5965 nothing newly wrong: 6 more singles named (Romper Room
+C-104, Cricketone C-130, Picnic theme, Joe Bataan, Little Brown Jug), a duplicate
+Jefferson Airplane row gone, others moved to the pressing with the label's number.
+Still unread: numbers the catalog does not have for that label (ABC-11435, 615-0015),
+and singles not on Discogs. Polar unwrapping of curved text was not tried: the four
+turns already read the straight catalog-number line.

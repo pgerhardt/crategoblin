@@ -255,3 +255,35 @@ def test_a_label_reading_artist_and_one_side_is_a_strong_match():
     assert conf.confidence(e, 1, lp)[1] == ["weak text match"]       # LPs unchanged
     other = {**e, "ocr_text": "ROCKY | COLUMBIA | 45 RPM | RONNIE SELF"}
     assert conf.confidence(other, 1, singles)[1] == ["weak text match"]  # no side's title
+
+
+def test_the_catalog_number_read_off_the_label_alone_outvotes_the_frames(tmp_path):
+    import cv2
+    import numpy as np
+
+    from crategoblin.identify import labelcrop
+    con = sqlite3.connect(tmp_path / "b.db")
+    con.executescript(catalog.SCHEMA)
+    con.execute("INSERT INTO releases VALUES (?,?,?,?,?,?,?,?,?)",
+                (4, None, "Bell Singer", "A Song", "Bell", "45-150", "US", 1968, '7"'))
+    con.execute("INSERT INTO releases_fts(releases_fts) VALUES ('rebuild')")
+    con.commit()
+    con.close()
+    cat = catalog.Catalog(tmp_path / "b.db", ['7"'])
+    cfg = {**config.for_kind(config.load(config.DEFAULT_PATH), "45")["vlm"]}
+    read = {"is_record": True, "artist": "Bell Singer", "title": "A Song",
+            "label": "Bell", "catalog_number": "Bell 45-159", "other_text": ""}  # misread
+    turns = [{"label": "Bell", "catalog_number": n}
+             for n in ("45-150", "Bell 45-150", "", "45-150")]
+    got = vlm.vote_catno(cat, read, turns, cfg)
+    assert got["catalog_number"] == "45-150" and got["catalog_number_read"] == "Bell 45-159"
+    # a number most turns agree on but that is not on that label in the catalog: no change
+    assert vlm.vote_catno(cat, read, [{"catalog_number": "9-99999"}] * 4, cfg) == read
+    assert vlm.vote_catno(cat, read, [], cfg) == read
+    # the label circle is found in a frame and cut out in four turns
+    img = np.full((600, 800, 3), 40, np.uint8)
+    img = cv2.GaussianBlur(cv2.circle(img, (420, 300), 180, (230, 230, 230), -1), (5, 5), 0)
+    cv2.imwrite(str(tmp_path / "crop.jpg"), img)
+    x, y, r = labelcrop.find(img)
+    assert abs(x - 420) < 15 and abs(y - 300) < 15 and abs(r - 180) < 20
+    assert len(labelcrop.crops(tmp_path, "crop.jpg")) == 4

@@ -415,6 +415,7 @@ catno_first = true         # look the catalog number up first (catalog.by_catno)
 label_ratio = 70           # a catalog-number hit on another label than the one read is left out
 split_sides = true         # a title read may match one side of an "A-side / B-side" release
 catno_label_exact = true   # catalog number and label both match: the pick step decides, no title check
+label_catno = true         # also read the catalog number off the label cut out of the frame (labelcrop)
 read_during_ocr = true     # the model reads every label while OCR runs (GPU and CPU side by side)
 
 [singles.read_rows]  # 45s keys IMG_5966/5967 (2026-12-13): +1 right (a children's single not on

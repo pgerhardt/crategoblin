@@ -201,3 +201,9 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-12 23:25 | m36-side-IMG_5966 | 10 | 70.0 | 0.0 | 0.0 | 70.0 | 0.0 | 45s re-identified, local naming; side = catalog number side letter dropped when nothing found |
 | 2026-12-12 23:25 | m36-base-IMG_5967 | 27 | 66.7 | 0.0 | 0.0 | 44.4 | 22.2 | 45s re-identified, local naming; side = catalog number side letter dropped when nothing found |
 | 2026-12-12 23:25 | m36-side-IMG_5967 | 27 | 66.7 | 0.0 | 0.0 | 48.1 | 18.5 | 45s re-identified, local naming; side = catalog number side letter dropped when nothing found |
+| 2026-12-13 01:34 | m38-label-IMG_5966 | 10 | 70.0 | 0.0 | 0.0 | 70.0 | 0.0 | 45s, local naming; label = catalog number also read off the label cut out of the frame, voted, checked in the catalog |
+| 2026-12-13 01:34 | m38-label-IMG_5967 | 27 | 66.7 | 0.0 | 0.0 | 51.9 | 14.8 | 45s, local naming; label = catalog number also read off the label cut out of the frame, voted, checked in the catalog |
+| 2026-12-13 01:34 | m38-base-1080p-IMG_5966 | 10 | 70.0 | 0.0 | 0.0 | 70.0 | 0.0 | 45s, local naming; label = catalog number also read off the label cut out of the frame, voted, checked in the catalog |
+| 2026-12-13 01:34 | m38-label-1080p-IMG_5966 | 10 | 70.0 | 0.0 | 0.0 | 70.0 | 0.0 | 45s, local naming; label = catalog number also read off the label cut out of the frame, voted, checked in the catalog |
+| 2026-12-13 01:34 | m38-base-1080p-IMG_5967 | 27 | 55.6 | 0.0 | 0.0 | 29.6 | 25.9 | 45s, local naming; label = catalog number also read off the label cut out of the frame, voted, checked in the catalog |
+| 2026-12-13 01:34 | m38-label-1080p-IMG_5967 | 27 | 59.3 | 0.0 | 0.0 | 40.7 | 18.5 | 45s, local naming; label = catalog number also read off the label cut out of the frame, voted, checked in the catalog |

@@ -31,7 +31,7 @@ from pathlib import Path
 
 from rapidfuzz import fuzz
 
-from crategoblin.identify import catalog, ocr
+from crategoblin.identify import catalog, labelcrop, ocr
 
 # (messages, cfg) -> the assistant's reply text
 Transport = Callable[[list[dict], dict], str]
@@ -67,6 +67,13 @@ has one. Ignore records behind it and ones already flipped forward. Reply with J
 matrix number or a timing. When two song titles are printed, give the larger or A-side one \
 as "title" and put the other in "other_text". Use "" for anything you cannot read; \
 "is_record" is false if no single's label or sleeve is visible."""
+
+LABEL_CATNO_PROMPT = """This is a close-up of the round centre label of a 7-inch single \
+(it may be rotated or upside down). Reply with JSON only: {"label": "...", \
+"catalog_number": "..."}
+"label" is the record company name printed on it; "catalog_number" is the issue number \
+printed on it (like "4-43305", "45-D-4031" or "F-4142"), not the matrix number, a \
+publisher or a timing. Use "" for anything you cannot read."""
 
 SINGLES_VERIFY_PROMPT = """This photo shows someone flipping through 7-inch singles. Look \
 at the single at the front: its centre label or picture sleeve. Which of these catalog \
@@ -243,7 +250,7 @@ def verify_prompt(cands: list[catalog.Candidate], cfg: dict | None = None) -> st
 
 # catalog numbers an earlier label prompt gave as examples: a reading that returns one
 # copied the prompt, not the label
-PROMPT_ECHOES = frozenset({"443305", "f4142"})
+PROMPT_ECHOES = frozenset({"443305", "f4142", "45d4031"})
 
 
 def read_crop(client: Client, crop: Path, cfg: dict | None) -> dict:
@@ -251,6 +258,35 @@ def read_crop(client: Client, crop: Path, cfg: dict | None) -> dict:
     d = parse_json(client.ask(crop, extract_prompt(cfg)))
     if catalog._plain_catno(str(d.get("catalog_number") or "")) in PROMPT_ECHOES:
         d = {**d, "catalog_number": ""}
+    return d
+
+
+def label_reads(client: Client, run_dir: Path, crop: str, cfg: dict) -> list[dict]:
+    """Label name and catalog number read off the label alone, once per turn of it."""
+    if not cfg.get("label_catno"):
+        return []
+    return [parse_json(client.ask(p, LABEL_CATNO_PROMPT))
+            for p in labelcrop.crops(run_dir, crop)]
+
+
+def vote_catno(con, d: dict, reads: list[dict], cfg: dict) -> dict:
+    """The reading with the catalog number most readings agree on that is on that label in
+    the catalog (the frame's own reading counts once, each turn of the label once). With no
+    such number the reading is left as it was."""
+    if not reads:
+        return d
+    votes: dict[str, list[str]] = {}
+    for r in [d, *reads]:
+        n = str(r.get("catalog_number") or "").strip()
+        if catalog._plain_catno(n) and catalog._plain_catno(n) not in PROMPT_ECHOES:
+            votes.setdefault(catalog._plain_catno(n), []).append(n)
+    label = str(d.get("label") or "").strip()
+    for _, said in sorted(votes.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        for n in dict.fromkeys(said):
+            if catalog.by_catno(con, n, label, cfg.get("search_candidates", 20),
+                                cfg.get("label_ratio", 70)):
+                return d if n == d.get("catalog_number") else {**d, "catalog_number": n,
+                                                               "catalog_number_read": d.get("catalog_number")}
     return d
 
 
@@ -276,6 +312,9 @@ def name_crop(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, 
     d = read_crop(client, crop, cfg)
     entry["vlm_read"] = {k: d.get(k) for k in ("is_record", "artist", "title", "label",
                                                "catalog_number", "other_text")}
+    d = vote_catno(con, d, label_reads(client, crop.parent, crop.name, cfg), cfg)
+    if d.get("catalog_number") != entry["vlm_read"]["catalog_number"]:
+        entry["vlm_read"]["catalog_number_label"] = d["catalog_number"]
     if not readable(d):
         return
     if read_upside_down(d, lines or [], cfg.get("max_upside_down_conf", 1.01)):
@@ -300,6 +339,17 @@ def name_crop(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, 
         entry["vlm_rejected"] = cands[i].text
         return
     ocr.name_entry(entry, cands[i], "vlm")
+
+
+def same_song(a: catalog.Candidate, b: catalog.Candidate, min_ratio: float = 90) -> bool:
+    """One artist and a side title in common ("Judy Collins - Amazing Grace" and "Judy
+    Collins - Amazing Grace / The Hostage")."""
+    if fuzz.token_set_ratio(_fold(a.artist or ""), _fold(b.artist or "")) < min_ratio:
+        return False
+
+    def sides(c: catalog.Candidate) -> set[str]:
+        return {_fold(t) for t in re.split(r"\s+/\s+", c.title or "") if _fold(t)}
+    return any(fuzz.ratio(x, y) >= min_ratio for x in sides(a) for y in sides(b))
 
 
 def read_upside_down(d: dict, lines: list[ocr.Line], min_conf: float,
@@ -469,6 +519,11 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
                                                           extract_prompt(cfg)), asked), 1):
             if n % 10 == 0:
                 log(f"vlm: {n}/{len(asked)}")
+    if cfg.get("label_catno"):  # the labels alone, cut out and turned, read side by side
+        jobs = [(p, LABEL_CATNO_PROMPT) for e in asked
+                for p in labelcrop.crops(run_dir, e["crop"])]
+        with ThreadPoolExecutor(cfg.get("workers", 8)) as ex:
+            list(ex.map(lambda a: client.ask(*a), jobs))
     client.save()
     if check:  # an OCR name whose title disagrees with what the model reads is dropped
         for e in asked:
@@ -476,7 +531,17 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
                 continue
             d = read_crop(client, run_dir / e["crop"], cfg)
             named = catalog.Candidate("", 0, e.get("artist"), e.get("title"), None, 0.0)
-            if readable(d) and not title_fits(d, named, cfg.get("min_title_ratio", 0)):
+            held = []
+            if cfg.get("label_catno") and readable(d):
+                v = vote_catno(con, d, label_reads(client, run_dir, e["crop"], cfg), cfg)
+                n = str(v.get("catalog_number") or "")
+                held = catalog.by_catno(con, n, str(v.get("label") or ""),
+                                        cfg["search_candidates"],
+                                        cfg.get("label_ratio", 70)) if n else []
+            # the label's number is on another record than the one OCR named: ask again
+            other = bool(held) and not any(same_song(h, named) for h in held)
+            if readable(d) and (other or not title_fits(d, named,
+                                                        cfg.get("min_title_ratio", 0))):
                 e["ocr_overruled"] = named.text
                 for k in ("artist", "title", "year", "method", "master_id", "release_id"):
                     e.pop(k, None)
@@ -492,6 +557,7 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
     prompts = []
     for e in todo:
         d = read_crop(client, run_dir / e["crop"], cfg)
+        d = vote_catno(con, d, label_reads(client, run_dir, e["crop"], cfg), cfg)
         ok = readable(d) and not read_upside_down(d, ocr_lines.get(e["crop"], []), flip_conf)
         cands = candidates_for(con, d, e.get("candidates", []), cfg) if ok else []
         if cands:
