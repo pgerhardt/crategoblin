@@ -1,0 +1,322 @@
+[
+ {
+  "key": "stills-IMG_5922",
+  "crop": "crop_0020_0020.8s.jpg",
+  "name_s": 1.57,
+  "name_price_s": 1.86,
+  "named": true,
+  "method": "ocr"
+ },
+ {
+  "key": "stills-IMG_5922",
+  "crop": "crop_0009_0012.3s.jpg",
+  "name_s": 3.44,
+  "name_price_s": 3.7,
+  "named": true,
+  "method": "vlm"
+ },
+ {
+  "key": "stills-IMG_5922",
+  "crop": "crop_0025_0025.2s.jpg",
+  "name_s": 2.88,
+  "name_price_s": 3.07,
+  "named": true,
+  "method": "ocr"
+ },
+ {
+  "key": "stills-IMG_5922",
+  "crop": "crop_0041_0042.8s.jpg",
+  "name_s": 2.69,
+  "name_price_s": 2.69,
+  "named": false,
+  "method": null
+ },
+ {
+  "key": "stills-IMG_5922",
+  "crop": "crop_0003_0005.1s.jpg",
+  "name_s": 4.26,
+  "name_price_s": 4.26,
+  "named": false,
+  "method": null
+ },
+ {
+  "key": "stills-IMG_5922",
+  "crop": "crop_0004_0006.9s.jpg",
+  "name_s": 3.01,
+  "name_price_s": 3.34,
+  "named": true,
+  "method": "ocr"
+ },
+ {
+  "key": "stills-IMG_5922",
+  "crop": "crop_0052_0055.7s.jpg",
+  "name_s": 5.51,
+  "name_price_s": 5.61,
+  "named": true,
+  "method": "vlm"
+ },
+ {
+  "key": "stills-IMG_5922",
+  "crop": "crop_0034_0035.8s.jpg",
+  "name_s": 2.52,
+  "name_price_s": 2.63,
+  "named": true,
+  "method": "ocr"
+ },
+ {
+  "key": "stills-IMG_5926",
+  "crop": "crop_0024_0025.0s.jpg",
+  "name_s": 3.0,
+  "name_price_s": 3.01,
+  "named": false,
+  "method": null
+ },
+ {
+  "key": "stills-IMG_5926",
+  "crop": "crop_0093_0096.1s.jpg",
+  "name_s": 4.93,
+  "name_price_s": 4.93,
+  "named": false,
+  "method": null
+ },
+ {
+  "key": "stills-IMG_5926",
+  "crop": "crop_0149_0148.6s.jpg",
+  "name_s": 9.05,
+  "name_price_s": 9.1,
+  "named": true,
+  "method": "vlm"
+ },
+ {
+  "key": "stills-IMG_5926",
+  "crop": "crop_0014_0012.6s.jpg",
+  "name_s": 3.89,
+  "name_price_s": 3.9,
+  "named": false,
+  "method": null
+ },
+ {
+  "key": "stills-IMG_5926",
+  "crop": "crop_0129_0128.4s.jpg",
+  "name_s": 3.69,
+  "name_price_s": 4.7,
+  "named": true,
+  "method": "vlm"
+ },
+ {
+  "key": "stills-IMG_5926",
+  "crop": "crop_0054_0054.3s.jpg",
+  "name_s": 7.5,
+  "name_price_s": 7.51,
+  "named": false,
+  "method": null
+ },
+ {
+  "key": "stills-IMG_5926",
+  "crop": "crop_0009_0008.1s.jpg",
+  "name_s": 2.69,
+  "name_price_s": 2.7,
+  "named": false,
+  "method": null
+ },
+ {
+  "key": "stills-IMG_5926",
+  "crop": "crop_0022_0022.6s.jpg",
+  "name_s": 2.8,
+  "name_price_s": 2.81,
+  "named": false,
+  "method": null
+ },
+ {
+  "key": "stills-IMG_5955",
+  "crop": "crop_0055_0074.9s.jpg",
+  "name_s": 4.68,
+  "name_price_s": 4.75,
+  "named": true,
+  "method": "vlm"
+ },
+ {
+  "key": "stills-IMG_5955",
+  "crop": "crop_0053_0071.3s.jpg",
+  "name_s": 4.53,
+  "name_price_s": 4.61,
+  "named": true,
+  "method": "ocr"
+ },
+ {
+  "key": "stills-IMG_5955",
+  "crop": "crop_0008_0013.1s.jpg",
+  "name_s": 3.17,
+  "name_price_s": 3.19,
+  "named": true,
+  "method": "vlm"
+ },
+ {
+  "key": "stills-IMG_5955",
+  "crop": "crop_0030_0041.7s.jpg",
+  "name_s": 3.8,
+  "name_price_s": 3.84,
+  "named": true,
+  "method": "vlm"
+ },
+ {
+  "key": "stills-IMG_5955",
+  "crop": "crop_0011_0016.5s.jpg",
+  "name_s": 4.6,
+  "name_price_s": 5.54,
+  "named": true,
+  "method": "vlm"
+ },
+ {
+  "key": "stills-IMG_5955",
+  "crop": "crop_0070_0088.1s.jpg",
+  "name_s": 3.27,
+  "name_price_s": 4.09,
+  "named": true,
+  "method": "ocr"
+ },
+ {
+  "key": "stills-IMG_5955",
+  "crop": "crop_0054_0072.7s.jpg",
+  "name_s": 3.74,
+  "name_price_s": 4.06,
+  "named": true,
+  "method": "ocr"
+ },
+ {
+  "key": "stills-IMG_5955",
+  "crop": "crop_0007_0012.1s.jpg",
+  "name_s": 6.17,
+  "name_price_s": 6.23,
+  "named": true,
+  "method": "ocr"
+ },
+ {
+  "key": "stills-IMG_5960",
+  "crop": "crop_0072_0093.4s.jpg",
+  "name_s": 4.86,
+  "name_price_s": 4.86,
+  "named": true,
+  "method": "vlm"
+ },
+ {
+  "key": "stills-IMG_5960",
+  "crop": "crop_0015_0016.6s.jpg",
+  "name_s": 8.26,
+  "name_price_s": 8.26,
+  "named": true,
+  "method": "vlm"
+ },
+ {
+  "key": "stills-IMG_5960",
+  "crop": "crop_0028_0034.2s.jpg",
+  "name_s": 9.25,
+  "name_price_s": 10.66,
+  "named": true,
+  "method": "vlm"
+ },
+ {
+  "key": "stills-IMG_5960",
+  "crop": "crop_0080_0105.5s.jpg",
+  "name_s": 5.02,
+  "name_price_s": 5.08,
+  "named": true,
+  "method": "vlm"
+ },
+ {
+  "key": "stills-IMG_5960",
+  "crop": "crop_0074_0096.5s.jpg",
+  "name_s": 2.81,
+  "name_price_s": 2.85,
+  "named": true,
+  "method": "vlm"
+ },
+ {
+  "key": "stills-IMG_5960",
+  "crop": "crop_0007_0006.4s.jpg",
+  "name_s": 2.24,
+  "name_price_s": 2.34,
+  "named": true,
+  "method": "vlm"
+ },
+ {
+  "key": "stills-IMG_5960",
+  "crop": "crop_0073_0094.7s.jpg",
+  "name_s": 3.01,
+  "name_price_s": 3.02,
+  "named": true,
+  "method": "vlm"
+ },
+ {
+  "key": "stills-IMG_5960",
+  "crop": "crop_0050_0067.9s.jpg",
+  "name_s": 2.28,
+  "name_price_s": 2.29,
+  "named": true,
+  "method": "vlm"
+ },
+ {
+  "key": "stills-IMG_5962",
+  "crop": "crop_0006_0008.3s.jpg",
+  "name_s": 3.09,
+  "name_price_s": 3.13,
+  "named": true,
+  "method": "vlm"
+ },
+ {
+  "key": "stills-IMG_5962",
+  "crop": "crop_0028_0040.1s.jpg",
+  "name_s": 2.85,
+  "name_price_s": 2.97,
+  "named": true,
+  "method": "ocr"
+ },
+ {
+  "key": "stills-IMG_5962",
+  "crop": "crop_0005_0007.7s.jpg",
+  "name_s": 2.46,
+  "name_price_s": 2.5,
+  "named": true,
+  "method": "ocr"
+ },
+ {
+  "key": "stills-IMG_5962",
+  "crop": "crop_0017_0020.4s.jpg",
+  "name_s": 4.72,
+  "name_price_s": 5.05,
+  "named": true,
+  "method": "ocr"
+ },
+ {
+  "key": "stills-IMG_5962",
+  "crop": "crop_0037_0052.1s.jpg",
+  "name_s": 2.07,
+  "name_price_s": 2.08,
+  "named": false,
+  "method": null
+ },
+ {
+  "key": "stills-IMG_5962",
+  "crop": "crop_0053_0073.2s.jpg",
+  "name_s": 2.55,
+  "name_price_s": 2.56,
+  "named": false,
+  "method": null
+ },
+ {
+  "key": "stills-IMG_5962",
+  "crop": "crop_0018_0022.7s.jpg",
+  "name_s": 4.07,
+  "name_price_s": 4.09,
+  "named": true,
+  "method": "ocr"
+ },
+ {
+  "key": "stills-IMG_5962",
+  "crop": "crop_0034_0049.2s.jpg",
+  "name_s": 3.44,
+  "name_price_s": 3.44,
+  "named": false,
+  "method": null
+ }
+]

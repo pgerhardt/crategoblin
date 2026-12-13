@@ -123,3 +123,57 @@ CrateGoblin to surface records like this even if they're worth practically nothi
 - 45s: the single's own release picture (label or sleeve), as Discogs has it.
 - IMG_5964: 26 covers in 30 s; by eye the pictures match the labels (Ronnie Self
   Columbia 4-40989, Tommy Roe sleeve, Leroy Van Dyke Dot ...).
+
+## 4. Shiny (branch m28-shiny)
+
+- Side table data/discogs/shiny.db built from the releases dump (`cg shiny-build`, vinyl
+  releases with a master): Lacquer Cut By / Mastered By credits, runout text naming a
+  cutter, audiophile labels, promos. The catalog is not rebuilt.
+- Which names count is read from [shiny] at view time (cutters with what their runout
+  shows, runout tokens, labels), so the list changes without a rebuild. Promos are off
+  (most albums have one).
+- A sure album with such a pressing: SHINY? word, a Shiny chip in Finds and on the visit
+  page, and a details line: "cut by Robert Ludwig (look for RL in the runout): Columbia
+  KCS 9914, 1969". It is a hint to check; it changes no price and sends no alert.
+- **One-word precedence:** WANT LIST > FLIP > PRESSING > SHINY? > WANTED.
+- Also: details say where the record sits in the crate from its time in the clip ("about
+  2/3 of the way in"), M8 groundwork for finding a record again.
+
+## 5. Live mode step 1: stills-only replay (no app work)
+
+Simulated what a phone would send: one ~1024 px still per sighting (the sharpest frame of
+each segment, downscaled) and OCR on it; local naming only (OCR + Qwen3-VL, no Claude),
+then pricing; scored on all 8 LP keys. Reference: the same crops at full 4K, also local
+only, and the full live pipeline (with Claude).
+
+| key | stills right % | full-local right % | full pipeline right % |
+|---|---|---|---|
+| IMG_5922 | 86.0 | 86.0 | 93.0 |
+| IMG_5926 | 75.5 | 77.0 | 84.9 |
+| 283205C9 | 66.1 | 66.1 | 72.9 |
+| IMG_5954 | 75.6 | 77.8 | 84.4 |
+| IMG_5955 | 90.8 | 89.2 | 92.3 |
+| IMG_5960 | 75.3 | 74.0 | 81.8 |
+| IMG_5961 | 82.4 | 80.4 | 88.2 |
+| IMG_5962 | 69.6 | 71.7 | 82.6 |
+| mean | 77.7 | 77.8 | 85.0 |
+
+- **A 1024 px still loses nothing** against 4K frames (77.7 vs 77.8 right; wrong 0-8.7 vs
+  0-6.5). The ~7-point gap to the live app is the Claude fallback, not the still.
+- **Latency per record** (40 stills from 5 keys, one at a time, private model answer
+  cache, Discogs cache warm, Shiny build running on the CPU): name out median 3.4 s
+  (p10 2.5, p90 7.5, max 9.3); name + price median 3.8 s (p90 7.5, max 10.7). This is an
+  upper bound: each record re-opens the OCR engine and catalog (a live service keeps
+  them open), and OCR ran on the CPU. An uncached price adds ~1 s per Discogs request.
+- 29 of 40 stills were named locally (12 by OCR, 17 by the model); the rest would go to
+  Claude (~16-18 s each today) or wait for the next still.
+- Files: reports/live-step1-scoreboard.md, reports/live-step1-latency.json.
+
+## 6. Not done tonight
+
+- **OCR on the GPU:** onnxruntime-gpu 1.32 needs CUDA 13 runtime, cuBLAS, cuRAND and
+  cuDNN 9, none of which are on the box (the driver is). No sudo is needed: the
+  nvidia-*-cu13 pip packages (about 1.5 GB from PyPI) in .venv would do it. Not downloaded
+  without pmg's OK. **Question for pmg:** install them?
+- Monkees company-sleeve misread: not attempted (the rules tried earlier fired on right
+  records; the open idea needs a measured pass on all keys).
