@@ -237,6 +237,7 @@ provider = "osm"           # "osm" (sends the phone's location to overpass-api.d
 overpass_url = "https://overpass-api.de/api/interpreter"
 radius_m = 150             # shops this close to the phone (or the video's GPS)
 wider_m = 600              # none that close: look this far before giving up
+same_store_m = 150         # visits filmed this close together (or with the same name) are one store
 results = 5
 timeout_s = 6
 

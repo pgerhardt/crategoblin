@@ -264,6 +264,9 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     flow = Flow(cfg, store, visits, places, push, pages, job_or_404, worker)
     flow.shiny.db = root / flow.shiny.db
     flow.shiny.catalog = root / (cfg.get("catalog") or {}).get("db_path", "none")
+    from crategoblin.web.stores import Masters
+
+    flow.masters = Masters(flow.shiny.catalog)  # release -> album, to match repeat visits
     crate_done = flow.crate_done
     flow.routes(app)
 
@@ -339,6 +342,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         flow.shiny.annotate(most_wanted.annotate(
             art.merge(keeper.merge(recs, f.parent), f.parent), cfg.get("most_wanted")))
         flow.mark_sets(job, recs)  # one disc of a set: which of its discs the visit showed
+        flow.mark_history(job, recs)  # a repeat visit: seen at this store before, or new
         sure = [r for r in recs if not r.get("check") and not r.get("check_pressing")]
         if sort == "listen":  # "Good listen" (early version): best rated first
             sure.sort(key=lambda r: -(r.get("good_listen") or 0))

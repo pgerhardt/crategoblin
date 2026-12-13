@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}{{ st.name or "Store" }} · crategoblin{% endblock %}
+{% block body %}
+<header class="top"><a class="back" href="/visits" aria-label="Visits">‹</a><h1>{{ st.name or "This store" }}</h1></header>
+<p class="quiet sub-head">{{ st.visits|length }} visit{{ '' if st.visits|length == 1 else 's' }}</p>
+{% for c in cards %}
+<a class="card" href="/visits/{{ c.v.id }}">
+  <span class="card-top"><b>{{ c.v|vname }}</b><span class="quiet">{{ c.v.started|weekday }}</span></span>
+  {% if c.covers %}<span class="strip">{% for u in c.covers %}<img src="{{ u }}" alt="" width="44" height="44" loading="lazy">{% endfor %}</span>{% endif %}
+  <span class="quiet">{{ c.rows|length }} crate{{ '' if c.rows|length == 1 else 's' }} · {{ c.records }} records{% if c.finds %} · {{ c.finds }} finds{% endif %}</span>
+</a>
+{% endfor %}
+{% if gone %}
+<h2 class="section">Not seen this time</h2>
+<p class="quiet">On the visit before the latest one (of LPs, or of 45s), not on the latest: sold, moved, or in a bin not filmed this time.</p>
+<div class="list">
+{% for s in gone %}{% set r = s.r %}<a class="rec find" href="/jobs/{{ s.job }}/results?open={{ r.kind }}-{{ r.id }}"><span class="sum">
+  {% if r.art %}<img class="th" src="/art/{{ r.art }}?t=1" alt="" loading="lazy" width="48" height="48">{% elif r.crop %}<img class="th" src="/jobs/{{ s.job }}/thumb/{{ r.crop }}" alt="" loading="lazy" width="48" height="48">{% else %}<span class="th"></span>{% endif %}
+  <span class="names"><span class="title">{{ r.title }}</span><span class="artist">{{ r.artist }}</span><span class="where">{{ s.visit.started|weekday }} · Crate {{ s.n }} · {{ r.t|mmss }}</span></span>
+  <span class="right">{{ r|price }}</span>
+</span></a>
+{% endfor %}
+</div>
+{% endif %}
+{% endblock %}
