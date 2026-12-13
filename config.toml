@@ -283,6 +283,7 @@ title_min = 90             # rapidfuzz ratio, album (or a 45's song) vs iTunes, 
 timeout_s = 10
 country = "US"
 cache_dir = "data/preview" # search answers only (never audio)
+single_fallback = true     # a 45 Apple misses by artist + song: try the artist's own songs, either side
 
 [for_you]  # "For you" sort and filter (price/foryou.py): Good listen lifted by your taste
 enabled = true             # the box's Discogs collection and want list, read-only

@@ -34,6 +34,15 @@ DEFAULTS = {"enabled": True, "gap_s": 3.0, "artist_min": 90, "title_min": 90,
 _EXTRA = re.compile(r"\s*[\(\[][^\)\]]*[\)\]]")  # "(Deluxe Edition)", "[Remastered]"
 _DISAMBIG = re.compile(r"\s*\(\d+\)$")             # Discogs "Artist (2)"
 VARIOUS = {"various", "various artists"}
+_REMADE = re.compile(r"re-?record", re.IGNORECASE)            # not the record's recording
+_OTHER_TAKE = re.compile(r"\b(live|mix|remix|version)\b", re.IGNORECASE)
+
+
+def original(songs: list[dict]) -> list[dict]:
+    """Re-recordings left out; live takes, mixes and other versions after the rest."""
+    keep = [s for s in songs if not _REMADE.search(
+        f"{s.get('trackName', '')} {s.get('collectionName', '')}")]
+    return sorted(keep, key=lambda s: bool(_OTHER_TAKE.search(s.get("trackName", ""))))
 
 
 def clean(text: str) -> str:
@@ -119,14 +128,11 @@ class Preview:
         a_min, t_min = float(self.cfg["artist_min"]), float(self.cfg["title_min"])
         name = _DISAMBIG.sub("", artist)
         if kind == "45":
-            title = title.split(" / ")[0]  # "A-side / B-side": the A-side song
+            return self._single(artist, name, title, a_min, t_min)
         got = self.search(f"{name} {title}")
-        songs = [s for s in (got or {}).get("results") or []
-                 if s.get("previewUrl") and same_artist(artist, s.get("artistName", ""), a_min)]
-        if kind == "45":
-            pick = next((s for s in songs if same_title(title, s.get("trackName", ""), t_min)),
-                        None)
-            return self._out(pick)
+        songs = original([s for s in (got or {}).get("results") or []
+                          if s.get("previewUrl")
+                          and same_artist(artist, s.get("artistName", ""), a_min)])
         album = [s for s in songs if same_title(title, s.get("collectionName", ""), t_min)]
         if not album:
             return None
@@ -138,6 +144,30 @@ class Preview:
             pick = min(ranked, key=lambda s: order.index(clean(s.get("trackName", ""))))
         else:
             pick = min(album, key=lambda s: (s.get("discNumber") or 1, s.get("trackNumber") or 99))
+        return self._out(pick)
+
+    def _single(self, artist: str, name: str, title: str, a_min: float, t_min: float
+                ) -> dict | None:
+        """A 45: the A-side song by the artist, searched by artist and song. When Apple has
+        no such song under that search, the artist's own songs are searched for either
+        side (Discogs lists the sides in either order); the same strict gates throughout."""
+        sides = [s.strip() for s in title.split(" / ") if s.strip()]
+        if not sides:
+            return None
+
+        def match(got, wanted):
+            songs = original([s for s in (got or {}).get("results") or [] if s.get("previewUrl")
+                              and same_artist(artist, s.get("artistName", ""), a_min)])
+            for side in wanted:
+                pick = next((s for s in songs
+                             if same_title(side, s.get("trackName", ""), t_min)), None)
+                if pick:
+                    return pick
+            return None
+
+        pick = match(self.search(f"{name} {sides[0]}"), sides[:1])
+        if pick is None and self.cfg.get("single_fallback", True):
+            pick = match(self.search(name, attribute="artistTerm"), sides)
         return self._out(pick)
 
     @staticmethod

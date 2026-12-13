@@ -81,3 +81,24 @@ def test_the_details_offer_listen_and_the_route_is_owner_only(tmp_path):
     r = c.get(f"/jobs/{job}/preview?t={float(t):.1f}", headers=ALICE)
     assert r.status_code == 200 and r.json() == {"found": False}   # tests never reach Apple
     assert c.get(f"/jobs/{job}/preview?t={float(t):.1f}", headers=BOB).status_code == 404
+
+
+def test_a_45_apple_misses_by_song_is_found_among_the_artists_songs_either_side(tmp_path):
+    calls = []
+    p = Preview({"gap_s": 0}, tmp_path, fetch=apple(calls))
+    # the song search answers nothing; the artist's own songs have the second side
+    got = p.find("Lionel Richie", "Not A Song He Sang / Stuck On You", "45")
+    assert got and got["track"] == "Stuck On You"
+    assert calls[-1].get("attribute") == "artistTerm"
+    assert p.find("Kenny Rogers", "Stuck On You", "45") is None        # the gates still hold
+    off = Preview({"gap_s": 0, "single_fallback": False}, tmp_path / "off", fetch=apple([]))
+    assert off.find("Lionel Richie", "Not A Song He Sang / Stuck On You", "45") is None
+
+
+def test_a_re_recording_is_not_offered_and_a_live_take_comes_last():
+    from crategoblin.web.preview import original
+    songs = [{"trackName": "Funny Face (Re-Recorded)", "collectionName": "Hits"},
+             {"trackName": "Funny Face (Live)", "collectionName": "Live"},
+             {"trackName": "Funny Face", "collectionName": "All-Time Greatest Hits"},
+             {"trackName": "Funny Face", "collectionName": "Hits (Rerecorded Versions)"}]
+    assert [s["collectionName"] for s in original(songs)] == ["All-Time Greatest Hits", "Live"]
