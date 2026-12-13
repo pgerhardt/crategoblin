@@ -149,3 +149,43 @@ about what ORB alone gave on a tiny index.
   the model.
 
 No matching is deployed.
+
+## Part 3: a larger model, DINOv2-large (2026-12-13)
+
+pmg approved trying a bigger model. **DINOv2-large** (Meta, facebook/dinov2-large,
+Apache-2.0), the onnx-community ONNX export: data/models/dinov2-large/onnx/model.onnx,
+1.2 GB (sha256 prefix 305351060a1939d9). It runs on GPU 0 next to vLLM on GPU 1, and vLLM was
+untouched. Script: the same eval/spike/money_list_embed.py, with
+`CG_EMBED_MODEL=dinov2-large`. SigLIP was not tried: DINOv2-large answered the question.
+
+data/art has grown since Part 2 (479 catalog covers now, 1,997 distractors), so I re-ran
+the base model on today's index and query set. The two columns below compare the two
+models on the same 150 + 50 queries.
+
+| measure | DINOv2-base | DINOv2-large |
+|---|---|---|
+| straightened cover, centre: top-1 | 44/150 (29%) | 50/150 (33%) |
+| straightened cover, centre: top-5 | 58/150 (39%) | **72/150 (48%)** |
+| raw crop, centre: top-1 / top-5 | 26 / 33 | 39 / 60 |
+| hybrid (top 20 + ORB), 15+ inliers: right / wrong / false | 35 / 5 / 8 of 50 | 36 / 4 / 7 of 50 |
+| hybrid, 30+ inliers: right / wrong / false | 15 / 2 / 1 | 15 / 1 / 1 |
+| index time per cover | 4.8 ms | 9.6 ms |
+| query time (embedding) / with ORB check | 3.6 ms / 96 ms | 8.5 ms / 104 ms |
+| GPU 0 memory while loaded | +0.8 GB | +2.3 GB |
+| model on disk | 346 MB | 1.2 GB |
+| one embedding (half precision) / 30,000 covers | 1.5 KB / 45 MB | 2 KB / 60 MB |
+
+Of the "false" matches at 15+ inliers, 3 of 8 (base) and 3 of 7 (large) were the same
+record under another cover key (the same album filed under a second Discogs entry). So the
+real false-match rate is about 8-10% for both.
+
+**What it means.**
+- The larger model puts the right cover in the top 5 about half the time (48%, against
+  39%). That is the number that matters if the local VLM is asked to pick among the top 5.
+- With the ORB check on top, both models end up in the same place: about a quarter of
+  covers found at 15+ inliers, with 4-5 wrong and about 8% false matches. The geometric
+  check, not the embedding, is now the limit.
+- Still not good enough to flag money-list finds by itself, and no better as a third
+  naming vote than Part 2. No matching is deployed.
+- If this is picked up again, the next step is the VLM picking among the top 5 from
+  DINOv2-large (48% ceiling), not a bigger embedding model.

@@ -20,7 +20,8 @@ import onnxruntime as ort
 
 # CG_ROOT: the checkout whose data/ to use (a worktree has none)
 ROOT = Path(os.environ.get("CG_ROOT") or Path(__file__).resolve().parents[2])
-MODEL = ROOT / "data/models/dinov2-base/onnx/model.onnx"
+# CG_EMBED_MODEL: dinov2-base (Part 2) or dinov2-large (Part 3), under data/models/
+MODEL = ROOT / "data/models" / os.environ.get("CG_EMBED_MODEL", "dinov2-base") / "onnx/model.onnx"
 MEAN = np.array([0.485, 0.456, 0.406], np.float32)
 STD = np.array([0.229, 0.224, 0.225], np.float32)
 
