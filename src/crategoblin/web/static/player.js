@@ -167,6 +167,9 @@
   el(".pl-open").addEventListener("click", function (e) {
     var href = el(".pl-open").getAttribute("href");
     if (!href || href === "#") { e.preventDefault(); return; }
+    var item = st.queue[st.i];  // its row on this page: the record's sheet over the list
+    var row = item && document.querySelector('a.rec[data-sheet][data-play="' + item.u + '"]');
+    if (row && window.cgSheet) { e.preventDefault(); window.cgSheet.openRow(row); return; }
     if (window.cgGo) { e.preventDefault(); window.cgGo(href); }
   });
 

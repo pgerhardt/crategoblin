@@ -221,6 +221,7 @@
         shown = pathOf(to);
         mark();
         if (back && back.sy != null) window.scrollTo(0, back.sy); else after(to);
+        document.dispatchEvent(new Event("cg:swap"));  // e.g. a record's sheet (sheet.js)
       });
     }).catch(function () { plain(url); });
   }

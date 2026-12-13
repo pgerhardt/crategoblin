@@ -377,8 +377,9 @@ class Flow:
                 "check": sum(r["check"] for r in rows),
                 "finds": sum(r["finds"] for r in rows),
                 "best": best[1] if best else None,
-                "best_open": f"/jobs/{best[0].id}/results?open={best[1].get('kind')}-"
-                             f"{best[1].get('id')}" if best else "",
+                "best_open": f"/r/{best[0].id}/{best[1].get('kind')}-{best[1].get('id')}"
+                             f"?t={best[1]['t']:.1f}" if best else "",
+                "best_sheet": f"/jobs/{best[0].id}/sheet?t={best[1]['t']:.1f}" if best else "",
                 "busy": any(r["progress"] for r in rows)}
 
     def visit_records(self, owner: str, v: Visit, sort: str = "", only: str = "") -> dict:
@@ -571,7 +572,7 @@ class Flow:
             self.push.send_later(job.owner, {
                 "title": f"{crate}: {tag}",
                 "body": f"{r.get('title')}, {r.get('artist')}, {money(r.get('value'))}",
-                "url": f"/jobs/{job.id}/results?open={r.get('kind')}-{r.get('id')}"})
+                "url": f"/r/{job.id}/{r.get('kind')}-{r.get('id')}?t={r['t']:.1f}"})
 
     # ---- routes -----------------------------------------------------------------------
 

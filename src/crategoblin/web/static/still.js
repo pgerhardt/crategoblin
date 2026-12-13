@@ -49,8 +49,10 @@
       }
     }).catch(function () {});
   }
-  function load(d) {
-    if (!d.open) return;
+  // also for a record's sheet (static/sheet.js): story, Listen and pictures in `root`
+  window.cgLoadRec = function (root) { load(root, true); };
+  function load(d, always) {
+    if (!always && !d.open) return;
     story(d);
     listen(d);
     d.querySelectorAll(".still img[data-src], .pair img[data-src], .around img[data-src]").forEach(function (img) {

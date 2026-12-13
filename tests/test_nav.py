@@ -87,3 +87,38 @@ def test_menu_forms_return_to_the_visit(crate):  # noqa: F811
     assert back_to("/visits/abc?crate=2", "/x") == "/visits/abc?crate=2"
     assert back_to("https://evil.example/", "/x") == "/x"
     assert back_to("/visits//evil", "/x") == "/x"
+
+
+def test_a_record_opens_as_a_sheet_with_its_own_link(crate):  # noqa: F811
+    app, c, job, recs = crate
+    r = next(r for r in recs if not r.get("check"))
+    t = f"{float(r['t']):.1f}"
+    vid = app.state.store.db.execute("select id from visits").fetchone()[0]
+    page = c.get(f"/visits/{vid}", headers=ALICE_H).text
+    assert f'data-sheet="/jobs/{job}/sheet?t={t}"' in page
+    sheet = c.get(f"/jobs/{job}/sheet?t={t}", headers=ALICE_H)
+    assert sheet.status_code == 200 and "<html" not in sheet.text
+    s = sheet.text
+    for part in ("Find it", W["demand"], 'data-v="1"', 'data-v="-1"', 'data-v="2"',
+                 W["right"], W["wrong"], W["hold"], W["more"], 'class="sh-fix" hidden'):
+        assert part in s, part
+    assert s.index("Find it") < s.index(W["demand"]) < s.index(W["more"])
+    assert c.get(f"/jobs/{job}/sheet?t=99999.0", headers=ALICE_H).status_code == 404
+    # a link to it (alerts): the sheet over its visit
+    go = c.get(f"/r/{job}/{r['kind']}-{r['id']}?t={t}", headers=ALICE_H, follow_redirects=False)
+    assert go.status_code == 303
+    assert go.headers["location"].endswith(f"#rec={job}/{t}")
+    assert go.headers["location"].split("#")[0] in ("/", f"/visits/{vid}")
+
+
+def test_the_sheet_saves_the_same_verdicts_as_review(crate):  # noqa: F811
+    _app, c, job, recs = crate
+    r = next(r for r in recs if not r.get("check"))
+    t = f"{float(r['t']):.1f}"
+    for v in (1, -1, 2):
+        assert c.post(f"/jobs/{job}/rate", content=f"rkey={t}&verdict={v}", headers={
+            **ALICE_H, "Content-Type": "application/x-www-form-urlencoded"}).status_code == 200
+        s = c.get(f"/jobs/{job}/sheet?t={t}", headers=ALICE_H).text
+        assert f'data-v="{v}" aria-pressed="true"' in s, v
+    js = (STATIC / "sheet.js").read_text()
+    assert '"/jobs/" + sh.dataset.job + "/rate"' in js and "#rec=" in js
