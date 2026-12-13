@@ -15,6 +15,7 @@ from urllib.parse import parse_qs
 from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
+from crategoblin.web import verdicts
 from crategoblin.web.push import alert_for, rank
 from crategoblin.web.visits import Visit
 
@@ -309,7 +310,10 @@ class Flow:
             for job, v, c in visits.finished_jobs(request.state.user):
                 if visit and v.id != visit:
                     continue
-                for r in self.ranked(job):
+                recs = self.ranked(job)
+                rated = self.store.ratings(request.state.user, job.id, {
+                    verdicts.rkey(r): (r["kind"], str(r["id"])) for r in recs})
+                for r in verdicts.apply(recs, rated):
                     if listen:  # Good listen (early version): every sure record, best rated
                         if not r.get("check") and r.get("good_listen") is not None:
                             rows.append({"r": r, "job": job, "v": v, "n": c.n,

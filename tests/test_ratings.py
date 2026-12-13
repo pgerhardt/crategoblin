@@ -94,3 +94,26 @@ def test_check_pressing_group_and_a_thumbs_down_on_a_common_price(tmp_path):
     got = {json.loads(x)["rkey"]: json.loads(x)["possible_missed_find"]
            for x in out.with_suffix(".jsonl").read_text().splitlines()}
     assert got == {key(a): 1, key(b): 0}   # b's pressing was read off the video
+
+
+def test_a_thumb_settles_an_unsure_name_but_never_a_doubtful_price(tmp_path):
+    from crategoblin.web import verdicts
+
+    _app, c, job, recs = done_job(tmp_path)
+    unsure = next(r for r in recs if r.get("check"))          # Four Centuries, no artist read
+    sure = next(r for r in recs if not r.get("check"))
+    page = c.get(f"/jobs/{job}/results").text
+    assert page.index("Check these") < page.index(unsure["title"])
+    c.post(f"/jobs/{job}/rate", data={"rkey": key(unsure), "verdict": 1})
+    c.post(f"/jobs/{job}/rate", data={"rkey": key(sure), "verdict": -1})
+    page = c.get(f"/jobs/{job}/results").text
+    assert page.index(unsure["title"]) < page.index("Check these") < page.index(sure["title"])
+    c.post(f"/jobs/{job}/rate", data={"rkey": key(unsure), "verdict": 0})   # undone
+    page = c.get(f"/jobs/{job}/results").text
+    assert page.index("Check these") < page.index(unsure["title"])
+    # the price guard stays: a one-listing price waits in check whatever the thumb says
+    dear = {**unsure, "why": ["weak text match", "price from one listing"]}
+    assert verdicts.apply([dear], {key(dear): 1})[0]["check"]
+    flip = {**sure, "flip": True}
+    out = verdicts.apply([flip], {key(flip): -1})[0]
+    assert out["check"] and not out["flip"] and "marked wrong" in out["why"]

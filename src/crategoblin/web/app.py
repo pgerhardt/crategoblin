@@ -19,6 +19,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from crategoblin.web import verdicts
 from crategoblin.web.flow import Flow
 from crategoblin.web.places import Places
 from crategoblin.web.push import Push
@@ -96,9 +97,7 @@ def priced_common(r: dict) -> bool:
         "most-owned" in (r.get("source") or "")
 
 
-def rkey(r: dict) -> str:
-    """A record in a job: its moment in the video (stays put across re-runs)."""
-    return f"{float(r['t']):.1f}"
+rkey = verdicts.rkey
 
 
 def _version() -> str:
@@ -313,6 +312,9 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         if not f.exists():
             return RedirectResponse(f"/jobs/{job_id}", 303)
         recs = json.loads(f.read_text())
+        rated = store.ratings(request.state.user, job_id,
+                              {rkey(r): (r["kind"], str(r["id"])) for r in recs})
+        recs = verdicts.apply(recs, rated, rkey)  # the owner's thumbs settle unsure names
         sure = [r for r in recs if not r.get("check") and not r.get("check_pressing")]
         if sort == "listen":  # "Good listen" (early version): best rated first
             sure.sort(key=lambda r: -(r.get("good_listen") or 0))
@@ -320,8 +322,6 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         check = [r for r in recs if r.get("check")]
         # ?open=master-123 opens that record's details (a link to one record)
         priced = f.stat().st_mtime
-        rated = store.ratings(request.state.user, job_id,
-                              {rkey(r): (r["kind"], str(r["id"])) for r in recs})
         return pages.TemplateResponse(request, "results.html", {
             "job": job, "sure": sure, "pressing": pressing, "check": check, "open_id": open,
             "check_open": any(f"{r['kind']}-{r['id']}" == open for r in check),

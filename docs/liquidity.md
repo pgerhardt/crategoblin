@@ -16,5 +16,5 @@ Discogs API returns to a plain token. It measures demand against supply, not sal
 - Discogs sales history (median and last-sold date) is on the website only; no API found.
 - eBay sold listings: Terapeak, or the Marketplace Insights API if access is granted.
 - Popsike for high-end records.
-- Price suggestions by grade if pmg ever fills in Discogs seller settings (no listing needed).
+- Price suggestions by grade if the owner ever fills in Discogs seller settings (no listing needed).
 - Calibrate the weight and cut-offs against real sold data once any source is available.

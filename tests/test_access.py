@@ -113,21 +113,21 @@ def lan_app(tmp_path, **web):
 def test_lan_listener_skips_access_for_private_sources_as_the_one_person(tmp_path):
     app = lan_app(tmp_path)
     online = TestClient(app, base_url="http://127.0.0.1:8790")
-    pmg = {HEADER: token("pmg@example.com")}
+    user = {HEADER: token("user@example.com")}
     from test_web import upload
 
-    job = upload(online, name="IMG_1.MOV", headers=pmg)       # signs in once online
+    job = upload(online, name="IMG_1.MOV", headers=user)       # signs in once online
     for peer in ("192.168.4.50", "10.0.0.7", "100.85.36.76"):  # home LAN, VPN (Tailscale)
         home = TestClient(app, base_url="http://192.168.4.18:8797", client=(peer, 50000))
         r = home.get("/upload")
-        assert r.status_code == 200 and "IMG_1" in r.text       # pmg's own videos
+        assert r.status_code == 200 and "IMG_1" in r.text       # the user's own videos
         assert home.get(f"/jobs/{job}").status_code == 200
 
 
 def test_lan_listener_refuses_public_sources_and_forged_forwarding(tmp_path):
     app = lan_app(tmp_path)
     TestClient(app, base_url="http://127.0.0.1:8790").get(
-        "/", headers={HEADER: token("pmg@example.com")})
+        "/", headers={HEADER: token("user@example.com")})
     for peer in ("8.8.8.8", "2606:4700::1", "testclient"):
         c = TestClient(app, base_url="http://192.168.4.18:8797", client=(peer, 50000))
         assert c.get("/").status_code == 403
@@ -136,7 +136,7 @@ def test_lan_listener_refuses_public_sources_and_forged_forwarding(tmp_path):
     assert c.get("/", headers={"X-Forwarded-For": "192.168.4.50"}).status_code == 403
     app2 = lan_app(tmp_path / "b", lan_trusted_proxies=["192.168.4.2"])
     TestClient(app2, base_url="http://127.0.0.1:8790").get(
-        "/", headers={HEADER: token("pmg@example.com")})
+        "/", headers={HEADER: token("user@example.com")})
     via = TestClient(app2, base_url="http://192.168.4.18:8797", client=("192.168.4.2", 1))
     assert via.get("/", headers={"X-Forwarded-For": "192.168.4.50"}).status_code == 200
     assert via.get("/", headers={"X-Forwarded-For": "8.8.8.8"}).status_code == 403
@@ -182,7 +182,7 @@ def every_route(app):
 def test_no_route_is_open_without_access_or_from_outside_the_lan(tmp_path):
     app = lan_app(tmp_path)
     TestClient(app, base_url="http://127.0.0.1:8790").get(
-        "/", headers={HEADER: token("pmg@example.com")})          # one person signed in
+        "/", headers={HEADER: token("user@example.com")})          # one person signed in
     routes = every_route(app)
     paths = {p for _, p in routes}
     for p in ("/", "/visits", "/finds", "/places", "/jobs/0123456789ab/first.jpg",
