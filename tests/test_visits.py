@@ -498,3 +498,40 @@ def test_every_page_carries_the_in_app_navigation_that_keeps_uploads_going(tmp_p
     home = c.get("/").text
     assert '<script data-cg-once>' in home and 'id="queue"' in home and 'id="file"' in home
     assert "keep going while you look around the app" in home
+
+
+def test_the_visit_sort_links_change_the_order_when_followed(tmp_path, filmed):
+    """Follow each sort link as the page writes it (escaping included): the sort named is
+    the one shown, and the records come in its order."""
+    import html
+    import re
+    app, c, _ = make(tmp_path)
+    filmed[1] = (1_765_500_000.0, 60.0)
+    job = upload(c, video(1))
+    app.state.worker.run_one()
+    run = app.state.store.run_dir(job)
+    recs = json.loads((run / "ranked.json").read_text())
+    sure = [r for r in recs if not r["check"]]
+    assert len(sure) >= 2
+    for i, r in enumerate(sure):   # the cheapest is the most wanted and the best keeper
+        r["value"], r["want"], r["have"] = 10.0 * (len(sure) - i), 100 * (i + 1), 120
+    (run / "ranked.json").write_text(json.dumps(recs))
+    (run / "keepers.json").write_text(json.dumps({
+        f"{r['kind']}-{r['id']}": {"keeper": float(i + 3), "why": "", "rating": 0,
+                                    "votes": 0, "good_listen": None}
+        for i, r in enumerate(sure)}))
+    vid = app.state.store.db.execute("select id from visits").fetchone()[0]
+    base = f"/visits/{vid}"
+    page = c.get(f"{base}?view=records").text
+    links = {html.unescape(n): html.unescape(h) for h, n in
+                 re.findall(r'<a href="(\?view=records[^"]*)">([^<]+)</a>', page)}
+    first, last = sure[0]["title"], sure[-1]["title"]
+    assert page.index(first) < page.index(last)              # Price: dearest first
+    assert {"Most wanted", "Keepers", "Good listen"} <= set(links)
+    assert all("amp;" not in h for h in links.values()), links  # one escaping, not two
+    for name in ("Most wanted", "Keepers"):
+        href = links[name]
+        assert "amp;" not in href, href
+        got = c.get(base + href).text
+        assert f"<b>{name}</b>" in got
+        assert got.index(last) < got.index(first), name     # the order changed
