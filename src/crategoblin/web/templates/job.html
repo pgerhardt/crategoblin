@@ -4,5 +4,8 @@
 <div id="progress" data-url="/jobs/{{ job.id }}/progress" data-every="{{ poll }}">
 {% include "_progress.html" %}
 </div>
+{% if job.status == 'queued' and not job.rerun %}
+<form method="post" action="/jobs/{{ job.id }}/rerun" class="redo"><p class="quiet">{{ '45s: a stack of 7-inch singles' if job.kind == '45' else 'LPs' }} · {% if job.kind == '45' %}<button name="what" value="aslp">These are LPs</button>{% else %}<button name="what" value="as45">These are 45s</button>{% endif %}</p></form>
+{% endif %}
 {% endblock %}
 {% block scripts %}<script>{{ inline("poll.js") }}</script>{% endblock %}

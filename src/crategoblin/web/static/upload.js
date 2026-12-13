@@ -40,11 +40,14 @@
     k45.checked = localStorage.getItem("cg-kind") === "45";
     k45.addEventListener("change", function () { localStorage.setItem("cg-kind", k45.checked ? "45" : "lp"); });
   }
-  function kindMeta() { return k45 && k45.checked ? ",kind " + b64("45") : ""; }
+  // the kind is taken when the clips are picked, so flipping the switch while earlier
+  // clips still wait their turn does not change them
+  function stamp(f) { f.cgKind = k45 && k45.checked ? "45" : "lp"; return f; }
+  function kindMeta(f) { return f.cgKind === "45" ? ",kind " + b64("45") : ""; }
 
   function create(f) {
     return fetch("/files", { method: "POST", headers: Object.assign({
-      "Upload-Length": String(f.size), "Upload-Metadata": "filename " + b64(f.name) + kindMeta() }, H)
+      "Upload-Length": String(f.size), "Upload-Metadata": "filename " + b64(f.name) + kindMeta(f) }, H)
     }).then(function (r) {
       if (r.status === 429) return null;  // too many under way: wait and try again
       if (r.status !== 201) return r.text().then(function (t) { throw new Error(t || r.status); });
@@ -136,7 +139,7 @@
   }
 
   input.addEventListener("change", function () {
-    var files = Array.prototype.slice.call(input.files);
+    var files = Array.prototype.slice.call(input.files).map(stamp);
     if (!files.length) return;
     input.disabled = true;
     var states = files.map(row), skipped = 0, sent = [];

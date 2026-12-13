@@ -131,3 +131,23 @@ def test_the_details_show_the_catalog_number(tmp_path):
     (app.state.store.run_dir(job) / "ranked.json").write_text(json.dumps(recs))
     page = c.get(f"/jobs/{job}/results").text
     assert "Catalog no." in page and "4-43305" in page
+
+
+def test_a_jobs_kind_can_be_corrected(tmp_path):
+    from test_ratings import done_job
+
+    app, c, job, _ = done_job(tmp_path)
+    s = app.state.store
+    page = c.get(f"/jobs/{job}/results").text
+    assert 'value="as45">Re-run as 45s' in page
+    r = c.post(f"/jobs/{job}/rerun", content="what=as45", follow_redirects=False)
+    assert r.status_code == 303
+    j = s.get(job)
+    assert (j.kind, j.status, j.rerun) == ("45", "queued", "full")
+    # a job still waiting its turn just changes kind (no re-run)
+    s.update(job, status="queued", rerun="")
+    assert "These are LPs" in c.get(f"/jobs/{job}").text
+    c.post(f"/jobs/{job}/rerun", content="what=aslp", follow_redirects=False)
+    j = s.get(job)
+    assert (j.kind, j.status, j.rerun) == ("lp", "queued", "")
+    assert c.post(f"/jobs/{job}/rerun", content="what=as78").status_code == 400

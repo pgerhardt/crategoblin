@@ -56,12 +56,15 @@
     k45.checked = localStorage.getItem("cg-kind") === "45";
     k45.addEventListener("change", function () { localStorage.setItem("cg-kind", k45.checked ? "45" : "lp"); });
   }
-  function kindMeta() { return k45 && k45.checked ? ",kind " + b64("45") : ""; }
+  // the kind is taken when the clips are picked, so flipping the switch while earlier
+  // clips still wait their turn does not change them
+  function stamp(f) { f.cgKind = k45 && k45.checked ? "45" : "lp"; return f; }
+  function kindMeta(f) { return f.cgKind === "45" ? ",kind " + b64("45") : ""; }
 
   function create(f, say) {
     return fetch("/files", { method: "POST", headers: Object.assign({
       "Upload-Length": String(f.size),
-      "Upload-Metadata": "filename " + b64(f.name) + ",visit " + b64(window.VISIT || "") + kindMeta() }, H)
+      "Upload-Metadata": "filename " + b64(f.name) + ",visit " + b64(window.VISIT || "") + kindMeta(f) }, H)
     }).then(function (r) {
       if (r.status === 429) {  // the box is busy with this person's other videos
         say("Waiting for a free slot");
@@ -142,6 +145,7 @@
 
   input.addEventListener("change", function () {
     Array.prototype.forEach.call(input.files, function (f) {
+      stamp(f);
       queue.push({ f: f, say: line(f) });
     });
     input.value = "";

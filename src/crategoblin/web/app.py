@@ -332,18 +332,27 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     @app.post("/jobs/{job_id}/rerun")
     async def rerun(request: Request, job_id: str):
         """Do a finished video again without uploading it again: 'full' (every stage) or
-        'prices' (pricing only). The results shown stay until the new ones are ready."""
+        'prices' (pricing only). The results shown stay until the new ones are ready.
+        'as45' / 'aslp' correct the job's kind (a stack of singles sent as LPs, or the other
+        way) and run every stage again; a job still waiting its turn just changes kind."""
         job = job_or_404(job_id, request)
         from urllib.parse import parse_qs  # a one-field form: no form library needed
 
         what = parse_qs((await request.body()).decode()[:200]).get("what", ["full"])[0]
-        if what not in ("full", "prices"):
-            raise HTTPException(400, "full or prices")
+        if what not in ("full", "prices", "as45", "aslp"):
+            raise HTTPException(400, "full, prices, as45 or aslp")
+        kind = {"as45": "45", "aslp": "lp"}.get(what)
+        if kind and job.status == "queued" and not job.rerun:
+            store.update(job.id, kind=kind)
+            return RedirectResponse(f"/jobs/{job_id}", 303)
+        if kind:
+            what = "full"
         if job.status != "done" or job.rerun or not store.video(job).exists():
             raise HTTPException(409, "not now")
         if store.active(request.state.user) >= int(web.get("max_active_jobs", 3)):
             raise HTTPException(429, "finish or wait for the videos already sent")
-        store.update(job.id, status="queued", rerun=what, error="", stage="", detail="")
+        store.update(job.id, status="queued", rerun=what, error="", stage="", detail="",
+                     **({"kind": kind} if kind else {}))
         worker.poke()
         return RedirectResponse(f"/jobs/{job_id}/results", 303)
 

@@ -70,6 +70,7 @@
 {% if job.error %}<p class="err">{{ job.error }}</p>{% endif %}
 <form method="post" action="/jobs/{{ job.id }}/rerun" class="redo">
   {% if stale %}<button name="what" value="prices">Refresh prices</button> · {% endif %}<button name="what" value="full">Re-run</button>
+  · {% if job.kind == '45' %}<button name="what" value="aslp">Re-run as LPs</button>{% else %}<button name="what" value="as45">Re-run as 45s</button>{% endif %}
 </form>
 {% endif %}
 </div>
