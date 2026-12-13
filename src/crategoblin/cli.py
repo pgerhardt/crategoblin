@@ -200,7 +200,8 @@ def cmd_identify(args: argparse.Namespace) -> int:
 
         n = len(preds)
         preds = merge.merge_adjacent(preds, cfg["identify"]["merge_max_gap_seconds"],
-                                     cfg["identify"]["merge_absorb_unnamed"])
+                                     cfg["identify"]["merge_absorb_unnamed"],
+                                     cfg["identify"].get("merge_by_catno", False))
         print(f"merged {n - len(preds)} duplicate crops", flush=True)
     default = ("predictions_claude.json" if use_claude else
                "predictions_vlm.json" if use_vlm else "predictions_ocr.json")

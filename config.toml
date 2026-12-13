@@ -271,15 +271,19 @@ fts_candidates = 300
 allowed = ['7"']           # name and price 7-inch pressings only, with the same guards
 
 [singles.video]
-min_segment_seconds = 0.2  # a single in a stack shows for less time than an LP cover
+min_segment_seconds = 0.3  # first look (2026-12-12, IMG_5964/5965): 0.2 cut a single in two
 still_threshold = 14.0     # labels seen through a sleeve hole move more as the stack is flipped
-merge_threshold = 12.0     # ... and labels look more alike than covers: merge less readily
+merge_threshold = 15.0     # ... and the hand turning a label made extra cuts at 12
+
+[singles.identify]
+merge_by_catno = true      # neighbours with the same catalog number read off the label are one single
 
 [singles.vlm]
 prompt = "label"           # read the centre label: artist, A-side title, label, catalog number
 catno_first = true         # look the catalog number up first (catalog.by_catno), then artist + title
 label_ratio = 70           # a catalog-number hit on another label than the one read is left out
 split_sides = true         # a title read may match one side of an "A-side / B-side" release
+catno_label_exact = true   # catalog number and label both match: the pick step decides, no title check
 
 [singles.good_listen]
 enabled = false            # Good listen stays LP-only for now

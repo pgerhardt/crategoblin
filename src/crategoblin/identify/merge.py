@@ -21,8 +21,14 @@ def identity(entry: dict) -> str | None:
     return None
 
 
-def merge_adjacent(entries: list[dict], max_gap: float = 3.0, absorb_unnamed: bool = True
-                   ) -> list[dict]:
+def label_number(entry: dict, min_chars: int = 4) -> str | None:
+    """The catalog number read off a single's label, letters and digits only (45s mode)."""
+    n = catalog._plain_catno(str((entry.get("vlm_read") or {}).get("catalog_number") or ""))
+    return f"c{n}" if len(n) >= min_chars else None
+
+
+def merge_adjacent(entries: list[dict], max_gap: float = 3.0, absorb_unnamed: bool = True,
+                   by_catno: bool = False) -> list[dict]:
     """Drop entries that repeat the record named just before them.
 
     Two named entries in a row (time order) with the same identity, the second at most
@@ -31,6 +37,10 @@ def merge_adjacent(entries: list[dict], max_gap: float = 3.0, absorb_unnamed: bo
     The kept entry lists the dropped times in "merged_t" and is re-timed to the middle
     crop of the group (the upper middle for an even count), its first time in "t_first".
     """
+    if by_catno:
+        # 45s: neighbours with the same catalog number read off the label are one single,
+        # however they were named (or left unnamed); the named view is kept
+        entries = _fold_label_numbers(sorted(entries, key=lambda e: e["t"]), max_gap)
     order = sorted(entries, key=lambda e: e["t"])
     out: list[dict] = []
     pending: list[dict] = []  # unnamed entries since the last named one
@@ -56,4 +66,21 @@ def merge_adjacent(entries: list[dict], max_gap: float = 3.0, absorb_unnamed: bo
             times = sorted([o["t"], *o["merged_t"]])
             o["t_first"] = o["t"]
             o["t"] = times[(len(times) - 1) // 2 + (len(times) % 2 == 0)]
+    return out
+
+
+def _fold_label_numbers(order: list[dict], max_gap: float) -> list[dict]:
+    out: list[dict] = []
+    for e in order:
+        key = label_number(e)
+        last = out[-1] if out else None
+        if (key and last is not None and label_number(last) == key
+                and e["t"] - max([last["t"], *last.get("merged_t", [])]) <= max_gap):
+            if identity(last) is None and identity(e) is not None:  # keep the named view
+                e.setdefault("merged_t", []).extend([last["t"], *last.pop("merged_t", [])])
+                out[-1] = e
+            else:
+                last.setdefault("merged_t", []).append(e["t"])
+            continue
+        out.append(e)
     return out

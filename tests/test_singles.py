@@ -23,7 +23,8 @@ def test_singles_tables_apply_to_45s_jobs_only():
     assert s["vlm"]["prompt"] == "label" and s["vlm"]["catno_first"]
     assert s["vlm"]["model"] == cfg["vlm"]["model"]        # other keys kept
     assert not s["good_listen"]["enabled"] and cfg["good_listen"]["enabled"]
-    assert s["video"]["min_segment_seconds"] < cfg["video"]["min_segment_seconds"]
+    assert s["video"]["merge_threshold"] != cfg["video"]["merge_threshold"]
+    assert s["identify"]["merge_by_catno"] and not cfg["identify"].get("merge_by_catno")
 
 
 def test_the_environment_names_the_kind(monkeypatch, tmp_path):
@@ -151,3 +152,43 @@ def test_a_jobs_kind_can_be_corrected(tmp_path):
     j = s.get(job)
     assert (j.kind, j.status, j.rerun) == ("lp", "queued", "")
     assert c.post(f"/jobs/{job}/rerun", content="what=as78").status_code == 400
+
+
+def test_neighbours_with_one_label_number_are_one_single():
+    from crategoblin.identify import merge
+
+    def e(t, catno, name=None):
+        d = {"t": t, "vlm_read": {"catalog_number": catno}}
+        if name:
+            d.update(artist=name, title="Song", master_id=name, method="vlm")
+        return d
+
+    got = merge.merge_adjacent([e(1.0, "ED 2124"), e(1.6, "ED-2124", "A"), e(2.2, "ED2124", "B"),
+                                e(3.0, "ED 2125", "C"), e(9.0, "ED 2125", "C")],
+                               max_gap=3.0, absorb_unnamed=False, by_catno=True)
+    assert [(x.get("artist"), sorted([x["t"], *x.get("merged_t", [])])) for x in got] == [
+        ("A", [1.0, 1.6, 2.2]), ("C", [3.0]), ("C", [9.0])]   # far apart: two copies
+    plain = merge.merge_adjacent([e(1.0, "ED 2124", "A"), e(1.6, "ED 2124", "B")], 3.0, False)
+    assert len(plain) == 2                                     # LP jobs: unchanged
+
+
+def test_a_prompt_echo_is_not_a_catalog_number(tmp_path):
+    class Echo:
+        def ask(self, crop, prompt):
+            return '{"is_record": true, "title": "X", "catalog_number": "4-43305"}'
+
+    assert vlm.read_crop(Echo(), tmp_path / "c.jpg", {"prompt": "label"})["catalog_number"] == ""
+    # the examples stay in the prompt (reads were better with them, 2026-12-12): an echo is dropped
+    for x in ("4-43305", "F-4142"):
+        assert x in vlm.SINGLES_EXTRACT_PROMPT and catalog._plain_catno(x) in vlm.PROMPT_ECHOES
+
+
+def test_catalog_number_and_label_skip_the_title_check(tmp_path):
+    cat = tiny_catalog(tmp_path)
+    cfg = config.for_kind(config.load(config.DEFAULT_PATH), "45")["vlm"]
+    read = {"is_record": True, "artist": "Billy Joe Royal", "title": "Hush",   # a song not in the title
+            "label": "Columbia", "catalog_number": "4-43305", "other_text": ""}
+    got = vlm.candidates_for(cat, read, [], cfg)
+    assert got[0].exact and got[0].id == 1
+    assert not vlm.candidates_for(cat, {**read, "label": ""}, [], cfg)   # no label read: gated
+    assert not vlm.candidates_for(cat, read, [], {**cfg, "catno_label_exact": False})

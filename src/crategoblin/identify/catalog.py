@@ -241,6 +241,7 @@ class Candidate:
     year: int | None
     bm25: float          # FTS5 rank: lower is better
     score: float = 0.0   # rapidfuzz token_set_ratio against "artist title", 0-100
+    exact: bool = False  # the catalog number and label read off a single match (45s mode)
 
     @property
     def text(self) -> str:

@@ -73,7 +73,8 @@ at the single at the front: its centre label or picture sleeve. Which of these c
 entries is that record? (Entries name both sides as "A-side / B-side".)
 {choices}
 Reply with JSON only: {{"choice": N}} with the number of the matching entry, or \
-{{"choice": "none"}} if none of them is this record. The artist and a song title must fit."""
+{{"choice": "none"}} if none of them is this record. The artist and a song title must fit \
+(an EP may be listed under its album title rather than its songs)."""
 
 
 def image_data_url(path: Path, long_side: int = 768) -> str:
@@ -193,10 +194,17 @@ def candidates_for(con: sqlite3.Connection, d: dict, ocr_cands: list[dict], cfg:
     Candidates that fail the title or artist check are not shown to the model at all.
     """
     found: list[catalog.Candidate] = []
+    exact: list[catalog.Candidate] = []
     if cfg.get("catno_first") and d.get("catalog_number"):
-        # a single's label carries its catalog number: those pressings first ([singles])
-        found += catalog.by_catno(con, str(d["catalog_number"]), str(d.get("label") or ""),
-                                  cfg["search_candidates"], cfg.get("label_ratio", 70))
+        # a single's label carries its catalog number: those pressings first ([singles]).
+        # With the label read too, a hit is the pressing itself: it goes to the pick step
+        # whatever its title (an EP is filed under its album, the label lists songs)
+        hits = catalog.by_catno(con, str(d["catalog_number"]), str(d.get("label") or ""),
+                                cfg["search_candidates"], cfg.get("label_ratio", 70))
+        if str(d.get("label") or "").strip() and cfg.get("catno_label_exact", False):
+            exact = [dataclasses.replace(c, exact=True) for c in hits]
+        else:
+            found += hits
     for q in search_queries(d):
         found += catalog.search(con, q, cfg["search_candidates"], cfg["fts_candidates"],
                                 cfg.get("retitle_ratio", 90))
@@ -209,7 +217,12 @@ def candidates_for(con: sqlite3.Connection, d: dict, ocr_cands: list[dict], cfg:
         c.score = ocr.ocr_score(lines, c.text, head_lines=head) if lines else 0.0
     found.sort(key=lambda c: (-c.score, c.kind, c.id))  # ties broken the same way every run
     seen, out = set(), []
-    for c in found:
+    for c in exact[:cfg["verify_candidates"]]:
+        k = catalog.normalize(c.text)
+        if k not in seen:
+            seen.add(k)
+            out.append(c)
+    for c in found if len(out) < cfg["verify_candidates"] else []:
         k = catalog.normalize(c.text)
         if (k and k not in seen and c.score >= cfg.get("min_candidate_score", 0)
                 and passes_gates(d, c, cfg)):
@@ -226,6 +239,19 @@ def verify_prompt(cands: list[catalog.Candidate], cfg: dict | None = None) -> st
     labels = (cfg or {}).get("prompt") == "label"
     return (SINGLES_VERIFY_PROMPT if labels else VERIFY_PROMPT).format(
         choices="\n".join(lines))
+
+
+# catalog numbers an earlier label prompt gave as examples: a reading that returns one
+# copied the prompt, not the label
+PROMPT_ECHOES = frozenset({"443305", "f4142"})
+
+
+def read_crop(client: Client, crop: Path, cfg: dict | None) -> dict:
+    """The model's reading of a crop, without a catalog number echoed from a prompt."""
+    d = parse_json(client.ask(crop, extract_prompt(cfg)))
+    if catalog._plain_catno(str(d.get("catalog_number") or "")) in PROMPT_ECHOES:
+        d = {**d, "catalog_number": ""}
+    return d
 
 
 def extract_prompt(cfg: dict | None) -> str:
@@ -247,7 +273,7 @@ def name_crop(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, 
               lines: list[ocr.Line] | None = None) -> None:
     """Fill in entry from the model, if it settles the crop. `lines` are the crop's OCR
     lines, used to catch a reading of the cover flipped toward the camera."""
-    d = parse_json(client.ask(crop, extract_prompt(cfg)))
+    d = read_crop(client, crop, cfg)
     entry["vlm_read"] = {k: d.get(k) for k in ("is_record", "artist", "title", "label",
                                                "catalog_number", "other_text")}
     if not readable(d):
@@ -263,6 +289,9 @@ def name_crop(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, 
     if i is None:
         return
 
+    if cands[i].exact:  # catalog number and label agree: the pick step was the check
+        ocr.name_entry(entry, cands[i], "vlm")
+        return
     if not title_fits(d, cands[i], cfg.get("min_title_ratio", 0), cfg.get("split_sides", False)):
         entry["vlm_rejected"] = cands[i].text
         return
@@ -428,7 +457,7 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
         for e in asked:
             if e.get("method") != "ocr":
                 continue
-            d = parse_json(client.ask(run_dir / e["crop"], extract_prompt(cfg)))
+            d = read_crop(client, run_dir / e["crop"], cfg)
             named = catalog.Candidate("", 0, e.get("artist"), e.get("title"), None, 0.0)
             if readable(d) and not title_fits(d, named, cfg.get("min_title_ratio", 0)):
                 e["ocr_overruled"] = named.text
@@ -438,14 +467,14 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
     ocr_lines = ocr._load_cache(run_dir / ocr.CACHE_NAME)
     flip_conf = cfg.get("max_upside_down_conf", 1.01)
     if hasattr(con, "prefetch"):  # this step's catalog searches, side by side
-        reads = [parse_json(client.ask(run_dir / e["crop"], extract_prompt(cfg))) for e in todo]
+        reads = [read_crop(client, run_dir / e["crop"], cfg) for e in todo]
         con.prefetch((q for d in reads if readable(d) for q in search_queries(d)),
                      cfg["search_candidates"], cfg["fts_candidates"],
                      cfg.get("retitle_ratio", 90), cfg.get("search_workers", 8))
     # Verify prompts depend on catalog searches: build them, then call in parallel.
     prompts = []
     for e in todo:
-        d = parse_json(client.ask(run_dir / e["crop"], extract_prompt(cfg)))
+        d = read_crop(client, run_dir / e["crop"], cfg)
         ok = readable(d) and not read_upside_down(d, ocr_lines.get(e["crop"], []), flip_conf)
         cands = candidates_for(con, d, e.get("candidates", []), cfg) if ok else []
         if cands:
