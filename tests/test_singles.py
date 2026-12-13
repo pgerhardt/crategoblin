@@ -219,3 +219,22 @@ def test_a_45_named_from_a_song_title_alone_waits_when_the_label_disagrees():
     right = p("Teresa Brewer", "Ricochet / Till I Waltz Again With You",
               {"artist": "Teresa Brewer", "title": "Ricochet", "catalog_number": "9-61043"}, ["9-61043"])
     assert label_doubt(right) == ""
+
+
+def test_labels_are_read_while_ocr_runs(tmp_path):
+    import json as _json
+
+    from crategoblin.identify import vlm
+
+    (tmp_path / "predictions.json").write_text(_json.dumps([{"t": 1.0, "crop": "a.jpg"},
+                                                            {"t": 2.0, "crop": "b.jpg"}]))
+    from PIL import Image
+
+    for i, n in enumerate(("a.jpg", "b.jpg")):
+        Image.new("RGB", (40, 30), (i * 90, 10, 10)).save(tmp_path / n)
+    asked = []
+    cfg = {"model": "m", "answer_cache": str(tmp_path / "answers"), "workers": 2, "prompt": "label"}
+    n = vlm.read_all(tmp_path, cfg, transport=lambda msgs, c: asked.append(1) or "{}")
+    assert n == 2 and len(asked) == 2
+    again = vlm.Client(cfg, tmp_path / "vlm_cache", transport=lambda m, c: 1 / 0)
+    assert again.ask(tmp_path / "a.jpg", vlm.extract_prompt(cfg)) == "{}"   # cached for identify

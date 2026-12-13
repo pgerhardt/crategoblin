@@ -285,9 +285,16 @@ catno_first = true         # look the catalog number up first (catalog.by_catno)
 label_ratio = 70           # a catalog-number hit on another label than the one read is left out
 split_sides = true         # a title read may match one side of an "A-side / B-side" release
 catno_label_exact = true   # catalog number and label both match: the pick step decides, no title check
+read_during_ocr = true     # the model reads every label while OCR runs (GPU and CPU side by side)
 
 [singles.confidence]
 catno_agree = true         # a catalog-number match is sure only if the artist or a song read on the label agrees
+
+[singles.two_pass]
+top = 5                    # most singles are under $1: look up in full only those that could reach the top 5 (or Flip)
+
+[singles.cover]
+straight_thumbs = false    # a 45's label is round: nothing to straighten (saves model calls after pricing)
 
 [singles.good_listen]
 enabled = false            # Good listen stays LP-only for now

@@ -434,6 +434,23 @@ def artist_fits(d: dict, c: catalog.Candidate, min_ratio: float, min_name_len: i
                for n in names)
 
 
+def read_all(run_dir: Path, cfg: dict, transport: Transport | None = None) -> int:
+    """Read every crop of a run (the extraction prompt) into the answer cache, so the
+    model can work while OCR does; identify_run then finds the answers cached. A crop
+    OCR names after all was read for nothing (a few per stack)."""
+    try:
+        preds = json.loads((run_dir / "predictions.json").read_text())
+        client = Client(cfg, run_dir / "vlm_cache", transport)
+        crops = [run_dir / p["crop"] for p in preds if p.get("crop")]
+        with ThreadPoolExecutor(cfg.get("workers", 8)) as ex:
+            list(ex.map(lambda c: client.ask(c, extract_prompt(cfg)), crops))
+        client.save()
+        return client.calls
+    except Exception as e:  # noqa: BLE001 - only a head start: identify_run asks again
+        print(f"vlm: early reads stopped ({e})", file=sys.stderr, flush=True)
+        return 0
+
+
 def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: list[dict],
                  transport: Transport | None = None,
                  log: Callable[[str], None] | None = None) -> list[dict]:

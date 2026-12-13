@@ -53,6 +53,25 @@ def job_env(job: Job) -> dict[str, str]:
     return env
 
 
+def timing(run_dir: Path, stage: str | None = None, **marks: float) -> None:
+    """Record when things happened in run/timings.json (epoch seconds): marks such as
+    upload_done, started and finished, and each stage's start, end and seconds."""
+    f = run_dir / "timings.json"
+    try:
+        t = json.loads(f.read_text()) if f.exists() else {}
+    except ValueError:
+        t = {}
+    if stage:
+        st = t.setdefault("stages", {}).setdefault(stage, {})
+        st.update(marks)
+        if "start" in st and "end" in st:
+            st["seconds"] = round(st["end"] - st["start"], 1)
+    else:
+        t.update(marks)
+    run_dir.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(t, indent=1))
+
+
 def cli_runner(cfg: dict) -> Runner:
     def run(job: Job, video: Path, run_dir: Path, progress: Progress) -> None:
         run_dir.mkdir(parents=True, exist_ok=True)
@@ -61,6 +80,7 @@ def cli_runner(cfg: dict) -> Runner:
             if done.exists():
                 continue
             progress(name, START.get(name, ""))
+            timing(run_dir, name, start=time.time())
             with log.open("a") as fh:
                 fh.write(f"== {name}\n")
                 p = subprocess.Popen([sys.executable, "-m", "crategoblin.cli", *args],
@@ -73,6 +93,7 @@ def cli_runner(cfg: dict) -> Runner:
                         progress(name, words)
                 if p.wait() != 0:
                     raise RuntimeError(f"{name} failed (see log)")
+            timing(run_dir, name, end=time.time())
     return run
 
 
@@ -114,10 +135,17 @@ class Worker:
         s.update(job.id, status="running", error="")
         run_dir = s.run_dir(job.id)
         try:
+            video = s.video(job)
+            timing(run_dir, created=job.created, started=time.time(),
+                   upload_done=video.stat().st_mtime if video.exists() else job.created)
+        except OSError:
+            pass
+        try:
             self.runner(job, s.video(job), run_dir,
                         lambda stage, detail: s.update(job.id, stage=stage, detail=detail))
             s.update(job.id, status="done", stage="Done", detail="",
                      usd=claude_usd(run_dir), finished=time.time())
+            timing(run_dir, finished=time.time())
             if self.on_done:
                 self.on_done(s.get(job.id))
         except Exception as e:  # noqa: BLE001 - any failure ends this job, not the worker

@@ -189,3 +189,19 @@ def test_a_dropped_chunk_keeps_what_arrived(tmp_path):
     r = c.patch(url, content=DATA[14:], headers={
         **T, "Content-Type": "application/offset+octet-stream", "Upload-Offset": "14"})
     assert r.status_code == 204 and r.headers["Upload-Offset"] == str(len(DATA))
+
+
+def test_each_run_keeps_its_timings(tmp_path):
+    import json as _json
+
+    from crategoblin.web.worker import timing
+
+    app, c = make(tmp_path)
+    job_id = upload(c)
+    assert Worker(app.state.store, stub_runner).run_one()
+    run = app.state.store.run_dir(job_id)
+    t = _json.loads((run / "timings.json").read_text())
+    assert t["created"] <= t["upload_done"] <= t["started"] <= t["finished"]
+    timing(run, "Naming them", start=10.0)
+    timing(run, "Naming them", end=42.5)
+    assert _json.loads((run / "timings.json").read_text())["stages"]["Naming them"]["seconds"] == 32.5

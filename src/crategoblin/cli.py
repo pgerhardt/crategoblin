@@ -162,11 +162,8 @@ def cmd_identify(args: argparse.Namespace) -> int:
     t = time.time()
     retitle = {"retitle_ratio": cfg["catalog"]["retitle_ratio"]}
     flip = {"max_upside_down_conf": cfg["identify"].get("max_upside_down_conf", 1.01)}
-    preds = ocr.identify_run(run, con, {**cfg["identify"], **retitle})
-    warmer = _price_warmer(cfg, con, run)
-    if warmer:
-        warmer.add(preds)
     use_vlm = args.vlm or cfg["vlm"]["enabled"]
+    early = None
     if use_vlm:
         from crategoblin.identify import vlm
 
@@ -176,6 +173,20 @@ def cmd_identify(args: argparse.Namespace) -> int:
             vcfg["model"] = args.model
         if args.base_url:
             vcfg["base_url"] = args.base_url
+        if vcfg.get("read_during_ocr"):
+            # the model reads the labels (GPU) while OCR reads the same frames (CPU)
+            import threading
+
+            early = threading.Thread(target=vlm.read_all, args=(run, vcfg), daemon=True,
+                                     name="cg-vlm-early")
+            early.start()
+    preds = ocr.identify_run(run, con, {**cfg["identify"], **retitle})
+    warmer = _price_warmer(cfg, con, run)
+    if warmer:
+        warmer.add(preds)
+    if use_vlm:
+        if early:
+            early.join()
         preds = vlm.identify_run(run, con, vcfg, preds)
         if warmer:
             warmer.add(preds)

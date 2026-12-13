@@ -29,8 +29,9 @@ OcrFn = Callable[[Path], list[Line]]
 CACHE_NAME = "ocr_cache_v2.json"  # v2 lines carry "upside_down"
 
 
-def rapidocr_engine(use_cuda: bool = True, device_id: int = 0) -> OcrFn:
-    """An OCR function backed by RapidOCR (onnxruntime). Falls back to CPU if CUDA fails."""
+def rapidocr_engine(use_cuda: bool = True, device_id: int = 0, max_side: int = 0) -> OcrFn:
+    """An OCR function backed by RapidOCR (onnxruntime). Falls back to CPU if CUDA fails.
+    max_side > 0: a frame larger than this is scaled down first (boxes stay fractions)."""
     from rapidocr import RapidOCR
 
     params = {"Global.log_level": "warning",
@@ -49,6 +50,9 @@ def rapidocr_engine(use_cuda: bool = True, device_id: int = 0) -> OcrFn:
         from rapidocr.utils.process_img import get_rotate_crop_image
 
         img = cv2.imread(str(path))
+        if max_side and max(img.shape[:2]) > max_side:
+            f = max_side / max(img.shape[:2])
+            img = cv2.resize(img, None, fx=f, fy=f, interpolation=cv2.INTER_AREA)
         h, w = img.shape[:2]
         r = engine(img)
         if r.txts is None:
@@ -325,8 +329,8 @@ def _load_cache(path: Path) -> dict:
 
 
 def ocr_crops(run_dir: Path, preds: list[dict], ocr: OcrFn | None = None,
-              use_cuda: bool = True, log: Callable[[str], None] = print, workers: int = 1
-              ) -> dict[str, list[Line]]:
+              use_cuda: bool = True, log: Callable[[str], None] = print, workers: int = 1,
+              max_side: int = 0) -> dict[str, list[Line]]:
     """OCR lines for every crop in a run, from RUN_DIR/ocr_cache.json where already done.
     With workers > 1 (and no `ocr` given), covers are read side by side, one engine per
     thread; each cover's lines are the same as when read alone."""
@@ -342,7 +346,7 @@ def ocr_crops(run_dir: Path, preds: list[dict], ocr: OcrFn | None = None,
 
         def read(crop: str) -> list[Line]:
             if not hasattr(local, "engine"):
-                local.engine = rapidocr_engine(use_cuda)
+                local.engine = rapidocr_engine(use_cuda, max_side=max_side)
             return local.engine(run_dir / crop)
 
         with ThreadPoolExecutor(workers) as ex:
@@ -352,7 +356,7 @@ def ocr_crops(run_dir: Path, preds: list[dict], ocr: OcrFn | None = None,
             nonlocal ocr
             for crop in todo:
                 if ocr is None:
-                    ocr = rapidocr_engine(use_cuda)
+                    ocr = rapidocr_engine(use_cuda, max_side=max_side)
                 yield ocr(run_dir / crop)
         results = lazy()
     for n, (crop, got) in enumerate(zip(todo, results), 1):
@@ -377,7 +381,7 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict,
     log = log or (lambda s: print(s, file=sys.stderr, flush=True))
     preds = json.loads((run_dir / "predictions.json").read_text())
     raw = ocr_crops(run_dir, preds, ocr, cfg.get("use_cuda", True), log,
-                    cfg.get("ocr_workers", 1))
+                    cfg.get("ocr_workers", 1), int(cfg.get("ocr_max_side", 0)))
     lines_by_crop = clean_lines(raw, cfg, {p["crop"]: p["t"] for p in preds if p.get("crop")})
     splitter = WordSplitter.from_catalog(con) if cfg.get("split_words") else None
     if hasattr(con, "prefetch"):  # run this step's catalog searches side by side first
