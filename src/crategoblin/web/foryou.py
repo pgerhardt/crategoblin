@@ -36,6 +36,7 @@ class ForYou:
         self.box_user = box_user
         self._lock = threading.Lock()
         self._memo: dict[str, tuple[float, foryou.Profile | None]] = {}
+        self._info: dict[str, dict] = {}
 
     @property
     def on(self) -> bool:
@@ -83,10 +84,19 @@ class ForYou:
         rid = r.get("id") if r.get("kind") == "release" else (r.get("common_ids") or [None])[0]
         if not rid or self.cached is None:
             return {}
-        try:
-            return self.cached.get(f"/releases/{rid}", max_age_days=3650)
-        except (DiscogsError, OSError, ValueError):
-            return {}
+        hit = self._info.get(str(rid))
+        if hit is None:
+            try:
+                d = self.cached.get(f"/releases/{rid}", max_age_days=3650)
+            except (DiscogsError, OSError, ValueError):
+                d = {}
+            # only what matching needs, kept in memory (a release is a few KB)
+            hit = {k: d.get(k) for k in ("artists", "labels", "styles", "genres", "year")
+                   if d.get(k)}
+            if len(self._info) > 50000:
+                self._info.clear()
+            self._info[str(rid)] = hit
+        return hit
 
     def annotate(self, owner: str, recs: list[dict]) -> list[dict]:
         return foryou.annotate(recs, self.profile(owner), self.info, self.cfg)
