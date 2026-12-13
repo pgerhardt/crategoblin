@@ -207,6 +207,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     pages.env.filters["money"] = money
     pages.env.filters["mmss"] = mmss
     pages.env.filters["in_crate"] = in_crate
+    # the sheet's Music line: the Essentials reason without what the line already says
+    pages.env.tests["ne_rating_want"] = lambda p: not (p.startswith("★") or p.endswith(" want"))
     pages.env.filters["title"] = title_of
     pages.env.filters["listed"] = listed_as
     pages.env.filters["day"] = day
