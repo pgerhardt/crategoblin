@@ -215,3 +215,4 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-13 05:16 | m40-label-number-IMG_5967-4k | 27 | 85.2 | 0.0 | 0.0 | 77.8 | 7.4 | 45s: B-side read named by label number when artist fits; format mark before catalog no. dropped |
 | 2026-12-13 05:16 | m40-label-number-IMG_5966-1080p | 10 | 70.0 | 0.0 | 0.0 | 70.0 | 0.0 | 45s: B-side read named by label number when artist fits; format mark before catalog no. dropped |
 | 2026-12-13 05:16 | m40-label-number-IMG_5967-1080p | 27 | 77.8 | 0.0 | 0.0 | 66.7 | 11.1 | 45s: B-side read named by label number when artist fits; format mark before catalog no. dropped |
+| 2026-12-13 09:33 | live-api-IMG_5955 | 68 | 94.1 | 0.0 | 0.0 | 92.3 | 1.5 | live API: 77 segmenter stills at 1024 px, one per second, local naming only (no Claude) |
