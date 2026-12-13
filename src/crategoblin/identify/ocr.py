@@ -37,8 +37,8 @@ def preload_cuda() -> None:
         import onnxruntime
 
         onnxruntime.preload_dlls()
-    except Exception:  # noqa: BLE001 - no GPU libraries: the CPU it is
-        pass
+    except Exception as e:  # noqa: BLE001 - no GPU libraries: the CPU it is
+        print(f"ocr: CUDA libraries not loaded ({type(e).__name__})", file=sys.stderr)
 
 
 def rapidocr_engine(use_cuda: bool = True, device_id: int = 0, max_side: int = 0) -> OcrFn:
