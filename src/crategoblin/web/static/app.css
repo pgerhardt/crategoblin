@@ -284,3 +284,8 @@ body.playing main { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
   border-radius: 18px; border: 1px solid var(--line); background: var(--card); color: var(--fg);
   font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .play-list svg { width: 14px; height: 14px; fill: currentColor; }
+
+/* Record stories: "why it's interesting", in the details */
+.story h4 { margin: 12px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted, #888); }
+.story p { margin: 0 0 4px; line-height: 1.45; }
+.story p.src { font-size: 12px; }

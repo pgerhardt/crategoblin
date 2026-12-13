@@ -23,7 +23,7 @@
   function pathOf(url) { var u = new URL(url, location.href); return u.pathname + u.search; }
   function away() { return !!home && main() !== home.main; }
 
-  var NOT_PAGES = /^\/(static|art|files|push|places|lookup|sw\.js|manifest)|\/(frame|still|thumb|labelimg|progress|crates|rate|rerun|preview|favorite)(\/|$)/;
+  var NOT_PAGES = /^\/(static|art|files|push|places|lookup|sw\.js|manifest)|\/(frame|still|thumb|labelimg|progress|crates|rate|rerun|preview|favorite|story)(\/|$)/;
   function pageUrl(url) {
     var u = new URL(url, location.href);
     return u.origin === location.origin && !NOT_PAGES.test(u.pathname);

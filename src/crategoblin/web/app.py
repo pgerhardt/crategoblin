@@ -149,7 +149,8 @@ def video_magic(head: bytes) -> bool:
 def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
                access=None, places_fetch=None, push_send=None,
                live_runner=None, discogs_link=None, foryou_src=None,
-               preview_fetch=None, fixes_src=None) -> FastAPI:
+               preview_fetch=None, fixes_src=None,
+               stories_src=None) -> FastAPI:
     """`access` verifies Cloudflare Access tokens; built from [web] when require_access is
     true and none is given (tests pass one with a fake key server)."""
     web = cfg["web"]
@@ -174,6 +175,10 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         access = Access(web["access_team_domain"], web["access_aud"],
                         web.get("access_certs_minutes", 60),
                         services=web.get("access_service_owners") or {})
+    import threading as _threading
+
+    stopping = _threading.Event()
+
     @asynccontextmanager
     async def lifespan(_app):
         if start_worker:
@@ -183,7 +188,12 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
                              name="cg-backfill").start()
             worker.start()
             live.start()
+            from crategoblin.web.stories import warm
+
+            threading.Thread(target=warm, args=(stories, store, stopping), daemon=True,
+                             name="cg-stories").start()
         yield
+        stopping.set()
         worker.stop()
         live.stop()
 
@@ -293,7 +303,13 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     flow.unknowns = Unknowns(store)
     from crategoblin.web.favorites import Favorites
 
-    favorites = flow.favorites = Favorites(store)  # the player's hearts (taste, per person)  # Milestone 11: covers the app could not name
+    favorites = flow.favorites = Favorites(store)  # the player's hearts (taste, per person)
+    from crategoblin.web.stories import Stories
+
+    stories = app.state.stories = stories_src or Stories(
+        cfg, root, client=fixes.client if "stories" in cfg else None)
+    if "stories" not in cfg:
+        stories.on = False  # no [stories] section (tests): never reach Wikipedia  # Milestone 11: covers the app could not name
     flow.keys_dir = root / "eval" / "truth"  # answer keys: their unsure rows join Review
     pages.env.globals["review_waiting"] = lambda request: flow.waiting(
         getattr(request.state, "user", "") or "")
@@ -400,6 +416,19 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         if r is None:
             raise HTTPException(404, "no such record")
         return fixes.apply([r], store.reviewed(request.state.user, job.id), rkey)[0]
+
+    @app.get("/jobs/{job_id}/story")
+    def story(request: Request, job_id: str, t: str = ""):
+        """A record's story, written the first time its details are opened (then cached
+        per master), from Discogs and Wikipedia facts only."""
+        job = job_or_404(job_id, request)
+        r = shown(request, job, t)
+        if r.get("check") or not stories.on:
+            return JSONResponse({"sentences": [], "plain": "", "sources": []})
+        got = stories.story(r, kind45=job.kind == "45")
+        return JSONResponse({k: got.get(k) or [] for k in ("sentences", "sources")}
+                            | {"plain": got.get("plain") or ""},
+                            headers={"Cache-Control": "private, max-age=600"})
 
     @app.post("/jobs/{job_id}/favorite")
     async def favorite(request: Request, job_id: str):

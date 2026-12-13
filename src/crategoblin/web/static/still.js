@@ -20,8 +20,37 @@
       box.insertBefore(line, a);
     }).catch(function () {});
   }
+  function story(d) {
+    var box = d.querySelector(".story[data-url]");
+    if (!box) return;
+    var url = box.dataset.url;
+    box.removeAttribute("data-url");
+    fetch(url).then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
+      if (!s || (!s.sentences.length && !s.plain)) return;
+      if (s.sentences.length) {
+        var h = document.createElement("h4"); h.textContent = "Why it's interesting";
+        var p = document.createElement("p"); p.textContent = s.sentences.join(" ");
+        box.appendChild(h); box.appendChild(p);
+      } else {
+        var q = document.createElement("p"); q.className = "quiet"; q.textContent = s.plain;
+        box.appendChild(q);
+      }
+      if (s.sentences.length && s.sources.length) {
+        var src = document.createElement("p"); src.className = "quiet src";
+        src.appendChild(document.createTextNode("Written by the box's model from "));
+        s.sources.forEach(function (x, i) {
+          if (i) src.appendChild(document.createTextNode(" · "));
+          var a = document.createElement("a");
+          a.href = x.url; a.target = "_blank"; a.rel = "noopener"; a.textContent = x.name;
+          src.appendChild(a);
+        });
+        box.appendChild(src);
+      }
+    }).catch(function () {});
+  }
   function load(d) {
     if (!d.open) return;
+    story(d);
     listen(d);
     d.querySelectorAll(".still img[data-src], .pair img[data-src], .around img[data-src]").forEach(function (img) {
       img.src = img.dataset.src; img.removeAttribute("data-src");

@@ -285,6 +285,21 @@ country = "US"
 cache_dir = "data/preview" # search answers only (never audio)
 single_fallback = true     # a 45 Apple misses by artist + song: try the artist's own songs, either side
 
+[stories]  # "Why it's interesting" in a record's details (web/stories.py)
+enabled = true
+cache_dir = "data/stories"    # one story per master (per release when there is no master)
+wiki_gap_s = 1.0              # at most one Wikipedia API call a second, from the box
+wiki_timeout_s = 10
+wiki_chars = 3500             # Wikipedia text given to the writer: intro + paragraphs naming the record
+title_min = 88                # a song or album page counts only if its title fits this well
+artist_min = 88               # an artist page counts only if its name fits this well
+min_sentences = 1             # fewer checked sentences than this: one plain line instead
+max_sentences = 4
+llm_max_tokens = 400          # local model (the [vlm] server) writes and checks
+claude_fallback = false       # Haiku writes when the local write-up fails the check (notable records only)
+claude_model = "claude-haiku-5-5"
+claude_max_usd_per_story = 0.005  # plus [claude] max_usd_total, shared with naming
+
 [for_you]  # "For you" sort and filter (price/foryou.py): Good listen lifted by your taste
 enabled = true             # the box's Discogs collection and want list, read-only
 artist = 0.6               # lift when you have records by the same artist (the strongest)
