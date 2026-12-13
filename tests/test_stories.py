@@ -177,6 +177,7 @@ def test_no_answer_from_claude_keeps_the_local_check(tmp_path):
                 checker=lambda facts, sentences, spent: None)
     got = s.story(REC, kind45=True)
     assert got["sentences"] and got["checked"] is False
+    assert s.cached(REC) is None          # not kept: checked when it is next opened
 
 
 def test_discogs_notes_only_gives_a_plain_line_over_pressing_trivia(tmp_path):
@@ -191,3 +192,13 @@ def test_discogs_notes_only_gives_a_plain_line_over_pressing_trivia(tmp_path):
                 wiki_fetch=nothing, llm=llm)
     got = s.story(REC, kind45=True)
     assert got["sentences"] == [] and got["plain"]
+
+
+def test_the_daily_ceiling_holds_across_restarts(tmp_path):
+    from crategoblin.web.stories import Day
+
+    d = Day(tmp_path / "day.json", 0.25)
+    assert d.allows(0.2)
+    d.add(0.2)
+    d2 = Day(tmp_path / "day.json", 0.25)
+    assert d2.allows(0.05) and not d2.allows(0.06)

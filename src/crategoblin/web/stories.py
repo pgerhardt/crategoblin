@@ -32,7 +32,8 @@ DEFAULTS = {"enabled": True, "cache_dir": "data/stories", "wiki_gap_s": 1.0,
             "title_min": 88, "artist_min": 88, "llm_max_tokens": 400,
             "claude_fallback": False, "claude_model": "claude-haiku-5-5",
             "claude_max_usd_per_story": 0.005,
-            "ahead": False, "claude_check": False}
+            "ahead": False, "claude_check": False,
+            "claude_max_usd_per_day": 0.25}
 UA = "record-stories/0.1"  # no names or contacts
 WIKI = "https://en.wikipedia.org/w/api.php"
 
@@ -392,6 +393,8 @@ class Stories:
             if got is not None:
                 return got
             got = self._write(rec, kind45, notable)
+            if self._checker and got["sentences"] and not got.get("checked"):
+                return got  # Claude could not check it (away, or a cap): shown, not kept
             self.dir.mkdir(parents=True, exist_ok=True)
             (self.dir / f"{self.key(rec)}.json").write_text(json.dumps(got, indent=1))
             return got
@@ -506,6 +509,30 @@ def notable(recs: list[dict], top: int = 5) -> list[dict]:
     return list(out.values())
 
 
+class Day:
+    """Claude dollars spent on stories today (local date), kept in data/stories, so a
+    daily ceiling ([stories] claude_max_usd_per_day) holds across restarts."""
+
+    def __init__(self, path: Path, cap: float):
+        self.path, self.cap, self._lock = path, cap, threading.Lock()
+
+    def _read(self) -> dict:
+        today = time.strftime("%Y-%m-%d")
+        d = json.loads(self.path.read_text()) if self.path.exists() else {}
+        return d if d.get("date") == today else {"date": today, "usd": 0.0, "calls": 0}
+
+    def allows(self, usd: float) -> bool:
+        with self._lock:
+            return self._read()["usd"] + usd <= self.cap
+
+    def add(self, usd: float) -> None:
+        with self._lock:
+            d = self._read()
+            d["usd"], d["calls"] = round(d["usd"] + usd, 6), d["calls"] + 1
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self.path.write_text(json.dumps(d))
+
+
 def claude_writer(ccfg: dict, root: Path, scfg: dict):
     """Claude (Haiku) as the optional fallback writer: metered against the per-story cap
     in [stories] and the all-time cap in [claude] (the same ledger as naming)."""
@@ -513,12 +540,13 @@ def claude_writer(ccfg: dict, root: Path, scfg: dict):
 
     send = sdk_sender(ccfg)
     model, max_tokens = scfg["claude_model"], int(scfg["llm_max_tokens"]) * 4
+    day = Day(root / scfg["cache_dir"] / "claude-day.json", float(scfg["claude_max_usd_per_day"]))
 
     def write(prompt: str, spent: list[float]) -> str:
         meter = Meter(ccfg, float(scfg["claude_max_usd_per_story"]),
                       root / ccfg.get("ledger", "data/claude_spend.json"))
         worst = meter.worst_case(model, max_tokens, len(prompt) // 3 + 200)
-        if not meter.reserve(worst):
+        if not day.allows(worst) or not meter.reserve(worst):
             return ""  # over a cap: no Claude for this story
         try:
             r = send(model, {"max_tokens": max_tokens, "output_config": {"effort": "low"},
@@ -527,6 +555,7 @@ def claude_writer(ccfg: dict, root: Path, scfg: dict):
             meter.release(worst)
         usd = meter.cost(model, r["input_tokens"], r["output_tokens"])
         meter.add(model, usd)
+        day.add(usd)
         spent.append(usd)
         return r["text"]
 
@@ -561,6 +590,7 @@ def claude_checker(ccfg: dict, root: Path, scfg: dict):
 
     send = sdk_sender(ccfg)
     model = scfg["claude_model"]
+    day = Day(root / scfg["cache_dir"] / "claude-day.json", float(scfg["claude_max_usd_per_day"]))
 
     def check(facts: str, sentences: list[str], spent: list[float]) -> list[dict] | None:
         if not sentences:
@@ -571,7 +601,7 @@ def claude_checker(ccfg: dict, root: Path, scfg: dict):
         meter = Meter(ccfg, float(scfg["claude_max_usd_per_story"]),
                       root / ccfg.get("ledger", "data/claude_spend.json"))
         worst = meter.worst_case(model, max_tokens, len(prompt) // 3 + 200)
-        if not meter.reserve(worst):
+        if not day.allows(worst) or not meter.reserve(worst):
             return None  # over a cap: no second reader
         try:
             r = send(model, {"max_tokens": max_tokens, "output_config": {"effort": "low"},
@@ -582,6 +612,7 @@ def claude_checker(ccfg: dict, root: Path, scfg: dict):
         meter.release(worst)
         usd = meter.cost(model, r["input_tokens"], r["output_tokens"])
         meter.add(model, usd)
+        day.add(usd)
         spent.append(usd)
         got = parse_json(r["text"]).get("results")
         if not isinstance(got, list):
@@ -598,7 +629,7 @@ BUSY = ("select 1 from jobs where deleted_at is null and (status in "
         "('queued', 'running', 'uploading', 'live') or rerun != '') limit 1")
 
 
-def warm(stories: Stories, store, stop, every_s: float = 900, per_job: int = 5,
+def warm(stories: Stories, store, stop, every_s: float = 900, per_job: int = 3,
          jobs: int = 40) -> None:
     """Background: write the stories of notable records ahead of time, only while no
     crate is being uploaded, named or re-run (so never in the naming or pricing path)."""
@@ -625,4 +656,6 @@ def warm(stories: Stories, store, stop, every_s: float = 900, per_job: int = 5,
                 if stop.is_set() or busy():
                     break
                 if stories.cached(r) is None:
-                    stories.story(r, kind45=kind == "45", notable=True)
+                    got = stories.story(r, kind45=kind == "45", notable=True)
+                    if stories._checker and got["sentences"] and not got.get("checked"):
+                        break  # no check today (daily ceiling or Claude away): wait

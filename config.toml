@@ -299,7 +299,8 @@ llm_max_tokens = 400          # local model (the [vlm] server) writes and checks
 claude_fallback = false       # Haiku writes when the local write-up fails the check (notable records only)
 claude_model = "claude-haiku-5-5"
 claude_max_usd_per_story = 0.005  # plus [claude] max_usd_total, shared with naming
-ahead = false                 # write notable records' stories ahead of time (paused until the check is settled)
+ahead = true                  # write notable records' stories ahead of time, while no crate is being worked on
+claude_max_usd_per_day = 0.25 # Claude spend on stories per local day (data/stories/claude-day.json)
 claude_check = true           # Haiku re-reads each kept sentence against the facts: pass, fix or drop (~$0.0005 a story)
 
 [for_you]  # "For you" sort and filter (price/foryou.py): Good listen lifted by your taste
