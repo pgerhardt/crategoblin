@@ -467,6 +467,24 @@ def cmd_review(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_unknown(args: argparse.Namespace) -> int:
+    """Every saved unknown cover as images plus unknown.csv (see web/unknown.py)."""
+    import sqlite3
+
+    from crategoblin.web import unknown
+
+    cfg = config.load()
+    root = ROOT / cfg["web"]["data_dir"]
+    out = Path(args.out) if args.out else ROOT / "data" / "unknown"
+    db = sqlite3.connect(root / "jobs.db")
+    try:
+        n = unknown.export(root, db, out)
+    finally:
+        db.close()
+    print(f"{n} unknown covers -> {out}")
+    return 0
+
+
 def cmd_deleted(args: argparse.Namespace) -> int:
     """List what was deleted in the web app, or bring a visit or crate back."""
     import sqlite3
@@ -664,6 +682,11 @@ def main(argv: list[str] | None = None) -> int:
     rx.add_argument("job", help="the crate's job id")
     rx.add_argument("--out", help="CSV path (default data/review/JOB.csv)")
     rx.set_defaults(fn=cmd_review)
+    uk = sub.add_parser("unknown", help="covers saved as unknown in the web app")
+    uk_sub = uk.add_subparsers(dest="what", required=True)
+    ux = uk_sub.add_parser("export", help="write them as images plus unknown.csv")
+    ux.add_argument("--out", help="folder (default data/unknown)")
+    ux.set_defaults(fn=cmd_unknown)
     ra = sub.add_parser("ratings", help="thumbs up / down given in the web app")
     ra_sub = ra.add_subparsers(dest="what", required=True)
     ex = ra_sub.add_parser("export", help="write them to data/ratings/ratings.jsonl and .csv")

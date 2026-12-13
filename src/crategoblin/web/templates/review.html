@@ -28,6 +28,7 @@
     <button type="button" data-v="2" aria-pressed="{{ 'true' if c.verdict == 2 else 'false' }}">Hold</button>
   </div>
   <form class="rv-fix"{% if c.verdict != -1 %} hidden{% endif %}><input name="correction" value="{{ c.correction }}" maxlength="200" placeholder="Real name (optional): Artist - Title" aria-label="Real name"><button>Save</button></form>
+  <form class="rv-unknown" method="post" action="/jobs/{{ c.job.id }}/unknown"{% if c.verdict != -1 %} hidden{% endif %}><input type="hidden" name="t" value="{{ c.rkey }}"><input name="link" maxlength="200" placeholder="Discogs link (optional)" aria-label="Discogs link"><button class="ghost">Save as unknown cover</button></form>
   <p class="rv-saved quiet" aria-live="polite"></p>
 </section>
 {% endfor %}

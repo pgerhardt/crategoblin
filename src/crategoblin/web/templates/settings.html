@@ -17,5 +17,6 @@
   <dt>Discogs</dt><dd>{% if discogs_user %}Linked as {{ discogs_user }}<form method="post" action="/settings/discogs/unlink"><button class="ghost">Unlink</button></form>{% elif discogs_on %}Not linked: want list and collection come from the box's own Discogs account<form method="post" action="/settings/discogs/link"><button>Link my Discogs</button></form>{% else %}The box's own Discogs account (linking your own is not set up yet){% endif %}{% if discogs == "linked" %}<br><span role="status">Linked.</span>{% elif discogs == "failed" %}<br><span role="status">Discogs did not link. Try again.</span>{% elif discogs == "unlinked" %}<br><span role="status">Unlinked.</span>{% endif %}</dd>
   <dt>This month</dt><dd>{{ usage.crates }} crate{{ '' if usage.crates == 1 else 's' }} · {{ "{:,}".format(usage.records) }} records · {{ "{:,}".format(usage.discogs) }} Discogs lookups · ${{ "%.2f"|format(usage.claude_usd) }} Claude</dd>
 </dl>
+<p><a class="quiet-link" href="/unknown">Unknown covers ({{ unknown_n }})</a></p>
 {% if via_access %}<p><a class="quiet-link" href="/cdn-cgi/access/logout">Sign out</a></p>{% endif %}
 {% endblock %}

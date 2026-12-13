@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Unknown covers · crategoblin{% endblock %}
+{% block body %}
+<header class="top"><a class="back" href="/settings" aria-label="Settings">‹</a><h1>Unknown covers</h1><span class="count">{{ rows|length }}</span></header>
+{% if not rows %}<p class="quiet">None yet. Save one from a record that was "not found on Discogs", or one you marked wrong on the Review page.</p>{% endif %}
+<div class="list">
+{% for u in rows %}
+<section class="unk" id="u-{{ u.id }}">
+  <div class="rv-pics">{% for k in u.files.split(",") if k %}<a href="/unknown/{{ u.id }}/{{ k }}.jpg" target="_blank"><img src="/unknown/{{ u.id }}/{{ k }}.jpg" alt="{{ k }}" loading="lazy"></a>{% endfor %}</div>
+  <p><b>{{ u.name or u.read_title or "unnamed" }}</b>{% if not u.name and u.read_artist %} · {{ u.read_artist }}{% endif %}</p>
+  <p class="quiet">{{ "Not found on Discogs" if u.source == "not found" else "Marked wrong" }} · <a href="/jobs/{{ u.job }}/results">its crate</a> · {{ u.t|mmss }}{% if u.link_id %} · <a href="https://www.discogs.com/{{ u.link_kind }}/{{ u.link_id }}" target="_blank" rel="noopener">Discogs {{ u.link_kind }} {{ u.link_id }}</a>{% endif %}</p>
+  <form method="post" action="/unknown/{{ u.id }}"><input name="link" maxlength="200" value="{% if u.link_id %}https://www.discogs.com/{{ u.link_kind }}/{{ u.link_id }}{% endif %}" placeholder="Discogs link (optional)" aria-label="Discogs link"><input name="name" maxlength="200" value="{{ u.name }}" placeholder="Real name (optional)" aria-label="Real name"><button>Save</button> <button class="ghost" name="remove" value="1">Remove</button></form>
+</section>
+{% endfor %}
+</div>
+{% if rows %}<p class="quiet">Kept with their pictures for naming later and for training a cover matcher. Not yet used to name records automatically.</p>{% endif %}
+{% endblock %}

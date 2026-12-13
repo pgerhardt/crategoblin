@@ -115,6 +115,7 @@ class Flow:
         self.keep_min = float((cfg.get("keeper") or {}).get("list_min", 2.5))
         self.keeper_alert = float((cfg.get("push") or {}).get("keeper_min", 3.0))
         self.thin_listings = int((cfg.get("price_trust") or {}).get("thin_listings", 1))
+        self.unknowns = None  # web/unknown.Unknowns, set by the app
         self.foryou = None  # web/foryou.ForYou, set by the app
         self.shiny = shiny.Shiny(Path((cfg.get("shiny") or {}).get(
             "db_path", "data/discogs/shiny.db")), cfg.get("shiny") or {})  # app: under root
@@ -549,6 +550,49 @@ class Flow:
             return pages.TemplateResponse(request, "store.html", {
                 "tab": "visits", **self.store_page(request.state.user, st)})
 
+        # ---- unknown covers (web/unknown.py) ---------------------------------------
+
+        @app.post("/jobs/{job_id}/unknown")
+        async def save_unknown(request: Request, job_id: str):
+            """Keep a record as an unknown cover: one read clearly but not found on
+            Discogs, or one this person marked wrong."""
+            job = self.job_or_404(job_id, request)
+            f = await form(request)
+            k = str(f.get("t", ""))
+            rec = next((r for r in self._load(job) if verdicts.rkey(r) == k), None)
+            if rec is None:
+                raise HTTPException(404, "no such record")
+            wrong = (self.store.reviewed(request.state.user, job.id).get(k) or {}
+                     ).get("verdict") == -1
+            if rec.get("kind") != "read" and not wrong:
+                raise HTTPException(400, "only a record not found, or marked wrong")
+            uid = self.unknowns.save(request.state.user, job, rec,
+                                     "not found" if rec.get("kind") == "read" else "review",
+                                     f.get("name", ""), f.get("link", ""))
+            return RedirectResponse(f"/unknown#u-{uid}", 303)
+
+        @app.get("/unknown", response_class=HTMLResponse)
+        def unknown_page(request: Request):
+            return pages.TemplateResponse(request, "unknown.html", {
+                "tab": "finds", "rows": self.unknowns.of(request.state.user)})
+
+        @app.post("/unknown/{uid}")
+        async def edit_unknown(request: Request, uid: str):
+            f = await form(request)
+            if not self.unknowns.update(request.state.user, uid, f.get("name", ""),
+                                        f.get("link", ""), remove=bool(f.get("remove"))):
+                raise HTTPException(404, "no such unknown cover")
+            return RedirectResponse("/unknown" + ("" if f.get("remove") else f"#u-{uid}"), 303)
+
+        @app.get("/unknown/{uid}/{kind}.jpg")
+        def unknown_file(request: Request, uid: str, kind: str):
+            u = self.unknowns.get(request.state.user, uid)
+            p = self.unknowns.file(uid, kind) if u else None
+            if not p:
+                raise HTTPException(404)
+            return FileResponse(p, media_type="image/jpeg",
+                                headers={"Cache-Control": "private, max-age=86400"})
+
         @app.get("/settings", response_class=HTMLResponse)
         def settings_page(request: Request, saved: str = ""):
             """Which finds send a phone alert, switched on and off per person."""
@@ -561,6 +605,7 @@ class Flow:
                 "discogs_user": user.get("discogs_user", ""), "discogs_on": self.discogs.on,
                 "discogs": request.query_params.get("discogs", ""),
                 "usage": self.accounts.usage(request.state.user),
+                "unknown_n": len(self.unknowns.of(request.state.user)),
                 "tab": "record", "saved": bool(saved), "phones": self.push.count(request.state.user),
                 "kinds": [(k, label.format(tier=self.min_tier.capitalize()), on[k])
                           for k, label, _ in KINDS]})

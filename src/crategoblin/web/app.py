@@ -283,6 +283,9 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     from crategoblin.web.discogs_link import Link
 
     flow.accounts, flow.discogs = accounts, discogs_link or Link()
+    from crategoblin.web.unknown import Unknowns
+
+    flow.unknowns = Unknowns(store)  # Milestone 11: covers the app could not name
     flow.shiny.db = root / flow.shiny.db
     flow.shiny.catalog = root / (cfg.get("catalog") or {}).get("db_path", "none")
     from crategoblin.web.stores import Masters
@@ -403,7 +406,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         return pages.TemplateResponse(request, "results.html", {
             "job": job, "sure": sure, "pressing": pressing, "check": check, "open_id": open,
             "check_open": any(f"{r['kind']}-{r['id']}" == open for r in check),
-            "rated": rated, "seen": bool(seen), "sort": sort, "where": visits.crate_of(job), "priced": priced, "poll": web["poll_seconds"], "compact": True,
+            "unknown": flow.unknowns.saved(request.state.user, job.id), "rated": rated, "seen": bool(seen), "sort": sort, "where": visits.crate_of(job), "priced": priced, "poll": web["poll_seconds"], "compact": True,
             "stale": time.time() - priced > stale_days * 86400,
             "can_redo": job.status == "done" and store.video(job).exists()})
 

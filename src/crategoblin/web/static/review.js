@@ -25,6 +25,8 @@
       b.setAttribute("aria-pressed", String(Number(b.dataset.v) === v));
     });
     card.querySelector(".rv-fix").hidden = v !== -1;
+    var unk = card.querySelector(".rv-unknown");
+    if (unk) unk.hidden = v !== -1;
     progress();
   }
   function next(card) {

@@ -32,6 +32,8 @@
     <dt>Match</dt><dd>{{ "%.2f"|format(r.conf) }}{% if r.why %} · {{ r.why|join(", ") }}{% endif %}</dd>
   </dl>
   {% set k = "%.1f"|format(r.t) %}{% set v = rated.get(k, 0) %}
+  {% if unknown.get(k) %}<p class="quiet"><a href="/unknown#u-{{ unknown[k] }}">Saved as an unknown cover</a></p>
+  {% elif r.kind == "read" or v == -1 %}<form class="unknown" method="post" action="/jobs/{{ job.id }}/unknown"><input type="hidden" name="t" value="{{ k }}"><input name="link" maxlength="200" placeholder="Discogs link (optional)" aria-label="Discogs link"><input name="name" maxlength="200" placeholder="Or the real name (optional)" aria-label="Real name"><button class="ghost">Save as unknown cover</button></form>{% endif %}
   <div class="act">
     {% if r.kind == "read" %}<a class="discogs" href="https://www.discogs.com/search/?q={{ (r.artist ~ ' ' ~ r.title)|urlencode }}&type=all" target="_blank" rel="noopener">Search Discogs</a>{% else %}<a class="discogs" href="https://www.discogs.com/{{ r.kind }}/{{ r.id }}" target="_blank" rel="noopener">Open on Discogs</a>{% endif %}
     <span class="rate" data-rkey="{{ k }}">
