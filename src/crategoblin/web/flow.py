@@ -362,6 +362,24 @@ class Flow:
                 "recs": self.visit_records(request.state.user, v, sort) if view == "records"
                 else None})
 
+        @app.get("/visits/{vid}/review", response_class=HTMLResponse)
+        def review_visit(request: Request, vid: str, only: str = ""):
+            """Review every crate of a visit, crate by crate."""
+            from crategoblin.web import review
+
+            v = mine(request, vid)
+            only = "unsure" if only == "unsure" else "all"
+            cards = []
+            for c in self.visits.crates(v.id):
+                if c.job.status != "done":
+                    continue
+                cards += review.cards(c.job, self.store.run_dir(c.job.id),
+                                      review.pick(self.ranked(c.job), only),
+                                      self.store.reviewed(request.state.user, c.job.id))
+            return pages.TemplateResponse(request, "review.html", {
+                "tab": "visits", "only": only, "at": "", "heading": visit_name(v),
+                "back": f"/visits/{v.id}", "base": f"/visits/{v.id}/review", "cards": cards})
+
         # ---- deleting: soft (hidden everywhere, kept on disk), confirmed, undoable ----
 
         def deleted_visit(request: Request, vid: str) -> tuple[str, float]:

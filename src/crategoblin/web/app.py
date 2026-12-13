@@ -21,7 +21,7 @@ from fastapi.templating import Jinja2Templates
 
 from crategoblin.price import art, keeper
 from crategoblin.price import wanted as most_wanted
-from crategoblin.web import verdicts
+from crategoblin.web import review, verdicts
 from crategoblin.web.flow import Flow
 from crategoblin.web.places import Places
 from crategoblin.web.push import Push
@@ -361,6 +361,32 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             "stale": time.time() - priced > stale_days * 86400,
             "can_redo": job.status == "done" and store.video(job).exists()})
 
+    @app.get("/jobs/{job_id}/review", response_class=HTMLResponse)
+    def review_job(request: Request, job_id: str, only: str = "", at: str = ""):
+        """Review one crate: a record per screen, with Correct / Incorrect / Hold."""
+        job = job_or_404(job_id, request)
+        f = store.run_dir(job_id) / "ranked.json"
+        if not f.exists():
+            return RedirectResponse(f"/jobs/{job_id}", 303)
+        only = "unsure" if only == "unsure" else "all"
+        recs = review.pick(art.merge(json.loads(f.read_text()), f.parent), only, at)
+        where = visits.crate_of(job)
+        return pages.TemplateResponse(request, "review.html", {
+            "tab": "visits", "only": only, "at": at,
+            "heading": ("Crate " + str(where[1].n)) if where else title_of(job),
+            "back": f"/jobs/{job_id}/results", "base": f"/jobs/{job_id}/review",
+            "cards": review.cards(job, store.run_dir(job_id), recs,
+                                  store.reviewed(request.state.user, job_id))})
+
+    @app.get("/jobs/{job_id}/labelimg/{name}")
+    def label_img(request: Request, job_id: str, name: str):
+        """A single's centre label cut out of its frame (identify.labelcrop)."""
+        job_or_404(job_id, request)
+        f = store.run_dir(job_id) / "labels" / name
+        if not SAFE_NAME.fullmatch(name) or not f.exists():
+            raise HTTPException(404)
+        return FileResponse(f, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
+
     @app.post("/jobs/{job_id}/rerun")
     async def rerun(request: Request, job_id: str):
         """Do a finished video again without uploading it again: 'full' (every stage) or
@@ -412,13 +438,13 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         from urllib.parse import parse_qs
 
         job = job_or_404(job_id, request)
-        form = {k: v[0] for k, v in parse_qs((await request.body()).decode()[:500]).items()}
+        form = {k: v[0] for k, v in parse_qs((await request.body()).decode()[:1000]).items()}
         try:
             verdict = int(form.get("verdict", ""))
         except ValueError:
             raise HTTPException(400, "verdict 1, -1 or 0") from None
-        if verdict not in (1, -1, 0):
-            raise HTTPException(400, "verdict 1, -1 or 0")
+        if verdict not in (1, -1, 0, verdicts.HOLD):
+            raise HTTPException(400, "verdict 1, -1, 2 or 0")
         f = store.run_dir(job_id) / "ranked.json"
         recs = json.loads(f.read_text()) if f.exists() else []
         r = next((r for r in recs if rkey(r) == form.get("rkey")), None)
@@ -433,7 +459,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             "why": ", ".join(r.get("why") or []), "method": method_of(job_id, crop),
             "source": r.get("source"), "priced_common": int(priced_common(r)), "crop": str(store.run_dir(job_id) / crop) if crop else "",
             "still": str(store.run_dir(job_id) / "stills" / crop) if crop else "",
-            "version": VERSION})
+            "version": VERSION,
+            "correction": (form.get("correction") or "").strip()[:200] or None})
         return JSONResponse({"verdict": verdict})
 
     def method_of(job_id: str, crop: str) -> str:

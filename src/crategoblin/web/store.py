@@ -38,7 +38,7 @@ create table if not exists flags (name text primary key, value text not null);
 RATINGS = """
 create table if not exists ratings (
     owner text not null, job text not null, rkey text not null,
-    verdict integer not null,            -- 1 good catch, -1 false positive
+    verdict integer not null,            -- 1 good catch, -1 false positive, 2 hold (review)
     kind text not null, id text not null, t real not null,
     artist text, title text, value real, tier text, flip integer, checked integer,
     conf real, why text, method text, source text, crop text, still text,
@@ -109,8 +109,11 @@ class Store:
         self.db.execute(SCHEMA)
         self.db.executescript(PEOPLE)
         self.db.executescript(RATINGS)
-        if "priced_common" not in {r[1] for r in self.db.execute("pragma table_info(ratings)")}:
+        rcols = {r[1] for r in self.db.execute("pragma table_info(ratings)")}
+        if "priced_common" not in rcols:
             self.db.execute("alter table ratings add column priced_common integer")
+        if "correction" not in rcols:  # the real name, given with "Incorrect" on Review
+            self.db.execute("alter table ratings add column correction text")
         have = {r[1] for r in self.db.execute("pragma table_info(jobs)")}
         for col, kind in ADDED.items():
             if col not in have:
@@ -205,6 +208,15 @@ class Store:
                     f"({', '.join('?' * len(cols))})",
                     (owner, job, rkey, verdict, time.time(), 0, *row.values()))
             self.db.commit()
+
+    def reviewed(self, owner: str, job: str) -> dict[str, dict]:
+        """rkey -> {verdict, correction, kind, id, at, stale} for this person's verdicts."""
+        with self._lock:
+            rows = self.db.execute("select rkey, verdict, correction, kind, id, at, stale "
+                                   "from ratings where owner = ? and job = ?",
+                                   (owner, job)).fetchall()
+        return {r[0]: dict(zip(("verdict", "correction", "kind", "id", "at", "stale"), r[1:]))
+                for r in rows}
 
     def ratings(self, owner: str, job: str, current: dict[str, tuple[str, str]]) -> dict:
         """rkey -> verdict for this job's records as named now; a rating of a moment that

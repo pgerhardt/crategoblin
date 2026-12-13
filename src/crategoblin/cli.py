@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
@@ -318,7 +319,7 @@ def export_ratings(db: Path, out: Path, include_stale: bool = False) -> int:
         # wrong, and priced as a common copy: maybe a dearer pressing was missed. Only a
         # note for later learning; nothing changes because of it
         r["possible_missed_find"] = int(r["verdict"] == -1 and bool(r.get("priced_common")))
-        r["verdict"] = {1: "good", -1: "wrong"}.get(r["verdict"], r["verdict"])
+        r["verdict"] = {1: "good", -1: "wrong", 2: "hold"}.get(r["verdict"], r["verdict"])
     out.parent.mkdir(parents=True, exist_ok=True)
     out.with_suffix(".jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     with out.with_suffix(".csv").open("w", newline="") as fh:
@@ -435,6 +436,22 @@ def cmd_ratings(args: argparse.Namespace) -> int:
     out = Path(args.out) if args.out else ROOT / "data" / "ratings" / "ratings"
     n = export_ratings(db, out, args.stale)
     print(f"{n} ratings -> {out.with_suffix('.jsonl')} and .csv")
+    return 0
+
+
+def cmd_review(args: argparse.Namespace) -> int:
+    """Write a crate's Review verdicts as answer-key rows (see web/review.py)."""
+    from crategoblin.web import review
+
+    cfg = config.load()
+    root = ROOT / cfg["web"]["data_dir"]
+    run = root / "jobs" / args.job / "run"
+    if not (run / "ranked.json").exists():
+        print(f"no finished crate {args.job}", file=sys.stderr)
+        return 1
+    out = Path(args.out) if args.out else ROOT / "data" / "review" / f"{args.job}.csv"
+    n = review.export(root / "jobs.db", run, args.job, out)
+    print(f"{n} verdicts -> {out}")
     return 0
 
 
@@ -560,6 +577,12 @@ def main(argv: list[str] | None = None) -> int:
     co.add_argument("--vlm", action="store_true", help="use the local model even if off")
     co.set_defaults(fn=cmd_covers)
 
+    rv = sub.add_parser("review", help="verdicts given on the web app's Review page")
+    rv_sub = rv.add_subparsers(dest="what", required=True)
+    rx = rv_sub.add_parser("export", help="write a crate's verdicts as answer-key rows")
+    rx.add_argument("job", help="the crate's job id")
+    rx.add_argument("--out", help="CSV path (default data/review/JOB.csv)")
+    rx.set_defaults(fn=cmd_review)
     ra = sub.add_parser("ratings", help="thumbs up / down given in the web app")
     ra_sub = ra.add_subparsers(dest="what", required=True)
     ex = ra_sub.add_parser("export", help="write them to data/ratings/ratings.jsonl and .csv")

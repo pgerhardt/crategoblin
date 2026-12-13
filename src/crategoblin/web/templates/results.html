@@ -49,6 +49,7 @@
 {% else %}
 <header class="top"><a class="back" href="/visits" aria-label="Back">‹</a><h1>{{ job|title }}</h1><span class="count">{{ sure|length }} records</span></header>
 {% endif %}
+<p class="quiet review-link"><a href="/jobs/{{ job.id }}/review">Review these records</a>{% if check %} · <a href="/jobs/{{ job.id }}/review?only=unsure">unsure only ({{ check|length + pressing|length }})</a>{% endif %}</p>
 {% if seen %}<p class="quiet seen">Already processed {{ job.finished|day }}</p>{% endif %}
 <p class="quiet sort">Sort: {% for k, name in sorts.items() %}{% if not loop.first %} · {% endif %}{% if (sort or "value") == k %}<b>{{ name }}</b>{% else %}<a href="?{{ '' if k == 'value' else 'sort=' ~ k }}">{{ name }}</a>{% endif %}{% endfor %} <span class="quiet">(early version)</span></p>
 <div class="list">

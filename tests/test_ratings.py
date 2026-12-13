@@ -117,3 +117,37 @@ def test_a_thumb_settles_an_unsure_name_but_never_a_doubtful_price(tmp_path):
     flip = {**sure, "flip": True}
     out = verdicts.apply([flip], {key(flip): -1})[0]
     assert out["check"] and not out["flip"] and "marked wrong" in out["why"]
+
+
+def test_review_page_saves_correct_incorrect_hold_and_exports_key_rows(tmp_path):
+    import csv
+
+    from crategoblin.web import review
+    app, c, job, recs = done_job(tmp_path)
+    page = c.get(f"/jobs/{job}/review")
+    assert page.status_code == 200 and "0 of " + str(len(recs)) in page.text
+    for word in ("Correct", "Incorrect", "Hold", "Real name"):
+        assert word in page.text
+    assert f'href="/jobs/{job}/review"' in c.get(f"/jobs/{job}/results").text
+    a, b, d = recs[0], recs[1], recs[2]
+    post = lambda r, v, **kw: c.post(f"/jobs/{job}/rate", data={"rkey": key(r), "verdict": v, **kw})
+    assert post(a, 1).status_code == 200
+    assert post(b, -1, correction="Ronnie Self - Ain't I'm A Dog").status_code == 200
+    assert post(d, 2).status_code == 200
+    page = c.get(f"/jobs/{job}/review").text
+    assert "3 of " + str(len(recs)) in page and "Ronnie Self - Ain&#39;t I&#39;m A Dog" in page
+    # hold changes nothing shown; incorrect sends the record to Check these, as a thumb does
+    res = c.get(f"/jobs/{job}/results").text
+    assert "marked wrong" in res
+    # picked moments only, and the unsure filter
+    assert c.get(f"/jobs/{job}/review?at={a['t']}").text.count('class="rv"') == 1
+    assert c.get(f"/jobs/{job}/review?only=unsure").status_code == 200
+    out = tmp_path / "review.csv"
+    n = review.export(app.state.store.root / "jobs.db", app.state.store.run_dir(job), job, out)
+    rows = {r["verdict"]: r for r in csv.DictReader(out.open())}
+    assert n == 3 and set(rows) == {"correct", "incorrect", "hold"}
+    assert rows["correct"]["confidence"] == "high" and rows["correct"]["title"] == a["title"]
+    assert (rows["incorrect"]["artist"], rows["incorrect"]["title"]) == ("Ronnie Self",
+                                                                          "Ain't I'm A Dog")
+    assert rows["incorrect"]["master_id"] == rows["incorrect"]["release_id"] == ""
+    assert rows["hold"]["confidence"] == "hold"

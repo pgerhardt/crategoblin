@@ -122,6 +122,10 @@ def test_visit_numbers_crates_by_filming_and_hides_short_clips(tmp_path, filmed)
         pass
     r = c.get(f"/jobs/{first}/results").text
     assert "Crate 1" in r and "Goodwill on Lamar" in r
+    rv = c.get(f"/visits/{vid}/review").text   # every crate of the visit, one card each
+    assert f'href="/visits/{vid}/review"' in c.get(f"/visits/{vid}").text
+    assert rv.count('class="rv"') >= 2 and f'data-job="{first}"' in rv and f'data-job="{second}"' in rv
+    assert c.get(f"/visits/{vid}/review?only=unsure").status_code == 200
     c.post(f"/jobs/{first}/label", data={"label": "Jazz bin"})
     assert "Jazz bin" in c.get(f"/visits/{vid}/crates").text
     c.post(f"/visits/{vid}/end")

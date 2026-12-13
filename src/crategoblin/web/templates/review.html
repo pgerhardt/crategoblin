@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Review · {{ heading }} · crategoblin{% endblock %}
+{% block body %}
+<header class="top rv-top"><a class="back" href="{{ back }}" aria-label="Back">‹</a><h1>Review · {{ heading }}</h1>
+  <span class="count" id="rv-progress" aria-live="polite">{{ cards|selectattr("verdict")|list|length }} of {{ cards|length }}</span></header>
+<nav class="chips" aria-label="Which records"><a href="{{ base }}"{% if only != 'unsure' and not at %} aria-current="true"{% endif %}>All</a><a href="{{ base }}?only=unsure"{% if only == 'unsure' %} aria-current="true"{% endif %}>Unsure only</a>{% if at %}<a aria-current="true">Picked</a>{% endif %}</nav>
+{% if not cards %}<p class="quiet">Nothing to review here.</p>{% endif %}
+<div class="rv-list">
+{% for c in cards %}{% set r = c.r %}
+<section class="rv" id="rv-{{ c.job.id }}-{{ c.rkey }}" data-job="{{ c.job.id }}" data-rkey="{{ c.rkey }}" data-v="{{ c.verdict }}">
+  <p class="rv-n quiet">{{ loop.index }} of {{ cards|length }} · {{ r.t|mmss }} in the video</p>
+  <div class="rv-pics">
+    {% if c.label_img %}<a href="/jobs/{{ c.job.id }}/labelimg/{{ c.label_img }}" target="_blank"><img src="/jobs/{{ c.job.id }}/labelimg/{{ c.label_img }}" alt="Label" loading="lazy"></a>{% endif %}
+    {% if c.crop %}<a href="/jobs/{{ c.job.id }}/still/{{ c.crop }}" target="_blank"><img src="/jobs/{{ c.job.id }}/still/{{ c.crop }}" alt="Frame" loading="lazy"></a>{% endif %}
+    {% if r.art %}<a href="/art/{{ r.art }}" target="_blank"><img src="/art/{{ r.art }}" alt="Catalog picture" loading="lazy" onerror="this.parentNode.remove()"></a>{% endif %}
+  </div>
+  <h2 class="rv-name">{{ r.title or "unnamed" }}<span>{{ r.artist }}</span></h2>
+  <dl class="more">
+    {% if c.read_label or c.read_catno %}<dt>Read on it</dt><dd>{{ c.read_label }}{% if c.read_label and c.read_catno %} · {% endif %}{{ c.read_catno }}</dd>{% endif %}
+    {% if r.catno %}<dt>Catalog no.</dt><dd>{{ r.catno }}</dd>{% endif %}
+    <dt>Price</dt><dd>{{ r.value|money }}{% if r.tier %} · {{ r.tier }}{% endif %}</dd>
+    <dt>Unsure?</dt><dd>{% if r.check or r.check_pressing %}{{ (r.why or ["unsure"])|join(", ") }}{% elif r.why %}sure · {{ r.why|join(", ") }}{% else %}sure{% endif %}</dd>
+    {% if c.changed %}<dt>Note</dt><dd>a re-run named this differently since your last verdict</dd>{% endif %}
+  </dl>
+  <div class="rv-btns" role="group" aria-label="Verdict">
+    <button type="button" data-v="1" aria-pressed="{{ 'true' if c.verdict == 1 else 'false' }}">Correct</button>
+    <button type="button" data-v="-1" aria-pressed="{{ 'true' if c.verdict == -1 else 'false' }}">Incorrect</button>
+    <button type="button" data-v="2" aria-pressed="{{ 'true' if c.verdict == 2 else 'false' }}">Hold</button>
+  </div>
+  <form class="rv-fix"{% if c.verdict != -1 %} hidden{% endif %}><input name="correction" value="{{ c.correction }}" maxlength="200" placeholder="Real name (optional): Artist - Title" aria-label="Real name"><button>Save</button></form>
+  <p class="rv-saved quiet" aria-live="polite"></p>
+</section>
+{% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}<script>{{ inline("review.js") }}</script>{% endblock %}

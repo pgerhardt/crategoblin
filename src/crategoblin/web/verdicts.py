@@ -16,6 +16,9 @@ def rkey(r: dict) -> str:
     return f"{float(r['t']):.1f}"
 
 
+HOLD = 2  # Review's "Hold": looked at, not decided; changes nothing shown
+
+
 def apply(recs: list[dict], rated: dict[str, int], rkey=rkey) -> list[dict]:
     """Copies of the records with this person's verdicts (rkey -> 1 / -1) applied."""
     out = []

@@ -1,0 +1,125 @@
+"""Review: one record per screen, large, with Correct / Incorrect / Hold.
+
+The verdicts are the same per-person ratings as the thumbs on the list (Correct is a thumbs
+up, Incorrect a thumbs down, Hold a third state that changes nothing shown), with the real
+name given on Incorrect. `cg review export JOB` turns them into answer-key rows.
+"""
+from __future__ import annotations
+
+import csv
+import json
+from pathlib import Path
+
+from crategoblin.web import verdicts
+
+READS = ("predictions_claude.json", "predictions_vlm.json", "predictions_ocr.json")
+KEY_COLUMNS = ["t_start", "t_end", "artist", "title", "alt_artist", "alt_title", "label",
+               "catno", "master_id", "confidence", "notes", "exclude", "release_id"]
+
+
+def unsure(r: dict) -> bool:
+    """Records the app itself is not sure of: in Check these or Check pressing."""
+    return bool(r.get("check") or r.get("check_pressing"))
+
+
+def spans(at: str) -> list[tuple[float, float]]:
+    """'3.9-5.3,15.3-17.3' -> [(3.9, 5.3), (15.3, 17.3)]; a single time stands for 1.5 s."""
+    out = []
+    for part in (at or "").split(","):
+        a, _, b = part.strip().partition("-")
+        try:
+            lo = float(a)
+            out.append((lo, float(b) if b else lo + 1.5))
+        except ValueError:
+            continue
+    return out
+
+
+def reads_by_crop(run: Path) -> dict[str, dict]:
+    """What the model read on each crop (label, catalog number), from the run's files."""
+    out: dict[str, dict] = {}
+    for name in reversed(READS):  # the later stage's reading wins
+        f = run / name
+        if f.exists():
+            for e in json.loads(f.read_text()):
+                if e.get("crop") and e.get("vlm_read"):
+                    out[e["crop"]] = e["vlm_read"]
+    return out
+
+
+def pick(recs: list[dict], only: str, at: str = "") -> list[dict]:
+    """The records to review, in the order they were seen in the video."""
+    recs = sorted(recs, key=lambda r: float(r.get("t") or 0))
+    if at:
+        want = spans(at)
+        return [r for r in recs if any(lo - 0.6 <= float(r["t"]) <= hi + 0.6 for lo, hi in want)]
+    return [r for r in recs if unsure(r)] if only == "unsure" else recs
+
+
+def cards(job, run: Path, recs: list[dict], done: dict[str, dict]) -> list[dict]:
+    """One card per record: what to show and the verdict already given (if any)."""
+    reads = reads_by_crop(run)
+    out = []
+    for r in recs:
+        k = verdicts.rkey(r)
+        d = done.get(k) or {}
+        same = (d.get("kind"), str(d.get("id"))) == (r.get("kind"), str(r.get("id")))
+        crop = r.get("crop") or ""
+        label = f"{Path(crop).stem}_r0.jpg" if crop else ""
+        read = reads.get(crop) or {}
+        out.append({
+            "r": r, "job": job, "rkey": k, "crop": crop,
+            "label_img": label if label and (run / "labels" / label).exists() else "",
+            "read_label": read.get("label") or "",
+            "read_catno": read.get("catalog_number_label") or read.get("catalog_number") or "",
+            "verdict": d.get("verdict", 0) if same else 0,
+            "correction": (d.get("correction") or "") if same else "",
+            "changed": bool(d) and not same,  # a re-run named this moment differently
+        })
+    return out
+
+
+def export(db: Path, run: Path, job_id: str, out: Path, owner: str | None = None) -> int:
+    """Write a job's Review verdicts as answer-key rows (KEY_COLUMNS plus verdict,
+    correction, who, at): Correct keeps the app's name and ids at high confidence,
+    Incorrect carries the real name given (ids left to fill in), Hold stays undecided.
+    Returns the number of rows."""
+    import sqlite3
+
+    recs = {verdicts.rkey(r): r for r in json.loads((run / "ranked.json").read_text())}
+    con = sqlite3.connect(db)
+    q = ("select rkey, verdict, correction, kind, id, owner, at, stale from ratings "
+         "where job = ?" + (" and owner = ?" if owner else "") + " order by t")
+    rows = con.execute(q, (job_id, owner) if owner else (job_id,)).fetchall()
+    con.close()
+    lines = []
+    for rkey, verdict, correction, kind, id_, who, at, stale in rows:
+        r = recs.get(rkey) or {}
+        t = float(rkey)
+        said = f"{r.get('artist') or ''} - {r.get('title') or ''}".strip(" -")
+        row = dict.fromkeys(KEY_COLUMNS, "")
+        row.update(t_start=f"{t:.1f}", t_end=f"{t + 1.5:.1f}", label="", catno=r.get("catno") or "")
+        if verdict == 1:
+            row.update(artist=r.get("artist") or "", title=r.get("title") or "",
+                       confidence="high", notes="review: correct")
+            row["master_id" if kind == "master" else "release_id"] = (
+                id_ if kind in ("master", "release") else "")
+        elif verdict == -1:
+            artist, _, title = (correction or "").partition(" - ")
+            row.update(artist=artist.strip() if title else "",
+                       title=(title or artist).strip(), confidence="low" if correction else "",
+                       notes=f"review: incorrect (app said {said})")
+        else:
+            row.update(artist=r.get("artist") or "", title=r.get("title") or "",
+                       confidence="hold", notes=f"review: hold (app said {said})")
+        if stale:
+            row["notes"] += "; a re-run has since named this moment differently"
+        row.update(verdict={1: "correct", -1: "incorrect", 2: "hold"}.get(verdict, str(verdict)),
+                   correction=correction or "", who=who, at=f"{at:.0f}")
+        lines.append(row)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open("w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=[*KEY_COLUMNS, "verdict", "correction", "who", "at"])
+        w.writeheader()
+        w.writerows(lines)
+    return len(lines)

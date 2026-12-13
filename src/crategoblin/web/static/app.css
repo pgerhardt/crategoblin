@@ -213,3 +213,22 @@ button { font: inherit; }
 .find img:nth-child(2) { outline: 2px solid var(--accent, #d33); outline-offset: -2px; }
 .nbrs { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
 .nbrs a { color: inherit; }
+/* Review: one record per card */
+.rv-top { position: sticky; top: 0; background: var(--bg); z-index: 2; }
+.rv { border-bottom: 1px solid var(--line); padding: 8px 0 22px; scroll-margin-top: 60px; }
+.rv-n { margin: 0 0 6px; font-size: 13px; }
+.rv-pics { display: grid; gap: 6px; grid-template-columns: 1fr 1fr; }
+.rv-pics a:first-child { grid-column: 1 / -1; }
+.rv-pics img { width: 100%; height: auto; display: block; border-radius: 6px; background: var(--line); }
+.rv-name { font-size: 19px; margin: 12px 0 6px; line-height: 1.25; }
+.rv-name span { display: block; font-size: 15px; font-weight: 450; color: var(--muted); }
+.rv-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.rv-btns button { min-height: 52px; font-size: 16px; font-weight: 600; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--card); color: var(--fg); }
+.rv-btns [data-v="1"][aria-pressed="true"] { background: #1d7a3a; color: #fff; border-color: #1d7a3a; }
+.rv-btns [data-v="-1"][aria-pressed="true"] { background: #b3261e; color: #fff; border-color: #b3261e; }
+.rv-btns [data-v="2"][aria-pressed="true"] { background: #8a6d00; color: #fff; border-color: #8a6d00; }
+.rv-fix { display: flex; gap: 8px; margin-top: 10px; }
+.rv-fix[hidden] { display: none; }
+.rv-fix input { flex: 1; min-width: 0; min-height: 44px; font-size: 16px; padding: 0 10px; }
+.rv-saved { min-height: 1em; margin: 6px 0 0; font-size: 13px; }
