@@ -310,10 +310,11 @@ class Flow:
                 stores.history(recs, earlier[kind], self.masters)
             rated = self.store.ratings(owner, c.job.id, {
                 verdicts.rkey(r): (r["kind"], str(r["id"])) for r in recs})
-            recs = self.shiny.annotate(most_wanted.annotate(verdicts.apply(recs, rated),
-                                                            self.mw))
-            for r in self.foryou.annotate(owner, recs) if self.foryou else recs:
+            for r in self.shiny.annotate(most_wanted.annotate(verdicts.apply(recs, rated),
+                                                              self.mw)):
                 rows.append({"r": r, "job": c.job, "n": c.n, "badge": badge(r)})
+        if self.foryou:  # over the whole visit at once (what is common, judged across it)
+            self.foryou.annotate(owner, [x["r"] for x in rows])
         key = SORT_KEY.get(sort, "value")
         rows.sort(key=lambda x: (-(x["r"].get(key) or 0), x["n"], x["r"].get("t") or 0))
         seen, sure, check = set(), [], []
@@ -717,16 +718,19 @@ class Flow:
         def finds(request: Request, f: str = "", visit: str = ""):
             rows, listen, most, keep = [], f == "listen", f == "wanted", f == "keeper"
             mine = f == "foryou"
+            crates = []
             for job, v, c in visits.finished_jobs(request.state.user):
                 if visit and v.id != visit:
                     continue
                 recs = self.ranked(job)
                 rated = self.store.ratings(request.state.user, job.id, {
                     verdicts.rkey(r): (r["kind"], str(r["id"])) for r in recs})
-                recs = self.shiny.annotate(most_wanted.annotate(verdicts.apply(recs, rated),
-                                                                self.mw))
-                if mine and self.foryou:
-                    self.foryou.annotate(request.state.user, recs)
+                crates.append((job, v, c, self.shiny.annotate(most_wanted.annotate(
+                    verdicts.apply(recs, rated), self.mw))))
+            if mine and self.foryou:  # one pool: what is common is judged across them all
+                self.foryou.annotate(request.state.user,
+                                     [r for *_, recs in crates for r in recs])
+            for job, v, c, recs in crates:
                 for r in recs:
                     if mine:  # For you: Good listen lifted by the person's own taste
                         if r.get("for_you") is not None:
