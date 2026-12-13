@@ -225,7 +225,7 @@ final class CameraController: NSObject, ObservableObject {
         // keep this frame's picture if it is among the sharpest of the run it is in
         let run = segmenter.runIndexes
         let kept = candidates.filter { run.contains($0.key) }
-        if kept.count < keep || sharp > (kept.values.map(\.0).min() ?? 0),
+        if kept.count < keep || sharp > (kept.values.map { $0.0 }.min() ?? 0),
            let jpeg = analyzer.jpeg(buffer) {
             candidates[i] = (sharp, jpeg)
         }
@@ -245,7 +245,8 @@ final class CameraController: NSObject, ObservableObject {
         let pick = candidates[s.bestIndex] ?? candidates
             .filter { (s.firstIndex...s.lastIndex).contains($0.key) }
             .max { $0.value.0 < $1.value.0 }?.value
-        guard let (sharp, jpeg) = pick else { return }
+        guard let picked = pick else { return }
+        let (sharp, jpeg) = picked
         let cover = SeenCover(seq: seq, t: s.tBest, sharpness: sharp, jpeg: jpeg)
         seq += 1
         DispatchQueue.main.async { self.covers += 1 }

@@ -27,6 +27,24 @@ struct CratesView: View {
                         }
                     }
                 }
+                if !live.records.isEmpty {
+                    Section("Named so far in the crate on screen") {
+                        ForEach(live.records) { r in
+                            Link(destination: API.shared.pageURL(r.url) ?? URL(string: "about:blank")!) {
+                                HStack {
+                                    VStack(alignment: .leading) {
+                                        Text(r.title ?? "?").lineLimit(1)
+                                        Text(r.check ? "check this one" : (r.artist ?? ""))
+                                            .font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    if !r.badge.isEmpty { Text(r.badge).font(.caption.bold()) }
+                                    Text(r.money).foregroundStyle(r.find ? .primary : .secondary)
+                                }
+                            }
+                        }
+                    }
+                }
                 Section("Crates on this phone") {
                     ForEach(store.crates) { c in row(c) }
                 }
