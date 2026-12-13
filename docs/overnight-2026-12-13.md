@@ -397,3 +397,21 @@ Grieg/Rubinstein (the Red Seal set; this disc is from the Listener's Digest box)
 Goldilocks (another children's record), Judy Collins (a second Discogs master of the same
 single; EKS-45709 is under 727249). Next for 45s: when the catalog number is read, prefer
 the master holding that number over a title match.
+
+## 18. 45s: a catalog number read with its side letter
+
+Labels often print the side after the catalog number ("EKS-45709-A"); the exact lookup
+then found nothing and the title search picked another Discogs entry. Now, when the number
+as read finds nothing, it is looked up again without a trailing side letter
+(catalog.by_catno; only 45s use it, [singles.vlm] catno_first, so LP keys cannot change).
+Both 45s keys re-identified with local naming, current code vs this change
+(scoreboard m36-*):
+
+| key | right % | wrong % |
+|---|---|---|
+| IMG_5966 | 70.0 = | 0.0 = |
+| IMG_5967 | 44.4 -> 48.1 | 22.2 -> 18.5 |
+
+(Judy Collins "Amazing Grace" now names the EKS-45709 master.) Other misses from section 17
+are misread numbers (Bell 45-159 for 45-150; the label's F3-352 instead of the album
+number EBF-352) or a number not on Discogs; not attempted tonight.

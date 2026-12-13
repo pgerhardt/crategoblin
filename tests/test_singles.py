@@ -82,6 +82,8 @@ def test_a_catalog_number_finds_the_pressing_on_its_label(tmp_path):
     assert ids("4 43305", "COLUMBIA RECORDS") == [1]
     assert ids("CS 9203") == []                   # an LP: not a 7-inch
     assert ids("43") == [] and ids("") == []
+    assert ids("4-43305-A", "Columbia") == [1]    # the side letter pressed after the number
+    assert ids("4-43305 B", "Columbia") == [1]
 
 
 def test_a_label_reading_is_matched_by_number_then_by_side(tmp_path):

@@ -197,3 +197,7 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-12 23:20 | m35-45s-read-IMG_5966 | 10 | 80.0 | 0.0 | 0.0 | 80.0 | 0.0 | first 45s keys; live run re-scored |
 | 2026-12-12 23:20 | m35-45s-ranked-IMG_5967 | 27 | 63.0 | 0.0 | 0.0 | 40.7 | 22.2 | first 45s keys; live run re-scored |
 | 2026-12-12 23:20 | m35-45s-read-IMG_5967 | 27 | 66.7 | 0.0 | 0.0 | 44.4 | 22.2 | first 45s keys; live run re-scored |
+| 2026-12-12 23:25 | m36-base-IMG_5966 | 10 | 70.0 | 0.0 | 0.0 | 70.0 | 0.0 | 45s re-identified, local naming; side = catalog number side letter dropped when nothing found |
+| 2026-12-12 23:25 | m36-side-IMG_5966 | 10 | 70.0 | 0.0 | 0.0 | 70.0 | 0.0 | 45s re-identified, local naming; side = catalog number side letter dropped when nothing found |
+| 2026-12-12 23:25 | m36-base-IMG_5967 | 27 | 66.7 | 0.0 | 0.0 | 44.4 | 22.2 | 45s re-identified, local naming; side = catalog number side letter dropped when nothing found |
+| 2026-12-12 23:25 | m36-side-IMG_5967 | 27 | 66.7 | 0.0 | 0.0 | 48.1 | 18.5 | 45s re-identified, local naming; side = catalog number side letter dropped when nothing found |

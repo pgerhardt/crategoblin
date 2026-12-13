@@ -452,4 +452,7 @@ def by_catno(con, catno: str, label: str = "", limit: int = 10,
         out.append(Candidate("release", rid, artist, title, year, 0.0, 100.0))
         if len(out) >= limit:
             break
+    side = re.fullmatch(r"(.*\d)[\s-]?[AaBb]", (catno or "").strip())
+    if not out and side:  # "EKS-45709-A": the side letter pressed after the number
+        return by_catno(con, side.group(1), label, limit, label_ratio)
     return out
