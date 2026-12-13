@@ -1,4 +1,5 @@
 import AVFoundation
+import Combine
 import SwiftUI
 
 /// The one screen: the visit at the top, the camera, the record button, live finds.
