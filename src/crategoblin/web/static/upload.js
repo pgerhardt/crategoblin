@@ -65,17 +65,18 @@
 
   function send(f, url, at, tries, state) {
     if (at >= f.size) return Promise.resolve(url);
-    show(at, f.size);
-    state("uploading " + Math.floor(100 * at / f.size) + "%");
-    return fetch(url, { method: "PATCH", headers: Object.assign({
-      "Content-Type": "application/offset+octet-stream", "Upload-Offset": String(at) }, H),
-      body: f.slice(at, at + CHUNK)
-    }).then(function (r) {
-      if (r.status === 204) return send(f, url, Number(r.headers.get("Upload-Offset")), 0, state);
-      if (r.status === 409) return offset(url).then(function (o) { return send(f, url, o, tries, state); });
-      throw new Error("upload failed (" + r.status + ")");
+    function at_(n) {
+      show(n, f.size);
+      state("uploading " + Math.floor(100 * n / f.size) + "% (" + (n / 1048576).toFixed(1) +
+            " of " + (f.size / 1048576).toFixed(0) + " MB) · keep this page open");
+    }
+    at_(at);
+    return window.cgPatch(url, at, f.slice(at, at + CHUNK), at_)
+    .then(function (o) { return send(f, url, o, 0, state); }, function (e) {
+      if (e.status === 409) return offset(url).then(function (o) { return send(f, url, o, tries, state); });
+      throw e;
     }).catch(function (e) {
-      if (tries >= 8) throw e;
+      if (e.signIn || tries >= 8) throw e;
       state("connection lost, retrying…");
       return wait(Math.min(30000, 1000 * Math.pow(2, tries)))
         .then(function () { return offset(url); })
@@ -156,7 +157,10 @@
           if (url) { skipped++; states[i]("already uploaded", url); return; }
           summary("Uploading " + (i + 1) + " of " + files.length);
           return upload(f, states[i]).then(function (job) { sent.push(job); });
-        }).catch(function (e) { states[i]("failed: " + e.message); });
+        }).catch(function (e) {
+          if (e.signIn) states[i]("signed out: sign in again, then pick the clip again to resume", location.pathname);
+          else states[i]("failed: " + e.message + "; pick the clip again to resume");
+        });
       });
     }, Promise.resolve()).then(function () {
       fill.parentNode.hidden = true;

@@ -434,6 +434,10 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
 
     # ---- tus resumable upload ---------------------------------------------------------
 
+    def log(msg: str) -> None:
+        """One line per upload step in the service journal (ids and sizes only)."""
+        print(msg, flush=True)
+
     @app.options("/files")
     def tus_options():
         return Response(status_code=204, headers={
@@ -460,6 +464,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         job = store.create(name, size, request.state.user, meta.get("kind", "lp"))
         flow.filed(job, meta.get("visit", ""))
         store.video(job).touch()
+        log(f"upload {job.id} created: {size} bytes, kind {job.kind}")
         return Response(status_code=201, headers={
             **TUS, "Location": f"/files/{job.id}", "X-Job": job.id})
 
@@ -501,11 +506,13 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
                 # arrived, so the upload resumes from there instead of from zero
                 fh.flush()
                 store.update(job.id, received=got)
+                log(f"upload {job.id} cut off at {got} of {job.size} (+{got - job.received})")
                 return Response(status_code=204, headers={**TUS, "Upload-Offset": str(got)})
         if 0 < got < 12 and got == job.size:
             store.update(job.id, status="failed", error="not a video file")
             raise HTTPException(415, "not a video file")
         done = got == job.size
+        log(f"upload {job.id} chunk {job.received}->{got} of {job.size}")
         extra = {}
         if done:
             from starlette.concurrency import run_in_threadpool

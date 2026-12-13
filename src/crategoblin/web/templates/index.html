@@ -25,5 +25,6 @@
 {% endblock %}
 {% block scripts %}
 <script>window.CHUNK = {{ chunk }}; window.FP_MB = {{ fp_mb }}; window.WAIT_S = {{ wait_s }};</script>
+<script>{{ inline("tus.js") }}</script>
 <script>{{ inline("upload.js") }}</script>
 {% endblock %}

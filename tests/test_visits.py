@@ -301,3 +301,13 @@ def test_only_the_owner_can_delete(tmp_path, filmed):
     app.state.store.db.commit()
     assert c.post(f"/visits/{vid}/delete").status_code == 404
     assert c.post(f"/visits/{vid}/restore").status_code == 404
+
+
+def test_upload_pages_show_progress_within_a_chunk(tmp_path):
+    """Both upload pages send chunks through cgPatch (XHR with progress and a sign-in
+    check), not a bare fetch that only moves the bar when a whole chunk is done."""
+    _app, c, _ = make(tmp_path)
+    c.post("/visits", data={"name": "Here"})
+    for page in (c.get("/").text, c.get("/upload").text):
+        assert "window.cgPatch = function" in page and "upload.onprogress" in page
+        assert 'method: "PATCH"' not in page

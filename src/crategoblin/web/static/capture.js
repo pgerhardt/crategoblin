@@ -17,9 +17,11 @@
     li.innerHTML = "<span class='q-name'></span><span class='q-state'>Waiting</span>";
     li.firstChild.textContent = f.name;
     list.appendChild(li);
-    return function (text) {
+    var say = function (text) {
       if (text === null) li.remove(); else li.lastChild.textContent = text;
     };
+    say.html = function (h) { li.lastChild.innerHTML = h; };
+    return say;
   }
 
   // Same as store.fingerprint: size + SHA-256 of the first, middle and last FP_MB MB.
@@ -84,18 +86,19 @@
     });
   }
 
+  function pct(f, n) {
+    return "Uploading " + Math.floor(100 * n / f.size) + "% · " + (n / 1048576).toFixed(1) +
+      " of " + (f.size / 1048576).toFixed(0) + " MB · keep this page open";
+  }
   function send(f, url, at, tries, say) {
     if (at >= f.size) return Promise.resolve(url);
-    say("Uploading " + Math.floor(100 * at / f.size) + "%");
-    return fetch(url, { method: "PATCH", headers: Object.assign({
-      "Content-Type": "application/offset+octet-stream", "Upload-Offset": String(at) }, H),
-      body: f.slice(at, at + CHUNK)
-    }).then(function (r) {
-      if (r.status === 204) return send(f, url, Number(r.headers.get("Upload-Offset")), 0, say);
-      if (r.status === 409) return offset(url).then(function (o) { return send(f, url, o, tries, say); });
-      throw new Error("upload failed (" + r.status + ")");
+    say(pct(f, at));
+    return window.cgPatch(url, at, f.slice(at, at + CHUNK), function (n) { say(pct(f, n)); })
+    .then(function (o) { return send(f, url, o, 0, say); }, function (e) {
+      if (e.status === 409) return offset(url).then(function (o) { return send(f, url, o, tries, say); });
+      throw e;
     }).catch(function (e) {
-      if (tries >= 8) throw e;
+      if (e.signIn || tries >= 8) throw e;
       say("Connection lost, retrying…");
       return wait(Math.min(30000, 1000 * Math.pow(2, tries)))
         .then(function () { return offset(url); })
@@ -123,7 +126,10 @@
         say(null);
         if (window.cgRefresh) window.cgRefresh();
       });
-    }).catch(function (e) { say("Failed: " + e.message); });
+    }).catch(function (e) {
+      if (e.signIn) { say(""); say.html(window.cgSignIn()); return; }
+      say("Failed: " + e.message + ". Pick the clip again to resume.");
+    });
   }
 
   function skipped(f, link) {
