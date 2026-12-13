@@ -19,7 +19,12 @@ import re
 
 from crategoblin.price.discogs import Client, DiscogsError
 
-SIDE = re.compile(r"\bside\s*[:#-]?\s*([1-9]|[a-h])\b", re.IGNORECASE)
+SIDE = re.compile(r"\bside[\s:#-]+([1-9]|[a-h])\b", re.IGNORECASE)  # "Side 3", "SIDE: C"
+GLUED = re.compile(r"\bside([1-9]|[a-h])\b", re.IGNORECASE)  # "SIDE7": often an OCR run-on
+# Capitol EP boxes print "PART 3" and an "F3-182" catalog number for side 3 of album EBF-182
+PART = re.compile(r"\bpart\s*[:#-]?\s*([1-9])\b", re.IGNORECASE)
+PREFIX = re.compile(r"\bF-?([1-9])-\d{2,4}\b")
+MAX_LABEL_SIDE = 8  # a label-only "SET?" needs a side no higher than this
 DISC = re.compile(r"\b(?:record|disc|disk)\s*(?:no\.?\s*|#\s*)?([1-9])(?:\s*of\s*([1-9]))?\b",
                   re.IGNORECASE)
 SUFFIX = re.compile(r"[\s-]([C-Hc-h])$")
@@ -63,13 +68,24 @@ def disc_of(side: str, sides: list[str], discs: int) -> int | None:
     return None
 
 
-def seen(text: str, reads: list[dict], catno: str = "") -> dict:
+def seen(text: str, reads: list[dict], catno: str = "", title: str = "") -> dict:
     """What a label says about its place in a set: {"sides": [...], "discs": [...],
-    "of": n} (empty lists when it says nothing)."""
-    blob = " ".join([text or ""] + [" ".join(str(r.get(k) or "") for k in
-                                              ("title", "other_text", "catalog_number"))
-                                    for r in reads or []])
+    "of": n, "glued": [...], "parts": [...], "prefix": [...]} (empty when it says nothing).
+
+    "sides" are clear side marks ("Side 3", a catalog number ending "-C"). The weaker
+    marks are kept apart, for sides_read to weigh: "glued" ("SIDE7" as one OCR token),
+    "parts" ("PART 3", but never a "Part 3" that is in the record's or the read's song
+    title) and "prefix" (the 3 of a Capitol-style "F3-182")."""
+    blob = " ".join([text or "", catno or ""]
+                    + [" ".join(str(r.get(k) or "") for k in
+                                ("title", "other_text", "catalog_number"))
+                       for r in reads or []])
+    titles = " ".join([title or ""] + [str(r.get("title") or "") for r in reads or []])
+    in_titles = set(PART.findall(titles))
     sides = list(dict.fromkeys(s.upper() for s in SIDE.findall(blob)))
+    weak = {"glued": [s.upper() for s in GLUED.findall(blob)],
+            "parts": [n for n in PART.findall(blob) if n not in in_titles],
+            "prefix": PREFIX.findall(blob)}
     discs, of = [], 0
     for d, n in DISC.findall(blob):
         discs.append(int(d))
@@ -77,14 +93,34 @@ def seen(text: str, reads: list[dict], catno: str = "") -> dict:
     m = SUFFIX.search((catno or "").strip())
     if m:
         sides.append(m.group(1).upper())
-    return {"sides": list(dict.fromkeys(sides)), "discs": list(dict.fromkeys(discs)), "of": of}
+    return {"sides": list(dict.fromkeys(sides)), "discs": list(dict.fromkeys(discs)), "of": of,
+            **{k: list(dict.fromkeys(v)) for k, v in weak.items()}}
+
+
+def sides_read(s: dict | None, discs: int = 0) -> list[str]:
+    """The sides a label shows, as far as they can be trusted.
+
+    For a record Discogs lists as a set of `discs` (> 0), every mark counts, weak ones too,
+    if its number is a side the set has (no higher than 2 x discs). For a record Discogs
+    lists alone (discs 0), only clear marks count: a separated "Side n" no higher than
+    MAX_LABEL_SIDE, a side letter, or a "PART n" that the catalog prefix agrees with."""
+    s = s or {}
+    if discs:
+        marks = [*s.get("sides", []), *s.get("glued", []), *s.get("parts", []),
+                 *s.get("prefix", [])]
+        top = 2 * discs
+    else:
+        marks = [*s.get("sides", []),
+                 *(n for n in s.get("parts", []) if n in s.get("prefix", []))]
+        top = MAX_LABEL_SIDE
+    return list(dict.fromkeys(x for x in marks if not x.isdigit() or 1 <= int(x) <= top))
 
 
 def hint(s: dict) -> bool:
     """The label alone says "one disc of several": a side past B or 2 ("Side 3", "Side C"),
     a second disc, or "of 2"."""
-    return (any(x in "CDEFGH" or (x.isdigit() and int(x) >= 3) for x in s["sides"])
-            or any(d >= 2 for d in s["discs"]) or s["of"] >= 2)
+    return (any(x in "CDEFGH" or (x.isdigit() and int(x) >= 3) for x in sides_read(s))
+            or any(d >= 2 for d in s.get("discs", [])) or s.get("of", 0) >= 2)
 
 
 def mark(client: Client, p, pressings: int = 3) -> None:
@@ -92,7 +128,7 @@ def mark(client: Client, p, pressings: int = 3) -> None:
     a set when Discogs says it has 2+ vinyl discs. A master is one when most of its common
     pressings (the ones its price came from, up to `pressings`) are: a single-LP album
     whose most-owned pressing happens to be a 2-LP reissue is not flagged."""
-    p.set_seen = seen(p.text, p.reads, p.catno)
+    p.set_seen = seen(p.text, p.reads, p.catno, p.title)
     ids = [p.id] if p.kind == "release" else list(p.common_ids[:pressings])
     found = []
     for rid in ids:
@@ -123,7 +159,7 @@ def annotate(rows: list[tuple[str, str, str, dict]]) -> None:
     companions: the same set seen elsewhere in the visit), in place."""
     groups: dict[tuple, list[tuple[str, str, str, dict]]] = {}
     for kind, where, job, r in rows:
-        for k in ("set_badge", "set_line", "set_missing", "set_rows", "set_hint"):
+        for k in ("set_badge", "set_line", "set_missing", "set_rows", "set_hint", "set_sides"):
             r.pop(k, None)
         s = r.get("set") or {}
         if s.get("discs", 0) >= 2:
@@ -131,6 +167,7 @@ def annotate(rows: list[tuple[str, str, str, dict]]) -> None:
         elif hint(r.get("set_seen") or {"sides": [], "discs": [], "of": 0}):
             r["set_hint"] = True
             r["set_badge"] = "SET?"
+            r["set_sides"] = sides_read(r["set_seen"])
             r["set_line"] = ("The label says this is one disc of a set ("
                              + label_words(r["set_seen"]) + "); Discogs lists this record "
                              "alone: check for its other discs.")
@@ -141,13 +178,14 @@ def annotate(rows: list[tuple[str, str, str, dict]]) -> None:
         for _, _, _, r in members:
             ss = r.get("set_seen") or {}
             got |= {d for d in ss.get("discs", []) if 1 <= d <= n}
-            got |= {d for d in (disc_of(x, s.get("sides") or [], n) for x in ss.get("sides", []))
+            r["set_sides"] = sides_read(ss, n)
+            got |= {d for d in (disc_of(x, s.get("sides") or [], n) for x in r["set_sides"])
                     if d}
         sleeved = all(kind != "45" for kind, _, _, _ in members)
         for _, _, _, r in members:
             r["set_rows"] = [{"where": w, "t": x.get("t"), "job": j,
                               "open": f"{x.get('kind')}-{x.get('id')}",
-                              "sides": label_words(x.get("set_seen"))}
+                              "sides": label_words(x.get("set_seen"), n)}
                              for _, w, j, x in members if x is not r]
             what = f"{n}-disc {'box set' if s.get('box') else 'set'}"
             if sleeved:  # an LP set in a gatefold or box: its discs cannot be seen
@@ -175,9 +213,10 @@ def annotate(rows: list[tuple[str, str, str, dict]]) -> None:
             r["flip"] = False if r.get("set_missing") else r.get("flip")
 
 
-def label_words(s: dict | None) -> str:
+def label_words(s: dict | None, discs: int = 0) -> str:
     s = s or {}
-    parts = [f"side {x}" for x in s.get("sides", [])] + [f"disc {d}" for d in s.get("discs", [])]
+    parts = ([f"side {x}" for x in sides_read(s, discs)]
+             + [f"disc {d}" for d in s.get("discs", [])])
     if s.get("of"):
         parts.append(f"of {s['of']}")
     return ", ".join(parts) or "nothing read"

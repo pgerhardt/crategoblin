@@ -16,7 +16,7 @@
   {% if r.prev_rec or r.next_rec %}<p class="nbrs">Next to it: {% if r.prev_rec %}<a href="#{{ r.prev_rec.kind }}-{{ r.prev_rec.id }}">‹ {{ r.prev_rec.title or "unnamed" }}</a>{% endif %}{% if r.prev_rec and r.next_rec %} · {% endif %}{% if r.next_rec %}<a href="#{{ r.next_rec.kind }}-{{ r.next_rec.id }}">{{ r.next_rec.title or "unnamed" }} ›</a>{% endif %}</p>{% endif %}
   <dl class="more">
     <dt>In the video</dt><dd>{{ r.t|mmss }}{% set where_in = r.t|in_crate(job.seconds) %}{% if where_in %} · {{ where_in }}{% endif %}</dd>
-    {% if r.set_line %}<dt>Set</dt><dd class="set-line">{{ r.set_line }}{% if r.set_seen and r.set_seen.sides %}<br>This one: {% for s in r.set_seen.sides %}side {{ s }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}{% for x in r.set_rows or [] %}<br><a href="/jobs/{{ x.job }}/results?open={{ x.open }}">Also seen: {{ x.where }} · {{ x.t|mmss }}{% if x.sides != "nothing read" %} ({{ x.sides }}){% endif %}</a>{% endfor %}</dd>{% endif %}
+    {% if r.set_line %}<dt>Set</dt><dd class="set-line">{{ r.set_line }}{% if r.set_sides %}<br>This one: {% for s in r.set_sides %}side {{ s }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}{% for x in r.set_rows or [] %}<br><a href="/jobs/{{ x.job }}/results?open={{ x.open }}">Also seen: {{ x.where }} · {{ x.t|mmss }}{% if x.sides != "nothing read" %} ({{ x.sides }}){% endif %}</a>{% endfor %}</dd>{% endif %}
     {% if r.sleeve %}<dt>Sleeve</dt><dd>{{ r.sleeve }}</dd>{% endif %}
     <dt>Tier</dt><dd>{{ r.tier or "—" }}</dd>
     {% if r.quest %}<dt>Your want list</dt><dd>{{ r.quest_match or "album on want list" }}{% if r.flip %} · also a FLIP{% endif %}</dd>{% endif %}

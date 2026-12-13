@@ -77,7 +77,7 @@ def test_a_label_saying_side_3_flags_a_record_discogs_lists_alone():
 def test_mark_a_master_only_when_most_common_pressings_are_sets():
     rels = {1: TWO_LP, 2: TWO_LP, 3: {"formats": [{"name": "Vinyl", "qty": "1"}]}}
     client = SimpleNamespace(release=lambda rid: rels[int(rid)])
-    p = SimpleNamespace(kind="master", id=9, common_ids=["1", "2", "3"], text="", reads=[],
+    p = SimpleNamespace(kind="master", id=9, common_ids=["1", "2", "3"], text="", reads=[], title="",
                         catno="", set={})
     sets.mark(client, p)
     assert p.set["discs"] == 2
@@ -97,3 +97,29 @@ def test_sleeve_asks_once_per_named_crop(tmp_path):
     cfg = {"model": "test/model-1", "image_long_side": 64, "workers": 2}
     assert sleeve.mark(tmp_path, entries, cfg, transport) == 1
     assert entries[0]["sleeve"] == "loose" and "sleeve" not in entries[1] and calls == [1]
+
+
+def test_capitol_part_and_prefix_agree_or_lean_on_a_discogs_set():
+    both = sets.seen("ALBUM EBF-352 | PART 3 | (F3-352)", [])
+    assert sets.hint(both) and sets.sides_read(both) == ["3"]
+    part = sets.seen("JACKIE GLEASON | PART 3", [])
+    assert not sets.hint(part) and sets.sides_read(part, 2) == ["3"]
+    assert sets.disc_of(sets.sides_read(part, 2)[0], [], 2) == 2
+    prefix = sets.seen("", [], "F3-352")
+    assert not sets.hint(prefix) and sets.sides_read(prefix, 2) == ["3"]
+
+
+def test_part_in_a_song_title_is_not_a_side():
+    s = sets.seen("DECCA | Dance Night Part 3 | PART 3", [], "F3-100", "Dance Night Part 3")
+    assert s["parts"] == [] and not sets.hint(s)
+    assert sets.seen("", [{"title": "Night Train Part 3"}])["parts"] == []
+
+
+def test_a_run_on_or_implausible_side_does_not_flag():
+    glued = sets.seen("45 RPM | SIDE7 | EagmRecord", [])
+    assert not sets.hint(glued) and sets.sides_read(glued) == []
+    assert sets.sides_read(glued, 4) == ["7"] and sets.sides_read(glued, 2) == []
+    assert not sets.hint(sets.seen("SIDE 9", []))
+    r = rec(1.0, set={}, set_seen=glued)
+    sets.annotate([("45", "Crate 1", "j1", r)])
+    assert "set_badge" not in r
