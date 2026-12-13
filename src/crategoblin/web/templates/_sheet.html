@@ -21,7 +21,7 @@
   <p>{{ "{:,}".format(r.want or 0) }} want · {{ "{:,}".format(r.have or 0) }} have{% if r.quest %} · {{ w.b_wantlist }}: {{ r.quest_match or "album on your wantlist" }}{% elif r.mw_hot %} · {{ w.b_demand }}{% endif %}</p>
 
   {% if r.rating or r.keeper_why or r.for_you_why or r.gem %}<h3>{{ w.music }}</h3>
-  <p>{% if r.rating %}★ {{ "%.1f"|format(r.rating) }}{% if r.votes %} by {{ r.votes }}{% endif %}{% endif %}{% if r.keeper_why %}{% if r.rating %} · {% endif %}{{ r.keeper_why }}{% endif %}</p>
+  <p>{% if r.rating %}★ {{ "%.1f"|format(r.rating) }}{% if r.votes %} by {{ r.votes }}{% endif %}{% endif %}{% set parts = (r.keeper_why or "").split(" · ")|reject("equalto", "")|select("ne_rating_want")|list %}{% if parts %}{% if r.rating %} · {% endif %}{{ parts|join(" · ") }}{% endif %}</p>
   {% if r.for_you_why %}<p>{{ w.foryou }}: {{ r.for_you_why }}</p>{% endif %}
   {% if r.gem %}<p>◆ {{ w.gem }}: {{ r.gem_why }}</p>{% endif %}{% endif %}
   {% if r.kind in ("master", "release") and not r.check %}<div class="story sh-story" data-url="/jobs/{{ job.id }}/story?t={{ k }}"></div>{% endif %}
