@@ -469,3 +469,10 @@ Jefferson Airplane row gone, others moved to the pressing with the label's numbe
 Still unread: numbers the catalog does not have for that label (ABC-11435, 615-0015),
 and singles not on Discogs. Polar unwrapping of curved text was not tried: the four
 turns already read the straight catalog-number line.
+
+Live 01:34 (24ea430; jobs.db backed up to data/web/jobs.db.bak-20261213-013428, gates
+403/302/200/403). All five 45s stacks were re-run in full through the app (their previous
+results copied to data/web/runprev-bak-20261213-0134/ first). Live, as the app shows them
+now: IMG_5966 80.0% right / 0.0% wrong (unchanged); IMG_5967 51.9% right / 14.8% wrong
+(was 44.4 / 22.2 before tonight's two 45s changes). Claude spend for the re-runs: about
+$0.002.
