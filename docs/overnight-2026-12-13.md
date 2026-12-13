@@ -207,3 +207,17 @@ case itself. Left open in docs/known-issues.md.
 3. Show single-listing prices as "1 copy listed at $50" instead of a price?
 4. Install the CUDA 13 / cuDNN 9 runtime from PyPI (nvidia-*-cu13, ~1.5 GB, into .venv,
    no sudo) so OCR runs on the GPU? OCR is now the slowest step (~55 s of a 90 s stack).
+
+## 10. Find it again (branch m29-find-it, live)
+
+A record's details now show the records before and after it in the crate (links) and a
+"Find it" strip: three frames 1.5 s before, at and after its moment in the clip (made
+once at 360 px from the video via crategoblin.video.decode, ~1.8 s for the first view,
+cached after). With "about 1/3 of the way in" that is enough to spot it in the bin by
+the records around it. Screenshot: reports/screens/find-it-390.png.
+
+## 7a. List pictures that show no cover
+
+Since item 3, a sure record's list picture is the catalog cover, so a mid-flip frame
+only shows on unsure rows (Check these). The video crop of a record is already the one
+its name was read from (the highest-confidence sighting); not changed further.
