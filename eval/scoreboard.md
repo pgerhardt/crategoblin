@@ -193,3 +193,7 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-12 23:10 | m34-seg02-IMG_5961 | 53 | 84.9 | 4.2 | 2.1 | 80.4 | 5.9 | segment min 0.3 vs 0.2, local naming, read rows (m30) |
 | 2026-12-12 23:12 | m34-seg03-IMG_5962 | 47 | 80.9 | 0.0 | 0.0 | 71.7 | 8.7 | segment min 0.3 vs 0.2, local naming, read rows (m30) |
 | 2026-12-12 23:14 | m34-seg02-IMG_5962 | 47 | 80.9 | 0.0 | 0.0 | 71.7 | 8.7 | segment min 0.3 vs 0.2, local naming, read rows (m30) |
+| 2026-12-12 23:20 | m35-45s-ranked-IMG_5966 | 10 | 80.0 | 0.0 | 0.0 | 80.0 | 0.0 | first 45s keys; live run re-scored |
+| 2026-12-12 23:20 | m35-45s-read-IMG_5966 | 10 | 80.0 | 0.0 | 0.0 | 80.0 | 0.0 | first 45s keys; live run re-scored |
+| 2026-12-12 23:20 | m35-45s-ranked-IMG_5967 | 27 | 63.0 | 0.0 | 0.0 | 40.7 | 22.2 | first 45s keys; live run re-scored |
+| 2026-12-12 23:20 | m35-45s-read-IMG_5967 | 27 | 66.7 | 0.0 | 0.0 | 44.4 | 22.2 | first 45s keys; live run re-scored |

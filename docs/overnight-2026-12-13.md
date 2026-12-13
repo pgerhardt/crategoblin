@@ -363,3 +363,37 @@ Better on four keys, worse on two (a record cut in two names worse than whole), 
 duplicates. The rule was "right up, wrong flat on all keys": not shipped. A better path
 for the brief sightings (Sousa Forever!, 0.3 s) is probably a second look only at gaps
 between segments, not a lower floor everywhere.
+
+## 17. First 45s answer keys; read rows on for 45s
+
+eval/truth/IMG_5966.csv (10 singles) and IMG_5967.csv (27) are drafted by me from the
+video itself (frames every 0.25 s, read by eye), not from the pipeline's answers, then
+looked up in data/discogs/catalog-kinds.db by catalog number on the label: each row has
+the master and the release_id of the pressing whose catalog number matches. Rows to check
+(confidence medium): the Capitol Latin Dance Set EP disc (Album 567, disc 2 not on
+Discogs; master from the LP), Ralph Marterie's Mercury EP-1-3070, the two discs from RCA's
+Listener's Digest box SPD-1 (Grieg, Beethoven; keyed to the box), and two Rocking Horse
+children's singles (KO 14) that are not in the catalog. In IMG_5966 a Columbia company
+sleeve at 14.5-17 s shows the picture sleeve under it through its hole: an empty sleeve,
+not keyed. pmg: worth a look before these keys are used to tune 45s.
+
+Re-scoring the live runs (scoreboard m35-45s-*):
+
+| key | found % | right % | wrong % |
+|---|---|---|---|
+| IMG_5966 | 80.0 | 80.0 | 0.0 |
+| IMG_5967 | 63.0 | 40.7 | 22.2 |
+| IMG_5967 with read rows | 66.7 | 44.4 | 22.2 |
+
+Read rows on 45s: one row added in IMG_5967 (The Three Little Pigs, a Rocking Horse
+single not on Discogs), right; none in IMG_5966; wrong flat. Turned on
+([singles.read_rows] enabled = true).
+
+The six wrong in IMG_5967 are all the right song on the wrong Discogs entry, and the
+label's catalog number would have told them apart: David Cassidy "Cherish" (named the
+Bell 45,187 master, label says 45-150), Jackie Gleason (the 1953 single, label says EP
+EBF-352), John Sebastian "You're A Big Boy Now" (label says The Lovin' Spoonful KA 225),
+Grieg/Rubinstein (the Red Seal set; this disc is from the Listener's Digest box),
+Goldilocks (another children's record), Judy Collins (a second Discogs master of the same
+single; EKS-45709 is under 727249). Next for 45s: when the catalog number is read, prefer
+the master holding that number over a title match.

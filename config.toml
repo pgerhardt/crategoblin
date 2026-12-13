@@ -396,7 +396,7 @@ fts_candidates = 300
 
 [singles]  # 45s mode: a job uploaded as a stack of 7-inch singles (jobs.kind = '45').
            # Each [singles.<table>] replaces those keys of <table> for such a job only
-           # (config.for_kind; the worker sets CG_KIND=45). Untuned: no 45s answer key yet.
+           # (config.for_kind; the worker sets CG_KIND=45). Answer keys: eval/truth/IMG_5966, IMG_5967.
 
 [singles.formats]
 allowed = ['7"']           # name and price 7-inch pressings only, with the same guards
@@ -417,8 +417,8 @@ split_sides = true         # a title read may match one side of an "A-side / B-s
 catno_label_exact = true   # catalog number and label both match: the pick step decides, no title check
 read_during_ocr = true     # the model reads every label while OCR runs (GPU and CPU side by side)
 
-[singles.read_rows]  # not measured on 45s keys yet: off
-enabled = false
+[singles.read_rows]  # 45s keys IMG_5966/5967 (2026-12-13): +1 right (a children's single not on
+enabled = true       # Discogs), wrong flat; see docs/overnight-2026-12-13.md section 17
 
 [singles.confidence]
 catno_agree = true         # a catalog-number match is sure only if the artist or a song read on the label agrees
