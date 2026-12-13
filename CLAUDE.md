@@ -7,3 +7,7 @@
 - Decode video only through `crategoblin.video.decode` (handles rotation and HDR tone mapping).
 - Tunable numbers go in `config.toml`, not in code. Secrets go in `.env`, never in git.
 - Local models first; Claude API only as fallback, with the per-video cost cap enforced.
+- The live app runs from `main` in the main checkout (systemd user unit `crategoblin-web`,
+  see docs/deploy.md). Back up `data/web/jobs.db` before restarting it; never run work
+  there while a job is uploading or running.
+- Record decisions and measurements in `docs/` (latest: docs/overnight-2026-12-13.md).

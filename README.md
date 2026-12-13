@@ -8,7 +8,19 @@ Build plan: https://claude.ai/artifact/196Hy7vqXb9dT6rqnyfher
 
 ## Status
 
-Milestone 0 (answer key and scoreboard) is in place. The pipeline itself starts in milestone 1.
+The pipeline (segment, name, price, rank) and the phone web app run every day on one box
+with two GPUs, online at app.crategoblin.com behind Cloudflare Access (see
+[docs/deploy.md](docs/deploy.md)). Scores per answer key are in `eval/scoreboard.md`;
+what changed most recently and why is in `docs/overnight-2026-12-13.md`; open problems are in
+`docs/known-issues.md`.
+
+Quick start on a fresh checkout of `main`:
+
+    pip install -e ".[dev,ocr,web,claude]"
+    pytest -q && ruff check .
+    cg index-discogs                  # once: data/discogs/catalog.db from the monthly dumps
+    vllm serve ...                    # the local vision model (see "Discogs catalog" below)
+    cg serve                          # the web app on 127.0.0.1:8790
 
 ## Setup
 
@@ -26,6 +38,11 @@ Needs Python 3.12+ and ffmpeg (built with zscale, for HDR iPhone video).
     cg index-discogs                     # build data/discogs/catalog.db from the Discogs dumps
     cg catalog-search "Herb Alpert SRO"  # candidate masters from the local catalog
     cg identify data/run                 # name crops with local OCR -> predictions_ocr.json
+    cg rank data/run                     # price and rank -> ranked.json
+    cg keepers / art / covers RUN        # the later web stages, by hand
+    cg shiny-build RELEASES_DUMP         # data/discogs/shiny.db, the SHINY? side table
+    cg ratings export                    # thumbs up / down from the app, for later tuning
+    cg serve                             # the web app
 
 `cg eval --name` appends a line to `eval/scoreboard.md`.
 
@@ -139,6 +156,26 @@ Pick a video on the phone; it uploads in 10 MB chunks over the tus protocol and 
 if the connection drops (pick the same file again). One video runs at a time through
 `cg segment`, `cg identify --vlm --claude` and `cg rank`; jobs and results live under
 `data/web/` and survive a restart. The results list shows one row per record; tap a row
-for details. Unsure matches sit folded under "check these". No login yet: keep it on
-127.0.0.1 until the tunnel and access control from milestone 5 are in place.
-Screenshots at phone width: `reports/screens/`.
+for details. Unsure matches sit folded under "check these". The app only answers
+requests signed by Cloudflare Access (or arrive on the private LAN/Tailscale listener, `[web] lan_listen` / `lan_port`); see
+[docs/deploy.md](docs/deploy.md). Screenshots at phone width: `reports/screens/`.
+
+Each job runs these stages (`web/worker.py`): segment, name (OCR and the local model side
+by side, Claude only for what they leave), price, cover pictures, Keepers, cover art.
+A stack of 7-inch singles uploaded as "45s" uses `[singles.*]` over the settings above.
+
+What the results show, and where each comes from:
+
+| on screen | what it means | code, settings |
+|---|---|---|
+| price, tier, FLIP, PRESSING | resale value (see above) | `price/rank.py`, `[tiers]` `[flip]` |
+| WANT LIST | on your Discogs want list | `price/quest.py` |
+| SHINY? | the album has a pressing collectors look for (engineer, audiophile label) | `price/shiny.py`, `[shiny]`, data/discogs/shiny.db (`cg shiny-build`) |
+| WANTED, "Most wanted" sort | many collectors want it, few have it | `price/wanted.py`, `[most_wanted]` |
+| "Keepers" sort | worth owning for the music, whatever it sells for | `price/keeper.py`, `[keeper]` (`cg keepers RUN`) |
+| catalog cover | the Discogs cover of a sure match | `price/art.py`, `[art]` (`cg art RUN`) |
+| "not found on Discogs" | read clearly, but no catalog match: unsure, unpriced | `rank.read_rows`, `[read_rows]` |
+| "about 2/3 of the way in", "Next to it", "Find it" frames | where the record sits in the crate | `web/app.py`, `[web] find_*` |
+
+A visit (a place and day) groups its crates; its page lists every record from all of them.
+None of the words above sends an alert: push alerts are only for finds (`web/push.py`).

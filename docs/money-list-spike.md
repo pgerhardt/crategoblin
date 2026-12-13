@@ -1,0 +1,77 @@
+# Money list (M9): feasibility spike, 2026-12-12
+
+Question: can this box keep a "money list" (records worth $50+ that collectors want) with
+a picture of each cover, and recognise one in a crate video from its look alone, before
+any text is read?
+
+Short answer: the list is feasible with a slow nightly drip of Discogs calls; matching by
+look needs a learned image-embedding model. The no-download method tried here (ORB
+keypoints) finds the right cover only 26-29% of the time at a usable error rate.
+Nothing here is deployed.
+
+## How big is the list?
+
+The dumps have no prices and no want/have counts, so the list has to come from the API.
+
+| what | count | source |
+|---|---|---|
+| masters in the catalog | 2,619,228 | catalog-kinds.db |
+| masters with an LP | 844,748 | |
+| LP masters, 1950-1985 (pmg's crates are almost all from these years) | 329,331 | |
+| ... with a noted cutting engineer or audiophile label in those years | 109,659 | shiny.db |
+| records priced in pmg's 22 crates so far | 1,050 | ranked.json |
+| ... at $20 or more | 14 (1.3%) | |
+| ... at $50 or more | 4 (0.4%) | 3 of them with 50+ wants |
+
+Pricing one album takes about 3 Discogs calls (versions, then the stats of the most-owned
+pressings; tonight's re-ranks show ~8 cached responses per record including want/have).
+At the 1 call per second limit that is ~86,000 calls a day:
+
+- all 329k LP masters from 1950-85: ~1M calls, ~12 days for a first pass, then a
+  refresh cycle of the same length;
+- starting with the 110k with a shiny signal and the genres that fetch money (jazz, soul,
+  psych, blues, early rock'n'roll, private press): a first useful list within 4 days.
+
+If 1-3% of those masters clear $50 with 50+ wants (thrift crates show 0.4%, but they are
+selected against money), the list holds 3,000-10,000 albums, 2-3 notable pressings each.
+
+## Covers: fetch cost and storage
+
+At 1 image per second (i.discogs.com only, the rule the app's art step already keeps):
+20,000-30,000 covers take 6-8 hours. Measured on data/art (437 covers fetched tonight):
+76 KB per 600 px cover and 7 KB per thumbnail, so 30,000 covers are ~2.5 GB. An
+embedding per cover (512 floats, half precision) is 1 KB: 30 MB for the whole list, small
+enough to search by brute force on the GPU in milliseconds.
+
+## Matching a crop to its cover: tiny test
+
+eval/spike/money_list_orb.py. Index: the 435 catalog covers in data/art, which belong
+to records in tonight's crates, so the right answer is known. Queries: 150 video crops of
+records whose cover is in the index, plus 50 whose cover is not (to count false matches).
+ORB features (1000 per image, 480 px), ratio test, RANSAC homography; score is the number
+of inliers.
+
+| rule | right cover found | wrong cover | false match (cover not in index) |
+|---|---|---|---|
+| best match, any score | 64/150 (43%) | 86 | - |
+| 15+ inliers | 44/150 (29%) | 9 | 8/50 |
+| 15+ inliers and twice the runner-up | 39/150 (26%) | 8 | 6/50 |
+| 30+ inliers | 16/150 (11%) | 1 | 2/50 |
+
+0.8 s per crop against 435 covers on the CPU; it grows with the index, so 30,000 covers
+would also be too slow (~1 minute per crop). Crate crops are angled, partly hidden by the
+next sleeve and often glared; keypoints on 1960s covers (big flat type, photos) match
+poorly. Not good enough to flag a find.
+
+## What would work
+
+1. A learned image embedding (CLIP / SigLIP / DINOv2 class, 0.3-1 GB of weights, runs on
+   one 3090 next to vLLM). Index the money-list covers once; per crop, embed (a few ms)
+   and take the top 5 by cosine similarity.
+2. Verify the top 5 with what the box already has: the local Qwen3-VL picks among them
+   (the verify prompt naming uses today), and the OCR words must not contradict the pick.
+3. Only a verified match is a money-list hit; it goes to the top of the list with a
+   "Looks like ..." line, never straight to an alert until measured on the keys.
+
+Needs pmg's OK: downloading an embedding model's weights (1), and a standing nightly
+Discogs drip for the list (reads only, within the rate limit).

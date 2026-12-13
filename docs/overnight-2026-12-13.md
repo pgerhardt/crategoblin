@@ -264,3 +264,26 @@ Remaining misses on the two weak videos: wrong reads by both models (Curly Putma
 as "Carly Putnam"), covers flipped forward (Mac Davis printed upside down), and very
 short sightings (Sousa Forever!, 0.3 s) that segmentation drops: a shorter minimum
 segment is being measured.
+
+## 11. Money list spike: docs/money-list-spike.md
+
+The list itself is feasible with a nightly read-only drip (about 12 days for all 1950-85
+LP albums at 1 call/s, 4 days for a first useful list). Matching a crop to a cover by look
+needs a learned image-embedding model: ORB keypoints (no download) found the right cover
+for only 26-29% of crops at a usable error rate, 43% at best with many wrong. Needs pmg's
+OK to download model weights.
+
+## 12. Housekeeping
+
+README: status, quick start, every command, and a table of what each word or sort in the
+results means and which code and settings make it. CLAUDE.md: where the live app runs and
+where decisions are written. Nothing removed.
+
+## Re-pricing the live LP crates for read rows
+
+All 17 LP jobs were re-priced through the app's own "prices" re-run so the new rows show.
+Before that, each job's run.prev (which a re-run replaces) and its ranked.json were copied
+to data/web/runprev-bak-20261212-2246/. Re-pricing also brings older crates up to the
+current pricing rules (for example "lowest asking price over the 3 most-owned pressings"),
+so some small prices moved; scores on the keys were measured on fresh re-ranks and are
+unchanged apart from the gains above.
