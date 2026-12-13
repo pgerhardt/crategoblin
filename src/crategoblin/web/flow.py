@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+import secrets
 import threading
 import time
 from pathlib import Path
@@ -512,7 +513,12 @@ class Flow:
             from crategoblin.web.push import KINDS
 
             on = self.push.settings(request.state.user)
+            user = self.accounts.get(request.state.user)
             return pages.TemplateResponse(request, "settings.html", {
+                "who": request.state.user, "via_access": request.state.via_access,
+                "discogs_user": user.get("discogs_user", ""), "discogs_on": self.discogs.on,
+                "discogs": request.query_params.get("discogs", ""),
+                "usage": self.accounts.usage(request.state.user),
                 "tab": "record", "saved": bool(saved), "phones": self.push.count(request.state.user),
                 "kinds": [(k, label.format(tier=self.min_tier.capitalize()), on[k])
                           for k, label, _ in KINDS]})
@@ -524,6 +530,49 @@ class Flow:
             f = await form(request)
             self.push.set(request.state.user, {k: f.get(k) == "1" for k, _, _ in KINDS})
             return RedirectResponse("/settings?saved=1", 303)
+
+        @app.post("/settings/discogs/link")
+        def discogs_link(request: Request):
+            """Send the person to Discogs to approve read access to their account."""
+            from crategoblin.web.discogs_link import LinkError
+
+            if not request.state.user:
+                raise HTTPException(403, "sign in first")
+            host = request.headers.get("host", "")
+            scheme = "https" if request.state.via_access else request.url.scheme
+            try:
+                token, secret, url = self.discogs.start(
+                    f"{scheme}://{host}/settings/discogs/done")
+            except LinkError as e:
+                print(f"discogs link: {e}", flush=True)  # step and status only
+                return RedirectResponse("/settings?discogs=failed", 303)
+            self.accounts.pending(request.state.user, token, secret)
+            return RedirectResponse(url, 303)
+
+        @app.get("/settings/discogs/done")
+        def discogs_done(request: Request, oauth_token: str = "", oauth_verifier: str = "",
+                         denied: str = ""):
+            """Back from Discogs: swap the approved request token for an access token."""
+            from crategoblin.web.discogs_link import LinkError
+
+            p = self.accounts.pending(request.state.user) if request.state.user else {}
+            fresh = p and time.time() - float(p.get("at", 0)) < 900
+            if denied or not fresh or not oauth_verifier or \
+                    not secrets.compare_digest(p.get("token", ""), oauth_token):
+                return RedirectResponse("/settings?discogs=failed", 303)
+            try:
+                name, token, secret = self.discogs.finish(p["token"], p["secret"],
+                                                          oauth_verifier[:200])
+            except LinkError as e:
+                print(f"discogs link: {e}", flush=True)
+                return RedirectResponse("/settings?discogs=failed", 303)
+            self.accounts.link(request.state.user, name, token, secret)
+            return RedirectResponse("/settings?discogs=linked", 303)
+
+        @app.post("/settings/discogs/unlink")
+        def discogs_unlink(request: Request):
+            self.accounts.unlink(request.state.user)
+            return RedirectResponse("/settings?discogs=unlinked", 303)
 
         @app.get("/visits/{vid}/review", response_class=HTMLResponse)
         def review_visit(request: Request, vid: str, only: str = ""):

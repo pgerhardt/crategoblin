@@ -1,0 +1,6 @@
+{
+ "_about": "Discogs OAuth 1.0a answers in the shape Discogs documents (developers page, OAuth flow). Values are made up for tests; no real token is recorded here.",
+ "request_token": "oauth_token=reqTOKENabc123&oauth_token_secret=reqSECRETxyz789&oauth_callback_confirmed=true",
+ "access_token": "oauth_token=accTOKENdef456&oauth_token_secret=accSECRETuvw000",
+ "identity": {"id": 1234567, "username": "goblin_tester", "resource_url": "https://api.discogs.com/users/goblin_tester", "consumer_name": "crategoblin"}
+}
