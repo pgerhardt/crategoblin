@@ -14,6 +14,7 @@ automatically beat a fast $20 one) and gives at most one quiet hint.
 from __future__ import annotations
 
 import math
+import re
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -77,6 +78,8 @@ class Priced:
     good_listen: float | None = None  # vote-weighted rating plus a lift for wants
     name_read: bool | None = None     # the OCR read a word of the name (None: read too little)
     catno: str = ""                   # catalog number read off the label (45s mode)
+    names: list = field(default_factory=list)  # the matched release's artists and track titles
+    catnos: list = field(default_factory=list)  # the matched release's catalog numbers
     errors: list[str] = field(default_factory=list)
 
     @property
@@ -265,6 +268,8 @@ def lookup(client: Client, p: Priced, quest_masters: set[str], con=None,
                                     "Discogs entries for this album")
         else:
             r = client.release(p.id)
+            p.names = release_names(r)
+            p.catnos = [str(lb.get("catno") or "") for lb in r.get("labels") or []]
             p.master_of = str(r.get("master_id") or "")
             c = r.get("community", {})
             p.want, p.have = int(c.get("want") or 0), int(c.get("have") or 0)
@@ -552,6 +557,53 @@ def fold_neighbours(out: list[Priced], seconds: float,
             out.remove(drop)
 
 
+def release_names(r: dict) -> list[str]:
+    """Artists and titles of a Discogs release: its title, every track, and every artist
+    credited on it or on a track (an EP is filed under its album, its label shows songs)."""
+    names = [str(r.get("title") or "")]
+    names += [str(a.get("name") or "") for a in r.get("artists") or []]
+    for t in r.get("tracklist") or []:
+        names.append(str(t.get("title") or ""))
+        names += [str(a.get("name") or "") for a in (t.get("artists") or []) + (t.get("extraartists") or [])]
+    return [n for n in names if n]
+
+
+WORD = re.compile(r"[a-z0-9]+")
+COMMON = frozenset(["the", "and", "his", "her", "with", "orchestra", "chorus", "band", "from", "for", "you", "your", "are", "not"])
+
+
+def _words(text: str) -> set[str]:
+    return {w for w in WORD.findall(text.lower()) if len(w) >= 4 and w not in COMMON}
+
+
+def _catno_key(catno: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", catno.lower())
+
+
+def label_doubt(p: Priced) -> str:
+    """Why a 45's match is not yet sure from what its label says, or "".
+
+    - the label's catalog number is the match's, but neither the artist nor a song read
+      on the label is on that release (an album side or another record shares it);
+    - the label's catalog number is not the match's and the artist read is not on it
+      either (the same song title by someone else)."""
+    if not p.catno:
+        return ""
+    def said(*keys):
+        return _words(" ".join(str(r.get(k) or "") for r in p.reads for k in keys))
+    known = _words(" ".join([p.artist, p.title, *p.names]))
+    artist, songs = said("artist"), said("title", "other_text")
+    artist_ok, song_ok = bool(artist & known), bool(songs & known)
+    plain = _catno_key(p.catno)
+    same = [c for c in p.catnos if c and (_catno_key(c) == plain or (len(plain) >= 4 and (
+        _catno_key(c).endswith(plain) or plain.endswith(_catno_key(c)))))]
+    if same and (artist or songs) and not (artist_ok or song_ok):
+        return "catalog number only"
+    if p.catnos and not same and artist and not artist_ok:
+        return "catalog number and artist on the label differ"
+    return ""
+
+
 def finalize(out: list[Priced], cfg: dict) -> None:
     liq = cfg["liquidity"]
     for p in out:
@@ -570,6 +622,12 @@ def finalize(out: list[Priced], cfg: dict) -> None:
             # not a find yet: it waits in "check these", ranked low
             p.check = True
             p.why = [*p.why, "price from one listing" if p.trust == "low" else "unsure match"]
+        doubt = label_doubt(p) if ccfg.get("catno_agree") and not p.check else ""
+        if doubt:
+            # an album's side or another record can share a catalog number or a song
+            # title: the name waits until the label's artist or a song agrees
+            p.check, p.flip = True, False
+            p.why = [*p.why, doubt]
         claim = (p.check_pressing or p.flip or (p.value is not None and p.value >= ccfg.get(
             "big_claim_value", float("inf"))))
         if ccfg.get("big_claim_read") and claim and p.name_read is False and not p.check:

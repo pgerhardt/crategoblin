@@ -192,3 +192,30 @@ def test_catalog_number_and_label_skip_the_title_check(tmp_path):
     assert got[0].exact and got[0].id == 1
     assert not vlm.candidates_for(cat, {**read, "label": ""}, [], cfg)   # no label read: gated
     assert not vlm.candidates_for(cat, read, [], {**cfg, "catno_label_exact": False})
+
+
+def test_a_45_named_from_a_song_title_alone_waits_when_the_label_disagrees():
+    from crategoblin.price.rank import Priced, label_doubt
+
+    def p(artist, title, read, catnos, names=()):
+        q = Priced(1.0, artist, title, "release", "1")
+        q.reads, q.catno, q.catnos, q.names = [read], read.get("catalog_number", ""), catnos, list(names)
+        return q
+    # the same song by someone else, another catalog number: wait
+    tango = p("Les Baxter & His Orchestra", "The Moon Was Yellow / Romantic Rio",
+              {"artist": "Tango Orchestra", "title": "The Moon Was Yellow", "catalog_number": "EBF-182"},
+              ["45 CG36"])
+    assert label_doubt(tango) == "catalog number and artist on the label differ"
+    # an EP filed under its album: a song on the label is one of its tracks: sure
+    ep = p("Glenn Miller And His Orchestra", "The Glenn Miller Story Vol.2",
+           {"artist": "The Universal International Orchestra", "title": "Pennsylvania 6-5000",
+            "catalog_number": "ED 2125"}, ["ED 2125"], ["Pennsylvania 6-5000", "Moonlight Serenade"])
+    assert label_doubt(ep) == ""
+    # the catalog number alone, nothing else read on the label agrees: wait
+    alone = p("Somebody", "Other Song", {"artist": "Nobody Known", "title": "Different Words",
+                                         "catalog_number": "45-123"}, ["45-123"])
+    assert label_doubt(alone) == "catalog number only"
+    # a right match: artist agrees
+    right = p("Teresa Brewer", "Ricochet / Till I Waltz Again With You",
+              {"artist": "Teresa Brewer", "title": "Ricochet", "catalog_number": "9-61043"}, ["9-61043"])
+    assert label_doubt(right) == ""
