@@ -207,3 +207,9 @@ button { font: inherit; }
 .ghost.danger { color: #b00020; border-color: #b00020; }
 .quiet-link { display: block; margin-top: 28px; text-align: center; color: var(--muted); font-size: 13px; }
 .crate.paused .crate-state { color: #b06000; font-weight: 600; }
+
+.find { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0 0 8px; }
+.find img { width: 100%; height: auto; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 6px; background: var(--line); }
+.find img:nth-child(2) { outline: 2px solid var(--accent, #d33); outline-offset: -2px; }
+.nbrs { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+.nbrs a { color: inherit; }

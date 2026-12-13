@@ -86,7 +86,7 @@ def test_check_pressing_group_and_a_thumbs_down_on_a_common_price(tmp_path):
     page = c.get(f"/jobs/{job}/results").text
     assert "Check pressing" in page and "common · $20 if 1957 original" in page
     assert "Original: Westminster XWN 18428, 1957 US<br>Common:" in page
-    assert page.index("Check pressing") > page.index(b["title"].replace("'", "&#39;"))
+    assert page.index("Check pressing") > page.index('class="title">' + b["title"].replace("'", "&#39;"))
     for r in (a, b):
         c.post(f"/jobs/{job}/rate", data={"rkey": key(r), "verdict": -1})
     out = tmp_path / "export" / "ratings"
@@ -103,14 +103,14 @@ def test_a_thumb_settles_an_unsure_name_but_never_a_doubtful_price(tmp_path):
     unsure = next(r for r in recs if r.get("check"))          # Four Centuries, no artist read
     sure = next(r for r in recs if not r.get("check"))
     page = c.get(f"/jobs/{job}/results").text
-    assert page.index("Check these") < page.index(unsure["title"])
+    assert page.index("Check these") < page.index('class="title">' + unsure["title"])
     c.post(f"/jobs/{job}/rate", data={"rkey": key(unsure), "verdict": 1})
     c.post(f"/jobs/{job}/rate", data={"rkey": key(sure), "verdict": -1})
     page = c.get(f"/jobs/{job}/results").text
-    assert page.index(unsure["title"]) < page.index("Check these") < page.index(sure["title"])
+    assert page.index('class="title">' + unsure["title"]) < page.index("Check these") < page.index('class="title">' + sure["title"])
     c.post(f"/jobs/{job}/rate", data={"rkey": key(unsure), "verdict": 0})   # undone
     page = c.get(f"/jobs/{job}/results").text
-    assert page.index("Check these") < page.index(unsure["title"])
+    assert page.index("Check these") < page.index('class="title">' + unsure["title"])
     # the price guard stays: a one-listing price waits in check whatever the thumb says
     dear = {**unsure, "why": ["weak text match", "price from one listing"]}
     assert verdicts.apply([dear], {key(dear): 1})[0]["check"]

@@ -2,7 +2,7 @@
 (function () {
   function load(d) {
     if (!d.open) return;
-    d.querySelectorAll(".still img[data-src], .pair img[data-src]").forEach(function (img) {
+    d.querySelectorAll(".still img[data-src], .pair img[data-src], .find img[data-src]").forEach(function (img) {
       img.src = img.dataset.src; img.removeAttribute("data-src");
     });
   }

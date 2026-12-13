@@ -343,6 +343,15 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             sure.sort(key=lambda r: -(r.get("keeper") if r.get("keeper") is not None else -9))
         pressing = [r for r in recs if r.get("check_pressing") and not r.get("check")]
         check = [r for r in recs if r.get("check")]
+        # each record's neighbours in the crate (by time in the clip), to find it again
+        order = sorted((r for r in recs if r.get("t") is not None), key=lambda r: r["t"])
+        for i, r in enumerate(order):
+            r["prev_rec"] = order[i - 1] if i else None
+            r["next_rec"] = order[i + 1] if i + 1 < len(order) else None
+            span = float(web.get("find_seconds", 1.5))
+            end = float(job.seconds or r["t"] + span)
+            r["find_ms"] = [int(1000 * max(0.0, min(end - 0.1, r["t"] + d)))
+                            for d in (-span, 0.0, span)]
         # ?open=master-123 opens that record's details (a link to one record)
         priced = f.stat().st_mtime
         return pages.TemplateResponse(request, "results.html", {
@@ -450,6 +459,33 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         if not f.exists():
             raise HTTPException(404)
         return FileResponse(f, media_type="image/jpeg",
+                            headers={"Cache-Control": "max-age=604800"})
+
+    @app.get("/jobs/{job_id}/frame/{ms}")
+    def frame(request: Request, job_id: str, ms: int):
+        """One small frame of the clip at `ms` (the "Find it" strip), made once."""
+        job = job_or_404(job_id, request)
+        if ms < 0 or (job.seconds and ms > job.seconds * 1000 + 500):
+            raise HTTPException(404)
+        out = store.run_dir(job_id) / "frames" / f"{ms}.jpg"
+        if not out.exists():
+            import cv2
+
+            from crategoblin.video.decode import frame_at
+
+            video = store.video(job)
+            if not video.exists():
+                raise HTTPException(404)
+            try:
+                img = frame_at(video, ms / 1000, int(web.get("find_width", 360)))
+            except Exception:  # noqa: BLE001 - a frame past the end, an unreadable clip
+                raise HTTPException(404) from None
+            out.parent.mkdir(parents=True, exist_ok=True)
+            tmp = out.with_suffix(".tmp.jpg")
+            cv2.imwrite(str(tmp), cv2.cvtColor(img, cv2.COLOR_RGB2BGR),
+                        [cv2.IMWRITE_JPEG_QUALITY, 80])
+            tmp.replace(out)
+        return FileResponse(out, media_type="image/jpeg",
                             headers={"Cache-Control": "max-age=604800"})
 
     @app.get("/jobs/{job_id}/still/{name}")

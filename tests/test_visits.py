@@ -378,7 +378,7 @@ def test_most_wanted_sort_and_chip(tmp_path, filmed):
     top = sure[-1]["title"]
     page = c.get(f"/jobs/{job}/results?sort=wanted").text
     assert "<b>Most wanted</b>" in page and f"{100 * len(sure)} want · 120 have" in page
-    assert page.index(top) < page.index(sure[0]["title"])
+    assert page.index('class="title">' + top) < page.index('class="title">' + sure[0]["title"])
     vid = app.state.store.db.execute("select id from visits").fetchone()[0]
     rec = c.get(f"/visits/{vid}?view=records&sort=wanted").text
     assert rec.index(top) < rec.index(sure[0]["title"]) and "want · 120 have" in rec
@@ -401,7 +401,7 @@ def test_keepers_sort_and_chip(tmp_path, filmed):
     top = sure[-1]["title"]
     page = c.get(f"/jobs/{job}/results?sort=keeper").text
     assert "<b>Keepers</b>" in page and f"why {len(sure) - 1}" in page
-    assert page.index(top) < page.index(sure[0]["title"])
+    assert page.index('class="title">' + top) < page.index('class="title">' + sure[0]["title"])
     vid = app.state.store.db.execute("select id from visits").fetchone()[0]
     rec = c.get(f"/visits/{vid}?view=records&sort=keeper").text
     assert rec.index(top) < rec.index(sure[0]["title"])
@@ -440,3 +440,16 @@ def art_jpeg():
     b = io.BytesIO()
     Image.new("RGB", (60, 40)).save(b, "JPEG")
     return b.getvalue()
+
+
+def test_details_show_neighbours_and_a_find_it_strip(tmp_path, filmed):
+    app, c, _ = make(tmp_path)
+    filmed[1] = (1_765_500_000.0, 60.0)
+    job = upload(c, video(1))
+    app.state.worker.run_one()
+    recs = sorted(json.loads((app.state.store.run_dir(job) / "ranked.json").read_text()),
+                  key=lambda r: r["t"])
+    page = c.get(f"/jobs/{job}/results").text
+    assert "Next to it:" in page and f'href="#{recs[1]["kind"]}-{recs[1]["id"]}"' in page
+    assert f'data-src="/jobs/{job}/frame/' in page
+    assert c.get(f"/jobs/{job}/frame/-5").status_code in (404, 422)
