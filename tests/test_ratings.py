@@ -131,7 +131,7 @@ def test_review_page_saves_correct_incorrect_hold_and_exports_key_rows(tmp_path)
     assert f'href="/jobs/{job}/review"' in c.get(f"/jobs/{job}/results").text
     a, b, d = recs[0], recs[1], recs[2]
     post = lambda r, v, **kw: c.post(f"/jobs/{job}/rate", data={"rkey": key(r), "verdict": v, **kw})
-    assert post(a, 1).status_code == 200
+    assert post(a, 1, catno="45-R298").status_code == 200   # right record, number fixed
     assert post(b, -1, correction="Ronnie Self - Ain't I'm A Dog").status_code == 200
     assert post(d, 2).status_code == 200
     page = c.get(f"/jobs/{job}/review").text
@@ -147,6 +147,8 @@ def test_review_page_saves_correct_incorrect_hold_and_exports_key_rows(tmp_path)
     rows = {r["verdict"]: r for r in csv.DictReader(out.open())}
     assert n == 3 and set(rows) == {"correct", "incorrect", "hold"}
     assert rows["correct"]["confidence"] == "high" and rows["correct"]["title"] == a["title"]
+    assert rows["correct"]["catno"] == "45-R298" and "catalog number corrected" in rows["correct"]["notes"]
+    assert "45-R298 (your fix" in page
     assert (rows["incorrect"]["artist"], rows["incorrect"]["title"]) == ("Ronnie Self",
                                                                           "Ain't I'm A Dog")
     assert rows["incorrect"]["master_id"] == rows["incorrect"]["release_id"] == ""

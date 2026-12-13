@@ -109,6 +109,7 @@ def cards(job, run: Path, recs: list[dict], done: dict[str, dict]) -> list[dict]
             "read_catno": read.get("catalog_number_label") or read.get("catalog_number") or "",
             "verdict": d.get("verdict", 0) if same else 0,
             "correction": (d.get("correction") or "") if same else "",
+            "catno_fix": (d.get("catno_fix") or "") if same else "",
             "changed": bool(d) and not same,  # a re-run named this moment differently
         })
     return out
@@ -123,12 +124,12 @@ def export(db: Path, run: Path, job_id: str, out: Path, owner: str | None = None
 
     recs = {verdicts.rkey(r): r for r in json.loads((run / "ranked.json").read_text())}
     con = sqlite3.connect(db)
-    q = ("select rkey, verdict, correction, kind, id, owner, at, stale from ratings "
+    q = ("select rkey, verdict, correction, kind, id, owner, at, stale, catno_fix from ratings "
          "where job = ?" + (" and owner = ?" if owner else "") + " order by t")
     rows = con.execute(q, (job_id, owner) if owner else (job_id,)).fetchall()
     con.close()
     lines = []
-    for rkey, verdict, correction, kind, id_, who, at, stale in rows:
+    for rkey, verdict, correction, kind, id_, who, at, stale, catno_fix in rows:
         r = recs.get(rkey) or {}
         t = float(rkey)
         said = f"{r.get('artist') or ''} - {r.get('title') or ''}".strip(" -")
@@ -147,6 +148,9 @@ def export(db: Path, run: Path, job_id: str, out: Path, owner: str | None = None
         else:
             row.update(artist=r.get("artist") or "", title=r.get("title") or "",
                        confidence="hold", notes=f"review: hold (app said {said})")
+        if catno_fix:
+            row["catno"] = catno_fix
+            row["notes"] += f"; catalog number corrected (app read {r.get('catno') or 'none'})"
         if stale:
             row["notes"] += "; a re-run has since named this moment differently"
         row.update(verdict={1: "correct", -1: "incorrect", 2: "hold"}.get(verdict, str(verdict)),

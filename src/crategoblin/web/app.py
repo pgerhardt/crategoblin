@@ -513,7 +513,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             "source": r.get("source"), "priced_common": int(priced_common(r)), "crop": str(store.run_dir(job_id) / crop) if crop else "",
             "still": str(store.run_dir(job_id) / "stills" / crop) if crop else "",
             "version": VERSION,
-            "correction": (form.get("correction") or "").strip()[:200] or None})
+            "correction": (form.get("correction") or "").strip()[:200] or None,
+            "catno_fix": (form.get("catno") or "").strip()[:60] or None})
         return JSONResponse({"verdict": verdict})
 
     def method_of(job_id: str, crop: str) -> str:
