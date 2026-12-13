@@ -1,0 +1,51 @@
+"""Thin markets: a price that rests on one listing (or fails price trust) is shown as what
+it is, "1 copy at $50", with a "thin market" note, never as a price figure; such a record
+is never a FLIP and never sets off a money-tier alert. Want-list hits still alert."""
+from __future__ import annotations
+
+from markupsafe import Markup, escape
+
+from crategoblin.price.rank import money
+
+
+def thin(r: dict, listings: int = 1) -> bool:
+    """The price rests on `listings` copies or fewer, or the ranker judged it low trust."""
+    if r.get("value") is None or r.get("rough"):
+        return False
+    n = r.get("price_for_sale")
+    return r.get("trust") == "low" or (n is not None and 0 < n <= listings)
+
+
+def annotate(recs: list[dict], listings: int = 1) -> list[dict]:
+    """Mark thin-market records (in place) and take FLIP away from them."""
+    for r in recs:
+        if thin(r, listings):
+            r["thin"] = True
+            r["flip"] = False
+    return recs
+
+
+def short(r: dict) -> str:
+    """The list row's price: "$24", or "1 copy at $50" / "2 copies from $40"."""
+    if not r.get("thin"):
+        return money(r.get("value"))
+    n = r.get("price_for_sale") or 1
+    return f"1 copy at {money(r['value'])}" if n == 1 else f"{n} copies from {money(r['value'])}"
+
+
+def long(r: dict) -> str:
+    """The details' price: "1 copy listed at $50 · thin market (little sales data)"."""
+    if not r.get("thin"):
+        return money(r.get("value"))
+    n = r.get("price_for_sale") or 1
+    said = (f"1 copy listed at {money(r['value'])}" if n == 1
+            else f"{n} copies listed, from {money(r['value'])}")
+    return f"{said} · thin market (little sales data)"
+
+
+def price_html(r: dict) -> Markup:
+    """The list row's price span: a thin market drops the tier colour and says so."""
+    if not r.get("thin"):
+        return Markup(f'<span class="price t-{escape(r.get("tier") or "none")}">'
+                      f'{escape(money(r.get("value")))}</span>')
+    return Markup(f'<span class="price thin" title="thin market">{escape(short(r))}</span>')

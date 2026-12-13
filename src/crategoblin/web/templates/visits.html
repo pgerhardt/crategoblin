@@ -7,7 +7,7 @@
   <span class="card-top"><b>{{ c.v|vname }}</b><span class="quiet">{{ c.v.started|weekday }}</span></span>
   {% if c.covers %}<span class="strip">{% for u in c.covers %}<img src="{{ u }}" alt="" width="44" height="44" loading="lazy">{% endfor %}</span>{% endif %}
   <span class="quiet">{{ c.rows|length }} crate{{ '' if c.rows|length == 1 else 's' }} · {{ c.records }} records{% if c.finds %} · {{ c.finds }} finds{% endif %}{% if c.check %} · {{ c.check }} to check{% endif %}{% if c.busy %} · working{% endif %}</span>
-  {% if c.best %}<span class="crate-best"><span class="price t-{{ c.best.tier or 'none' }}">{{ c.best.value|money }}</span><span class="artist">{{ c.best.title }}</span></span>{% endif %}
+  {% if c.best %}<span class="crate-best">{{ c.best|price }}<span class="artist">{{ c.best.title }}</span></span>{% endif %}
 </a>
 {% else %}
 <p class="quiet">No visits yet. Start one from the Record tab.</p>

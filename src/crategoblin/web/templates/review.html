@@ -18,7 +18,7 @@
   <dl class="more">
     {% if c.read_label or c.read_catno %}<dt>Read on it</dt><dd>{{ c.read_label }}{% if c.read_label and c.read_catno %} · {% endif %}{{ c.read_catno }}</dd>{% endif %}
     {% if r.catno %}<dt>Catalog no.</dt><dd>{{ r.catno }}</dd>{% endif %}
-    <dt>Price</dt><dd>{{ r.value|money }}{% if r.tier %} · {{ r.tier }}{% endif %}</dd>
+    <dt>Price</dt><dd>{{ r|price_long }}{% if r.tier and not r.thin %} · {{ r.tier }}{% endif %}</dd>
     <dt>Unsure?</dt><dd>{% if r.check or r.check_pressing %}{{ (r.why or ["unsure"])|join(", ") }}{% elif r.why %}sure · {{ r.why|join(", ") }}{% else %}sure{% endif %}</dd>
     {% if c.changed %}<dt>Note</dt><dd>a re-run named this differently since your last verdict</dd>{% endif %}
   </dl>

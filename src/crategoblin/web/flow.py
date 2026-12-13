@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 
 from crategoblin.price import art, keeper, shiny
 from crategoblin.price import wanted as most_wanted
-from crategoblin.web import verdicts
+from crategoblin.web import market, verdicts
 from crategoblin.web.push import alert_for, rank, wanted
 from crategoblin.web.visits import Visit
 
@@ -39,7 +39,8 @@ SORT_KEY = {"value": "value", "wanted": "mw_score", "keeper": "keeper",
 def is_find(r: dict, min_tier: str) -> bool:
     """Worth a look: a flip, a want-list hit, a dearer pressing to check, or min_tier+."""
     return wanted(r) or not r.get("check") and bool(
-        r.get("flip") or r.get("check_pressing") or rank(r.get("tier")) >= rank(min_tier))
+        r.get("flip") or r.get("check_pressing")
+        or not r.get("thin") and rank(r.get("tier")) >= rank(min_tier))
 
 
 def badge(r: dict) -> str:
@@ -106,6 +107,7 @@ class Flow:
         self.min_tier = (cfg.get("push") or {}).get("min_tier", "gold")
         self.mw = cfg.get("most_wanted") or {}
         self.keep_min = float((cfg.get("keeper") or {}).get("list_min", 2.5))
+        self.thin_listings = int((cfg.get("price_trust") or {}).get("thin_listings", 1))
         self.shiny = shiny.Shiny(Path((cfg.get("shiny") or {}).get(
             "db_path", "data/discogs/shiny.db")), cfg.get("shiny") or {})  # app: under root
         self.hours = float(self.web.get("visit_hours", 8))
@@ -143,6 +145,7 @@ class Flow:
             return []
         most_wanted.annotate(art.merge(keeper.merge(recs, f.parent), f.parent), self.mw)
         self.shiny.annotate(recs)
+        market.annotate(recs, self.thin_listings)
         with self._lock:
             self._ranked[f] = (mtime, recs)
         return recs
@@ -150,7 +153,7 @@ class Flow:
     def crate_row(self, c) -> dict:
         recs = self.ranked(c.job)
         sure = [r for r in recs if not r.get("check")]
-        best = max(sure, key=lambda r: r.get("value") or 0, default=None)
+        best = max(sure, key=lambda r: (not r.get("thin"), r.get("value") or 0), default=None)
         return {"id": c.job.id, "n": c.n, "label": c.label, "job": c.job,
                 "progress": progress(c.job, self.idle(c.job), float(self.web.get("upload_pause_seconds", 30))),
                 "paused": c.job.status == "uploading" and self.idle(c.job) > float(self.web.get("upload_pause_seconds", 30)),
@@ -166,7 +169,7 @@ class Flow:
         rows = self.visit_rows(v)
         recs = [(c.job, r) for c in self.visits.crates(v.id) for r in self.ranked(c.job)
                 if not r.get("check")]
-        recs.sort(key=lambda jr: -(jr[1].get("value") or 0))
+        recs.sort(key=lambda jr: (bool(jr[1].get("thin")), -(jr[1].get("value") or 0)))
         covers, seen = [], set()
         for j, r in recs:  # the visit's best records, each album once
             if r.get("crop") and (r.get("kind"), r.get("id")) not in seen:

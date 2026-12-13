@@ -183,6 +183,7 @@ artist_fit = 0.45
 [price_trust]  # a price is low trust when the priced pressing is barely owned and barely listed
 min_have = 20          # fewer collectors than this own it ...
 max_listings = 2       # ... and this many copies or fewer are for sale
+thin_listings = 1      # a price from this many listings or fewer: "1 copy at $50", thin market, never FLIP
 
 [price_guard]  # a high price must be backed: by more than one ambitious listing, and a sure match
 min_value = 25         # USD; at or above this, a low-trust price or an unsure match goes to "check these"

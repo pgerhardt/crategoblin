@@ -38,7 +38,7 @@ def wanted(r: dict) -> bool:
 def alert_for(recs: list[dict], min_tier: str, crate: str) -> dict | None:
     """What to say about a finished crate: its finds at or above `min_tier` (sure
     matches only; a want-list hit counts at any price), or None when there are none."""
-    good = [r for r in recs if wanted(r) or not r.get("check")
+    good = [r for r in recs if wanted(r) or not r.get("check") and not r.get("thin")
             and rank(r.get("tier")) >= rank(min_tier)]
     if not good:
         return None

@@ -21,7 +21,7 @@ from fastapi.templating import Jinja2Templates
 
 from crategoblin.price import art, keeper
 from crategoblin.price import wanted as most_wanted
-from crategoblin.web import review, verdicts
+from crategoblin.web import market, review, verdicts
 from crategoblin.web.flow import Flow
 from crategoblin.web.places import Places
 from crategoblin.web.push import Push
@@ -181,6 +181,9 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     pages.env.filters["title"] = title_of
     pages.env.filters["listed"] = listed_as
     pages.env.filters["day"] = day
+    pages.env.filters["price"] = market.price_html
+    pages.env.filters["price_long"] = market.long
+    thin_n = int((cfg.get("price_trust") or {}).get("thin_listings", 1))
     # the stylesheet and scripts go inside each page: one request per page, and nothing
     # for a proxy, cache or sign-in gate in front of /static to get wrong
     from markupsafe import Markup
@@ -311,7 +314,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         part = store.run_dir(job_id) / "ranked.partial.json"
         if job.status == "running" and not job.rerun and part.exists():
             try:
-                best = [r for r in json.loads(part.read_text()) if not r.get("check")]
+                best = [r for r in market.annotate(json.loads(part.read_text()), thin_n)
+                        if not r.get("check")]
             except ValueError:
                 best = []
         r = pages.TemplateResponse(request, "_progress.html", {
@@ -331,7 +335,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         recs = json.loads(f.read_text())
         rated = store.ratings(request.state.user, job_id,
                               {rkey(r): (r["kind"], str(r["id"])) for r in recs})
-        recs = verdicts.apply(recs, rated, rkey)  # the owner's thumbs settle unsure names
+        recs = market.annotate(verdicts.apply(recs, rated, rkey), thin_n)  # thumbs, thin markets
         flow.shiny.annotate(most_wanted.annotate(
             art.merge(keeper.merge(recs, f.parent), f.parent), cfg.get("most_wanted")))
         sure = [r for r in recs if not r.get("check") and not r.get("check_pressing")]
@@ -369,7 +373,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         if not f.exists():
             return RedirectResponse(f"/jobs/{job_id}", 303)
         only = "unsure" if only == "unsure" else "all"
-        recs = review.pick(art.merge(json.loads(f.read_text()), f.parent), only, at)
+        recs = review.pick(market.annotate(art.merge(json.loads(f.read_text()), f.parent), thin_n),
+                           only, at)
         where = visits.crate_of(job)
         return pages.TemplateResponse(request, "review.html", {
             "tab": "visits", "only": only, "at": at,

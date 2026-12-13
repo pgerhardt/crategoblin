@@ -12,7 +12,7 @@
 {% if last %}
 <a class="last" href="/visits/{{ last.v.id }}">
   <span><span class="quiet">Last visit</span><br><b>{{ last.v|vname }}</b> · {{ last.v.started|weekday }}</span>
-  {% if last.best %}<span class="price t-{{ last.best.tier or 'none' }}">{{ last.best.value|money }}</span>{% endif %}
+  {% if last.best %}{{ last.best|price }}{% endif %}
 </a>
 {% endif %}
 {% endblock %}
