@@ -275,6 +275,15 @@ m = 10                     # votes a rating needs before it counts as much as th
 prior = 3.7                # the rating assumed for a record with no votes
 want_weight = 0.15         # lift per tenfold wants (log10(1 + wants))
 
+[preview]  # Listen: 30-second previews from the iTunes Search API (web/preview.py)
+enabled = true             # looked up from the box when a record's details are opened
+gap_s = 3.0                # at most one iTunes call every 3 s (under 20 a minute)
+artist_min = 90            # rapidfuzz token_set_ratio, artist vs iTunes artist
+title_min = 90             # rapidfuzz ratio, album (or a 45's song) vs iTunes, extras stripped
+timeout_s = 10
+country = "US"
+cache_dir = "data/preview" # search answers only (never audio)
+
 [for_you]  # "For you" sort and filter (price/foryou.py): Good listen lifted by your taste
 enabled = true             # the box's Discogs collection and want list, read-only
 artist = 0.6               # lift when you have records by the same artist (the strongest)

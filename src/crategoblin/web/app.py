@@ -146,7 +146,8 @@ def video_magic(head: bytes) -> bool:
 
 def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
                access=None, places_fetch=None, push_send=None,
-               live_runner=None, discogs_link=None, foryou_src=None) -> FastAPI:
+               live_runner=None, discogs_link=None, foryou_src=None,
+               preview_fetch=None) -> FastAPI:
     """`access` verifies Cloudflare Access tokens; built from [web] when require_access is
     true and none is given (tests pass one with a fake key server)."""
     web = cfg["web"]
@@ -364,6 +365,28 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         if job.status == "done":
             r.headers["X-Redirect"] = f"/jobs/{job_id}/results"
         return r
+
+    from crategoblin.web.preview import Preview, spotify_url
+
+    listen = Preview(cfg.get("preview"), root, fetch=preview_fetch)
+    pages.env.filters["spotify"] = spotify_url
+    if preview_fetch is None and not cfg.get("preview"):
+        listen.on = False  # no [preview] section (tests): never reach Apple
+
+    @app.get("/jobs/{job_id}/preview")
+    def preview(request: Request, job_id: str, t: str = ""):
+        """A record's 30-second preview, looked up when its details are opened."""
+        job = job_or_404(job_id, request)
+        f = store.run_dir(job_id) / "ranked.json"
+        recs = json.loads(f.read_text()) if f.exists() else []
+        r = next((r for r in recs if rkey(r) == t), None)
+        if r is None:
+            raise HTTPException(404, "no such record")
+        got = None
+        if r.get("kind") != "read":
+            got = listen.find(r.get("artist") or "", r.get("title") or "", job.kind or "lp")
+        return JSONResponse({"found": bool(got), **(got or {})},
+                            headers={"Cache-Control": "private, max-age=3600"})
 
     @app.get("/jobs/{job_id}/results", response_class=HTMLResponse)
     def results(request: Request, job_id: str, open: str = "", seen: str = "",
