@@ -207,7 +207,8 @@ def candidates_for(con: sqlite3.Connection, d: dict, ocr_cands: list[dict], cfg:
         # With the label read too, a hit is the pressing itself: it goes to the pick step
         # whatever its title (an EP is filed under its album, the label lists songs)
         hits = catalog.by_catno(con, str(d["catalog_number"]), str(d.get("label") or ""),
-                                cfg["search_candidates"], cfg.get("label_ratio", 70))
+                                cfg["search_candidates"], cfg.get("label_ratio", 70),
+                                cfg.get("catno_prefixes", ()))
         if str(d.get("label") or "").strip() and cfg.get("catno_label_exact", False):
             exact = [dataclasses.replace(c, exact=True) for c in hits]
         else:
@@ -286,7 +287,7 @@ def vote_catno(con, d: dict, reads: list[dict], cfg: dict) -> dict:
     for _, said in sorted(votes.items(), key=lambda kv: (-len(kv[1]), kv[0])):
         for n in dict.fromkeys(said):
             if catalog.by_catno(con, n, label, cfg.get("search_candidates", 20),
-                                cfg.get("label_ratio", 70)):
+                                cfg.get("label_ratio", 70), cfg.get("catno_prefixes", ())):
                 return d if n == d.get("catalog_number") else {**d, "catalog_number": n,
                                                                "catalog_number_read": d.get("catalog_number")}
     return d
@@ -328,6 +329,10 @@ def name_crop(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, 
     i = pick(client.ask(crop, verify_prompt(cands, cfg)), len(cands))
     entry["vlm_candidates"] = [c.text for c in cands]
     if i is None:
+        one = one_pressing(d, cands, cfg)
+        if one:  # the model saw a side the catalog's title leaves out
+            entry["vlm_exact_artist"] = True
+            ocr.name_entry(entry, one, "vlm")
         return
 
     if cands[i].exact:  # catalog number and label agree: the pick step was the check
@@ -341,6 +346,22 @@ def name_crop(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, 
         entry["vlm_rejected"] = cands[i].text
         return
     ocr.name_entry(entry, cands[i], "vlm")
+
+
+def one_pressing(d: dict, cands: list[catalog.Candidate], cfg: dict) -> catalog.Candidate | None:
+    """With [singles.vlm] exact_artist on: the catalog number and label read find one
+    record (every exact hit the same artist and title) and the artist read fits it. The
+    verify step said none because the label shows the B-side, or a title the catalog
+    leaves out ("The Happenings - I Got Rhythm" read as "You're In A Bad Way")."""
+    exact = [c for c in cands if c.exact]
+    if not cfg.get("exact_artist") or not exact or len(exact) != len(cands):
+        return None
+    if len({catalog.normalize(c.text) for c in exact}) != 1:
+        return None
+    if not str(d.get("artist") or "").strip():
+        return None
+    ratio = fuzz.token_set_ratio(_fold(str(d["artist"])), _fold(exact[0].artist or ""))
+    return exact[0] if ratio >= cfg.get("exact_artist_ratio", 85) else None
 
 
 def same_song(a: catalog.Candidate, b: catalog.Candidate, min_ratio: float = 90) -> bool:
@@ -548,8 +569,8 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
                 v = vote_catno(con, d, label_reads(client, run_dir, e["crop"], cfg), cfg)
                 n = str(v.get("catalog_number") or "")
                 held = catalog.by_catno(con, n, str(v.get("label") or ""),
-                                        cfg["search_candidates"],
-                                        cfg.get("label_ratio", 70)) if n else []
+                                        cfg["search_candidates"], cfg.get("label_ratio", 70),
+                                        cfg.get("catno_prefixes", ())) if n else []
             # the label's number is on another record than the one OCR named: ask again
             other = bool(held) and not any(same_song(h, named) for h in held)
             if readable(d) and (other or not title_fits(d, named,

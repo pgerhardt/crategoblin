@@ -420,6 +420,9 @@ catno_label_exact = true   # catalog number and label both match: the pick step 
 label_catno = true         # also read the catalog number off the label cut out of the frame (labelcrop)
 upside_down_exact = true   # a label's text runs at every angle: no "flipped cover" guard when number and label find the pressing
 exact_only = true          # number and label find the pressing: the model picks among those only
+exact_artist = true        # ... and if the model picks none (a B-side read), one record whose artist fits is it
+exact_artist_ratio = 85    # artist read vs the credit (rapidfuzz token_set_ratio, folded)
+catno_prefixes = ["45", "45EP", "EP", "45RPM", "STEREO", "MONO"]  # format marks read before a catalog number ("45EP SPA-7-12")
 read_during_ocr = true     # the model reads every label while OCR runs (GPU and CPU side by side)
 
 [singles.read_rows]  # 45s keys IMG_5966/5967 (2026-12-13): +1 right (a children's single not on

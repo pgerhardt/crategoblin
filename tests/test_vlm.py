@@ -189,3 +189,39 @@ def test_flipped_kept_when_label_number_finds_the_pressing():
     assert not vlm.flipped(d, lines, exact, cfg)
     assert vlm.flipped(d, lines, loose, cfg)
     assert vlm.flipped(d, lines, exact, {"max_upside_down_conf": 0.95})
+
+
+def test_one_pressing_names_a_b_side_read():
+    """The model read the B-side, so it picked none of "I Got Rhythm"; the label's
+    catalog number and label find that one record and the artist fits: it is the single."""
+    cfg = {"exact_artist": True, "exact_artist_ratio": 85}
+    hit = catalog.Candidate("release", 1, "The Happenings", "I Got Rhythm", 1967, 0.0, 100.0,
+                            exact=True)
+    d = {"artist": "The Happenings", "title": "You're In A Bad Way"}
+    assert vlm.one_pressing(d, [hit, hit], cfg) is hit
+    assert vlm.one_pressing({**d, "artist": "The Chords"}, [hit], cfg) is None
+    assert vlm.one_pressing({**d, "artist": ""}, [hit], cfg) is None
+    other = catalog.Candidate("release", 2, "The Delfonics", "Hey Love", 1971, 0.0, 100.0,
+                              exact=True)
+    assert vlm.one_pressing(d, [hit, other], cfg) is None
+    loose = catalog.Candidate("release", 3, "The Happenings", "See You In September", 1966, 0.0)
+    assert vlm.one_pressing(d, [hit, loose], cfg) is None
+    assert vlm.one_pressing(d, [hit], {}) is None
+
+
+def test_by_catno_drops_a_format_mark(tmp_path):
+    """"45EP SPA-7-12" read off an RCA EP label is catalog number SPA-7-12."""
+    import sqlite3
+    db = tmp_path / "c.db"
+    con = sqlite3.connect(db)
+    con.executescript(
+        "CREATE TABLE releases (release_id INTEGER PRIMARY KEY, master_id INT, artist TEXT,"
+        " title TEXT, year INT, label TEXT, catno TEXT);"
+        "CREATE VIRTUAL TABLE releases_fts USING fts5(catno, content='releases',"
+        " content_rowid='release_id');"
+        "INSERT INTO releases VALUES (1, NULL, 'Various', 'Perfect For Dancing Sampler', 1955,"
+        " 'RCA Victor', 'SPA-7-12');"
+        "INSERT INTO releases_fts(rowid, catno) VALUES (1, 'SPA-7-12');")
+    assert catalog.by_catno(con, "45EP SPA-7-12", "RCA Victor") == []
+    hit = catalog.by_catno(con, "45EP SPA-7-12", "RCA Victor", prefixes=["45EP"])
+    assert [c.id for c in hit] == [1]

@@ -412,7 +412,7 @@ def _plain_catno(s: str) -> str:
 
 
 def by_catno(con, catno: str, label: str = "", limit: int = 10,
-             label_ratio: float = 70) -> list[Candidate]:
+             label_ratio: float = 70, prefixes: Iterable[str] = ()) -> list[Candidate]:
     """Pressings whose catalog number is the one read off a label (45s mode reads it first:
     a single's label carries its catalog number, and many singles have no master). With a
     label read, a pressing on another label is left out. Kinds of vinyl are filtered as in
@@ -454,5 +454,10 @@ def by_catno(con, catno: str, label: str = "", limit: int = 10,
             break
     side = re.fullmatch(r"(.*\d)[\s-]?[AaBb]", (catno or "").strip())
     if not out and side:  # "EKS-45709-A": the side letter pressed after the number
-        return by_catno(con, side.group(1), label, limit, label_ratio)
+        out = by_catno(con, side.group(1), label, limit, label_ratio)
+    first = words[0].lower() if words else ""
+    if not out and len(words) > 1 and first in {p.lower() for p in prefixes}:
+        # "45EP SPA-7-12": a format mark printed before the number ([singles.vlm])
+        rest = (catno or "").strip()[len(words[0]):].lstrip(" -.:")
+        out = by_catno(con, rest, label, limit, label_ratio)
     return out

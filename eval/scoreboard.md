@@ -211,3 +211,7 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-13 04:27 | m39-rotated-labels-IMG_5967-4k | 27 | 77.8 | 0.0 | 0.0 | 70.4 | 7.4 | 45s: no flipped-cover guard when catalog number + label find the pressing; exact hits only |
 | 2026-12-13 04:27 | m39-rotated-labels-IMG_5966-1080p | 10 | 70.0 | 0.0 | 0.0 | 70.0 | 0.0 | 45s: no flipped-cover guard when catalog number + label find the pressing; exact hits only |
 | 2026-12-13 04:27 | m39-rotated-labels-IMG_5967-1080p | 27 | 70.4 | 0.0 | 0.0 | 59.3 | 11.1 | 45s: no flipped-cover guard when catalog number + label find the pressing; exact hits only |
+| 2026-12-13 05:16 | m40-label-number-IMG_5966-4k | 10 | 90.0 | 0.0 | 0.0 | 90.0 | 0.0 | 45s: B-side read named by label number when artist fits; format mark before catalog no. dropped |
+| 2026-12-13 05:16 | m40-label-number-IMG_5967-4k | 27 | 85.2 | 0.0 | 0.0 | 77.8 | 7.4 | 45s: B-side read named by label number when artist fits; format mark before catalog no. dropped |
+| 2026-12-13 05:16 | m40-label-number-IMG_5966-1080p | 10 | 70.0 | 0.0 | 0.0 | 70.0 | 0.0 | 45s: B-side read named by label number when artist fits; format mark before catalog no. dropped |
+| 2026-12-13 05:16 | m40-label-number-IMG_5967-1080p | 27 | 77.8 | 0.0 | 0.0 | 66.7 | 11.1 | 45s: B-side read named by label number when artist fits; format mark before catalog no. dropped |
