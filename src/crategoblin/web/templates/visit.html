@@ -8,17 +8,27 @@
   </details>
 </header>
 <p class="quiet sub-head">{{ v.started|weekday }}, {{ v.started|when }} · {{ card.records }} records{% if card.finds %} · {{ card.finds }} finds{% endif %}{% if card.check %} · {{ card.check }} to check{% endif %}</p>
-<nav class="chips" aria-label="This visit"><a href="/finds?visit={{ v.id }}">Finds</a><a href="/finds?f=listen&amp;visit={{ v.id }}">Good listens</a></nav>
+<nav class="chips" aria-label="This visit"><a href="/visits/{{ v.id }}?view=records"{% if view == 'records' %} aria-current="true"{% endif %}>Records</a><a href="/visits/{{ v.id }}?view=crates"{% if view == 'crates' %} aria-current="true"{% endif %}>Crates</a><a href="/finds?visit={{ v.id }}">Finds</a><a href="/finds?f=listen&amp;visit={{ v.id }}">Good listens</a></nav>
+{% if view == 'records' %}
+<p class="quiet sort">Sort: {% if sort == 'listen' %}<a href="?view=records">Price</a> · <b>Good listen</b>{% else %}<b>Price</b> · <a href="?view=records&amp;sort=listen">Good listen</a>{% endif %}{% if card.busy %} · <a href="?view=crates">crates still working</a>{% endif %}</p>
+<div class="list">
+{% for x in recs.sure %}{% include "_visit_rec.html" %}{% endfor %}
+{% if recs.check %}<h2 class="section">Check these</h2>
+{% for x in recs.check %}{% include "_visit_rec.html" %}{% endfor %}{% endif %}
+{% if not recs.sure and not recs.check %}<p class="quiet">No records named yet.</p>{% endif %}
+</div>
+{% else %}
 <div class="crates" id="crates" data-url="/visits/{{ v.id }}/crates" data-every="{{ poll }}"{% if not card.busy %} data-settled="1"{% endif %}>{% include "_crates.html" %}</div>
+{% endif %}
 {% if hidden %}
 {% if show %}
 <h2 class="section">Short clips</h2>
 <ul class="jobs">{% for j in hidden %}<li><a href="/jobs/{{ j.id }}/results"><span class="job-name">{{ j.name }}</span><span class="job-state">{{ "%.1f"|format(j.seconds or 0) }} s</span></a></li>{% endfor %}</ul>
 {% else %}
-<p class="quiet"><a href="?all=1">{{ hidden|length }} short clip{{ '' if hidden|length == 1 else 's' }} hidden</a></p>
+<p class="quiet"><a href="?view=crates&amp;all=1">{{ hidden|length }} short clip{{ '' if hidden|length == 1 else 's' }} hidden</a></p>
 {% endif %}
 {% endif %}
 {% if not v.ended and not v.day %}<form method="post" action="/visits/{{ v.id }}/end"><button class="ghost">End visit</button></form>{% endif %}
 <a class="quiet-link" href="/visits/{{ v.id }}/delete">Delete visit</a>
 {% endblock %}
-{% block scripts %}<script>{{ inline("crates.js") }}</script>{% endblock %}
+{% block scripts %}{% if view != 'records' %}<script>{{ inline("crates.js") }}</script>{% endif %}{% endblock %}

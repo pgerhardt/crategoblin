@@ -159,6 +159,29 @@ class Flow:
                 "best": best[1] if best else None,
                 "busy": any(r["progress"] for r in rows)}
 
+    def visit_records(self, owner: str, v: Visit, sort: str = "") -> dict:
+        """Every record named in a visit's crates, one row per album or single (the
+        owner's thumbs applied), dearest first or best listen first; unsure ones apart."""
+        rows = []
+        for c in self.visits.crates(v.id):
+            if c.job.status != "done":
+                continue
+            recs = self.ranked(c.job)
+            rated = self.store.ratings(owner, c.job.id, {
+                verdicts.rkey(r): (r["kind"], str(r["id"])) for r in recs})
+            for r in verdicts.apply(recs, rated):
+                rows.append({"r": r, "job": c.job, "n": c.n, "badge": badge(r)})
+        key = "good_listen" if sort == "listen" else "value"
+        rows.sort(key=lambda x: (-(x["r"].get(key) or 0), x["n"], x["r"].get("t") or 0))
+        seen, sure, check = set(), [], []
+        for x in rows:  # an album seen in two crates (or twice in one) is listed once
+            k = (x["r"].get("kind"), x["r"].get("id"))
+            if k in seen:
+                continue
+            seen.add(k)
+            (check if x["r"].get("check") else sure).append(x)
+        return {"sure": sure, "check": check}
+
     def describe(self, job) -> str:
         """'Crate 1 at Goodwill on Lamar, Sat Dec 12' for a job filed in a visit."""
         where = self.visits.crate_of(job)
@@ -302,11 +325,19 @@ class Flow:
                                                                    "cards": cards})
 
         @app.get("/visits/{vid}", response_class=HTMLResponse)
-        def one_visit(request: Request, vid: str):
+        def one_visit(request: Request, vid: str, view: str = "", sort: str = ""):
             v = mine(request, vid)
+            card = self.visit_card(v)
+            # every record of the visit in one list first; the crates one tap away (and
+            # first while a crate is still on its way, so its progress shows)
+            view = view if view in ("records", "crates") else (
+                "crates" if card["busy"] or not card["records"] else "records")
             return pages.TemplateResponse(request, "visit.html", {
-                "tab": "visits", "card": self.visit_card(v), "poll": web["poll_seconds"],
-                "hidden": visits.hidden(v.id), "show": request.query_params.get("all")})
+                "tab": "visits", "card": card, "poll": web["poll_seconds"],
+                "hidden": visits.hidden(v.id), "show": request.query_params.get("all"),
+                "view": view, "sort": "listen" if sort == "listen" else "value",
+                "recs": self.visit_records(request.state.user, v, sort) if view == "records"
+                else None})
 
         # ---- deleting: soft (hidden everywhere, kept on disk), confirmed, undoable ----
 

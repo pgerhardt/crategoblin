@@ -1,0 +1,5 @@
+{% set r = x.r %}<a class="rec find" href="/jobs/{{ x.job.id }}/results?open={{ r.kind }}-{{ r.id }}"><span class="sum">
+  {% if r.crop %}<img class="th" src="/jobs/{{ x.job.id }}/thumb/{{ r.crop }}" alt="" loading="lazy" width="48" height="48">{% else %}<span class="th"></span>{% endif %}
+  <span class="names"><span class="title">{{ r.title }}</span><span class="artist">{{ r.artist }}</span><span class="where">Crate {{ x.n }} · {{ r.t|mmss }}</span></span>
+  <span class="right"><span class="price t-{{ r.tier or 'none' }}">{{ r.value|money }}</span>{% if sort == 'listen' and r.good_listen is not none %}<span class="badge">★ {{ "%.1f"|format(r.rating or 0) }}</span>{% elif x.badge %}<span class="badge">{{ x.badge }}</span>{% endif %}</span>
+</span></a>

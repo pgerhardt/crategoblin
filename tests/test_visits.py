@@ -338,3 +338,27 @@ def test_a_stopped_upload_shows_paused_and_picks_up_where_it_stopped(tmp_path, f
     assert c.patch(loc, content=data[300:], headers={**T, "Content-Type": "application/offset+octet-stream",
                                                      "Upload-Offset": "300"}).status_code == 204
     assert store.get(loc.split("/")[-1]).status == "queued"
+
+
+def test_a_visit_opens_on_all_its_records_dearest_first(tmp_path, filmed):
+    app, c, _ = make(tmp_path)
+    c.post("/visits", data={"name": "Goodwill on Lamar"})
+    vid = app.state.store.db.execute("select id from visits").fetchone()[0]
+    filmed[1], filmed[2] = (1_000_100.0, 80.0), (1_000_200.0, 90.0)
+    a = upload(c, video(1), "IMG_1.MOV", vid)
+    upload(c, video(2), "IMG_2.MOV", vid)
+    # while a crate is on its way the crates come first, so its progress shows
+    assert 'aria-current="true">Crates' in c.get(f"/visits/{vid}").text
+    while app.state.worker.run_one():
+        pass
+    page = c.get(f"/visits/{vid}").text
+    assert 'aria-current="true">Records' in page and "Crate 1 ·" in page
+    assert page.index("Love Is") < page.index("Check these") < page.index("Four Centuries")
+    assert page.count("Love Is...") == 1                   # the same album in two crates: once
+    assert f"/jobs/{a}/results?open=" in page
+    assert 'id="crates"' not in page
+    crates = c.get(f"/visits/{vid}?view=crates").text
+    assert 'id="crates"' in crates and "Records</a>" in crates
+    assert c.get(f"/visits/{vid}?sort=listen").status_code == 200
+    c.post(f"/jobs/{a}/delete")                            # a deleted crate drops out
+    assert "Crate 1 ·" in c.get(f"/visits/{vid}").text      # (the other is now crate 1)
