@@ -341,6 +341,7 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
             p.value_high = max(q.ask for q in asks)
         p.source = f"lowest asking price, pressing identified from {how}"
         p.pressing = f"pressing identified from {how}"
+        p.pressing_ids = [str(q.id) for q in v.identified]
         p.tells = tells(client, v)
         return p
     p.check_pressing = True

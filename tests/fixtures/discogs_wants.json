@@ -1,0 +1,10 @@
+{"/users/user/wants?page=1": {"pagination": {"page": 1, "pages": 2, "per_page": 100, "items": 3},
+  "wants": [
+   {"id": 1001, "rating": 0, "basic_information": {"id": 1001, "master_id": 100, "title": "S.R.O.", "formats": [{"name": "Vinyl", "descriptions": ["LP"]}]}},
+   {"id": 5001, "rating": 0, "basic_information": {"id": 5001, "master_id": 0, "title": "Masterless Single", "formats": [{"name": "Vinyl", "descriptions": ["7\""]}]}}]},
+ "/users/user/wants?page=2": {"pagination": {"page": 2, "pages": 2, "per_page": 100, "items": 3},
+  "wants": [
+   {"id": 3003, "rating": 0, "basic_information": {"id": 3003, "master_id": 300, "title": "Wanted Album"}}]},
+ "/users/user/collection/folders/0/releases?page=1": {"pagination": {"page": 1, "pages": 1, "per_page": 100, "items": 1},
+  "releases": [
+   {"id": 2002, "instance_id": 1, "basic_information": {"id": 2002, "master_id": 200, "title": "Owned Album"}}]}}

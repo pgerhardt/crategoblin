@@ -16,7 +16,7 @@ from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
 from crategoblin.web import verdicts
-from crategoblin.web.push import alert_for, rank
+from crategoblin.web.push import alert_for, rank, wanted
 from crategoblin.web.visits import Visit
 
 HERE = Path(__file__).parent
@@ -30,9 +30,8 @@ FILTERS = {"flip": "Flip", "pressing": "Check pressing", "quest": "Want list",
 
 def is_find(r: dict, min_tier: str) -> bool:
     """Worth a look: a flip, a want-list hit, a dearer pressing to check, or min_tier+."""
-    return not r.get("check") and bool(
-        r.get("flip") or r.get("quest") or r.get("check_pressing")
-        or rank(r.get("tier")) >= rank(min_tier))
+    return wanted(r) or not r.get("check") and bool(
+        r.get("flip") or r.get("check_pressing") or rank(r.get("tier")) >= rank(min_tier))
 
 
 def badge(r: dict) -> str:

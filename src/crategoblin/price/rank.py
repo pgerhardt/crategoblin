@@ -40,6 +40,8 @@ class Priced:
     have: int = 0
     for_sale: int = 0
     quest: bool = False
+    quest_match: str = ""             # "this pressing" or "album on want list" (quest.py)
+    owned: str = ""                   # in the owner's collection: "this pressing" or another
     tier: str = ""
     flip: bool = False
     liquidity: float = 0.0            # log10(want per copy for sale), clipped
@@ -67,6 +69,7 @@ class Priced:
     upside_if: str = ""               # "if 1957 original"
     tells: list[str] = field(default_factory=list)  # how to tell them apart at the bin
     pressing: str = ""                # "pressing identified from catalog number WGM-8113"
+    pressing_ids: list[str] = field(default_factory=list)  # the pressings it settled on
     big: bool = False                 # an unsure match priced at or above the Flip line
     # good listen (listen.py): the community rating, not the price
     rating: float | None = None       # Discogs average, 0-5

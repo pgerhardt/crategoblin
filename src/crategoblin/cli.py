@@ -228,13 +228,16 @@ def cmd_rank(args: argparse.Namespace) -> int:
         return 1
     load_env(ROOT / ".env")
     client = discogs.Client(cfg["discogs"], ROOT / cfg["discogs"]["cache_dir"])
-    quest: set[str] = set()
+    from crategoblin.price import quest as quest_mod
+
+    lists = quest_mod.Lists()
     try:
         user = os.environ.get("DISCOGS_USER") or client.identity_username()
-        quest = {str(w.get("basic_information", {}).get("master_id"))
-                 for w in client.wantlist(user)} - {"None", "0"}
+        lists = quest_mod.load(client, user, cfg.get("quest", {}))
+        print(f"want list: {lists.wants} entries", flush=True)
     except discogs.DiscogsError as e:
         print(f"want list unavailable ({e.status}); no Quest badges", flush=True)
+    quest = lists.want_masters
     rcfg = rank_config(cfg)
     if args.no_liquidity:
         rcfg["liquidity"] = {**rcfg["liquidity"], "adjust_ranking": False}
@@ -255,6 +258,8 @@ def cmd_rank(args: argparse.Namespace) -> int:
     out = rank.price_run(client, preds, rcfg, quest, reader=reader,
                          log=lambda s: print(s, flush=True) if args.details else None,
                          con=con, partial=lambda snap: write_partial(run, snap), every=cfg["ranking"].get("partial_every", 10))
+    for p in out:
+        quest_mod.mark(p, lists)
     sure = [p for p in out if not p.check]
     check = [p for p in out if p.check]
     for i, p in enumerate(sure[: args.limit or None], 1):

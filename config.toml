@@ -286,3 +286,7 @@ enabled = false            # Good listen stays LP-only for now
 
 [singles.album]
 enabled = false            # no pricing a single over other masters of the same title (untested)
+
+[quest]  # want-list finds (price/quest.py): the owner's Discogs want list, read-only
+refresh_hours = 24         # read the want list and collection again after this long
+owned = true               # also read the collection, to show "owned" in the details

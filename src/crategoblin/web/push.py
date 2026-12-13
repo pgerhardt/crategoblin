@@ -29,11 +29,17 @@ def rank(tier: str | None) -> int:
     return TIERS.index(tier) if tier in TIERS else -1
 
 
+def wanted(r: dict) -> bool:
+    """A want-list hit that counts as a find: a sure match, or one in "check these" whose
+    name was read on the cover (an unsure name alone never raises a want-list alarm)."""
+    return bool(r.get("quest")) and (not r.get("check") or r.get("name_read") is True)
+
+
 def alert_for(recs: list[dict], min_tier: str, crate: str) -> dict | None:
     """What to say about a finished crate: its finds at or above `min_tier` (sure
     matches only; a want-list hit counts at any price), or None when there are none."""
-    good = [r for r in recs if not r.get("check")
-            and (rank(r.get("tier")) >= rank(min_tier) or r.get("quest"))]
+    good = [r for r in recs if wanted(r) or not r.get("check")
+            and rank(r.get("tier")) >= rank(min_tier)]
     if not good:
         return None
     good.sort(key=lambda r: -(r.get("value") or 0))

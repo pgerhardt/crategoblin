@@ -6,7 +6,7 @@
     <span class="names"><span class="title">{{ r.title }}</span><span class="artist">{{ r.artist }}</span></span>
     <span class="right">
       <span class="price t-{{ r.tier or 'none' }}">{{ r.value|money }}</span>
-      {% if r.quest %}<span class="badge quest">QUEST</span>{% elif r.flip %}<span class="badge flip">FLIP</span>{% endif %}
+      {% if r.quest %}<span class="badge quest">WANT LIST</span>{% elif r.flip %}<span class="badge flip">FLIP</span>{% endif %}
       {% if r.check_pressing and not r.check %}<span class="hint">common · {{ r.value_upside|money }} {{ r.upside_if }}</span>{% elif r.big and r.why %}<span class="hint">{{ r.why[0] }}</span>{% elif r.hint %}<span class="hint">{{ r.hint }}</span>{% endif %}
     </span>
   </summary>
@@ -14,7 +14,9 @@
   <dl class="more">
     <dt>In the video</dt><dd>{{ r.t|mmss }}</dd>
     <dt>Tier</dt><dd>{{ r.tier or "—" }}</dd>
-    <dt>Wanted / owned</dt><dd>{{ "{:,}".format(r.want) }} / {{ "{:,}".format(r.have) }}</dd>
+    {% if r.quest %}<dt>Your want list</dt><dd>{{ r.quest_match or "album on want list" }}{% if r.flip %} · also a FLIP{% endif %}</dd>{% endif %}
+    {% if r.owned %}<dt>In your collection</dt><dd>{{ r.owned }}</dd>{% endif %}
+    <dt>Wanted / owned on Discogs</dt><dd>{{ "{:,}".format(r.want) }} / {{ "{:,}".format(r.have) }}</dd>
     <dt>For sale</dt><dd>{{ "{:,}".format(r.for_sale) }}</dd>
     {% if r.catno %}<dt>Catalog no.</dt><dd>{{ r.catno }}</dd>{% endif %}
     <dt>Price</dt><dd>{{ r.source or "no price" }}{% if r.value_high and (r.value_high|money) != (r.value|money) %} · {{ r.value|money }} to {{ r.value_high|money }} depending on pressing{% endif %}{% if r.trust == 'low' %} · low trust{% endif %}</dd>
