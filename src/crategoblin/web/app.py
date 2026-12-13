@@ -146,7 +146,7 @@ def video_magic(head: bytes) -> bool:
 
 def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
                access=None, places_fetch=None, push_send=None,
-               live_runner=None, discogs_link=None) -> FastAPI:
+               live_runner=None, discogs_link=None, foryou_src=None) -> FastAPI:
     """`access` verifies Cloudflare Access tokens; built from [web] when require_access is
     true and none is given (tests pass one with a fake key server)."""
     web = cfg["web"]
@@ -288,6 +288,10 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     from crategoblin.web.stores import Masters
 
     flow.masters = Masters(flow.shiny.catalog)  # release -> album, to match repeat visits
+    from crategoblin.web.foryou import ForYou
+
+    flow.foryou = foryou_src or ForYou(cfg, root, lambda: accounts.lan_user() or
+                                       store.sole_person())
     crate_done = flow.crate_done
     live_found = flow.live_found
     flow.routes(app)
@@ -370,9 +374,14 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             art.merge(keeper.merge(recs, f.parent), f.parent), cfg.get("most_wanted")))
         flow.mark_sets(job, recs)  # one disc of a set: which of its discs the visit showed
         flow.mark_history(job, recs)  # a repeat visit: seen at this store before, or new
+        if flow.foryou:  # For you: the person's own taste (owned records marked)
+            flow.foryou.annotate(request.state.user, recs)
         sure = [r for r in recs if not r.get("check") and not r.get("check_pressing")]
         if sort == "listen":  # "Good listen" (early version): best rated first
             sure.sort(key=lambda r: -(r.get("good_listen") or 0))
+        elif sort == "foryou":  # For you: Good listen lifted by the person's taste
+            sure.sort(key=lambda r: -(r.get("for_you") if r.get("for_you") is not None
+                                      else -9))
         elif sort == "wanted":  # Most wanted: many want it, few have it
             sure.sort(key=lambda r: -(r.get("mw_score") or 0))
         elif sort == "keeper":  # Keepers: worth owning for the music, whatever the price

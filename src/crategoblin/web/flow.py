@@ -30,11 +30,11 @@ STAGES = {"Finding records": (0, 30), "Naming them": (30, 70), "Pricing": (70, 9
 OF = re.compile(r"(\d+) of (\d+)")
 FILTERS = {"flip": "Flip", "pressing": "Check pressing", "quest": "Want list",
            "wanted": "Most wanted", "keeper": "Keepers", "shiny": "Shiny",
-           "listen": "Good listen"}
+           "listen": "Good listen", "foryou": "For you"}
 SORTS = {"value": "Price", "wanted": "Most wanted", "keeper": "Keepers",
-         "listen": "Good listen"}
+         "listen": "Good listen", "foryou": "For you"}
 SORT_KEY = {"value": "value", "wanted": "mw_score", "keeper": "keeper",
-            "listen": "good_listen"}
+            "listen": "good_listen", "foryou": "for_you"}
 
 
 def is_find(r: dict, min_tier: str) -> bool:
@@ -115,6 +115,7 @@ class Flow:
         self.keep_min = float((cfg.get("keeper") or {}).get("list_min", 2.5))
         self.keeper_alert = float((cfg.get("push") or {}).get("keeper_min", 3.0))
         self.thin_listings = int((cfg.get("price_trust") or {}).get("thin_listings", 1))
+        self.foryou = None  # web/foryou.ForYou, set by the app
         self.shiny = shiny.Shiny(Path((cfg.get("shiny") or {}).get(
             "db_path", "data/discogs/shiny.db")), cfg.get("shiny") or {})  # app: under root
         self.hours = float(self.web.get("visit_hours", 8))
@@ -309,8 +310,9 @@ class Flow:
                 stores.history(recs, earlier[kind], self.masters)
             rated = self.store.ratings(owner, c.job.id, {
                 verdicts.rkey(r): (r["kind"], str(r["id"])) for r in recs})
-            for r in self.shiny.annotate(most_wanted.annotate(verdicts.apply(recs, rated),
-                                                              self.mw)):
+            recs = self.shiny.annotate(most_wanted.annotate(verdicts.apply(recs, rated),
+                                                            self.mw))
+            for r in self.foryou.annotate(owner, recs) if self.foryou else recs:
                 rows.append({"r": r, "job": c.job, "n": c.n, "badge": badge(r)})
         key = SORT_KEY.get(sort, "value")
         rows.sort(key=lambda x: (-(x["r"].get(key) or 0), x["n"], x["r"].get("t") or 0))
@@ -714,14 +716,23 @@ class Flow:
         @app.get("/finds", response_class=HTMLResponse)
         def finds(request: Request, f: str = "", visit: str = ""):
             rows, listen, most, keep = [], f == "listen", f == "wanted", f == "keeper"
+            mine = f == "foryou"
             for job, v, c in visits.finished_jobs(request.state.user):
                 if visit and v.id != visit:
                     continue
                 recs = self.ranked(job)
                 rated = self.store.ratings(request.state.user, job.id, {
                     verdicts.rkey(r): (r["kind"], str(r["id"])) for r in recs})
-                for r in self.shiny.annotate(most_wanted.annotate(verdicts.apply(recs, rated),
-                                                                  self.mw)):
+                recs = self.shiny.annotate(most_wanted.annotate(verdicts.apply(recs, rated),
+                                                                self.mw))
+                if mine and self.foryou:
+                    self.foryou.annotate(request.state.user, recs)
+                for r in recs:
+                    if mine:  # For you: Good listen lifted by the person's own taste
+                        if r.get("for_you") is not None:
+                            rows.append({"r": r, "job": job, "v": v, "n": c.n,
+                                         "badge": badge(r)})
+                        continue
                     if f == "shiny":  # Shiny: sure albums with a pressing worth checking
                         if r.get("shiny"):
                             rows.append({"r": r, "job": job, "v": v, "n": c.n,
@@ -749,8 +760,8 @@ class Flow:
                     if f in FILTERS and kind != f:
                         continue
                     rows.append({"r": r, "job": job, "v": v, "n": c.n, "badge": badge(r)})
-            key = ("good_listen" if listen else "mw_score" if most else "keeper" if keep
-                   else "value")
+            key = ("good_listen" if listen else "for_you" if mine else "mw_score" if most
+                   else "keeper" if keep else "value")
             rows.sort(key=lambda x: -(x["r"].get(key) or 0))
             seen, once = set(), []
             for x in rows:  # an album seen in two crates (or twice in one) is listed once
@@ -762,6 +773,7 @@ class Flow:
             v = visits.get(visit) if visit else None
             return pages.TemplateResponse(request, "finds.html", {
                 "tab": "finds", "rows": rows[:300], "f": f, "filters": FILTERS,
+                "for_you_on": bool(self.foryou and self.foryou.profile(request.state.user)),
                 "min_tier": self.min_tier,
                 "visit": v if v and v.owner == request.state.user else None})
 

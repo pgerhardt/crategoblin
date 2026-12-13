@@ -44,7 +44,7 @@ class FakeDiscogs:
         return 404, ""
 
 
-def app_for(tmp_path, env=None, transport=None, **web):
+def app_for(tmp_path, env=None, transport=None, foryou_src=None, **web):
     cfg = {"web": {"data_dir": "web", "chunk_mb": 10, "max_upload_mb": 5, "poll_seconds": 2,
                    "thumb_px": 40, "min_clip_seconds": 0, "max_active_jobs": 9,
                    "lan_listen": ["192.168.4.18"], "lan_port": 8797,
@@ -55,7 +55,7 @@ def app_for(tmp_path, env=None, transport=None, **web):
     link = Link(env or {}, transport or FakeDiscogs())
     return create_app(cfg, tmp_path, runner, start_worker=False,
                       access=Access(TEAM, AUD, fetch=certs), discogs_link=link,
-                      live_runner=lambda job, batch: [])
+                      live_runner=lambda job, batch: [], foryou_src=foryou_src)
 
 
 def test_existing_owners_become_users_and_the_lan_user_is_the_one_person(tmp_path):

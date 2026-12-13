@@ -275,6 +275,18 @@ m = 10                     # votes a rating needs before it counts as much as th
 prior = 3.7                # the rating assumed for a record with no votes
 want_weight = 0.15         # lift per tenfold wants (log10(1 + wants))
 
+[for_you]  # "For you" sort and filter (price/foryou.py): Good listen lifted by your taste
+enabled = true             # the box's Discogs collection and want list, read-only
+artist = 0.6               # lift when you have records by the same artist (the strongest)
+label = 0.3                # ... on the same label
+style = 0.25               # ... in the same style (Discogs styles: Hard Bop, Easy Listening)
+genre = 0.1                # ... in the same genre (Jazz, Pop)
+decade = 0.1               # ... from the same decade
+full = 3                   # this many of your records sharing it give the whole lift
+common_min = 30            # from this many records listed, a label/style/decade most of them
+                           # share lifts less (1 - its share); fewer: no such discount
+refresh_minutes = 60       # read your lists (from the Discogs cache) again after this long
+
 [most_wanted]  # "Most wanted" sort and filter (price/wanted.py): wants against haves, no requests
 min_want = 50              # fewer wants than this: no score (a handful says little)
 ratio_cap = 1.5            # (wants+1)/(haves+1) counts up to this; score = wants x ratio^2

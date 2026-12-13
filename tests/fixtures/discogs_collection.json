@@ -1,0 +1,12 @@
+{"_about": "Collection entries in the shape Discogs lists them (made-up values).",
+ "releases": [
+  {"id": 101, "basic_information": {"id": 101, "master_id": 9001, "year": 1959,
+   "artists": [{"name": "Mantovani (2)"}], "labels": [{"name": "London Records"}],
+   "genres": ["Pop"], "styles": ["Easy Listening"]}},
+  {"id": 102, "basic_information": {"id": 102, "master_id": 9002, "year": 1961,
+   "artists": [{"name": "Mantovani (2)"}], "labels": [{"name": "London Records"}],
+   "genres": ["Pop"], "styles": ["Easy Listening"]}},
+  {"id": 103, "basic_information": {"id": 103, "master_id": 9003, "year": 1964,
+   "artists": [{"name": "Art Blakey"}], "labels": [{"name": "Blue Note"}],
+   "genres": ["Jazz"], "styles": ["Hard Bop"]}}],
+ "wants": []}

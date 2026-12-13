@@ -82,4 +82,4 @@ def test_results_show_one_badge_and_the_want_and_owned_lines(tmp_path):
     (app.state.store.run_dir(job) / "ranked.json").write_text(json.dumps(recs))
     page = c.get(f"/jobs/{job}/results").text
     assert page.count(">WANT LIST<") == 1 and "this pressing · also a FLIP" in page
-    assert "In your collection" in page and "another pressing of this album" in page
+    assert "You own this" in page and "another pressing of this album" in page

@@ -7,7 +7,7 @@
     <span class="right">
       {{ r|price }}
       {% if r.quest %}<span class="badge quest">WANT LIST</span>{% elif r.set_badge %}<span class="badge set">{{ r.set_badge }}</span>{% elif r.flip %}<span class="badge flip">FLIP</span>{% elif r.shiny and not r.check_pressing %}<span class="badge">SHINY?</span>{% elif r.mw_hot and not r.check_pressing %}<span class="badge">WANTED</span>{% endif %}
-      {% if sort == "wanted" and r.mw_score %}<span class="hint">{{ r.want|want_have(r.have) }}</span>{% elif sort == "keeper" and r.keeper_why %}<span class="hint">{{ r.keeper_why }}</span>{% elif r.thin %}<span class="hint">thin market</span>{% elif r.check_pressing and not r.check %}<span class="hint">common · {{ r.value_upside|money }} {{ r.upside_if }}</span>{% elif r.big and r.why %}<span class="hint">{{ r.why[0] }}</span>{% elif r.hint %}<span class="hint">{{ r.hint }}</span>{% endif %}
+      {% if sort == "wanted" and r.mw_score %}<span class="hint">{{ r.want|want_have(r.have) }}</span>{% elif sort == "keeper" and r.keeper_why %}<span class="hint">{{ r.keeper_why }}</span>{% elif sort == "foryou" and r.for_you_why %}<span class="hint">{{ r.for_you_why }}</span>{% elif r.thin %}<span class="hint">thin market</span>{% elif r.check_pressing and not r.check %}<span class="hint">common · {{ r.value_upside|money }} {{ r.upside_if }}</span>{% elif r.big and r.why %}<span class="hint">{{ r.why[0] }}</span>{% elif r.hint %}<span class="hint">{{ r.hint }}</span>{% endif %}
     </span>
   </summary>
   {% if r.art %}<div class="pair"><figure><img data-src="/art/{{ r.art }}" alt=""><figcaption>Catalog</figcaption></figure>{% if r.crop %}<a class="still" href="/jobs/{{ job.id }}/still/{{ r.crop }}" target="_blank"><img data-src="/jobs/{{ job.id }}/still/{{ r.crop }}" alt=""></a>{% endif %}</div>
@@ -21,7 +21,8 @@
     {% if r.sleeve %}<dt>Sleeve</dt><dd>{{ r.sleeve }}</dd>{% endif %}
     <dt>Tier</dt><dd>{{ r.tier or "—" }}</dd>
     {% if r.quest %}<dt>Your want list</dt><dd>{{ r.quest_match or "album on want list" }}{% if r.flip %} · also a FLIP{% endif %}</dd>{% endif %}
-    {% if r.owned %}<dt>In your collection</dt><dd>{{ r.owned }}</dd>{% endif %}
+    {% if r.owned or r.own_this %}<dt>You own this</dt><dd>{{ r.owned or "in your Discogs collection" }}</dd>{% endif %}
+    {% if r.for_you_why %}<dt>For you</dt><dd>{{ r.for_you_why }}</dd>{% endif %}
     <dt>Wanted / owned on Discogs</dt><dd>{{ "{:,}".format(r.want) }} / {{ "{:,}".format(r.have) }}</dd>
     <dt>For sale</dt><dd>{{ "{:,}".format(r.for_sale) }}</dd>
     {% if r.catno %}<dt>Catalog no.</dt><dd>{{ r.catno }}</dd>{% endif %}
