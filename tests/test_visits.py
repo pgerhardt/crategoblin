@@ -311,3 +311,30 @@ def test_upload_pages_show_progress_within_a_chunk(tmp_path):
     for page in (c.get("/").text, c.get("/upload").text):
         assert "window.cgPatch = function" in page and "upload.onprogress" in page
         assert 'method: "PATCH"' not in page
+
+
+def test_a_stopped_upload_shows_paused_and_picks_up_where_it_stopped(tmp_path, filmed):
+    import os
+    app, c, _ = make(tmp_path)
+    c.post("/visits", data={"name": "Here"})
+    vid = app.state.store.db.execute("select id from visits").fetchone()[0]
+    data = video(4) + bytes(1000)
+    meta = "filename " + base64.b64encode(b"IMG_9.MOV").decode() + ",visit " + base64.b64encode(vid.encode()).decode()
+    head = {**T, "Upload-Length": str(len(data)), "Upload-Metadata": meta}
+    loc = c.post("/files", headers=head).headers["Location"]
+    c.patch(loc, content=data[:300], headers={**T, "Content-Type": "application/offset+octet-stream",
+                                               "Upload-Offset": "0"})
+    assert "Uploading 29%" in c.get(f"/visits/{vid}/crates").text
+    store = app.state.store
+    v = store.video(store.get(loc.split("/")[-1]))
+    os.utime(v, (time.time() - 120, time.time() - 120))     # nothing new for two minutes
+    rows = c.get(f"/visits/{vid}/crates").text
+    assert "Paused at 29% · tap to resume" in rows and 'class="crate paused"' in rows
+    again = c.post("/files", headers=head)                   # the same clip picked again
+    assert again.status_code == 201 and again.headers["Location"] == loc
+    assert c.patch(loc, content=data, headers={**T, "Content-Type": "application/offset+octet-stream",
+                                               "Upload-Offset": "0"}).status_code == 409
+    assert c.head(loc).headers["Upload-Offset"] == "300"
+    assert c.patch(loc, content=data[300:], headers={**T, "Content-Type": "application/offset+octet-stream",
+                                                     "Upload-Offset": "300"}).status_code == 204
+    assert store.get(loc.split("/")[-1]).status == "queued"

@@ -1,9 +1,9 @@
 {% for c in card.rows %}
-<a class="crate" href="/jobs/{{ c.id }}">
+<a class="crate{% if c.paused %} paused{% endif %}" href="{% if c.paused %}/{% else %}/jobs/{{ c.id }}{% endif %}"{% if c.paused %} data-name="{{ c.job.name }}"{% endif %}>
   {% if c.job.status == 'uploading' %}<span class="ff"></span>{% else %}<img class="ff" src="/jobs/{{ c.id }}/first.jpg" alt="" width="40" height="56" loading="lazy" onerror="this.removeAttribute('src')">{% endif %}
   <span class="crate-main">
     <span class="crate-top"><b>Crate {{ c.n }}</b>{% if c.label %}<span class="lbl">{{ c.label }}</span>{% endif %}
-      <span class="crate-state">{% if c.progress %}{{ c.progress[1] }}{% else %}{{ c.records }} records{% if c.check %} · {{ c.check }} to check{% endif %}{% endif %}</span></span>
+      <span class="crate-state">{% if c.paused %}{{ c.progress[1] }} · tap to resume{% elif c.progress %}{{ c.progress[1] }}{% else %}{{ c.records }} records{% if c.check %} · {{ c.check }} to check{% endif %}{% endif %}</span></span>
     {% if c.progress and c.job.status != 'failed' %}<span class="bar"><span class="fill" style="width: {{ c.progress[0] }}%"></span></span>{% endif %}
     {% if c.best %}<span class="crate-best"><span class="price t-{{ c.best.tier or 'none' }}">{{ c.best.value|money }}</span>{% if c.badge %}<span class="badge">{{ c.badge }}</span>{% endif %}<span class="artist">{{ c.best.title }}</span></span>{% endif %}
   </span>

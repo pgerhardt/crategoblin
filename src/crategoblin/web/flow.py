@@ -45,10 +45,14 @@ def badge(r: dict) -> str:
     return ""
 
 
-def progress(job) -> tuple[int, str] | None:
-    """(percent, words) for a crate still on its way; None once it is done."""
+def progress(job, idle: float = 0.0, pause_s: float = 30.0) -> tuple[int, str] | None:
+    """(percent, words) for a crate still on its way; None once it is done. `idle`: seconds
+    since its last bytes arrived; an upload quiet that long is paused (the phone left the
+    Record page, locked or lost signal), not still going."""
     if job.status == "uploading":
         pct = int(100 * job.received / job.size) if job.size else 0
+        if idle > pause_s:
+            return pct, f"Paused at {pct}%"
         return pct, f"Uploading {pct}%"
     if job.status == "queued":
         return 0, "Waiting its turn"
@@ -126,7 +130,9 @@ class Flow:
         sure = [r for r in recs if not r.get("check")]
         best = max(sure, key=lambda r: r.get("value") or 0, default=None)
         return {"id": c.job.id, "n": c.n, "label": c.label, "job": c.job,
-                "progress": progress(c.job), "done": c.job.status == "done",
+                "progress": progress(c.job, self.idle(c.job), float(self.web.get("upload_pause_seconds", 30))),
+                "paused": c.job.status == "uploading" and self.idle(c.job) > float(self.web.get("upload_pause_seconds", 30)),
+                "done": c.job.status == "done",
                 "records": len(recs), "check": len(recs) - len(sure),
                 "finds": sum(is_find(r, self.min_tier) for r in recs),
                 "best": best, "badge": badge(best) if best else ""}
@@ -197,6 +203,13 @@ class Flow:
                 self.visits.place(v.id, found[0]["name"], *at)
 
         threading.Thread(target=look, daemon=True, name="cg-place").start()
+
+    def idle(self, job) -> float:
+        """Seconds since the last bytes of an unfinished upload arrived."""
+        try:
+            return time.time() - self.store.video(job).stat().st_mtime
+        except OSError:
+            return 0.0
 
     def crate_done(self, job) -> None:
         """A crate's first run finished: tell the phone if it found anything good."""

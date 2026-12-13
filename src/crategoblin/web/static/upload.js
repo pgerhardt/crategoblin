@@ -76,10 +76,10 @@
       if (e.status === 409) return offset(url).then(function (o) { return send(f, url, o, tries, state); });
       throw e;
     }).catch(function (e) {
-      if (e.signIn || tries >= 8) throw e;
-      state("connection lost, retrying…");
-      return wait(Math.min(30000, 1000 * Math.pow(2, tries)))
-        .then(function () { return offset(url); })
+      if (e.signIn || tries >= 40) throw e;
+      state("connection lost at " + Math.floor(100 * at / f.size) + "%, retrying by itself…");
+      return window.cgRetryWait(tries)
+        .then(function () { return offset(url).catch(function () { return -1; }); })
         .then(function (o) { return send(f, url, o < 0 ? at : o, tries + 1, state); });
     });
   }
@@ -143,6 +143,7 @@
     var files = Array.prototype.slice.call(input.files).map(stamp);
     if (!files.length) return;
     input.disabled = true;
+    window.cgAwake(true);
     var states = files.map(row), skipped = 0, sent = [];
     files.forEach(function (f, i) { states[i]("queued"); });
     function summary(now) {
@@ -163,6 +164,7 @@
         });
       });
     }, Promise.resolve()).then(function () {
+      window.cgAwake(false);
       fill.parentNode.hidden = true;
       input.disabled = false;
       input.value = "";

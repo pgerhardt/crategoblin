@@ -98,10 +98,10 @@
       if (e.status === 409) return offset(url).then(function (o) { return send(f, url, o, tries, say); });
       throw e;
     }).catch(function (e) {
-      if (e.signIn || tries >= 8) throw e;
-      say("Connection lost, retrying…");
-      return wait(Math.min(30000, 1000 * Math.pow(2, tries)))
-        .then(function () { return offset(url); })
+      if (e.signIn || tries >= 40) throw e;
+      say("Connection lost at " + Math.floor(100 * at / f.size) + "%, retrying by itself…");
+      return window.cgRetryWait(tries)
+        .then(function () { return offset(url).catch(function () { return -1; }); })
         .then(function (o) { return send(f, url, o < 0 ? at : o, tries + 1, say); });
     });
   }
@@ -144,10 +144,29 @@
   function next() {
     if (busy) return;
     var item = queue.shift();
-    if (!item) { window.cgUploading = false; return; }
-    busy = true; window.cgUploading = true;
+    if (!item) {
+      window.cgUploading = false; window.cgAwake(false);
+      var stay = document.getElementById("stay"); if (stay) stay.hidden = true;
+      return;
+    }
+    busy = true; window.cgUploading = true; window.cgAwake(true);
+    var stay = document.getElementById("stay"); if (stay) stay.hidden = false;
     one(item).then(function () { busy = false; next(); });
   }
+
+  // a paused upload in the crate list: tapping it opens the picker; picking the same clip
+  // carries on from where it stopped (the box matches it by name and size)
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("a.crate.paused");
+    if (!a) return;
+    e.preventDefault();
+    input.click();
+  });
+  // leaving this page stops what it is sending: ask first
+  window.addEventListener("beforeunload", function (e) {
+    if (!window.cgUploading) return;
+    e.preventDefault(); e.returnValue = "";
+  });
 
   input.addEventListener("change", function () {
     Array.prototype.forEach.call(input.files, function (f) {

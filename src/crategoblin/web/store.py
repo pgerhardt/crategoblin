@@ -247,6 +247,15 @@ class Store:
                                    (owner, n)).fetchall()
         return [Job(*r) for r in rows]
 
+    def unfinished(self, owner: str, name: str, size: int) -> Job | None:
+        """This person's upload of this clip that stopped part way, if any."""
+        with self._lock:
+            row = self.db.execute(
+                "select * from jobs where owner = ? and name = ? and size = ? and "
+                "status = 'uploading' and deleted_at is null order by created desc limit 1",
+                (owner, name, size)).fetchone()
+        return Job(*row) if row else None
+
     def active(self, owner: str) -> int:
         """Jobs of this person still uploading, queued or running."""
         with self._lock:

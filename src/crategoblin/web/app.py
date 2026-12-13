@@ -458,6 +458,13 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         name = Path(name).name[:120] or "video.mov"
         if Path(name).suffix.lower() not in VIDEO_TYPES:
             raise HTTPException(415, "not a video file")
+        # the same clip picked again after its upload stopped (left the page, phone locked):
+        # hand back that upload, so it carries on from the bytes already here
+        again = store.unfinished(request.state.user, name, size)
+        if again:
+            log(f"upload {again.id} picked again at {again.received} of {size}")
+            return Response(status_code=201, headers={
+                **TUS, "Location": f"/files/{again.id}", "X-Job": again.id})
         if store.active(request.state.user) >= int(web.get("max_active_jobs", 3)):
             raise HTTPException(429, "finish or wait for the videos already sent")
         # "kind 45" in the metadata: a stack of 7-inch singles (45s mode); LP otherwise

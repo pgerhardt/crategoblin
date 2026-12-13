@@ -9,7 +9,7 @@ window.cgPatch = function (url, at, blob, onBytes) {
     x.setRequestHeader("Tus-Resumable", "1.0.0");
     x.setRequestHeader("Content-Type", "application/offset+octet-stream");
     x.setRequestHeader("Upload-Offset", String(at));
-    x.timeout = 10 * 60 * 1000;
+    x.timeout = (window.CHUNK_TIMEOUT_S || 120) * 1000;  // a stuck request is retried
     if (x.upload && onBytes) x.upload.onprogress = function (e) { onBytes(at + e.loaded); };
     x.onload = function () {
       var moved = x.responseURL && x.responseURL.indexOf(location.origin + "/files/") !== 0;
@@ -40,3 +40,39 @@ window.cgSignedOut = function (url) {
 window.cgSignIn = function () {
   return "Signed out: <a href='" + location.pathname + "'>sign in again</a>, then pick the clip again to resume";
 };
+
+// Before retrying a chunk: back off (1, 2, 4 … 30 s), but go at once when the phone is
+// back online or the page is shown again (iOS stops a page that is hidden or locked, and
+// the request it was sending dies with it).
+window.cgRetryWait = function (tries) {
+  return new Promise(function (go) {
+    var done = false, ms = Math.min(30000, 1000 * Math.pow(2, Math.min(tries, 5)));
+    function fire() {
+      if (done) return;
+      if (document.visibilityState === "hidden") return;  // wait until it is shown
+      done = true; clearTimeout(t);
+      window.removeEventListener("online", fire);
+      document.removeEventListener("visibilitychange", fire);
+      go();
+    }
+    var t = setTimeout(fire, ms);
+    window.addEventListener("online", fire);
+    document.addEventListener("visibilitychange", fire);
+  });
+};
+
+// Keep the screen on while a video goes up, where the phone allows it.
+(function () {
+  var lock = null, want = false;
+  function take() {
+    if (!want || lock || !navigator.wakeLock || document.visibilityState !== "visible") return;
+    navigator.wakeLock.request("screen").then(function (l) {
+      lock = l; l.addEventListener("release", function () { lock = null; });
+    }).catch(function () {});
+  }
+  document.addEventListener("visibilitychange", take);
+  window.cgAwake = function (on) {
+    want = on;
+    if (on) take(); else if (lock) { lock.release().catch(function () {}); lock = null; }
+  };
+})();

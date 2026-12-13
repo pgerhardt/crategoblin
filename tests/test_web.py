@@ -81,8 +81,8 @@ def test_upload_limits(tmp_path):
         **T, "Content-Type": "application/offset+octet-stream", "Upload-Offset": "0"})
     assert r.status_code == 415
     # at most max_active_jobs videos in flight per person
-    for _ in range(3):
-        upload(c, chunks=(4,))
+    for i in range(3):  # three different clips (the same clip again resumes, see test_visits)
+        upload(c, name=f"IMG_{i}.MOV", chunks=(4,))
     assert c.post("/files", headers={**T, "Upload-Length": "16", "Upload-Metadata":
                   "filename " + base64.b64encode(b"c.mov").decode()}).status_code == 429
     meta = "filename " + base64.b64encode(b"notes.txt").decode()
