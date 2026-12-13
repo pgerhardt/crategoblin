@@ -25,8 +25,19 @@
   <a href="/visits"{% if tab == 'visits' %} aria-current="page"{% endif %}><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Visits</a>
 </nav>
 {% endif %}
+<div id="player" class="player" hidden>
+  <a class="pl-open" href="#" aria-label="Open this record"><img class="pl-img" alt="" width="40" height="40" hidden><span class="pl-names"><span class="pl-title"></span><span class="pl-artist"></span></span></a>
+  <button type="button" class="pl-prev" aria-label="Previous"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 5l-10 7 10 7z"/></svg></button>
+  <button type="button" class="pl-play" aria-label="Play"><svg class="i-play" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><svg class="i-pause" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M17 4v16"/></svg></button>
+  <button type="button" class="pl-next" aria-label="Next"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M5 5l10 7-10 7z"/></svg></button>
+  <button type="button" class="pl-heart" aria-label="Favorite this song" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/></svg></button>
+  <button type="button" class="pl-close" aria-label="Close the player">×</button>
+  <p class="pl-foot"><span class="pl-where"></span> · 30-second previews from <a class="pl-apple" href="https://music.apple.com" target="_blank" rel="noopener">Apple Music</a></p>
+  <audio preload="none"></audio>
+</div>
 <script>{{ inline("alerts.js") }}</script>
 <script data-cg-once>{{ inline("nav.js") }}</script>
+<script data-cg-once>{{ inline("player.js") }}</script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

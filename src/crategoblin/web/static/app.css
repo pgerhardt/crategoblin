@@ -251,3 +251,36 @@ button { font: inherit; }
 .listen { margin: 10px 0 4px; }
 .listen p { margin: 0 0 4px; font-size: 13px; }
 .listen audio { width: 100%; height: 36px; display: block; margin-bottom: 6px; }
+
+/* the crate player: docked above the tab bar, outside the page so it plays on */
+.player { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom));
+  z-index: 6; display: grid; grid-template-columns: 1fr repeat(5, auto); align-items: center;
+  gap: 2px; padding: 6px 6px 4px 8px; background: var(--card); border: 1px solid var(--line);
+  border-radius: 14px; box-shadow: 0 4px 18px rgba(0,0,0,.18); }
+.player[hidden] { display: none; }
+body.tabbed .player { bottom: calc(76px + env(safe-area-inset-bottom)); }
+body.playing main { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
+.player .pl-open { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--fg);
+  text-decoration: none; }
+.player .pl-img { width: 40px; height: 40px; border-radius: 6px; object-fit: cover; flex: none; }
+.player .pl-names { display: flex; flex-direction: column; min-width: 0; }
+.player .pl-title { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; }
+.player .pl-artist { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; }
+.player button { min-width: 40px; min-height: 44px; border: 0; background: none; color: var(--fg);
+  display: flex; align-items: center; justify-content: center; font-size: 22px; padding: 0; }
+.player svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.player .pl-play svg { fill: currentColor; }
+.player .pl-play .i-pause, .player .pl-play.on .i-play { display: none; }
+.player .pl-play.on .i-pause { display: block; }
+.player .pl-heart[aria-pressed="true"] { color: #e5484d; }
+.player .pl-heart[aria-pressed="true"] svg { fill: currentColor; }
+.player .pl-heart:disabled { opacity: .35; }
+.player .pl-close { color: var(--muted); }
+.player .pl-foot { grid-column: 1 / -1; margin: 0; font-size: 11px; color: var(--muted); }
+.player .pl-foot a { color: inherit; }
+.play-list { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px;
+  border-radius: 18px; border: 1px solid var(--line); background: var(--card); color: var(--fg);
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.play-list svg { width: 14px; height: 14px; fill: currentColor; }

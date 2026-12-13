@@ -30,7 +30,7 @@ STAGES = {"Finding records": (0, 30), "Naming them": (30, 70), "Pricing": (70, 9
 OF = re.compile(r"(\d+) of (\d+)")
 FILTERS = {"flip": "Flip", "pressing": "Check pressing", "quest": "Want list",
            "wanted": "Most wanted", "keeper": "Keepers", "shiny": "Shiny",
-           "listen": "Good listen", "foryou": "For you"}
+           "listen": "Good listen", "foryou": "For you", "favorites": "Favorites"}
 SORTS = {"value": "Price", "wanted": "Most wanted", "keeper": "Keepers",
          "listen": "Good listen", "foryou": "For you"}
 SORT_KEY = {"value": "value", "wanted": "mw_score", "keeper": "keeper",
@@ -169,6 +169,33 @@ class Flow:
         return n_all - n_rated
 
     fixes = None  # web.fixes.Fixes, set by the app
+    favorites = None  # web.favorites.Favorites, set by the app
+
+    def favorites_page(self, request, visit: str = ""):
+        """Finds · Favorites: the songs this person hearted, each with the record and where
+        it was seen (visit, crate, moment), playable again."""
+        owner = request.state.user
+        found = {job.id: (job, v, c) for job, v, c in self.visits.finished_jobs(owner)}
+        loaded: dict[str, list[dict]] = {}
+        rows = []
+        for fav in self.favorites.list(owner) if self.favorites else []:
+            where = found.get(fav["job"])
+            if not where or (visit and where[1].id != visit):
+                continue
+            job, v, c = where
+            if job.id not in loaded:
+                loaded[job.id] = self.fixed(owner, job, self.ranked(job))
+            r = next((x for x in loaded[job.id] if verdicts.rkey(x) == fav["rkey"]), None)
+            if r is None:  # a re-run moved it: what was hearted, as it was
+                r = {"kind": fav["kind"], "id": fav["id"], "t": float(fav["rkey"]),
+                     "artist": fav["artist"], "title": fav["title"]}
+            rows.append({"r": {**r, "check": False}, "job": job, "v": v, "n": c.n,
+                         "badge": "", "fav": fav})
+        v = self.visits.get(visit) if visit else None
+        return self.pages.TemplateResponse(request, "finds.html", {
+            "tab": "finds", "rows": rows, "f": "favorites", "filters": FILTERS,
+            "for_you_on": False, "min_tier": self.min_tier,
+            "visit": v if v and v.owner == owner else None})
 
     def fixed(self, owner: str, job, recs: list[dict]) -> list[dict]:
         """The owner's catalog-number and name fixes shown (web.fixes)."""
@@ -816,6 +843,8 @@ class Flow:
 
         @app.get("/finds", response_class=HTMLResponse)
         def finds(request: Request, f: str = "", visit: str = ""):
+            if f == "favorites":
+                return self.favorites_page(request, visit)
             rows, listen, most, keep = [], f == "listen", f == "wanted", f == "keeper"
             mine = f == "foryou"
             crates = []

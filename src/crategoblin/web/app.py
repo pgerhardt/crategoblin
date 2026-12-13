@@ -290,7 +290,10 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     flow.accounts, flow.discogs = accounts, discogs_link or Link()
     from crategoblin.web.unknown import Unknowns
 
-    flow.unknowns = Unknowns(store)  # Milestone 11: covers the app could not name
+    flow.unknowns = Unknowns(store)
+    from crategoblin.web.favorites import Favorites
+
+    favorites = flow.favorites = Favorites(store)  # the player's hearts (taste, per person)  # Milestone 11: covers the app could not name
     flow.keys_dir = root / "eval" / "truth"  # answer keys: their unsure rows join Review
     pages.env.globals["review_waiting"] = lambda request: flow.waiting(
         getattr(request.state, "user", "") or "")
@@ -381,16 +384,39 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     def preview(request: Request, job_id: str, t: str = ""):
         """A record's 30-second preview, looked up when its details are opened."""
         job = job_or_404(job_id, request)
-        f = store.run_dir(job_id) / "ranked.json"
+        r = shown(request, job, t)
+        got = None
+        if r.get("kind") != "read":
+            got = listen.find(r.get("artist") or "", r.get("title") or "", job.kind or "lp")
+        fav = bool(got) and favorites.has(request.state.user, job.id, t)
+        return JSONResponse({"found": bool(got), "fav": fav, **(got or {})},
+                            headers={"Cache-Control": "no-store"})
+
+    def shown(request: Request, job, t: str) -> dict:
+        """One record of a job as its owner sees it (their fixes applied), or 404."""
+        f = store.run_dir(job.id) / "ranked.json"
         recs = json.loads(f.read_text()) if f.exists() else []
         r = next((r for r in recs if rkey(r) == t), None)
         if r is None:
             raise HTTPException(404, "no such record")
-        got = None
-        if r.get("kind") != "read":
-            got = listen.find(r.get("artist") or "", r.get("title") or "", job.kind or "lp")
-        return JSONResponse({"found": bool(got), **(got or {})},
-                            headers={"Cache-Control": "private, max-age=3600"})
+        return fixes.apply([r], store.reviewed(request.state.user, job.id), rkey)[0]
+
+    @app.post("/jobs/{job_id}/favorite")
+    async def favorite(request: Request, job_id: str):
+        """The player's heart: this song is a favorite of this person (on=1) or not (on=0)."""
+        from urllib.parse import parse_qs
+
+        job = job_or_404(job_id, request)
+        form = {k: v[0] for k, v in parse_qs((await request.body()).decode()[:300]).items()}
+        t, on = form.get("t", ""), form.get("on") == "1"
+        r = shown(request, job, t)
+        song = None
+        if on:
+            song = listen.find(r.get("artist") or "", r.get("title") or "", job.kind or "lp")
+            if not song:
+                raise HTTPException(409, "no preview to favorite")
+        favorites.set(request.state.user, job.id, t, on, r, song)
+        return JSONResponse({"fav": on})
 
     @app.get("/jobs/{job_id}/results", response_class=HTMLResponse)
     def results(request: Request, job_id: str, open: str = "", seen: str = "",

@@ -17,11 +17,13 @@
   });
 
   function busy() { return !!window.cgUploading; }
+  // while the crate player plays, pages are swapped in place too, so the music goes on
+  function live() { return busy() || !!window.cgPlaying; }
   function main() { return document.querySelector("main"); }
   function pathOf(url) { var u = new URL(url, location.href); return u.pathname + u.search; }
   function away() { return !!home && main() !== home.main; }
 
-  var NOT_PAGES = /^\/(static|art|files|push|places|lookup|sw\.js|manifest)|\/(frame|still|thumb|labelimg|progress|crates|rate|rerun)(\/|$)/;
+  var NOT_PAGES = /^\/(static|art|files|push|places|lookup|sw\.js|manifest)|\/(frame|still|thumb|labelimg|progress|crates|rate|rerun|preview|favorite)(\/|$)/;
   function pageUrl(url) {
     var u = new URL(url, location.href);
     return u.origin === location.origin && !NOT_PAGES.test(u.pathname);
@@ -138,7 +140,7 @@
     }).catch(function () { plain(url); });
   }
   window.cgGo = function (url) {
-    if (busy() || away()) return go(url, null, true);
+    if (live() || away()) return go(url, null, true);
     plain(url);
   };
 
@@ -148,14 +150,14 @@
     if (!a || a.target || a.hasAttribute("download") || a.hasAttribute("data-no-nav")) return;
     var href = a.getAttribute("href");
     if (!href || href.charAt(0) === "#" || !pageUrl(a.href)) return;
-    if (!busy() && !away()) return;  // nothing to keep alive: a plain link
+    if (!live() && !away()) return;  // nothing to keep alive: a plain link
     e.preventDefault();
     go(a.href, null, true);
   });
 
   document.addEventListener("submit", function (e) {
     var f = e.target;
-    if (e.defaultPrevented || !busy() && !away()) return;
+    if (e.defaultPrevented || !live() && !away()) return;
     if (f.hasAttribute("data-no-nav") || f.querySelector("input[type=file]")) return;
     var action = f.getAttribute("action") || location.href;
     if (!pageUrl(action)) return;
@@ -172,7 +174,7 @@
   });
 
   window.addEventListener("popstate", function () {
-    if (!swapped && !busy()) return;  // history of plain page loads: the browser's own
+    if (!swapped && !live()) return;  // history of plain page loads: the browser's own
     if (pathOf(location.href) === shown) return;  // the same page, another #place on it
     go(location.href, null, false);
   });

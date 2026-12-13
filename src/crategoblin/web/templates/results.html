@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% macro row(r, job, open_id, rated) -%}
-<details class="rec" id="{{ r.kind }}-{{ r.id }}"{% if open_id == r.kind ~ "-" ~ r.id %} open{% endif %}>
+<details class="rec" id="{{ r.kind }}-{{ r.id }}"{% if open_id == r.kind ~ "-" ~ r.id %} open{% endif %}{% if not r.check and r.kind != "read" and r.artist and r.title %} data-play="/jobs/{{ job.id }}/preview?t={{ "%.1f"|format(r.t) }}" data-t="{{ r.t }}" data-open="/jobs/{{ job.id }}/results?open={{ r.kind }}-{{ r.id }}#{{ r.kind }}-{{ r.id }}"{% endif %}>
   <summary>
     {% if r.art %}<img class="th" src="/art/{{ r.art }}?t=1" alt="" loading="lazy" width="48" height="48">{% elif r.crop %}<img class="th" src="/jobs/{{ job.id }}/thumb/{{ r.crop }}" alt="" loading="lazy" width="48" height="48">{% else %}<span class="th"></span>{% endif %}
     <span class="names"><span class="title">{{ r.title }}</span><span class="artist">{{ r.artist }}</span></span>
@@ -59,7 +59,7 @@
 {% endif %}
 <p class="quiet review-link"><a href="/jobs/{{ job.id }}/review">Review these records</a>{% if check %} · <a href="/jobs/{{ job.id }}/review?only=unsure">unsure only ({{ check|length + pressing|length }})</a>{% endif %}</p>
 {% if seen %}<p class="quiet seen">Already processed {{ job.finished|day }}</p>{% endif %}
-<p class="quiet sort">Sort: {% for k, name in sorts.items() %}{% if not loop.first %} · {% endif %}{% if (sort or "value") == k %}<b>{{ name }}</b>{% else %}<a href="?{{ '' if k == 'value' else 'sort=' ~ k }}">{{ name }}</a>{% endif %}{% endfor %} <span class="quiet">(early version)</span></p>
+<p class="quiet sort"><button type="button" class="play-list" data-play-list="main" data-order="t"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>Play crate</button> Sort: {% for k, name in sorts.items() %}{% if not loop.first %} · {% endif %}{% if (sort or "value") == k %}<b>{{ name }}</b>{% else %}<a href="?{{ '' if k == 'value' else 'sort=' ~ k }}">{{ name }}</a>{% endif %}{% endfor %} <span class="quiet">(early version)</span></p>
 <div class="list">
 {% for r in sure %}{{ row(r, job, open_id, rated) }}{% endfor %}
 </div>

@@ -79,7 +79,7 @@ def test_the_details_offer_listen_and_the_route_is_owner_only(tmp_path):
     assert 'class="listen"' in page and "open.spotify.com/search/" in page
     t = json.loads((app.state.store.run_dir(job) / "ranked.json").read_text())[0]["t"]
     r = c.get(f"/jobs/{job}/preview?t={float(t):.1f}", headers=ALICE)
-    assert r.status_code == 200 and r.json() == {"found": False}   # tests never reach Apple
+    assert r.status_code == 200 and r.json() == {"found": False, "fav": False}  # never Apple
     assert c.get(f"/jobs/{job}/preview?t={float(t):.1f}", headers=BOB).status_code == 404
 
 
