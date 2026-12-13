@@ -82,3 +82,25 @@ def test_verdicts_weigh_pairs(tmp_path):
 def test_discogs_keys_map_to_musicbrainz_lookups():
     assert discogs_url("m42") == ("release-group", "https://www.discogs.com/master/42")
     assert discogs_url("42") == ("release", "https://www.discogs.com/release/42")
+
+
+def test_the_dump_keeps_only_discogs_master_links(tmp_path):
+    import io
+    import json as js
+    import tarfile
+
+    from eval.cover_model import mb_map
+    rows = [{"id": "rg-1", "relations": [{"url": {"resource": "https://www.discogs.com/master/42"}}]},
+            {"id": "rg-2", "relations": [{"url": {"resource": "https://www.discogs.com/release/7"}}]},
+            {"id": "rg-3", "relations": [{"url": {"resource": "https://www.discogs.com/master/9"}}]},
+            {"id": "rg-4", "relations": [{"url": {"resource": "https://www.discogs.com/master/9"}}]},
+            {"id": "rg-5", "title": "no links"}]
+    data = "\n".join(js.dumps(r) for r in rows).encode()
+    src = tmp_path / "release-group.tar.xz"
+    with tarfile.open(src, "w:xz") as tar:
+        info = tarfile.TarInfo("mbdump/release-group")
+        info.size = len(data)
+        tar.addfile(info, io.BytesIO(data))
+    out = tmp_path / "map.tsv"
+    mb_map.main([str(src), str(out)])
+    assert out.read_text() == "m42\trg-1\n"   # master 9 is linked twice: kept out

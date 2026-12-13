@@ -7,6 +7,10 @@ group / release links to that Discogs page, then fetch its CAA front-500 image.
 Outcomes are recorded in data/cover-model/caa/state.jsonl so a restart skips done keys.
 
     python eval/cover_model/fetch_caa.py KEYS.txt [--max 30000] [--min-free-gb 62]
+        [--map data/cover-model/mb-masters.tsv]
+
+With --map (built by mb_map.py from the MusicBrainz dump) MusicBrainz is not asked at all:
+a key the map does not have is recorded as "no mb link".
 
 KEYS.txt: one line per cover, "OUTKEY [LOOKUP]": the file is saved as OUTKEY.jpg and
 MusicBrainz is asked about LOOKUP (default OUTKEY). A catalog cover kept under its
@@ -50,7 +54,12 @@ def discogs_url(key: str) -> tuple[str, str]:
     return "release", f"https://www.discogs.com/release/{key}"
 
 
+MAP: dict[str, str] | None = None  # "m123" -> release group mbid, from the dump
+
+
 def mbid_for(c: httpx.Client, pace: Pace, key: str) -> tuple[str, str] | None:
+    if MAP is not None:
+        return ("release-group", MAP[key]) if key in MAP else None
     kind, url = discogs_url(key)
     pace.wait()
     r = c.get(MB, params={"resource": url, "inc": f"{kind}-rels", "fmt": "json"})
@@ -71,7 +80,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--max", type=int, default=30000)
     ap.add_argument("--min-free-gb", type=float, default=62)
     ap.add_argument("--gap", type=float, default=1.1, help="seconds between requests")
+    ap.add_argument("--map", help="Discogs master -> release group TSV (mb_map.py)")
     a = ap.parse_args(argv)
+    global MAP
+    if a.map:
+        MAP = dict(line.split("\t") for line in Path(a.map).read_text().splitlines() if line)
     out = Path(a.root) / "data/cover-model/caa"
     out.mkdir(parents=True, exist_ok=True)
     state = out / "state.jsonl"

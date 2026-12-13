@@ -209,3 +209,19 @@ come from 20 of the 22 crate videos. Only 1 sure-named crop is outside them.
 
 The bar in this plan is a top-5 of at least 70% with no more than 2% false matches, so
 these baselines are far from it on both counts.
+
+## MusicBrainz data and the cover list (2026-12-13, after pmg's typed yes)
+
+- Downloaded the MusicBrainz JSON dump's release-group.tar.xz (2026-12-12, 1.2 GB, SHA-256
+  checked) to data/musicbrainz/20261212/. eval/cover_model/mb_map.py streams it and keeps
+  only Discogs master links: 351,958 masters linked to one release group
+  (data/cover-model/mb-masters.tsv; 2,017 linked from several groups are left out).
+- Of the first 30,000 keys only 4,322 were reachable that way (most random masters have no
+  MusicBrainz link). data/cover-model/keys2.txt keeps the 4,247 reachable ones that are not
+  test records, and fills to 30,000 with random reachable vinyl masters of 1950-85 (seed 14).
+- The test's own records (its 493 releases and their 434 masters,
+  data/cover-model/exclude.txt) are left out of the list and of training, so the score
+  is not helped by training on the answers. The 353 catalog-cover keys were exactly such
+  records, so they are no longer fetched.
+- The fetcher reads the map (`--map`) and asks MusicBrainz nothing; only the Cover Art
+  Archive is asked, once a second, anonymously.

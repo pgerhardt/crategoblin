@@ -137,7 +137,11 @@ def main() -> int:
     dev = "cuda"
     model = Model(root / "data/models/dinov2-base-pt", a.blocks, a.dim).to(dev)
     scans = sorted((root / a.scans).glob("*.jpg"))
-    print(f"{len(scans)} scans", flush=True)
+    # the test's own records (its releases and their masters) never train
+    ex = root / "data/cover-model/exclude.txt"
+    held = set(ex.read_text().split()) if ex.exists() else set()
+    scans = [s for s in scans if s.stem not in held]
+    print(f"{len(scans)} scans ({len(held)} test keys held out)", flush=True)
     rng = np.random.default_rng(0)
     params = [p for p in model.parameters() if p.requires_grad]
     opt = torch.optim.AdamW(params, lr=a.lr, weight_decay=0.05)
