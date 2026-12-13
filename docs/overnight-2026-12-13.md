@@ -64,3 +64,37 @@ holds the artist and either side's title is a strong match. On IMG_5964/5965 it 
 8 records to 1.0, all correct by the label text (Ronnie Self x2, Leroy Van Dyke, Tommy
 Roe, Vaughn Monroe, Steve Lawrence, Sawyer Brown, Faron Young); none moves into or out of
 "Check these" or Flip. Faron Young $50 stays in Check these (price from one listing).
+
+## 1c. Keepers (branch m26-keepers)
+
+pmg: musical significance and resale value are two separate measures; "I'd want
+CrateGoblin to surface records like this even if they're worth practically nothing."
+
+- **Name: Keepers** (a record you keep for the music). Separate from prices, tiers,
+  FLIP and alerts; it changes none of them.
+- **Score** (price/keeper.py, [keeper] and [keeper.styles] in config.toml):
+  `2.0 x (vote-weighted rating - 3.7) + 0.35 x log10(1 + wants) + 0.8 x min(wants/haves,
+  1.5) + 0.8 if an original period pressing (within 2 years of the album's first year)
+  - 0.4 if a reissue 10+ years later + best style weight + worst style weight (Rockabilly
+  +1.2, Hard Bop +1.0, Bluegrass +0.9 ... Easy Listening -1.0, Non-Music -1.0) + 0.3 x
+  log10(1 + the artist's masters in the local catalog, up to 0.9) - 1.0 for a
+  compilation`. The reason shown: "1957 original · rockabilly · 365 want · ★ 4.5".
+- **Data:** one Discogs release read per sure record (the release itself, or the
+  most-owned pressing of the album), cached and read-only; the album's first year and
+  the artist's masters come from the local catalog. It runs as the last stage, after the
+  list is up, so results do not wait for it (3-6 s per 45s stack, 0 s when cached).
+- **Good listen now works for 45s** too: the Keepers stage fills the rating for every
+  sure record that had none.
+- **By eye on tonight's data:** Ronnie Self is #1 of 71 in the 45s visit, then Jefferson
+  Airplane "Somebody To Love". LPs: Erroll Garner "Concert By The Sea", Ramsey Lewis "The
+  In Crowd", Donovan "Barabajagal" are the top 3; Sérgio Mendes x2 and James Gang "Thirds"
+  are in the top 10; easy-listening compilations and a comedy record are at the bottom.
+  Weak spot: Lionel Richie "Say You, Say Me" is #3 of the 45s on wants alone (1,895).
+- **Good listen vs Keepers:** kept both for now. Good listen is the rating alone; Keepers
+  adds era, style and demand and orders tonight's lists differently (Good listen puts a
+  1944 Glenn Miller compilation in its top 5; Keepers puts it 33rd).
+  **Question for pmg:** fold Good listen into Keepers?
+- **No AI note tonight**: a grounded "why it matters" line needs facts beyond what Discogs
+  returns for most 45s (year, label, style), and the short reason already says those.
+- **One-word rule:** no Keepers word; money words stay first (WANT LIST > FLIP >
+  PRESSING > WANTED). **Question for pmg:** should a top Keeper alert, or get a word?

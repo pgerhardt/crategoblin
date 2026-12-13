@@ -243,6 +243,78 @@ list_ratio = 0.5           # listed under Most wanted from 1 want per 2 haves
 badge_ratio = 0.8          # "WANTED" on a sure record from 4 wants per 5 haves (after WANT LIST, FLIP)
 badge = true               # never an alert by itself
 
+[keeper]  # "Keepers" (price/keeper.py): worth owning for the music, apart from price
+enabled = true             # last stage: one cached Discogs release read per sure record
+list_min = 2.5             # listed under Keepers in Finds from this score
+m = 10                     # votes a rating needs to count as much as the prior
+prior = 3.7                # rating assumed with no votes
+rating_weight = 2.0        # x (vote-weighted rating - prior)
+want_weight = 0.35         # x log10(1 + wants)
+ratio_weight = 0.8         # x min(wants/haves, 1.5): wanted by few who have it counts more than many
+original = 0.8             # pressing from within original_years of the album's first year
+original_years = 2
+reissue_after = 10         # pressed more than this many years later: a reissue ...
+reissue_penalty = 0.4      # ... counts this much less
+artist_weight = 0.3        # x log10(1 + the artist's masters in the catalog) ...
+artist_cap = 0.9           # ... up to this
+compilation_penalty = 1.0  # Discogs calls the pressing a compilation
+show_want = 50             # the reason names the wants from this many
+show_votes = 10            # ... and the rating from this many votes ...
+show_rating = 4.0          # ... at this or more
+
+[keeper.styles]  # Discogs genres and styles: the best and the worst found count
+Rockabilly = 1.2
+"Rock & Roll" = 0.7
+Bluegrass = 0.9
+"Rhythm & Blues" = 0.8
+"Doo Wop" = 0.6
+Soul = 0.7
+Funk = 0.7
+"Deep Funk" = 0.9
+Gospel = 0.5
+Blues = 0.7
+"Chicago Blues" = 0.9
+"Delta Blues" = 1.0
+"Garage Rock" = 1.0
+"Psychedelic Rock" = 0.8
+Psychedelic = 0.7
+"Hard Rock" = 0.4
+"Blues Rock" = 0.5
+"Folk Rock" = 0.5
+Folk = 0.4
+"Country Blues" = 0.9
+"Honky Tonk" = 0.8
+"Hard Bop" = 1.0
+Bop = 0.9
+"Soul-Jazz" = 0.9
+"Modal" = 0.9
+"Free Jazz" = 0.8
+"Cool Jazz" = 0.7
+"Post Bop" = 0.8
+"Bossa Nova" = 0.8
+Samba = 0.5
+MPB = 0.6
+Latin = 0.3
+"Afrobeat" = 1.0
+Reggae = 0.6
+Ska = 0.6
+Rocksteady = 0.8
+Dub = 0.7
+Krautrock = 0.9
+Punk = 0.7
+"Easy Listening" = -1.0
+"Light Music" = -0.8
+Novelty = -0.6
+"Children's" = -0.8
+Story = -0.5
+Schlager = -0.6
+Polka = -0.3
+"Holiday" = -0.4
+"Big Band" = 0.0
+"Vocal" = -0.2
+"Religious" = -0.4
+"Non-Music" = -1.0
+
 [formats]  # which records are named and priced (price/formats.py). Never CD, cassette,
            # 8-track, reel, file or flexi. Kinds: "LP" (albums, 12" or 10"), '7"', '10"',
            # '12"' (singles, EPs, maxis of that size), "other" (a single of no stated size)

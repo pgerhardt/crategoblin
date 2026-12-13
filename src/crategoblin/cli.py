@@ -340,6 +340,53 @@ def cmd_covers(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_keepers(args: argparse.Namespace) -> int:
+    """Keeper scores (and Good listen ratings) for a run's sure records, after pricing:
+    run/keepers.json. Reads the Discogs release of each (cached, read-only)."""
+    import sqlite3
+
+    from crategoblin.identify.claude import load_env
+    from crategoblin.price import discogs, keeper, listen
+
+    cfg = config.load()
+    kcfg = cfg.get("keeper") or {}
+    run = Path(args.run_dir)
+    out = run / keeper.FILE
+    recs = json.loads((run / "ranked.json").read_text())
+    if not kcfg.get("enabled", True):
+        out.write_text("{}")
+        print("keepers: off")
+        return 0
+    load_env(ROOT / ".env")
+    client = discogs.Client(cfg["discogs"], ROOT / cfg["discogs"]["cache_dir"])
+    db = ROOT / cfg["catalog"]["db_path"]
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    done: dict[str, dict] = {}
+    for r in recs:
+        if r.get("check") or not r.get("id"):
+            continue
+        rid = r["id"] if r["kind"] == "release" else (r.get("common_ids") or [None])[0]
+        if not rid:
+            continue
+        try:
+            rel = client.release(rid)
+        except discogs.DiscogsError:
+            continue
+        mid = r["id"] if r["kind"] == "master" else rel.get("master_id")
+        f = keeper.facts(rel, keeper.master_year(con, mid) if mid else None,
+                         keeper.artist_masters(con, r.get("artist") or ""))
+        s, why = keeper.score(f, r.get("want") or 0, r.get("have") or 0, kcfg)
+        gl = listen.score(f["rating"], f["votes"], r.get("want") or 0,
+                          cfg.get("good_listen") or {})
+        done[f"{r['kind']}-{r['id']}"] = {"keeper": s, "why": why, "rating": f["rating"],
+                                         "votes": f["votes"], "good_listen": gl}
+    tmp = out.with_suffix(".tmp")
+    tmp.write_text(json.dumps(done))
+    tmp.replace(out)
+    print(f"keepers: {len(done)} scored ({client.requests} Discogs requests)")
+    return 0
+
+
 def cmd_ratings(args: argparse.Namespace) -> int:
     cfg = config.load()
     db = ROOT / cfg["web"]["data_dir"] / "jobs.db"
@@ -452,6 +499,10 @@ def main(argv: list[str] | None = None) -> int:
     sv = sub.add_parser("serve", help="run the web app (upload, progress, results)")
     sv.add_argument("--port", type=int, help="default: [web] port")
     sv.set_defaults(fn=cmd_serve)
+
+    kp = sub.add_parser("keepers", help="keeper scores for a run's sure records (after rank)")
+    kp.add_argument("run_dir")
+    kp.set_defaults(fn=cmd_keepers)
 
     co = sub.add_parser("covers", help="straightened cover thumbnails for the web list")
     co.add_argument("run_dir")

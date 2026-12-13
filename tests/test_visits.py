@@ -384,3 +384,26 @@ def test_most_wanted_sort_and_chip(tmp_path, filmed):
     assert rec.index(top) < rec.index(sure[0]["title"]) and "want · 120 have" in rec
     chip = c.get("/finds?f=wanted").text
     assert "Most wanted" in chip and top in chip and "WANTED" in chip
+
+
+def test_keepers_sort_and_chip(tmp_path, filmed):
+    app, c, _ = make(tmp_path)
+    filmed[1] = (1_765_500_000.0, 60.0)
+    job = upload(c, video(1))
+    app.state.worker.run_one()
+    run = app.state.store.run_dir(job)
+    recs = json.loads((run / "ranked.json").read_text())
+    sure = [r for r in recs if not r["check"]]
+    (run / "keepers.json").write_text(json.dumps({
+        f"{r['kind']}-{r['id']}": {"keeper": float(i + 3), "why": f"why {i}", "rating": 0,
+                                    "votes": 0, "good_listen": None}
+        for i, r in enumerate(sure)}))
+    top = sure[-1]["title"]
+    page = c.get(f"/jobs/{job}/results?sort=keeper").text
+    assert "<b>Keepers</b>" in page and f"why {len(sure) - 1}" in page
+    assert page.index(top) < page.index(sure[0]["title"])
+    vid = app.state.store.db.execute("select id from visits").fetchone()[0]
+    rec = c.get(f"/visits/{vid}?view=records&sort=keeper").text
+    assert rec.index(top) < rec.index(sure[0]["title"])
+    chip = c.get("/finds?f=keeper").text
+    assert "Keepers" in chip and top in chip

@@ -7,7 +7,7 @@
     <span class="right">
       <span class="price t-{{ r.tier or 'none' }}">{{ r.value|money }}</span>
       {% if r.quest %}<span class="badge quest">WANT LIST</span>{% elif r.flip %}<span class="badge flip">FLIP</span>{% elif r.mw_hot and not r.check_pressing %}<span class="badge">WANTED</span>{% endif %}
-      {% if sort == "wanted" and r.mw_score %}<span class="hint">{{ r.want|want_have(r.have) }}</span>{% elif r.check_pressing and not r.check %}<span class="hint">common · {{ r.value_upside|money }} {{ r.upside_if }}</span>{% elif r.big and r.why %}<span class="hint">{{ r.why[0] }}</span>{% elif r.hint %}<span class="hint">{{ r.hint }}</span>{% endif %}
+      {% if sort == "wanted" and r.mw_score %}<span class="hint">{{ r.want|want_have(r.have) }}</span>{% elif sort == "keeper" and r.keeper_why %}<span class="hint">{{ r.keeper_why }}</span>{% elif r.check_pressing and not r.check %}<span class="hint">common · {{ r.value_upside|money }} {{ r.upside_if }}</span>{% elif r.big and r.why %}<span class="hint">{{ r.why[0] }}</span>{% elif r.hint %}<span class="hint">{{ r.hint }}</span>{% endif %}
     </span>
   </summary>
   {% if r.crop %}<a class="still" href="/jobs/{{ job.id }}/still/{{ r.crop }}" target="_blank"><img data-src="/jobs/{{ job.id }}/still/{{ r.crop }}" alt=""></a>{% endif %}

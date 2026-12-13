@@ -15,6 +15,7 @@ from urllib.parse import parse_qs
 from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
+from crategoblin.price import keeper
 from crategoblin.price import wanted as most_wanted
 from crategoblin.web import verdicts
 from crategoblin.web.push import alert_for, rank, wanted
@@ -23,12 +24,14 @@ from crategoblin.web.visits import Visit
 HERE = Path(__file__).parent
 # share of the bar each stage fills (the rest of the time is mostly these)
 STAGES = {"Finding records": (0, 30), "Naming them": (30, 70), "Pricing": (70, 95),
-          "Cover pictures": (95, 100)}
+          "Cover pictures": (95, 98), "Keepers": (98, 100)}
 OF = re.compile(r"(\d+) of (\d+)")
 FILTERS = {"flip": "Flip", "pressing": "Check pressing", "quest": "Want list",
-           "wanted": "Most wanted", "listen": "Good listen"}
-SORTS = {"value": "Price", "wanted": "Most wanted", "listen": "Good listen"}
-SORT_KEY = {"value": "value", "wanted": "mw_score", "listen": "good_listen"}
+           "wanted": "Most wanted", "keeper": "Keepers", "listen": "Good listen"}
+SORTS = {"value": "Price", "wanted": "Most wanted", "keeper": "Keepers",
+         "listen": "Good listen"}
+SORT_KEY = {"value": "value", "wanted": "mw_score", "keeper": "keeper",
+            "listen": "good_listen"}
 
 
 def is_find(r: dict, min_tier: str) -> bool:
@@ -98,6 +101,7 @@ class Flow:
         self.job_or_404, self.worker = job_or_404, worker
         self.min_tier = (cfg.get("push") or {}).get("min_tier", "gold")
         self.mw = cfg.get("most_wanted") or {}
+        self.keep_min = float((cfg.get("keeper") or {}).get("list_min", 2.5))
         self.hours = float(self.web.get("visit_hours", 8))
         self._ranked: dict[Path, tuple[float, list[dict]]] = {}
         self._named: dict[str, float] = {}  # visit -> when its store was last looked up
@@ -118,7 +122,8 @@ class Flow:
             if job.status != "running" or not f.exists():
                 return []
         try:
-            mtime = f.stat().st_mtime
+            k = f.parent / keeper.FILE
+            mtime = (f.stat().st_mtime, k.stat().st_mtime if k.exists() else 0)
         except OSError:
             return []
         with self._lock:
@@ -129,7 +134,7 @@ class Flow:
             recs = json.loads(f.read_text())
         except (OSError, ValueError):
             return []
-        most_wanted.annotate(recs, self.mw)
+        most_wanted.annotate(keeper.merge(recs, f.parent), self.mw)
         with self._lock:
             self._ranked[f] = (mtime, recs)
         return recs
@@ -430,7 +435,7 @@ class Flow:
 
         @app.get("/finds", response_class=HTMLResponse)
         def finds(request: Request, f: str = "", visit: str = ""):
-            rows, listen, most = [], f == "listen", f == "wanted"
+            rows, listen, most, keep = [], f == "listen", f == "wanted", f == "keeper"
             for job, v, c in visits.finished_jobs(request.state.user):
                 if visit and v.id != visit:
                     continue
@@ -438,6 +443,11 @@ class Flow:
                 rated = self.store.ratings(request.state.user, job.id, {
                     verdicts.rkey(r): (r["kind"], str(r["id"])) for r in recs})
                 for r in most_wanted.annotate(verdicts.apply(recs, rated), self.mw):
+                    if keep:  # Keepers: sure records worth owning for the music
+                        if not r.get("check") and (r.get("keeper") or -9) >= self.keep_min:
+                            rows.append({"r": r, "job": job, "v": v, "n": c.n,
+                                         "badge": badge(r)})
+                        continue
                     if most:  # Most wanted: sure records many collectors want
                         if not r.get("check") and r.get("mw_listed"):
                             rows.append({"r": r, "job": job, "v": v, "n": c.n,
@@ -455,7 +465,8 @@ class Flow:
                     if f in FILTERS and kind != f:
                         continue
                     rows.append({"r": r, "job": job, "v": v, "n": c.n, "badge": badge(r)})
-            key = "good_listen" if listen else "mw_score" if most else "value"
+            key = ("good_listen" if listen else "mw_score" if most else "keeper" if keep
+                   else "value")
             rows.sort(key=lambda x: -(x["r"].get(key) or 0))
             seen, once = set(), []
             for x in rows:  # an album seen in two crates (or twice in one) is listed once

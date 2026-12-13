@@ -41,7 +41,9 @@ def stages(video: Path, run: Path, cfg: dict) -> list[tuple[str, list[str], Path
                      "--video", str(video)],
          run / "ranked.json"),
     ] + ([("Cover pictures", ["covers", str(run), "--vlm"], run / "covers" / "index.json")]
-         if cfg.get("use_vlm") else [])
+         if cfg.get("use_vlm") else []) + [
+        # last: the list is already up; this only adds the Keepers order
+        ("Keepers", ["keepers", str(run)], run / "keepers.json")]
 
 
 def job_env(job: Job) -> dict[str, str]:
@@ -165,7 +167,7 @@ class Worker:
             if not nxt.exists():
                 if job.rerun == "prices":
                     shutil.copytree(run, nxt, ignore=shutil.ignore_patterns(
-                        "ranked.json", "ranked.partial.json", "covers"))
+                        "ranked.json", "ranked.partial.json", "covers", "keepers.json"))
                 else:
                     nxt.mkdir(parents=True)
             self.runner(job, s.video(job), nxt,
