@@ -29,11 +29,25 @@ OcrFn = Callable[[Path], list[Line]]
 CACHE_NAME = "ocr_cache_v2.json"  # v2 lines carry "upside_down"
 
 
+def preload_cuda() -> None:
+    """Load the CUDA 13 / cuDNN 9 libraries pip installed into the venv (onnxruntime-gpu's
+    [cuda,cudnn] extras), which onnxruntime does not find on its own; without them it runs
+    on the CPU."""
+    try:
+        import onnxruntime
+
+        onnxruntime.preload_dlls()
+    except Exception:  # noqa: BLE001 - no GPU libraries: the CPU it is
+        pass
+
+
 def rapidocr_engine(use_cuda: bool = True, device_id: int = 0, max_side: int = 0) -> OcrFn:
     """An OCR function backed by RapidOCR (onnxruntime). Falls back to CPU if CUDA fails.
     max_side > 0: a frame larger than this is scaled down first (boxes stay fractions)."""
     from rapidocr import RapidOCR
 
+    if use_cuda:
+        preload_cuda()
     params = {"Global.log_level": "warning",
               "EngineConfig.onnxruntime.use_cuda": use_cuda,
               "EngineConfig.onnxruntime.cuda_ep_cfg.device_id": device_id}
