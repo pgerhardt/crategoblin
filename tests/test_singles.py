@@ -2,6 +2,7 @@
 import base64
 import json
 import sqlite3
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
@@ -255,3 +256,33 @@ def test_a_label_reading_artist_and_one_side_is_a_strong_match():
     assert conf.confidence(e, 1, lp)[1] == ["weak text match"]       # LPs unchanged
     other = {**e, "ocr_text": "ROCKY | COLUMBIA | 45 RPM | RONNIE SELF"}
     assert conf.confidence(other, 1, singles)[1] == ["weak text match"]  # no side's title
+
+
+def test_the_song_picked_on_another_entry_is_named_as_the_pressing_on_the_label():
+    label = catalog.Candidate("release", 1965305, "Judy Collins", "Amazing Grace", 1970,
+                              0.0, exact=True)
+    other = catalog.Candidate("master", 147163, "Judy Collins", "Amazing Grace / The Hostage",
+                              1970, 0.0)
+    elsewhere = catalog.Candidate("master", 9, "Boy George", "Amazing Grace", 2010, 0.0)
+    assert vlm.same_song(label, other) and not vlm.same_song(label, elsewhere)
+
+    class Model:
+        def __init__(self, replies):
+            self.replies = list(replies)
+
+        def ask(self, crop, prompt):
+            return self.replies.pop(0)
+
+    read = ('{"is_record": true, "artist": "Judy Collins", "title": "Amazing Grace", '
+            '"label": "Elektra", "catalog_number": "EKS-45709-A", "other_text": ""}')
+    cfg = {**config.for_kind(config.load(config.DEFAULT_PATH), "45")["vlm"]}
+    orig = vlm.candidates_for
+    try:
+        vlm.candidates_for = lambda con, d, oc, c: [label, other]
+        for prefer, want in ((True, ("release_id", "1965305")), (False, ("master_id", "147163"))):
+            entry = {}
+            vlm.name_crop(Model([read, '{"choice": 2}']), None, Path("x.jpg"), entry,
+                          {**cfg, "prefer_catno_entry": prefer})
+            assert entry.get(want[0]) == want[1], entry
+    finally:
+        vlm.candidates_for = orig

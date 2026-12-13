@@ -299,7 +299,24 @@ def name_crop(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, 
                        cfg.get("min_artist_name_len", 5)):
         entry["vlm_rejected"] = cands[i].text
         return
+    if cfg.get("prefer_catno_entry"):
+        # the same song on another Discogs entry than the one the label's number is on
+        # (another master of the single, the album it came from): name the label's pressing
+        held = next((h for h in cands if h.exact and same_song(h, cands[i])), None)
+        if held is not None:
+            entry["vlm_catno_entry"] = cands[i].text
+            ocr.name_entry(entry, held, "vlm")
+            return
     ocr.name_entry(entry, cands[i], "vlm")
+
+
+def same_song(a: catalog.Candidate, b: catalog.Candidate, min_ratio: float = 90) -> bool:
+    """One artist and a side title in common ("Judy Collins - Amazing Grace" and "Judy
+    Collins - Amazing Grace / The Hostage")."""
+    if fuzz.token_set_ratio(_fold(a.artist or ""), _fold(b.artist or "")) < min_ratio:
+        return False
+    sides = lambda c: {_fold(t) for t in re.split(r"\s+/\s+", c.title or "") if _fold(t)}
+    return any(fuzz.ratio(x, y) >= min_ratio for x in sides(a) for y in sides(b))
 
 
 def read_upside_down(d: dict, lines: list[ocr.Line], min_conf: float,
