@@ -1,0 +1,75 @@
+# Live iPhone app (live mode step 2)
+
+The iPhone app films a crate, spots each new cover on the phone, and sends one ~1024 px
+still per record to the box while you keep flipping. The box names and prices each still
+as it arrives and alerts on Gold+ and want-list finds right away. The full 4K video
+follows later on Wi-Fi and re-runs the crate the normal way (with the Claude fallback);
+its results replace the live ones, and it alerts only finds the live pass missed.
+
+Measured basis (docs/overnight-2026-12-13.md, section 5): a 1024 px still names as well as
+4K frames (77.7 vs 77.8 % right, local naming); about 3.4 s per record from still to name.
+
+## Pieces
+
+| Piece | Where |
+|---|---|
+| Box API (`/api/live/*`) | src/crategoblin/web/live_api.py |
+| Naming stills as they come, alerts per record | src/crategoblin/web/live.py, `cg live-worker` |
+| Settings | `[live]` in config.toml; the segmenter's numbers come from `[video]` via `/api/live/hello` |
+| iPhone app (SwiftUI, iOS 17+) | ios/CrateGoblin.xcodeproj, ios/CrateGoblin/ |
+| Segmenter parity check (Swift vs Python) | ios/SegmenterCheck (`swift test`), tests/fixtures/segmenter_parity.json |
+
+## How a crate flows
+
+1. Start visit (location sent; the box names the store from OpenStreetMap).
+2. Record: the app makes a live crate on the box (`POST /api/live/crates`), films HEVC
+   (4K60 by default, SDR) with the cover band outlined on screen, and runs the box's
+   cover-change segmenter on ~10 frames a second (a Swift port of video/segment.py).
+3. Each finished cover: its sharpest frame becomes a JPEG still (plus Apple Vision text
+   lines, kept beside it), saved on the phone and posted to
+   `/api/live/crates/{id}/stills?seq=&t=&sharp=`. The box keeps each seq once, so retries
+   are safe. While the app is open, stills go straight out; when it goes to the
+   background, the rest go through a background URLSession (keeps sending when locked).
+4. The box names stills in batches of up to 6 through one long-lived `cg live-worker`
+   (OCR engine, catalog and Discogs client stay open), merges them into the crate's
+   ranked.json, and sends one web-push alert per new find. The video worker waits while
+   stills are queued. Live naming is local only (OCR + Qwen3-VL); no Claude.
+5. Stop: the app tells the box how many stills it will send; the crate closes once they
+   are all named (or after 30 quiet minutes). Keeper scores and cover art follow.
+6. On Wi-Fi the app sends the full video in 16 MB pieces (`PUT .../video?offset=&size=`,
+   resumable). The box then re-runs the crate in full, swaps the results in when done, and
+   alerts only finds not already sent live.
+
+## Reaching the box
+
+- Default: the Tailscale listener, `http://100.126.74.24:8797` (Tailscale on the phone).
+  No Cloudflare there; private addresses only; acts as the box's one signed-in person.
+- Online (`https://app.crategoblin.com`): needs a Cloudflare Access **service token**
+  (Zero Trust > Access > Service credentials), a "Service Auth" policy on the app, and the
+  token's Client ID mapped to pmg's email in the box's site.toml:
+  `[web] access_service_owners = {"<client id>" = "<email>"}`. Not set up yet.
+- Alerts with the phone locked come from the existing web push to the Home Screen web app
+  (same owner). The native app shows its own banner and haptic while open. Native push
+  needs the $99/yr Apple account; not bought.
+
+## Building on the Mac (free Apple account)
+
+1. `git clone -b <branch> https://github.com/pgerhardt/crategoblin` and open
+   `ios/CrateGoblin.xcodeproj` in Xcode 16 or later.
+2. Target CrateGoblin > Signing & Capabilities: tick "Automatically manage signing",
+   pick your Personal Team. If the bundle id is taken, change `com.pgerhardt.crategoblin`.
+3. Plug in the iPhone, trust the Mac, turn on Developer Mode on the phone
+   (Settings > Privacy & Security > Developer Mode), pick it as the run destination, Run.
+4. First launch on the phone: Settings > General > VPN & Device Management > trust your
+   developer certificate. Allow camera, location and notifications.
+5. Free-account builds stop opening after 7 days: plug in and Run again.
+
+## Not done yet / known limits
+
+- Not field-tested on a phone yet; first check: covers spotted vs the full-video run of
+  the same crate, and still-to-alert seconds (live/state.json has per-batch timing).
+- The phone's Apple Vision text is stored with each still but not used by the box yet.
+- The live worker and the video worker each keep their own Discogs rate limit; the video
+  worker holds back while stills wait, which keeps them from overlapping in practice.
+- A crate whose video never arrives keeps its live results (no Claude fallback, no
+  pressing check from video frames).

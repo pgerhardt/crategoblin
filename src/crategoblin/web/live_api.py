@@ -6,7 +6,7 @@ online (a service token for the app), or the LAN / Tailscale listener at home.
   POST /api/live/visits/{vid}/end
   POST /api/live/crates                   a new live crate {visit, kind}
   POST /api/live/crates/{id}/stills?seq=&t=&sharp=   one JPEG still (body), once per seq
-  POST /api/live/crates/{id}/end?seconds=
+  POST /api/live/crates/{id}/end?seconds=&stills=   filming stopped; stills = how many in all
   GET  /api/live/crates/{id}              the crate's records so far
   GET  /api/live/crates/{id}/video        bytes of the full video received so far
   PUT  /api/live/crates/{id}/video?offset=&size=&name=   one piece of the full video
@@ -141,9 +141,10 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
         return {"ok": True, "new": new, "received": received, "waiting": waiting}
 
     @app.post("/api/live/crates/{job_id}/end")
-    def end_crate(request: Request, job_id: str, seconds: float | None = None):
+    def end_crate(request: Request, job_id: str, seconds: float | None = None,
+                  stills: int | None = None):
         job = crate_job(request, job_id)
-        live.end(job, seconds)
+        live.end(job, seconds, stills)
         return {"ok": True}
 
     @app.get("/api/live/crates/{job_id}")

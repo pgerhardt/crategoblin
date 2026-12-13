@@ -197,6 +197,20 @@ def test_full_video_follows_and_its_run_alerts_only_new_finds(tmp_path, filmed):
     assert c.get(f"/api/live/crates/{job}/video").json()["complete"]
 
 
+def test_end_can_come_before_the_last_stills(tmp_path):
+    app, c, namer = make(tmp_path)
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    still(c, job, 0, 1.0)
+    c.post(f"/api/live/crates/{job}/end?seconds=5&stills=2")
+    while app.state.live.step():
+        pass
+    assert app.state.store.get(job).status == "live"        # one still still on its way
+    still(c, job, 1, 3.0)
+    while app.state.live.step():
+        pass
+    assert app.state.store.get(job).status == "done" and len(namer.calls) == 2
+
+
 def test_a_crate_left_open_closes_itself(tmp_path):
     app, c, _ = make(tmp_path)
     job = c.post("/api/live/crates", content=b"{}").json()["id"]

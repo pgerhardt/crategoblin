@@ -204,8 +204,11 @@ class Live:
         self._wake.set()
         return True
 
-    def end(self, job: Job, seconds: float | None) -> None:
+    def end(self, job: Job, seconds: float | None, stills: int | None = None) -> None:
+        """The phone stopped filming. `stills`: how many it will send in all; the crate
+        closes once that many are here and named (or after [live] close_minutes quiet)."""
         (self.dir(job.id) / "ended").write_text(json.dumps({"seconds": seconds,
+                                                            "stills": stills,
                                                             "at": time.time()}))
         fresh = self.store.get(job.id) or job
         if seconds and not fresh.seconds:  # the video's own length wins when it came first
@@ -214,6 +217,17 @@ class Live:
 
     def ended(self, job_id: str) -> bool:
         return (self.dir(job_id) / "ended").exists()
+
+    def complete(self, job_id: str) -> bool:
+        """Ended, and every still the phone said it would send is here."""
+        f = self.dir(job_id) / "ended"
+        if not f.exists():
+            return False
+        try:
+            expect = json.loads(f.read_text()).get("stills")
+        except ValueError:
+            expect = None
+        return not expect or len(self._stills(job_id)) >= int(expect)
 
     def counts(self, job_id: str) -> tuple[int, int]:
         """(stills received, stills still waiting to be named)."""
@@ -245,14 +259,15 @@ class Live:
             if todo:
                 self._batch(job, todo[: self.batch_max], st)
                 return True
-            if (self.ended(job.id) or self._quiet(job, st)) and not job.deleted_at:
+            if (self.complete(job.id) or self._quiet(job, st)) and not job.deleted_at:
                 self._close(job)
                 return True
         return False
 
     def _quiet(self, job: Job, st: dict) -> bool:
         """No still for [live] close_minutes (the app was closed mid-crate): it is over."""
-        last = max([job.created] + [t.get("named_at", 0) for t in st.get("timing", [])])
+        last = max([job.created] + [t.get("named_at", 0) for t in st.get("timing", [])]
+                   + [s.get("at", 0) for s in self._stills(job.id)[-1:]])
         return time.time() - last > 60 * float(self.cfg.get("close_minutes", 30))
 
     def _batch(self, job: Job, todo: list[dict], st: dict) -> None:

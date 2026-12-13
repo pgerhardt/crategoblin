@@ -1,0 +1,282 @@
+import AVFoundation
+import CoreImage
+import CoreLocation
+import UIKit
+
+/// One record the phone saw: its sharpest frame as a JPEG and when it was in view.
+struct SeenCover {
+    let seq: Int
+    let t: Double
+    let sharpness: Double
+    let jpeg: Data
+}
+
+/// Films the crate to a file (HEVC, SDR) and, at the same time, spots each new cover
+/// from about 10 frames a second and hands over its sharpest frame.
+///
+/// One AVCaptureVideoDataOutput feeds both an AVAssetWriter (every frame) and the
+/// analysis (every Nth frame, on its own queue, skipped while the last one is still
+/// being worked on so the recording never waits).
+final class CameraController: NSObject, ObservableObject {
+    let session = AVCaptureSession()
+    @Published var running = false
+    @Published var recording = false
+    @Published var covers = 0
+    @Published var error: String?
+    @Published var formatLabel = ""
+
+    var onCover: ((SeenCover) -> Void)?
+    var segmenterSettings = SegmenterSettings()
+    let analyzer = FrameAnalyzer()
+
+    private let captureQueue = DispatchQueue(label: "cg.capture", qos: .userInitiated)
+    private let analysisQueue = DispatchQueue(label: "cg.analysis", qos: .userInitiated)
+    private let output = AVCaptureVideoDataOutput()
+    private var device: AVCaptureDevice?
+    private var fps: Double = 60
+
+    // recording state (captureQueue)
+    private var writer: AVAssetWriter?
+    private var writerInput: AVAssetWriterInput?
+    private var startPTS: CMTime?
+    private var frameCount = 0
+    private var analyseEvery = 6
+    private var analysing = false
+    private var stopping: ((URL?, Double) -> Void)?
+    private var fileURL: URL?
+    private var lastT: Double = 0
+
+    // analysis state (analysisQueue)
+    private var segmenter = CoverSegmenter()
+    private var index = 0
+    private var seq = 0
+    /// frame index -> (sharpness, jpeg): the sharpest frames of the cover still open
+    private var candidates: [Int: (Double, Data)] = [:]
+    private let keep = 6
+
+    // MARK: setup
+
+    func configure(quality: String) {
+        captureQueue.async { [self] in
+            session.beginConfiguration()
+            defer { session.commitConfiguration() }
+            session.inputs.forEach { session.removeInput($0) }
+            guard let cam = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video,
+                                                    position: .back),
+                  let input = try? AVCaptureDeviceInput(device: cam),
+                  session.canAddInput(input)
+            else {
+                DispatchQueue.main.async { self.error = "No camera" }
+                return
+            }
+            session.addInput(input)
+            device = cam
+            let (w, h, rate): (Int32, Int32, Double) = switch quality {
+            case "1080p60": (1920, 1080, 60)
+            case "4k30": (3840, 2160, 30)
+            default: (3840, 2160, 60)
+            }
+            pick(cam, width: w, height: h, fps: rate)
+            if session.outputs.isEmpty {
+                output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String:
+                                            kCVPixelFormatType_420YpCbCr8BiPlanarFullRange]
+                output.alwaysDiscardsLateVideoFrames = false
+                output.setSampleBufferDelegate(self, queue: captureQueue)
+                if session.canAddOutput(output) { session.addOutput(output) }
+            }
+        }
+    }
+
+    /// The 8-bit (SDR) format of this size with the highest rate up to `fps`.
+    private func pick(_ cam: AVCaptureDevice, width: Int32, height: Int32, fps want: Double) {
+        let fits = cam.formats.filter { f in
+            let d = CMVideoFormatDescriptionGetDimensions(f.formatDescription)
+            let sub = CMFormatDescriptionGetMediaSubType(f.formatDescription)
+            return d.width == width && d.height == height
+                && (sub == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+                    || sub == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange)
+        }
+        func best(_ f: AVCaptureDevice.Format) -> Double {
+            f.videoSupportedFrameRateRanges.map { min($0.maxFrameRate, want) }.max() ?? 0
+        }
+        guard let format = fits.max(by: { best($0) < best($1) }) else { return }
+        let rate = best(format)
+        do {
+            try cam.lockForConfiguration()
+            cam.activeFormat = format
+            let dur = CMTime(value: 1, timescale: CMTimeScale(rate))
+            cam.activeVideoMinFrameDuration = dur
+            cam.activeVideoMaxFrameDuration = dur
+            if cam.isFocusModeSupported(.continuousAutoFocus) { cam.focusMode = .continuousAutoFocus }
+            if cam.isExposureModeSupported(.continuousAutoExposure) {
+                cam.exposureMode = .continuousAutoExposure
+            }
+            if cam.isAutoFocusRangeRestrictionSupported { cam.autoFocusRangeRestriction = .near }
+            cam.unlockForConfiguration()
+            fps = rate
+            DispatchQueue.main.async {
+                self.formatLabel = "\(height == 2160 ? "4K" : "1080p")\(Int(rate))"
+            }
+        } catch {
+            DispatchQueue.main.async { self.error = "Camera: \(error.localizedDescription)" }
+        }
+    }
+
+    func start() {
+        captureQueue.async { [self] in
+            if !session.isRunning { session.startRunning() }
+            DispatchQueue.main.async { self.running = self.session.isRunning }
+        }
+    }
+
+    func stop() {
+        captureQueue.async { [self] in
+            if session.isRunning && writer == nil { session.stopRunning() }
+            DispatchQueue.main.async { self.running = false }
+        }
+    }
+
+    // MARK: recording
+
+    /// Start filming a crate into `url`.
+    func startRecording(to url: URL, location: CLLocation?) {
+        analysisQueue.sync {
+            segmenter = CoverSegmenter(settings: segmenterSettings)
+            index = 0; seq = 0; candidates = [:]
+        }
+        captureQueue.async { [self] in
+            try? FileManager.default.removeItem(at: url)
+            guard let w = try? AVAssetWriter(outputURL: url, fileType: .mov) else {
+                DispatchQueue.main.async { self.error = "Cannot write the video file" }
+                return
+            }
+            var settings = output.recommendedVideoSettings(forVideoCodecType: .hevc,
+                                                            assetWriterOutputFileType: .mov)
+                ?? output.recommendedVideoSettingsForAssetWriter(writingTo: .mov)
+            settings?[AVVideoColorPropertiesKey] = nil
+            let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
+            input.expectsMediaDataInRealTime = true
+            input.transform = CGAffineTransform(rotationAngle: .pi / 2)  // stored like the Camera app
+            guard w.canAdd(input) else { return }
+            w.add(input)
+            w.metadata = Self.metadata(location: location)
+            writer = w; writerInput = input; startPTS = nil; frameCount = 0
+            fileURL = url
+            analyseEvery = max(1, Int((fps / segmenterSettings.fps).rounded()))
+            DispatchQueue.main.async { self.recording = true; self.covers = 0 }
+        }
+    }
+
+    /// Stop filming; `done(file, seconds, covers)` on the main queue once the file is
+    /// finished and the last cover has been handed over (`covers`: how many in all).
+    func stopRecording(done: @escaping @MainActor (URL?, Double, Int) -> Void) {
+        captureQueue.async { [self] in
+            guard let w = writer else {
+                DispatchQueue.main.async { MainActor.assumeIsolated { done(nil, 0, 0) } }
+                return
+            }
+            writer = nil
+            let seconds = lastT
+            writerInput?.markAsFinished()
+            let url = fileURL
+            w.finishWriting {
+                self.analysisQueue.async {
+                    for s in self.segmenter.finish() { self.hand(s) }
+                    self.candidates = [:]
+                    let total = self.seq
+                    DispatchQueue.main.async {
+                        self.recording = false
+                        MainActor.assumeIsolated {
+                            done(w.status == .completed ? url : nil, seconds, total)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    static func metadata(location: CLLocation?) -> [AVMetadataItem] {
+        var items: [AVMetadataItem] = []
+        let date = AVMutableMetadataItem()
+        date.identifier = .quickTimeMetadataCreationDate
+        let f = ISO8601DateFormatter()
+        f.timeZone = .current
+        f.formatOptions = [.withInternetDateTime]
+        date.value = f.string(from: Date()) as NSString
+        items.append(date)
+        if let loc = location {
+            let item = AVMutableMetadataItem()
+            item.identifier = .quickTimeMetadataLocationISO6709
+            item.value = String(format: "%+08.4f%+09.4f/", loc.coordinate.latitude,
+                                loc.coordinate.longitude) as NSString
+            items.append(item)
+        }
+        return items
+    }
+
+    // MARK: covers (analysisQueue)
+
+    private func analyse(_ buffer: CVPixelBuffer, t: Double) {
+        let (sig, sharp) = analyzer.analyse(buffer)
+        guard !sig.isEmpty else { return }
+        let i = index
+        index += 1
+        let done = segmenter.add(AnalysedFrame(index: i, t: t, signature: sig, sharpness: sharp))
+        // keep this frame's picture if it is among the sharpest of the run it is in
+        let run = segmenter.runIndexes
+        let kept = candidates.filter { run.contains($0.key) }
+        if kept.count < keep || sharp > (kept.values.map(\.0).min() ?? 0),
+           let jpeg = analyzer.jpeg(buffer) {
+            candidates[i] = (sharp, jpeg)
+        }
+        if let s = done { hand(s) }
+        // forget pictures of covers reported, and all but the sharpest of each open set
+        for set in [segmenter.groupIndexes, segmenter.runIndexes] {
+            let mine = candidates.filter { set.contains($0.key) }
+                .sorted { $0.value.0 > $1.value.0 }
+            for (k, _) in mine.dropFirst(keep) { candidates[k] = nil }
+        }
+        let open = segmenter.groupIndexes.union(segmenter.runIndexes)
+        candidates = candidates.filter { open.contains($0.key) }
+    }
+
+    private func hand(_ s: CoverSegment) {
+        // the best frame's picture, else the sharpest one kept from that cover
+        let pick = candidates[s.bestIndex] ?? candidates
+            .filter { (s.firstIndex...s.lastIndex).contains($0.key) }
+            .max { $0.value.0 < $1.value.0 }?.value
+        guard let (sharp, jpeg) = pick else { return }
+        let cover = SeenCover(seq: seq, t: s.tBest, sharpness: sharp, jpeg: jpeg)
+        seq += 1
+        DispatchQueue.main.async { self.covers += 1 }
+        onCover?(cover)
+    }
+}
+
+extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
+    func captureOutput(_ output: AVCaptureOutput, didOutput sample: CMSampleBuffer,
+                       from connection: AVCaptureConnection) {
+        guard let w = writer, let input = writerInput else { return }
+        let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+        if startPTS == nil {
+            guard w.startWriting() else {
+                DispatchQueue.main.async { self.error = "Recording failed to start" }
+                writer = nil
+                return
+            }
+            w.startSession(atSourceTime: pts)
+            startPTS = pts
+        }
+        if input.isReadyForMoreMediaData { input.append(sample) }
+        let t = CMTimeGetSeconds(CMTimeSubtract(pts, startPTS!))
+        lastT = t
+        frameCount += 1
+        guard frameCount % analyseEvery == 0, !analysing,
+              let buffer = CMSampleBufferGetImageBuffer(sample) else { return }
+        analysing = true
+        analysisQueue.async { [self] in
+            analyse(buffer, t: t)
+            captureQueue.async { self.analysing = false }
+        }
+    }
+}

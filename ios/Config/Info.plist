@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSCameraUsageDescription</key>
+	<string>CrateGoblin films the crate you flip through to spot each record.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Your location names the store you are visiting.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>CrateGoblin talks to your crategoblin box on your home network.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<!-- the box's Tailscale / LAN address is plain http (private addresses only) -->
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
+</dict>
+</plist>
