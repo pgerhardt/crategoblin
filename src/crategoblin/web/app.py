@@ -480,19 +480,28 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         if int(request.headers.get("Upload-Offset", -1)) != job.received:
             return Response(status_code=409, headers={**TUS, "Upload-Offset": str(job.received)})
         path, got = store.video(job), job.received
+        from starlette.requests import ClientDisconnect
+
         with path.open("r+b") as fh:
             head = fh.read(min(got, 12))  # what an earlier chunk already wrote
             fh.seek(got)
-            async for chunk in request.stream():
-                if got + len(chunk) > job.size:
-                    raise HTTPException(413, "more bytes than Upload-Length")
-                if len(head) < 12:  # the first bytes must look like a video
-                    head = (head + chunk)[:12]
-                    if len(head) >= 12 and not video_magic(head):
-                        store.update(job.id, status="failed", error="not a video file")
-                        raise HTTPException(415, "not a video file")
-                fh.write(chunk)
-                got += len(chunk)
+            try:
+                async for chunk in request.stream():
+                    if got + len(chunk) > job.size:
+                        raise HTTPException(413, "more bytes than Upload-Length")
+                    if len(head) < 12:  # the first bytes must look like a video
+                        head = (head + chunk)[:12]
+                        if len(head) >= 12 and not video_magic(head):
+                            store.update(job.id, status="failed", error="not a video file")
+                            raise HTTPException(415, "not a video file")
+                    fh.write(chunk)
+                    got += len(chunk)
+            except ClientDisconnect:
+                # the phone went away mid-chunk (screen locked, app switched): keep what
+                # arrived, so the upload resumes from there instead of from zero
+                fh.flush()
+                store.update(job.id, received=got)
+                return Response(status_code=204, headers={**TUS, "Upload-Offset": str(got)})
         if 0 < got < 12 and got == job.size:
             store.update(job.id, status="failed", error="not a video file")
             raise HTTPException(415, "not a video file")

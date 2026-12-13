@@ -159,3 +159,33 @@ def test_progress_shows_best_so_far_while_running(tmp_path):
     store.update(job_id, status="done")
     (run / "ranked.json").write_text(json.dumps(rows))
     assert "Best so far" not in c.get(f"/jobs/{job_id}/progress").text
+
+
+def test_a_dropped_chunk_keeps_what_arrived(tmp_path):
+    """The phone locks mid-chunk: the bytes that arrived count, and the upload resumes there."""
+    import asyncio
+
+    app, c = make(tmp_path)
+    meta = "filename " + base64.b64encode(b"IMG_9.MOV").decode()
+    r = c.post("/files", headers={**T, "Upload-Length": str(len(DATA)), "Upload-Metadata": meta})
+    url = r.headers["Location"]
+    msgs = [{"type": "http.request", "body": DATA[:14], "more_body": True},
+            {"type": "http.disconnect"}]
+
+    async def receive():
+        return msgs.pop(0) if msgs else {"type": "http.disconnect"}
+
+    async def send(_):
+        pass
+
+    scope = {"type": "http", "method": "PATCH", "path": url, "raw_path": url.encode(),
+             "query_string": b"", "root_path": "", "scheme": "http", "http_version": "1.1",
+             "server": ("testserver", 80), "client": ("127.0.0.1", 1),
+             "headers": [(k.lower().encode(), v.encode()) for k, v in {
+                 **T, "Content-Type": "application/offset+octet-stream",
+                 "Upload-Offset": "0", "Host": "testserver"}.items()]}
+    asyncio.run(app(scope, receive, send))
+    assert c.head(url, headers=T).headers["Upload-Offset"] == "14"
+    r = c.patch(url, content=DATA[14:], headers={
+        **T, "Content-Type": "application/offset+octet-stream", "Upload-Offset": "14"})
+    assert r.status_code == 204 and r.headers["Upload-Offset"] == str(len(DATA))
