@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Finds · crategoblin{% endblock %}
 {% block body %}
-<header class="top">{% if visit %}<a class="back" href="/visits/{{ visit.id }}" aria-label="{{ visit|vname }}">‹</a>{% endif %}<h1>{{ "Good listens" if f == "listen" else "Finds" }}{% if visit %} · {{ visit|vname }}{% endif %}</h1><span class="count">{{ rows|length }}</span></header>
+<header class="top">{% if visit %}<a class="back" href="/visits/{{ visit.id }}" aria-label="{{ visit|vname }}">‹</a>{% endif %}<h1>{{ "Good listens" if f == "listen" else "Most wanted" if f == "wanted" else "Finds" }}{% if visit %} · {{ visit|vname }}{% endif %}</h1><span class="count">{{ rows|length }}</span></header>
 <nav class="chips" aria-label="Show">
   {% set vq = "&visit=" ~ visit.id if visit else "" %}
   <a href="/finds?{{ vq[1:] }}"{% if not f %} aria-current="true"{% endif %}>All</a>
@@ -11,12 +11,13 @@
 {% for x in rows %}{% set r = x.r %}
 <a class="rec find" href="/jobs/{{ x.job.id }}/results?open={{ r.kind }}-{{ r.id }}"><span class="sum">
   {% if r.crop %}<img class="th" src="/jobs/{{ x.job.id }}/thumb/{{ r.crop }}" alt="" loading="lazy" width="48" height="48">{% else %}<span class="th"></span>{% endif %}
-  <span class="names"><span class="title">{{ r.title }}</span><span class="artist">{{ r.artist }}</span><span class="where">{{ x.v|vname }} · Crate {{ x.n }}</span></span>
+  <span class="names"><span class="title">{{ r.title }}</span><span class="artist">{{ r.artist }}</span><span class="where">{% if f == "wanted" %}{{ r.want|want_have(r.have) }} · {% endif %}{{ x.v|vname }} · Crate {{ x.n }}</span></span>
   <span class="right"><span class="price t-{{ r.tier or 'none' }}">{{ r.value|money }}</span>{% if x.badge %}<span class="badge">{{ x.badge }}</span>{% endif %}</span>
 </span></a>
 {% else %}
-<p class="quiet">{% if f == "listen" %}No ratings yet for these crates.{% else %}Nothing at {{ min_tier|capitalize }} or above yet{% if f %} in this group{% endif %}.{% endif %}</p>
+<p class="quiet">{% if f == "listen" %}No ratings yet for these crates.{% elif f == "wanted" %}Nothing many collectors want yet.{% else %}Nothing at {{ min_tier|capitalize }} or above yet{% if f %} in this group{% endif %}.{% endif %}</p>
 {% endfor %}
 </div>
+{% if f == "wanted" %}<p class="quiet">Most wanted: records many Discogs collectors want and few have. A hint to pick up, not a price.</p>{% endif %}
 {% if f == "listen" %}<p class="quiet">Good listen is an early version: Discogs ratings, weighted by how many voted.</p>{% endif %}
 {% endblock %}

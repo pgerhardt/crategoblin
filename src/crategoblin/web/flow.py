@@ -15,6 +15,7 @@ from urllib.parse import parse_qs
 from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
+from crategoblin.price import wanted as most_wanted
 from crategoblin.web import verdicts
 from crategoblin.web.push import alert_for, rank, wanted
 from crategoblin.web.visits import Visit
@@ -25,7 +26,9 @@ STAGES = {"Finding records": (0, 30), "Naming them": (30, 70), "Pricing": (70, 9
           "Cover pictures": (95, 100)}
 OF = re.compile(r"(\d+) of (\d+)")
 FILTERS = {"flip": "Flip", "pressing": "Check pressing", "quest": "Want list",
-           "listen": "Good listen"}
+           "wanted": "Most wanted", "listen": "Good listen"}
+SORTS = {"value": "Price", "wanted": "Most wanted", "listen": "Good listen"}
+SORT_KEY = {"value": "value", "wanted": "mw_score", "listen": "good_listen"}
 
 
 def is_find(r: dict, min_tier: str) -> bool:
@@ -42,6 +45,8 @@ def badge(r: dict) -> str:
         return "FLIP"
     if r.get("check_pressing"):
         return "PRESSING"
+    if r.get("mw_hot"):  # many want it, few have it: a hint, never an alert
+        return "WANTED"
     return ""
 
 
@@ -92,11 +97,14 @@ class Flow:
         self.places, self.push, self.pages = places, push, pages
         self.job_or_404, self.worker = job_or_404, worker
         self.min_tier = (cfg.get("push") or {}).get("min_tier", "gold")
+        self.mw = cfg.get("most_wanted") or {}
         self.hours = float(self.web.get("visit_hours", 8))
         self._ranked: dict[Path, tuple[float, list[dict]]] = {}
         self._named: dict[str, float] = {}  # visit -> when its store was last looked up
         self._lock = threading.Lock()
         pages.env.filters["when"] = when
+        pages.env.filters["want_have"] = lambda w, h: f"{w or 0:,} want · {h or 0:,} have"
+        pages.env.globals["sorts"] = SORTS
         pages.env.filters["weekday"] = weekday
         pages.env.filters["vname"] = visit_name
 
@@ -121,6 +129,7 @@ class Flow:
             recs = json.loads(f.read_text())
         except (OSError, ValueError):
             return []
+        most_wanted.annotate(recs, self.mw)
         with self._lock:
             self._ranked[f] = (mtime, recs)
         return recs
@@ -169,9 +178,9 @@ class Flow:
             recs = self.ranked(c.job)
             rated = self.store.ratings(owner, c.job.id, {
                 verdicts.rkey(r): (r["kind"], str(r["id"])) for r in recs})
-            for r in verdicts.apply(recs, rated):
+            for r in most_wanted.annotate(verdicts.apply(recs, rated), self.mw):
                 rows.append({"r": r, "job": c.job, "n": c.n, "badge": badge(r)})
-        key = "good_listen" if sort == "listen" else "value"
+        key = SORT_KEY.get(sort, "value")
         rows.sort(key=lambda x: (-(x["r"].get(key) or 0), x["n"], x["r"].get("t") or 0))
         seen, sure, check = set(), [], []
         for x in rows:  # an album seen in two crates (or twice in one) is listed once
@@ -335,7 +344,7 @@ class Flow:
             return pages.TemplateResponse(request, "visit.html", {
                 "tab": "visits", "card": card, "poll": web["poll_seconds"],
                 "hidden": visits.hidden(v.id), "show": request.query_params.get("all"),
-                "view": view, "sort": "listen" if sort == "listen" else "value",
+                "view": view, "sort": sort if sort in SORTS else "value", "sorts": SORTS,
                 "recs": self.visit_records(request.state.user, v, sort) if view == "records"
                 else None})
 
@@ -421,14 +430,19 @@ class Flow:
 
         @app.get("/finds", response_class=HTMLResponse)
         def finds(request: Request, f: str = "", visit: str = ""):
-            rows, listen = [], f == "listen"
+            rows, listen, most = [], f == "listen", f == "wanted"
             for job, v, c in visits.finished_jobs(request.state.user):
                 if visit and v.id != visit:
                     continue
                 recs = self.ranked(job)
                 rated = self.store.ratings(request.state.user, job.id, {
                     verdicts.rkey(r): (r["kind"], str(r["id"])) for r in recs})
-                for r in verdicts.apply(recs, rated):
+                for r in most_wanted.annotate(verdicts.apply(recs, rated), self.mw):
+                    if most:  # Most wanted: sure records many collectors want
+                        if not r.get("check") and r.get("mw_listed"):
+                            rows.append({"r": r, "job": job, "v": v, "n": c.n,
+                                         "badge": badge(r)})
+                        continue
                     if listen:  # Good listen (early version): every sure record, best rated
                         if not r.get("check") and r.get("good_listen") is not None:
                             rows.append({"r": r, "job": job, "v": v, "n": c.n,
@@ -441,7 +455,7 @@ class Flow:
                     if f in FILTERS and kind != f:
                         continue
                     rows.append({"r": r, "job": job, "v": v, "n": c.n, "badge": badge(r)})
-            key = "good_listen" if listen else "value"
+            key = "good_listen" if listen else "mw_score" if most else "value"
             rows.sort(key=lambda x: -(x["r"].get(key) or 0))
             seen, once = set(), []
             for x in rows:  # an album seen in two crates (or twice in one) is listed once

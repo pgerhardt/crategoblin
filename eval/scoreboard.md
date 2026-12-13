@@ -145,3 +145,11 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-12 17:17 | pmg-rulings-IMG_5960 | 78 | 87.2 | 1.4 | 0.0 | 81.8 | 5.2 | keys with pmg's 2026-12-12 rulings on the 30-row sheet; live results at 527d559 |
 | 2026-12-12 17:17 | pmg-rulings-IMG_5961 | 53 | 90.6 | 4.0 | 0.0 | 88.2 | 3.9 | keys with pmg's 2026-12-12 rulings on the 30-row sheet; live results at 527d559 |
 | 2026-12-12 17:17 | pmg-rulings-IMG_5962 | 47 | 87.2 | 4.7 | 0.0 | 82.6 | 4.3 | keys with pmg's 2026-12-12 rulings on the 30-row sheet; live results at 527d559 |
+| 2026-12-12 21:33 | m25-mostwanted-IMG_5922 | 43 | 93.0 | 0.0 | 0.0 | 93.0 | 0.0 | m25 Most wanted + 45s side-title rule (off for LPs); ranked same vs main |
+| 2026-12-12 21:34 | m25-mostwanted-IMG_5926 | 140 | 88.6 | 0.8 | 0.0 | 84.9 | 3.6 | m25 Most wanted + 45s side-title rule (off for LPs); ranked same vs main |
+| 2026-12-12 21:34 | m25-mostwanted-283205C9-C4E9-4468-8DDC-AF2A35B9F1DC | 59 | 76.3 | 2.2 | 0.0 | 72.9 | 3.4 | m25 Most wanted + 45s side-title rule (off for LPs); ranked same vs main |
+| 2026-12-12 21:34 | m25-mostwanted-IMG_5954 | 45 | 84.4 | 2.6 | 0.0 | 84.4 | 0.0 | m25 Most wanted + 45s side-title rule (off for LPs); ranked same vs main |
+| 2026-12-12 21:35 | m25-mostwanted-IMG_5955 | 68 | 92.6 | 0.0 | 0.0 | 92.3 | 0.0 | m25 Most wanted + 45s side-title rule (off for LPs); ranked same vs main |
+| 2026-12-12 21:35 | m25-mostwanted-IMG_5960 | 78 | 87.2 | 1.4 | 0.0 | 81.8 | 5.2 | m25 Most wanted + 45s side-title rule (off for LPs); ranked same vs main |
+| 2026-12-12 21:35 | m25-mostwanted-IMG_5961 | 53 | 90.6 | 4.0 | 0.0 | 88.2 | 3.9 | m25 Most wanted + 45s side-title rule (off for LPs); ranked same vs main |
+| 2026-12-12 21:35 | m25-mostwanted-IMG_5962 | 47 | 87.2 | 4.7 | 0.0 | 82.6 | 4.3 | m25 Most wanted + 45s side-title rule (off for LPs); ranked same vs main |

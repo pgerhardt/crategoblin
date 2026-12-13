@@ -19,6 +19,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from crategoblin.price import wanted as most_wanted
 from crategoblin.web import verdicts
 from crategoblin.web.flow import Flow
 from crategoblin.web.places import Places
@@ -315,9 +316,12 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         rated = store.ratings(request.state.user, job_id,
                               {rkey(r): (r["kind"], str(r["id"])) for r in recs})
         recs = verdicts.apply(recs, rated, rkey)  # the owner's thumbs settle unsure names
+        most_wanted.annotate(recs, cfg.get("most_wanted"))
         sure = [r for r in recs if not r.get("check") and not r.get("check_pressing")]
         if sort == "listen":  # "Good listen" (early version): best rated first
             sure.sort(key=lambda r: -(r.get("good_listen") or 0))
+        elif sort == "wanted":  # Most wanted: many want it, few have it
+            sure.sort(key=lambda r: -(r.get("mw_score") or 0))
         pressing = [r for r in recs if r.get("check_pressing") and not r.get("check")]
         check = [r for r in recs if r.get("check")]
         # ?open=master-123 opens that record's details (a link to one record)

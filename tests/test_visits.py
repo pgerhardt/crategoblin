@@ -362,3 +362,25 @@ def test_a_visit_opens_on_all_its_records_dearest_first(tmp_path, filmed):
     assert c.get(f"/visits/{vid}?sort=listen").status_code == 200
     c.post(f"/jobs/{a}/delete")                            # a deleted crate drops out
     assert "Crate 1 ·" in c.get(f"/visits/{vid}").text      # (the other is now crate 1)
+
+
+def test_most_wanted_sort_and_chip(tmp_path, filmed):
+    app, c, _ = make(tmp_path)
+    filmed[1] = (1_765_500_000.0, 60.0)
+    job = upload(c, video(1))
+    app.state.worker.run_one()
+    f = app.state.store.run_dir(job) / "ranked.json"
+    recs = json.loads(f.read_text())
+    sure = [r for r in recs if not r["check"]]
+    for i, r in enumerate(sure):
+        r["want"], r["have"] = 100 * (i + 1), 120        # the last is the most wanted
+    f.write_text(json.dumps(recs))
+    top = sure[-1]["title"]
+    page = c.get(f"/jobs/{job}/results?sort=wanted").text
+    assert "<b>Most wanted</b>" in page and f"{100 * len(sure)} want · 120 have" in page
+    assert page.index(top) < page.index(sure[0]["title"])
+    vid = app.state.store.db.execute("select id from visits").fetchone()[0]
+    rec = c.get(f"/visits/{vid}?view=records&sort=wanted").text
+    assert rec.index(top) < rec.index(sure[0]["title"]) and "want · 120 have" in rec
+    chip = c.get("/finds?f=wanted").text
+    assert "Most wanted" in chip and top in chip and "WANTED" in chip

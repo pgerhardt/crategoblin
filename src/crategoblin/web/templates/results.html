@@ -6,8 +6,8 @@
     <span class="names"><span class="title">{{ r.title }}</span><span class="artist">{{ r.artist }}</span></span>
     <span class="right">
       <span class="price t-{{ r.tier or 'none' }}">{{ r.value|money }}</span>
-      {% if r.quest %}<span class="badge quest">WANT LIST</span>{% elif r.flip %}<span class="badge flip">FLIP</span>{% endif %}
-      {% if r.check_pressing and not r.check %}<span class="hint">common · {{ r.value_upside|money }} {{ r.upside_if }}</span>{% elif r.big and r.why %}<span class="hint">{{ r.why[0] }}</span>{% elif r.hint %}<span class="hint">{{ r.hint }}</span>{% endif %}
+      {% if r.quest %}<span class="badge quest">WANT LIST</span>{% elif r.flip %}<span class="badge flip">FLIP</span>{% elif r.mw_hot and not r.check_pressing %}<span class="badge">WANTED</span>{% endif %}
+      {% if sort == "wanted" and r.mw_score %}<span class="hint">{{ r.want|want_have(r.have) }}</span>{% elif r.check_pressing and not r.check %}<span class="hint">common · {{ r.value_upside|money }} {{ r.upside_if }}</span>{% elif r.big and r.why %}<span class="hint">{{ r.why[0] }}</span>{% elif r.hint %}<span class="hint">{{ r.hint }}</span>{% endif %}
     </span>
   </summary>
   {% if r.crop %}<a class="still" href="/jobs/{{ job.id }}/still/{{ r.crop }}" target="_blank"><img data-src="/jobs/{{ job.id }}/still/{{ r.crop }}" alt=""></a>{% endif %}
@@ -46,7 +46,7 @@
 <header class="top"><a class="back" href="/visits" aria-label="Back">‹</a><h1>{{ job|title }}</h1><span class="count">{{ sure|length }} records</span></header>
 {% endif %}
 {% if seen %}<p class="quiet seen">Already processed {{ job.finished|day }}</p>{% endif %}
-<p class="quiet sort">Sort: {% if sort == "listen" %}<a href="?">Price</a> · <b>Good listen</b>{% else %}<b>Price</b> · <a href="?sort=listen">Good listen</a>{% endif %} <span class="quiet">(early version)</span></p>
+<p class="quiet sort">Sort: {% for k, name in sorts.items() %}{% if not loop.first %} · {% endif %}{% if (sort or "value") == k %}<b>{{ name }}</b>{% else %}<a href="?{{ '' if k == 'value' else 'sort=' ~ k }}">{{ name }}</a>{% endif %}{% endfor %} <span class="quiet">(early version)</span></p>
 <div class="list">
 {% for r in sure %}{{ row(r, job, open_id, rated) }}{% endfor %}
 </div>

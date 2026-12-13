@@ -31,6 +31,20 @@ def _artist_ok(read: dict, artist: str, cfg: dict) -> bool:
     return vlm.artist_fits(read, c, cfg["min_fit"])
 
 
+def label_names(e: dict, artist: str, title: str, min_fit: float = 90) -> bool:
+    """A 45's label read in full: the artist and one side's title are both in the OCR
+    text. A label shows one side, so the "A / B" title as a whole never fits well."""
+    text = " ".join(utils.default_process(str(e.get("ocr_text") or "")).split())
+    if not text or not artist.strip():
+        return False
+
+    def seen(s: str) -> bool:
+        s = " ".join(utils.default_process(s).split())
+        return len(s) >= 4 and fuzz.partial_ratio(s, text) >= min_fit
+
+    return seen(artist) and any(seen(side) for side in title.split(" / "))
+
+
 def confidence(e: dict, sightings: int, cfg: dict) -> tuple[float, list[str]]:
     """Score in [0, 1] and the reasons it was lowered (short, most telling first)."""
     pen = cfg["penalty"]
@@ -48,7 +62,8 @@ def confidence(e: dict, sightings: int, cfg: dict) -> tuple[float, list[str]]:
     if method == "ocr":
         score = float(e.get("score") or 0)
         runner = float(e.get("runner_up_score") or 0)
-        if score < cfg["ocr_min_score"]:
+        if score < cfg["ocr_min_score"] and not (
+                cfg.get("side_title_ocr") and label_names(e, artist, title)):
             drop("weak_ocr", "weak text match")
         if runner and score - runner < cfg["tie_margin"]:
             drop("tie", "tied match")

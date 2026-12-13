@@ -238,3 +238,18 @@ def test_labels_are_read_while_ocr_runs(tmp_path):
     assert n == 2 and len(asked) == 2
     again = vlm.Client(cfg, tmp_path / "vlm_cache", transport=lambda m, c: 1 / 0)
     assert again.ask(tmp_path / "a.jpg", vlm.extract_prompt(cfg)) == "{}"   # cached for identify
+
+
+def test_a_label_reading_artist_and_one_side_is_a_strong_match():
+    from crategoblin import config
+    from crategoblin.price import confidence as conf
+
+    e = {"method": "ocr", "score": 82.8, "runner_up_score": 62.5, "artist": "Ronnie Self",
+         "title": "Ain't I'm A Dog / Rocky Road Blues",
+         "ocr_text": "ROCKY | ROAD BLUES | COLUMBIA | - B. Monroe | 45 RPM | RONNIE SELF"}
+    cfg = config.load()
+    singles, lp = config.for_kind(cfg, "45")["confidence"], cfg["confidence"]
+    assert conf.confidence(e, 1, singles) == (1.0, [])
+    assert conf.confidence(e, 1, lp)[1] == ["weak text match"]       # LPs unchanged
+    other = {**e, "ocr_text": "ROCKY | COLUMBIA | 45 RPM | RONNIE SELF"}
+    assert conf.confidence(other, 1, singles)[1] == ["weak text match"]  # no side's title
