@@ -369,8 +369,7 @@ def records(preds: list[dict], ccfg: dict | None = None) -> list[Priced]:
         p.sleeve = max(set(sleeves), key=sleeves.count) if sleeves else ""
         p.text = " ".join(filter(None, [e.get("ocr_text") or "" for e in es] + [
             str(r.get("other_text") or "") for r in p.reads]))
-        p.catno = next((str(r["catalog_number"]).strip() for r in p.reads
-                        if str(r.get("catalog_number") or "").strip()), "")
+        p.catno = label_catno(p.reads)
         if ccfg:
             p.name_read = conf_mod.name_read(
                 p.artist, p.title, " ".join(e.get("ocr_text") or "" for e in es), ccfg)
@@ -589,6 +588,30 @@ def _catno_key(catno: str) -> str:
     return re.sub(r"[^a-z0-9]", "", catno.lower())
 
 
+def label_catno(reads: list[dict]) -> str:
+    """The catalog number read on a label. The number printed as the label's catalog
+    field wins over a code read elsewhere on it (a side or matrix code such as LB-2445
+    or J-CSP 6 is not the catalog number: pmg's review, 2026-12-13)."""
+    for key in ("catalog_number_label", "catalog_number"):
+        hit = next((str(r[key]).strip() for r in reads if str(r.get(key) or "").strip()), "")
+        if hit:
+            return hit
+    return ""
+
+
+def shown_catno(p) -> str:
+    """The catalog number to show: the matched pressing's own (Discogs) number nearest to
+    what was read, so a misread digit (F-53914 for F-55914) is not shown as the record's;
+    what was read when nothing was matched to a pressing."""
+    from rapidfuzz import fuzz
+
+    nums = [c for c in getattr(p, "catnos", []) or [] if c]
+    if not nums or not p.catno:
+        return p.catno
+    best = max(nums, key=lambda c: fuzz.ratio(_catno_key(c), _catno_key(p.catno)))
+    return best if fuzz.ratio(_catno_key(best), _catno_key(p.catno)) >= 60 else p.catno
+
+
 def label_doubt(p: Priced) -> str:
     """Why a 45's match is not yet sure from what its label says, or "".
 
@@ -655,6 +678,7 @@ def finalize(out: list[Priced], cfg: dict) -> None:
         want = p.want if p.price_want is None else p.price_want
         p.hint = hint(want, p.liquidity, liq) if p.value is not None and not p.rough else ""
         p.score = score(p, liq)
+        p.catno = shown_catno(p)  # after the label checks above, which judge what was read
         if not sure:  # a weak match does not sit above sure ones of similar value
             p.score *= ccfg.get("weak_rank", 1.0)
         if guard and p.trust == "low" and p.value is not None and p.value >= guard["min_value"]:

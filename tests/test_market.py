@@ -17,6 +17,7 @@ def test_one_listing_is_a_thin_market_and_says_so():
     assert market.long(one) == "1 copy listed at $50 · thin market (little sales data)"
     assert "thin market" in market.price_html(one) and "t-gold" not in market.price_html(one)
     assert "t-gold" in market.price_html(deep)
+    assert one["tier"] == "" and one["tier_if_sold"] == "gold" and deep["tier"] == "gold"
     assert not market.thin(rec(value=None)) and not market.thin(rec(rough=True))
 
 

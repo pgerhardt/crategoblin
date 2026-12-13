@@ -222,3 +222,10 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-13 09:53 | live-speed-m-w3-b6-1-IMG_5955 | 68 | 95.6 | 0.0 | 0.0 | 92.3 | 3.1 | 3 workers, batches of 6, earlier sighting kept (median 7.8 s) - kept |
 | 2026-12-13 09:56 | live-speed-m-w3-b6-2-IMG_5955 | 68 | 92.6 | 0.0 | 0.0 | 89.2 | 3.1 | 3 workers, batches of 6, repeat on new JPEG bytes (median 8.0 s; Mantovani read as Volume 1, Kaempfert misread) |
 | 2026-12-13 09:56 | live-speed-m-w3-b6-q84-IMG_5955 | 68 | 95.6 | 0.0 | 0.0 | 93.8 | 1.5 | 3 workers on the baseline's exact JPEG bytes: same accuracy test (speed not comparable: model server cache) |
+| 2026-12-13 11:17 | pmg-review-pdf-before-IMG_5964 | 78 | 79.5 | 5.9 | 2.9 | 65.0 | 7.5 | live visit crate; keys before pmg's review PDF |
+| 2026-12-13 11:17 | pmg-review-pdf-before-IMG_5966 | 10 | 100.0 | 36.8 | 10.5 | 80.0 | 0.0 | live visit crate; keys before pmg's review PDF |
+| 2026-12-13 11:17 | pmg-review-pdf-before-IMG_5967 | 27 | 100.0 | 15.6 | 0.0 | 74.1 | 7.4 | live visit crate; keys before pmg's review PDF |
+| 2026-12-13 11:18 | pmg-review-pdf-IMG_5964 | 78 | 79.5 | 5.9 | 2.9 | 25.0 | 37.5 | live visit crate; keys with pmg's review PDF rulings |
+| 2026-12-13 11:18 | pmg-review-pdf-IMG_5965 | 82 | 86.6 | 1.4 | 0.0 | 84.6 | 0.0 | live visit crate; keys with pmg's review PDF rulings |
+| 2026-12-13 11:18 | pmg-review-pdf-IMG_5966 | 10 | 100.0 | 36.8 | 10.5 | 80.0 | 0.0 | live visit crate; keys with pmg's review PDF rulings |
+| 2026-12-13 11:18 | pmg-review-pdf-IMG_5967 | 27 | 100.0 | 15.6 | 0.0 | 74.1 | 7.4 | live visit crate; keys with pmg's review PDF rulings |
