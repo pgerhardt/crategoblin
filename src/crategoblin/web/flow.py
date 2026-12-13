@@ -107,6 +107,7 @@ class Flow:
         self.min_tier = (cfg.get("push") or {}).get("min_tier", "gold")
         self.mw = cfg.get("most_wanted") or {}
         self.keep_min = float((cfg.get("keeper") or {}).get("list_min", 2.5))
+        self.keeper_alert = float((cfg.get("push") or {}).get("keeper_min", 3.0))
         self.thin_listings = int((cfg.get("price_trust") or {}).get("thin_listings", 1))
         self.shiny = shiny.Shiny(Path((cfg.get("shiny") or {}).get(
             "db_path", "data/discogs/shiny.db")), cfg.get("shiny") or {})  # app: under root
@@ -268,7 +269,8 @@ class Flow:
             where = self.visits.crate_of(job)
             name = (f"Crate {where[1].n}, {visit_name(where[0])}" if where else
                     job.name)
-            msg = alert_for(self.ranked(job), self.min_tier, name)
+            msg = alert_for(self.ranked(job), self.min_tier, name, self.push.settings(job.owner),
+                            self.keeper_alert)
             if msg:
                 msg["url"] = f"/jobs/{job.id}/results"
                 self.push.later(job.id, job.owner, msg)
@@ -364,6 +366,25 @@ class Flow:
                 "view": view, "sort": sort if sort in SORTS else "value", "sorts": SORTS,
                 "recs": self.visit_records(request.state.user, v, sort) if view == "records"
                 else None})
+
+        @app.get("/settings", response_class=HTMLResponse)
+        def settings_page(request: Request, saved: str = ""):
+            """Which finds send a phone alert, switched on and off per person."""
+            from crategoblin.web.push import KINDS
+
+            on = self.push.settings(request.state.user)
+            return pages.TemplateResponse(request, "settings.html", {
+                "tab": "record", "saved": bool(saved), "phones": self.push.count(request.state.user),
+                "kinds": [(k, label.format(tier=self.min_tier.capitalize()), on[k])
+                          for k, label, _ in KINDS]})
+
+        @app.post("/settings")
+        async def save_settings(request: Request):
+            from crategoblin.web.push import KINDS
+
+            f = await form(request)
+            self.push.set(request.state.user, {k: f.get(k) == "1" for k, _, _ in KINDS})
+            return RedirectResponse("/settings?saved=1", 303)
 
         @app.get("/visits/{vid}/review", response_class=HTMLResponse)
         def review_visit(request: Request, vid: str, only: str = ""):

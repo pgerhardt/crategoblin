@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Settings · crategoblin{% endblock %}
+{% block body %}
+<header class="top"><a class="back" href="/" aria-label="Back">‹</a><h1>Settings</h1></header>
+<h2 class="section">Phone alerts</h2>
+<p class="quiet">When a crate is done, alert me about:</p>
+<form method="post" action="/settings" class="settings">
+{% for k, label, on in kinds %}
+  <label class="switch"><input type="checkbox" name="{{ k }}" value="1"{% if on %} checked{% endif %}> <span>{{ label }}</span></label>
+{% endfor %}
+  <button>Save</button>{% if saved %} <span class="quiet" role="status">Saved</span>{% endif %}
+</form>
+<p class="quiet">Records in "Check these" never send an alert. {% if phones %}Alerts go to {{ phones }} phone{{ '' if phones == 1 else 's' }}.{% else %}No phone is signed up for alerts yet: allow them from the Record page on the Home Screen app.{% endif %}</p>
+{% endblock %}

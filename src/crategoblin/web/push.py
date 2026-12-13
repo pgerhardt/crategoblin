@@ -21,7 +21,17 @@ SCHEMA = """
 create table if not exists push (
   endpoint text primary key, owner text not null, sub text not null, at real not null);
 create table if not exists alerted (job text primary key, at real not null);
+create table if not exists settings (
+  owner text not null, name text not null, value text not null, at real not null,
+  primary key (owner, name));
 """
+# what can send a phone alert (Settings page): (name, label, on by default)
+KINDS = [("gold", "Finds at {tier} or above", True),
+         ("quest", "WANT LIST hits", True),
+         ("wanted", "WANTED (many want it, few have it)", False),
+         ("shiny", "SHINY? (a pressing collectors look for exists)", False),
+         ("keeper", "Top Keepers (worth owning for the music)", False)]
+DEFAULTS = {k: on for k, _, on in KINDS}
 Send = Callable[[dict, str], int]  # (subscription, payload json) -> HTTP status
 
 
@@ -35,18 +45,42 @@ def wanted(r: dict) -> bool:
     return bool(r.get("quest")) and (not r.get("check") or r.get("name_read") is True)
 
 
-def alert_for(recs: list[dict], min_tier: str, crate: str) -> dict | None:
-    """What to say about a finished crate: its finds at or above `min_tier` (sure
-    matches only; a want-list hit counts at any price), or None when there are none."""
-    good = [r for r in recs if wanted(r) or not r.get("check") and not r.get("thin")
-            and rank(r.get("tier")) >= rank(min_tier)]
-    if not good:
+def why_alert(r: dict, min_tier: str, on: dict[str, bool], keeper_min: float) -> str:
+    """Which switched-on kind of find this record is ('' for none). Sure matches only,
+    apart from a want-list hit whose name was read on the cover (see wanted)."""
+    if on.get("quest", True) and wanted(r):
+        return "WANT LIST"
+    if r.get("check"):
+        return ""
+    if on.get("gold", True) and not r.get("thin") and rank(r.get("tier")) >= rank(min_tier):
+        return "FLIP" if r.get("flip") else "money"
+    if on.get("wanted") and r.get("mw_hot") and not r.get("check_pressing"):
+        return "WANTED"
+    if on.get("shiny") and r.get("shiny") and not r.get("check_pressing"):
+        return "SHINY?"
+    if on.get("keeper") and (r.get("keeper") or 0) >= keeper_min:
+        return "KEEPER"
+    return ""
+
+
+def alert_for(recs: list[dict], min_tier: str, crate: str, on: dict[str, bool] | None = None,
+              keeper_min: float = 3.0) -> dict | None:
+    """What to say about a finished crate: its finds of the kinds switched on (`on`, the
+    owner's Settings; by default finds at or above `min_tier` and want-list hits), or None
+    when there are none."""
+    on = {**DEFAULTS, **(on or {})}
+    tagged = [(r, why_alert(r, min_tier, on, keeper_min)) for r in recs]
+    tagged = [(r, w) for r, w in tagged if w]
+    if not tagged:
         return None
-    good.sort(key=lambda r: -(r.get("value") or 0))
-    top = good[0]
+    # money and want-list finds lead; then the rest, dearest first
+    tagged.sort(key=lambda rw: (rw[1] not in ("WANT LIST", "FLIP", "money"),
+                                -(rw[0].get("value") or 0)))
+    good = [r for r, _ in tagged]
+    top, why = tagged[0]
     from crategoblin.price.rank import money
 
-    tag = " WANT LIST" if top.get("quest") else " FLIP" if top.get("flip") else ""
+    tag = "" if why == "money" else f" {why}"
     n = len(good)
     return {"title": f"{crate}: {n} find{'s' if n > 1 else ''}",
             "body": f"Best: {top.get('title')}, {top.get('artist')}, "
@@ -108,6 +142,22 @@ class Push:
             self.db.execute("insert or replace into push (endpoint, owner, sub, at) "
                             "values (?, ?, ?, ?)", (endpoint, owner, json.dumps(sub),
                                                     time.time()))
+            self.db.commit()
+
+    def settings(self, owner: str) -> dict[str, bool]:
+        """This person's alert switches, with the defaults for any not set."""
+        with self._lock:
+            rows = self.db.execute("select name, value from settings where owner = ?",
+                                   (owner,)).fetchall()
+        return {**DEFAULTS, **{n: v == "1" for n, v in rows if n in DEFAULTS}}
+
+    def set(self, owner: str, values: dict[str, bool]) -> None:
+        with self._lock:
+            for n, v in values.items():
+                if n in DEFAULTS:
+                    self.db.execute("insert or replace into settings (owner, name, value, at) "
+                                    "values (?, ?, ?, ?)", (owner, n, "1" if v else "0",
+                                                            time.time()))
             self.db.commit()
 
     def count(self, owner: str) -> int:

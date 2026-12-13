@@ -243,6 +243,7 @@ timeout_s = 6
 [push]  # phone alerts when a crate has good finds (Home Screen app; needs pywebpush)
 enabled = true
 min_tier = "gold"          # alert for finds at this tier or above (want-list hits always)
+keeper_min = 3.0           # "Top Keepers" alert (Settings, off by default): Keeper score from here (about the top 3%)
 contact = "https://crategoblin.com"  # VAPID "sub": who runs this box, for push services
 
 [pricing]  # the exact pressing in the crate is not known: price what a common copy asks

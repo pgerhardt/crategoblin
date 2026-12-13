@@ -15,5 +15,6 @@
   {% if last.best %}{{ last.best|price }}{% endif %}
 </a>
 {% endif %}
+<p class="quiet settings-link"><a href="/settings">Alert settings</a></p>
 {% endblock %}
 {% block scripts %}{% if places %}<script>{{ inline("start.js") }}</script>{% endif %}{% endblock %}
