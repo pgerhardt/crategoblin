@@ -7,6 +7,12 @@ group / release links to that Discogs page, then fetch its CAA front-500 image.
 Outcomes are recorded in data/cover-model/caa/state.jsonl so a restart skips done keys.
 
     python eval/cover_model/fetch_caa.py KEYS.txt [--max 30000] [--min-free-gb 62]
+
+KEYS.txt: one line per cover, "OUTKEY [LOOKUP]": the file is saved as OUTKEY.jpg and
+MusicBrainz is asked about LOOKUP (default OUTKEY). A catalog cover kept under its
+release id is looked up by its master ('m...'), which MusicBrainz links far more often.
+A busy answer (429 / 503) or a network error is retried with a growing wait and never
+recorded as done.
 """
 from __future__ import annotations
 
@@ -20,6 +26,8 @@ from pathlib import Path
 import httpx
 
 UA = "cover-fetch/0.1 (personal research; read-only, 1 req/s)"  # no names or contacts
+FINAL = ("ok", "no mb link", "no front cover", "http 4")  # outcomes not worth retrying
+BUSY = (429, 502, 503, 504)
 MB = "https://musicbrainz.org/ws/2/url"
 CAA = "https://coverartarchive.org"
 
@@ -62,16 +70,23 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--root", default=".", help="checkout whose data/ to write")
     ap.add_argument("--max", type=int, default=30000)
     ap.add_argument("--min-free-gb", type=float, default=62)
+    ap.add_argument("--gap", type=float, default=1.1, help="seconds between requests")
     a = ap.parse_args(argv)
     out = Path(a.root) / "data/cover-model/caa"
     out.mkdir(parents=True, exist_ok=True)
     state = out / "state.jsonl"
     done = set()
     if state.exists():
-        done = {json.loads(line)["key"] for line in state.read_text().splitlines() if line}
-    keys = [k.strip() for k in Path(a.keys).read_text().split() if k.strip()]
-    keys = [k for k in dict.fromkeys(keys) if k not in done][: max(0, a.max - len(done))]
-    pace = Pace(1.0)
+        for line in state.read_text().splitlines():
+            if line and json.loads(line).get("status", "").startswith(FINAL):
+                done.add(json.loads(line)["key"])
+    pairs = {}
+    for line in Path(a.keys).read_text().splitlines():
+        parts = line.split()
+        if parts:
+            pairs.setdefault(parts[0], parts[1] if len(parts) > 1 else parts[0])
+    keys = [k for k in pairs if k not in done][: max(0, a.max - len(done))]
+    pace = Pace(1 / a.gap)
     got = 0
     with httpx.Client(headers={"User-Agent": UA}, timeout=30, follow_redirects=True) as c, \
             state.open("a") as log:
@@ -80,35 +95,42 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"stopping: under {a.min_free_gb} GB free", flush=True)
                 return 2
             rec = {"key": key, "at": time.time()}
-            try:
-                hit = mbid_for(c, pace, key)
-                if not hit:
-                    rec["status"] = "no mb link"
-                else:
-                    kind, mbid = hit
-                    rec["mbid"] = mbid
-                    pace.wait()
-                    r = c.get(f"{CAA}/{kind}/{mbid}/front-500")
-                    if r.status_code == 404:
-                        rec["status"] = "no front cover"
-                    else:
-                        r.raise_for_status()
-                        (out / f"{key}.jpg").write_bytes(r.content)
-                        rec["status"], rec["bytes"] = "ok", len(r.content)
-                        got += 1
-            except httpx.HTTPStatusError as e:
-                rec["status"] = f"http {e.response.status_code}"
-                if e.response.status_code in (429, 503):
-                    time.sleep(30)
-            except httpx.HTTPError as e:
-                rec["status"] = f"error {type(e).__name__}"
-                time.sleep(5)
+            for tries in range(6):
+                try:
+                    one(c, pace, out, key, pairs[key], rec)
+                    break
+                except httpx.HTTPStatusError as e:
+                    rec["status"] = f"http {e.response.status_code}"
+                    if e.response.status_code not in BUSY:
+                        break
+                except httpx.HTTPError as e:
+                    rec["status"] = f"error {type(e).__name__}"
+                time.sleep(min(300, 15 * 2 ** tries))
+            got += rec.get("status") == "ok"
             log.write(json.dumps(rec) + "\n")
             log.flush()
             if (i + 1) % 100 == 0:
                 print(f"{i + 1}/{len(keys)} tried, {got} covers", flush=True)
     print(f"done: {got} covers from {len(keys)} keys", flush=True)
     return 0
+
+
+def one(c, pace, out: Path, key: str, lookup: str, rec: dict) -> None:
+    """One cover: MusicBrainz link, then the CAA front image. Raises on HTTP errors."""
+    hit = mbid_for(c, pace, lookup)
+    if not hit:
+        rec["status"] = "no mb link"
+        return
+    kind, mbid = hit
+    rec["mbid"] = mbid
+    pace.wait()
+    r = c.get(f"{CAA}/{kind}/{mbid}/front-500")
+    if r.status_code == 404:
+        rec["status"] = "no front cover"
+        return
+    r.raise_for_status()
+    (out / f"{key}.jpg").write_bytes(r.content)
+    rec["status"], rec["bytes"] = "ok", len(r.content)
 
 
 if __name__ == "__main__":
