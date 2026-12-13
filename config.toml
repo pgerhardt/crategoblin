@@ -230,13 +230,15 @@ access_team_domain = ""    # e.g. "yourteam.cloudflareaccess.com"
 access_aud = ""            # the Access application's AUD tag
 access_certs_minutes = 60  # how long to keep the team's signing keys
 access_service_owners = {} # iPhone app online: Access service token Client ID -> owner email
-                           # (set in the box's site.toml, not here)
+                           # (set in the CG_CONFIG_OVERLAY file, not here; empty: off)
 adopt_ownerless = false    # single-person box: the first (and only) person to sign in gets
                            # the jobs made before sign-in was turned on
 
 [live]  # live crates from the iPhone app (web/live.py): one still per record, named as it comes
 still_px = 1024            # long side of each still the phone sends (the stills-only test's size)
 still_quality = 0.85       # JPEG quality on the phone
+still_max_mb = 6           # a still bigger than this is refused
+max_stills = 3000          # stills one crate may hold (a whole long bin is a few hundred)
 batch_max = 6              # stills named together at most (more waiting: the next batch)
 same_seconds = 4.0         # the same album named again this close in time is the same cover
 close_minutes = 30         # a crate with no still this long is over (the app closed mid-crate)

@@ -303,6 +303,7 @@ class Live:
                 self._save_state(job.id, st)
             print(f"live {job.id} batch b{n:04d} failed: {e}", flush=True)
             return
+        self._add_usage(job.id, bdir)
         with self._lock:
             have = self._ranked(job.id)
             recs, added = merge(have, got, self.same_seconds)
@@ -323,6 +324,20 @@ class Live:
                 self.on_find(self.store.get(job.id) or job, added)
             except Exception as e:  # noqa: BLE001 - an alert never stops naming
                 print(f"live alert for {job.id} not sent: {e}", flush=True)
+
+    def _add_usage(self, job_id: str, bdir: Path) -> None:
+        """A batch's Discogs requests count toward its crate (accounts.usage)."""
+        try:
+            got = int(json.loads((bdir / "usage.json").read_text()).get("discogs_requests", 0))
+        except (OSError, ValueError, AttributeError):
+            return
+        f = self.store.run_dir(job_id) / "usage.json"
+        try:
+            used = json.loads(f.read_text())
+        except (OSError, ValueError):
+            used = {}
+        used["discogs_requests"] = int(used.get("discogs_requests", 0)) + got
+        f.write_text(json.dumps(used))
 
     def _close(self, job: Job) -> None:
         """Every still is named and the phone has stopped: the crate is done. If its video

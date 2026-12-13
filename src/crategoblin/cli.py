@@ -246,6 +246,7 @@ def cmd_rank(args: argparse.Namespace) -> int:
         return 1
     load_env(ROOT / ".env")
     client = discogs.Client(cfg["discogs"], ROOT / cfg["discogs"]["cache_dir"])
+    asked_before = client.requests  # the live worker keeps one client across batches
     from crategoblin.price import quest as quest_mod
 
     lists = quest_mod.Lists()
@@ -306,7 +307,7 @@ def cmd_rank(args: argparse.Namespace) -> int:
         used = json.loads((run / "usage.json").read_text())
     except (OSError, ValueError):
         used = {}
-    used["discogs_requests"] = int(used.get("discogs_requests", 0)) + client.requests
+    used["discogs_requests"] = int(used.get("discogs_requests", 0)) + client.requests - asked_before
     (run / "usage.json").write_text(json.dumps(used))
     if args.details:
         print(f"{client.requests} Discogs requests, {client.cache_hits} from cache")

@@ -48,10 +48,14 @@ def app_for(tmp_path, env=None, transport=None, **web):
     cfg = {"web": {"data_dir": "web", "chunk_mb": 10, "max_upload_mb": 5, "poll_seconds": 2,
                    "thumb_px": 40, "min_clip_seconds": 0, "max_active_jobs": 9,
                    "lan_listen": ["192.168.4.18"], "lan_port": 8797,
-                   "lan_allow": ["192.168.0.0/16", "100.64.0.0/10"], **web}}
+                   "lan_allow": ["192.168.0.0/16", "100.64.0.0/10"], **web},
+           "video": {"analysis_fps": 10, "analysis_width": 320, "still_threshold": 12.0,
+                     "merge_threshold": 14.0, "min_segment_seconds": 0.3,
+                     "best_frame_trim": 0.2}}
     link = Link(env or {}, transport or FakeDiscogs())
     return create_app(cfg, tmp_path, runner, start_worker=False,
-                      access=Access(TEAM, AUD, fetch=certs), discogs_link=link)
+                      access=Access(TEAM, AUD, fetch=certs), discogs_link=link,
+                      live_runner=lambda job, batch: [])
 
 
 def test_existing_owners_become_users_and_the_lan_user_is_the_one_person(tmp_path):
@@ -173,3 +177,39 @@ def test_a_failed_discogs_step_names_the_step_not_the_secrets(tmp_path, capsys):
     assert r.headers["location"] == "/settings?discogs=failed"
     out = capsys.readouterr().out
     assert "request token failed (HTTP 401)" in out and "cs456" not in out
+
+
+def test_one_persons_live_crates_and_visits_are_not_anothers(tmp_path):
+    app = app_for(tmp_path)
+    c = TestClient(app, base_url="http://127.0.0.1:8790")
+    jpeg = (FIX / "web_crop.jpg").read_bytes()
+    vid = c.post("/api/live/visits", json={"name": "Shop"}, headers=ALICE).json()["id"]
+    job = c.post("/api/live/crates", json={"visit": vid, "kind": "lp"}, headers=ALICE).json()["id"]
+    assert c.post(f"/api/live/crates/{job}/stills?seq=0&t=1.0", content=jpeg,
+                  headers=ALICE).json()["new"] is True
+    for method, url in [("GET", f"/api/live/crates/{job}"),
+                        ("POST", f"/api/live/crates/{job}/stills?seq=1&t=2.0"),
+                        ("POST", f"/api/live/crates/{job}/end?stills=1"),
+                        ("GET", f"/api/live/crates/{job}/video"),
+                        ("PUT", f"/api/live/crates/{job}/video?offset=0&size=16&name=a.mov"),
+                        ("POST", f"/api/live/visits/{vid}/end"),
+                        ("GET", f"/jobs/{job}/still/crop_0000_0001.0s.jpg"),
+                        ("GET", f"/jobs/{job}/results")]:
+        assert c.request(method, url, content=jpeg, headers=BOB).status_code == 404, url
+    # Bob's crate sent "into" Alice's visit lands in his own visit instead
+    bobs = c.post("/api/live/crates", json={"visit": vid}, headers=BOB).json()
+    assert bobs["visit"] != vid
+    assert (c.get("/api/live/hello", headers=BOB).json()["visit"] or {}).get("id") != vid
+    assert app.state.store.get(job).owner == "alice@example.com"
+    assert app.state.live.counts(job) == (1, 1)
+
+
+def test_live_stills_have_a_size_and_count_cap(tmp_path):
+    app = app_for(tmp_path, max_upload_mb=5)
+    c = TestClient(app, base_url="http://127.0.0.1:8790")
+    job = c.post("/api/live/crates", json={}, headers=ALICE).json()["id"]
+    big = b"\xff\xd8\xff" + b"0" * (6 * 1024 * 1024)
+    assert c.post(f"/api/live/crates/{job}/stills?seq=0&t=1", content=big,
+                  headers=ALICE).status_code == 413
+    assert c.post(f"/api/live/crates/{job}/stills?seq=0&t=1", content=b"GIF89a",
+                  headers=ALICE).status_code == 415

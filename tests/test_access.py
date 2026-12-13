@@ -187,7 +187,9 @@ def test_no_route_is_open_without_access_or_from_outside_the_lan(tmp_path):
     routes = every_route(app)
     paths = {p for _, p in routes}
     for p in ("/", "/visits", "/finds", "/places", "/jobs/0123456789ab/first.jpg",
-              "/push/key", "/push/subscribe", "/sw.js", "/manifest.webmanifest"):
+              "/push/key", "/push/subscribe", "/sw.js", "/manifest.webmanifest",
+              "/api/live/hello", "/api/live/crates/0123456789ab/stills",
+              "/api/live/crates/0123456789ab/video", "/api/live/visits"):
         assert p in paths, p
     loopback = TestClient(app, base_url="http://127.0.0.1:8790")
     outside = TestClient(app, base_url="http://192.168.4.18:8797", client=("8.8.8.8", 1))
@@ -204,4 +206,17 @@ def test_service_token_signs_in_as_its_owner():
     assert Access(TEAM, AUD, fetch=certs, services={"abc.access": "Me@Example.com"}
                   ).verify(svc) == "me@example.com"
     with pytest.raises(AccessError):
-        Access(TEAM, AUD, fetch=certs).verify(svc)
+        Access(TEAM, AUD, fetch=certs).verify(svc)          # no mapping: refused
+
+
+def test_a_service_token_not_signed_by_access_or_for_another_app_is_refused():
+    now = int(time.time())
+    mapped = Access(TEAM, AUD, fetch=certs, services={"abc.access": "me@example.com"})
+    base = {"common_name": "abc.access", "iss": f"https://{TEAM}", "iat": now, "exp": now + 300}
+    forged = jwt.encode({**base, "aud": [AUD]}, OTHER, algorithm="RS256", headers={"kid": "k1"})
+    other_app = jwt.encode({**base, "aud": ["another-app"]}, KEY, algorithm="RS256",
+                           headers={"kid": "k1"})
+    unsigned = jwt.encode({**base, "aud": [AUD]}, None, algorithm="none")
+    for t in (forged, other_app, unsigned, "abc.access"):
+        with pytest.raises(AccessError):
+            mapped.verify(t)

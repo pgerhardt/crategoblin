@@ -27,7 +27,6 @@ from crategoblin.web import market
 from crategoblin.web.live import STATUS, Live
 from crategoblin.web.store import fingerprint, sha256_of
 
-MAX_STILL = 6 * 1024 * 1024
 VIDEO_SUFFIX = {".mov", ".mp4", ".m4v"}
 
 
@@ -36,6 +35,23 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
     web = cfg["web"]
     lcfg = cfg.get("live") or {}
     limit = int(web["max_upload_mb"]) * 1024 * 1024
+    max_still = int(float(lcfg.get("still_max_mb", 6)) * 1024 * 1024)
+    max_stills = int(lcfg.get("max_stills", 3000))
+    max_piece = int(2 * float(lcfg.get("video_chunk_mb", 16)) * 1024 * 1024)
+
+    async def capped_body(request: Request, cap: int) -> bytes:
+        """The request body, refused (413) as soon as it passes `cap` bytes."""
+        try:
+            if int(request.headers.get("content-length") or 0) > cap:
+                raise HTTPException(413, "too large")
+        except ValueError:
+            raise HTTPException(400, "bad Content-Length") from None
+        out = bytearray()
+        async for chunk in request.stream():
+            out += chunk
+            if len(out) > cap:
+                raise HTTPException(413, "too large")
+        return bytes(out)
 
     def mine_visit(request: Request, vid: str):
         v = visits.get(vid) if re.fullmatch(r"[0-9a-f]{12}", vid or "") else None
@@ -118,9 +134,7 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
         job = crate_job(request, job_id)
         if not 0 <= seq < 100000 or not 0 <= t < 24 * 3600:
             raise HTTPException(400, "seq or t out of range")
-        body = await request.body()
-        if len(body) > MAX_STILL:
-            raise HTTPException(413, "still too large")
+        body = await capped_body(request, max_still)
         if body[:3] != b"\xff\xd8\xff":
             raise HTTPException(415, "JPEG expected")
         text: list[str] = []
@@ -136,6 +150,9 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
             if known:
                 return {"ok": True, "new": False}
             raise HTTPException(409, "crate is closed")
+        received, _ = live.counts(job.id)
+        if received >= max_stills:
+            raise HTTPException(413, "too many stills in one crate")
         new = live.add_still(job, seq, t, sharp, body, text)
         received, waiting = live.counts(job.id)
         return {"ok": True, "new": new, "received": received, "waiting": waiting}
@@ -200,7 +217,7 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
             raise HTTPException(409, "size changed")
         if offset != job.received:
             return JSONResponse({"offset": job.received}, status_code=409)
-        body = await request.body()
+        body = await capped_body(request, max_piece)
         if offset + len(body) > size:
             raise HTTPException(413, "more bytes than size")
         path = store.video(job)
@@ -219,7 +236,7 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
 
         fp = await run_in_threadpool(fingerprint, path, size, float(web.get("fingerprint_mb", 2)))
         sha = await run_in_threadpool(sha256_of, path)
-        when, seconds = recorded(path)
+        when, seconds = await run_in_threadpool(recorded, path)
         fresh = store.get(job.id)
         fields = {"received": got, "fingerprint": fp, "sha256": sha, "recorded": when,
                   "rerun": "full", "error": ""}
