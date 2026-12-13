@@ -141,3 +141,7 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-12 15:35 | bigclaim-on-IMG_5960 | 78 | 87.2 | 1.4 | 0.0 | 82.1 | 5.1 | rule 5 on: a find needs a name word in the OCR text; same predictions |
 | 2026-12-12 15:35 | bigclaim-on-IMG_5962 | 47 | 87.2 | 4.7 | 0.0 | 82.6 | 4.3 | rule 5 on: a find needs a name word in the OCR text; same predictions |
 | 2026-12-12 13:42 | m8-base-IMG_5955 | 68 | 98.5 | 5.6 | 1.4 | 94.0 | 0.0 | crate 2 as processed live (1024 px) |
+| 2026-12-12 17:17 | pmg-rulings-IMG_5955 | 68 | 92.6 | 0.0 | 0.0 | 92.3 | 0.0 | keys with pmg's 2026-12-12 rulings on the 30-row sheet; live results at 527d559 |
+| 2026-12-12 17:17 | pmg-rulings-IMG_5960 | 78 | 87.2 | 1.4 | 0.0 | 81.8 | 5.2 | keys with pmg's 2026-12-12 rulings on the 30-row sheet; live results at 527d559 |
+| 2026-12-12 17:17 | pmg-rulings-IMG_5961 | 53 | 90.6 | 4.0 | 0.0 | 88.2 | 3.9 | keys with pmg's 2026-12-12 rulings on the 30-row sheet; live results at 527d559 |
+| 2026-12-12 17:17 | pmg-rulings-IMG_5962 | 47 | 87.2 | 4.7 | 0.0 | 82.6 | 4.3 | keys with pmg's 2026-12-12 rulings on the 30-row sheet; live results at 527d559 |
