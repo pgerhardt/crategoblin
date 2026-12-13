@@ -146,12 +146,15 @@ def video_magic(head: bytes) -> bool:
 
 def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
                access=None, places_fetch=None, push_send=None,
-               live_runner=None) -> FastAPI:
+               live_runner=None, discogs_link=None) -> FastAPI:
     """`access` verifies Cloudflare Access tokens; built from [web] when require_access is
     true and none is given (tests pass one with a fake key server)."""
     web = cfg["web"]
     store = Store(root / web["data_dir"])
     visits = Visits(store, float(web.get("min_clip_seconds", 5)))
+    from crategoblin.web.accounts import Accounts
+
+    accounts = Accounts(store)  # one per Access identity; adds rows for existing owners
     places = Places(cfg.get("places") or {}, fetch=places_fetch)
     push = Push(store, cfg.get("push") or {}, send=push_send)
     from crategoblin.web import live as live_mod
@@ -183,6 +186,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     app = FastAPI(title="crategoblin", docs_url=None, redoc_url=None, openapi_url=None,
                   lifespan=lifespan)
     app.state.store, app.state.worker, app.state.live = store, worker, live
+    app.state.accounts = accounts
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     pages = Jinja2Templates(directory=HERE / "templates")
     pages.env.filters["money"] = money
@@ -218,7 +222,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         A request that came in on a LAN listener ([web] lan_listen) is decided by where it
         came from instead: a private or VPN address only, and it acts as the box's one
         signed-in person. Which listener is the socket's own address, never a header."""
-        request.state.user = ""
+        request.state.user, request.state.via_access = "", False
         server = request.scope.get("server") or ("", 0)
         if (str(server[0]), int(server[1] or 0)) in lan:
             from starlette.responses import PlainTextResponse
@@ -227,7 +231,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
                            request.headers.get("x-forwarded-for", ""), lan_proxies)
             if not allowed(ip, lan_allow):
                 return PlainTextResponse("forbidden", status_code=403)
-            request.state.user = store.sole_person()
+            # no identity on the home network / VPN: the box's LAN user (accounts.py)
+            request.state.user = accounts.lan_user() or store.sole_person()
             if not request.state.user and access is not None:
                 return PlainTextResponse("sign in online once first", status_code=403)
             return await call_next(request)
@@ -242,9 +247,11 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
                     access.verify, request.headers.get(HEADER))
             except AccessError:
                 return PlainTextResponse("forbidden", status_code=403)
+            request.state.via_access = True
             if request.state.user not in known:
                 known.add(request.state.user)
                 store.seen(request.state.user)
+                accounts.signed_in(request.state.user)
                 if web.get("adopt_ownerless"):
                     n = store.adopt_ownerless(request.state.user)
                     if n:
@@ -272,8 +279,14 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     # ---- pages ----------------------------------------------------------------------
 
     flow = Flow(cfg, store, visits, places, push, pages, job_or_404, worker)
+    from crategoblin.web.discogs_link import Link
+
+    flow.accounts, flow.discogs = accounts, discogs_link or Link()
     flow.shiny.db = root / flow.shiny.db
     flow.shiny.catalog = root / (cfg.get("catalog") or {}).get("db_path", "none")
+    from crategoblin.web.stores import Masters
+
+    flow.masters = Masters(flow.shiny.catalog)  # release -> album, to match repeat visits
     crate_done = flow.crate_done
     live_found = flow.live_found
     flow.routes(app)
@@ -355,6 +368,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         flow.shiny.annotate(most_wanted.annotate(
             art.merge(keeper.merge(recs, f.parent), f.parent), cfg.get("most_wanted")))
         flow.mark_sets(job, recs)  # one disc of a set: which of its discs the visit showed
+        flow.mark_history(job, recs)  # a repeat visit: seen at this store before, or new
         sure = [r for r in recs if not r.get("check") and not r.get("check_pressing")]
         if sort == "listen":  # "Good listen" (early version): best rated first
             sure.sort(key=lambda r: -(r.get("good_listen") or 0))

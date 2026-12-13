@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+import secrets
 import threading
 import time
 from pathlib import Path
@@ -17,7 +18,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 
 from crategoblin.price import art, keeper, sets, shiny
 from crategoblin.price import wanted as most_wanted
-from crategoblin.web import market, verdicts
+from crategoblin.web import market, stores, verdicts
 from crategoblin.web.push import alert_for, rank, wanted
 from crategoblin.web.visits import Visit
 
@@ -120,6 +121,9 @@ class Flow:
         self._ranked: dict[Path, tuple[float, list[dict]]] = {}
         self._named: dict[str, float] = {}  # visit -> when its store was last looked up
         self._lock = threading.Lock()
+        self.stores = stores.Stores(visits, float((cfg.get("places") or {}).get(
+            "same_store_m", 150)), locate=self.locate)
+        self.masters = stores.Masters(None)  # the app points it at the catalog
         pages.env.filters["when"] = when
         pages.env.filters["want_have"] = lambda w, h: f"{w or 0:,} want · {h or 0:,} have"
         pages.env.globals["sorts"] = SORTS
@@ -146,6 +150,81 @@ class Flow:
                          for r in self._load(c.job)]
         sets.annotate(rows)
         return recs
+
+    # ---- repeat visits to a store ----------------------------------------------------
+
+    def locate(self, v: Visit) -> tuple[float, float] | None:
+        """Where a visit without a phone location was filmed: its first video's GPS."""
+        from crategoblin.video.decode import located
+
+        for c in self.visits.crates(v.id):
+            video = self.store.video(c.job)
+            if video.exists():
+                try:
+                    return located(video)
+                except Exception:  # noqa: BLE001 - a video without a readable location
+                    return None
+        return None
+
+    def earlier(self, v: Visit, kind: str) -> list[stores.Sighting]:
+        """Every record of this kind ("45" or LP) seen at v's store before v, latest
+        visit first."""
+        out = []
+        for e in reversed(self.stores.of(v).visits):
+            if e.started >= v.started or e.id == v.id:
+                continue
+            for c in self.visits.crates(e.id):
+                if c.job.status == "done" and (c.job.kind == "45") == (kind == "45"):
+                    out += [stores.Sighting(e, c.n, c.job.id, r) for r in self._load(c.job)]
+        return out
+
+    def kinds(self, v: Visit) -> set[str]:
+        """"45" and/or "" (LPs): what v's finished crates hold."""
+        return {"45" if c.job.kind == "45" else "" for c in self.visits.crates(v.id)
+                if c.job.status == "done"}
+
+    def repeat(self, v: Visit) -> dict | None:
+        """v is a repeat visit to its store (an earlier one filmed the same kind of
+        records): the store, which visit this is, and the one before (visit page)."""
+        st = self.stores.of(v)
+        before = [e for e in st.visits if e.started < v.started and e.id != v.id]
+        mine = self.kinds(v)
+        like = [e for e in before if self.kinds(e) & mine]
+        if not like:
+            return None
+        return {"store": st, "nth": len(before) + 1, "last": like[-1]}
+
+    def mark_history(self, job, recs: list[dict], v: Visit | None = None) -> int | None:
+        """Each record of `job` seen at this store on an earlier visit (seen_before), or
+        new there (new_here). None, and nothing marked, when there is no earlier visit."""
+        for r in recs:
+            r.pop("seen_before", None)
+            r.pop("new_here", None)
+        if v is None:
+            where = self.visits.crate_of(job)
+            v = where[0] if where else None
+        earlier = self.earlier(v, job.kind or "") if v else []
+        if not earlier:
+            return None
+        return stores.history(recs, earlier, self.masters)
+
+    def store_page(self, owner: str, st: stores.Store) -> dict:
+        """A store's visits, and what its latest visit did not show again (per kind)."""
+        gone_rows = []
+        for kind in ("", "45"):
+            with_kind = [x for x in st.visits if kind in self.kinds(x)]
+            if len(with_kind) < 2:
+                continue
+            latest = with_kind[-1]  # the latest visit that filmed this kind, and the one before
+            now = [r for c in self.visits.crates(latest.id) if c.job.status == "done"
+                   and (c.job.kind == "45") == (kind == "45") for r in self._load(c.job)]
+            prev = self.earlier(latest, kind)
+            last = prev[0].visit.id
+            gone_rows += stores.gone(now, [s for s in prev if s.visit.id == last],
+                                     self.masters)
+        gone_rows.sort(key=lambda s: (bool(s.r.get("check")), -(s.r.get("value") or 0)))
+        return {"st": st, "cards": [self.visit_card(x) for x in reversed(st.visits)],
+                "gone": gone_rows}
 
     def _load(self, job) -> list[dict]:
         """A finished crate's records (read once per change on disk)."""
@@ -210,14 +289,24 @@ class Flow:
                 "best": best[1] if best else None,
                 "busy": any(r["progress"] for r in rows)}
 
-    def visit_records(self, owner: str, v: Visit, sort: str = "") -> dict:
+    def visit_records(self, owner: str, v: Visit, sort: str = "", only: str = "") -> dict:
         """Every record named in a visit's crates, one row per album or single (the
-        owner's thumbs applied), dearest first or best listen first; unsure ones apart."""
-        rows = []
+        owner's thumbs applied), dearest first or best listen first; unsure ones apart.
+        On a repeat visit to a store each is marked new there or seen before; only="new"
+        keeps the new ones."""
+        rows, earlier = [], {}
         for c in self.visits.crates(v.id):
             if c.job.status != "done":
                 continue
             recs = self.ranked(c.job)
+            kind = "45" if c.job.kind == "45" else ""
+            if kind not in earlier:
+                earlier[kind] = self.earlier(v, kind)
+            for r in recs:
+                r.pop("seen_before", None)
+                r.pop("new_here", None)
+            if earlier[kind]:
+                stores.history(recs, earlier[kind], self.masters)
             rated = self.store.ratings(owner, c.job.id, {
                 verdicts.rkey(r): (r["kind"], str(r["id"])) for r in recs})
             for r in self.shiny.annotate(most_wanted.annotate(verdicts.apply(recs, rated),
@@ -232,7 +321,12 @@ class Flow:
                 continue
             seen.add(k)
             (check if x["r"].get("check") else sure).append(x)
-        return {"sure": sure, "check": check}
+        new = sum(bool(x["r"].get("new_here")) for x in sure + check)
+        repeat = any("new_here" in x["r"] for x in sure + check)
+        if only == "new":
+            sure = [x for x in sure if x["r"].get("new_here")]
+            check = [x for x in check if x["r"].get("new_here")]
+        return {"sure": sure, "check": check, "new": new, "repeat": repeat}
 
     def describe(self, job) -> str:
         """'Crate 1 at Goodwill on Lamar, Sat Dec 12' for a job filed in a visit."""
@@ -414,7 +508,8 @@ class Flow:
                                                                    "cards": cards})
 
         @app.get("/visits/{vid}", response_class=HTMLResponse)
-        def one_visit(request: Request, vid: str, view: str = "", sort: str = ""):
+        def one_visit(request: Request, vid: str, view: str = "", sort: str = "",
+                      only: str = ""):
             v = mine(request, vid)
             card = self.visit_card(v)
             # every record of the visit in one list first; the crates one tap away (and
@@ -425,8 +520,31 @@ class Flow:
                 "tab": "visits", "card": card, "poll": web["poll_seconds"],
                 "hidden": visits.hidden(v.id), "show": request.query_params.get("all"),
                 "view": view, "sort": sort if sort in SORTS else "value", "sorts": SORTS,
-                "recs": self.visit_records(request.state.user, v, sort) if view == "records"
-                else None})
+                "only": "new" if only == "new" else "", "repeat": self.repeat(v),
+                "others": [x for x in visits.all(request.state.user) if x.id != v.id],
+                "same_store": self.stores.links(request.state.user).get(v.id, ""),
+                "recs": self.visit_records(request.state.user, v, sort, only)
+                if view == "records" else None})
+
+        @app.post("/visits/{vid}/store")
+        async def same_store(request: Request, vid: str):
+            """Join this visit to another's store by hand, keep it apart, or go back to
+            automatic."""
+            v = mine(request, vid)
+            to = (await form(request)).get("to", "")
+            if to not in ("", "-"):
+                to = mine(request, to).id  # only one of this person's own visits
+            self.stores.link(v.id, to)
+            return RedirectResponse(f"/visits/{v.id}", 303)
+
+        @app.get("/stores/{sid}", response_class=HTMLResponse)
+        def one_store(request: Request, sid: str):
+            v = mine(request, sid)
+            st = self.stores.of(v)
+            if st.id != v.id:
+                return RedirectResponse(f"/stores/{st.id}", 303)
+            return pages.TemplateResponse(request, "store.html", {
+                "tab": "visits", **self.store_page(request.state.user, st)})
 
         @app.get("/settings", response_class=HTMLResponse)
         def settings_page(request: Request, saved: str = ""):
@@ -434,7 +552,12 @@ class Flow:
             from crategoblin.web.push import KINDS
 
             on = self.push.settings(request.state.user)
+            user = self.accounts.get(request.state.user)
             return pages.TemplateResponse(request, "settings.html", {
+                "who": request.state.user, "via_access": request.state.via_access,
+                "discogs_user": user.get("discogs_user", ""), "discogs_on": self.discogs.on,
+                "discogs": request.query_params.get("discogs", ""),
+                "usage": self.accounts.usage(request.state.user),
                 "tab": "record", "saved": bool(saved), "phones": self.push.count(request.state.user),
                 "kinds": [(k, label.format(tier=self.min_tier.capitalize()), on[k])
                           for k, label, _ in KINDS]})
@@ -446,6 +569,49 @@ class Flow:
             f = await form(request)
             self.push.set(request.state.user, {k: f.get(k) == "1" for k, _, _ in KINDS})
             return RedirectResponse("/settings?saved=1", 303)
+
+        @app.post("/settings/discogs/link")
+        def discogs_link(request: Request):
+            """Send the person to Discogs to approve read access to their account."""
+            from crategoblin.web.discogs_link import LinkError
+
+            if not request.state.user:
+                raise HTTPException(403, "sign in first")
+            host = request.headers.get("host", "")
+            scheme = "https" if request.state.via_access else request.url.scheme
+            try:
+                token, secret, url = self.discogs.start(
+                    f"{scheme}://{host}/settings/discogs/done")
+            except LinkError as e:
+                print(f"discogs link: {e}", flush=True)  # step and status only
+                return RedirectResponse("/settings?discogs=failed", 303)
+            self.accounts.pending(request.state.user, token, secret)
+            return RedirectResponse(url, 303)
+
+        @app.get("/settings/discogs/done")
+        def discogs_done(request: Request, oauth_token: str = "", oauth_verifier: str = "",
+                         denied: str = ""):
+            """Back from Discogs: swap the approved request token for an access token."""
+            from crategoblin.web.discogs_link import LinkError
+
+            p = self.accounts.pending(request.state.user) if request.state.user else {}
+            fresh = p and time.time() - float(p.get("at", 0)) < 900
+            if denied or not fresh or not oauth_verifier or \
+                    not secrets.compare_digest(p.get("token", ""), oauth_token):
+                return RedirectResponse("/settings?discogs=failed", 303)
+            try:
+                name, token, secret = self.discogs.finish(p["token"], p["secret"],
+                                                          oauth_verifier[:200])
+            except LinkError as e:
+                print(f"discogs link: {e}", flush=True)
+                return RedirectResponse("/settings?discogs=failed", 303)
+            self.accounts.link(request.state.user, name, token, secret)
+            return RedirectResponse("/settings?discogs=linked", 303)
+
+        @app.post("/settings/discogs/unlink")
+        def discogs_unlink(request: Request):
+            self.accounts.unlink(request.state.user)
+            return RedirectResponse("/settings?discogs=unlinked", 303)
 
         @app.get("/visits/{vid}/review", response_class=HTMLResponse)
         def review_visit(request: Request, vid: str, only: str = ""):

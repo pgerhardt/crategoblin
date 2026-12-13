@@ -302,6 +302,12 @@ def cmd_rank(args: argparse.Namespace) -> int:
             print(rank.line(i, p, args.details))
     (run / "ranked.json").write_text(json.dumps([p.__dict__ for p in out], indent=1))
     (run / "ranked.partial.json").unlink(missing_ok=True)
+    try:  # Discogs requests this crate has cost, every pricing run added up (accounts.usage)
+        used = json.loads((run / "usage.json").read_text())
+    except (OSError, ValueError):
+        used = {}
+    used["discogs_requests"] = int(used.get("discogs_requests", 0)) + client.requests
+    (run / "usage.json").write_text(json.dumps(used))
     if args.details:
         print(f"{client.requests} Discogs requests, {client.cache_hits} from cache")
     return 0
@@ -567,8 +573,10 @@ def cmd_live_worker(args: argparse.Namespace) -> int:
 
 
 def cmd_serve(args: argparse.Namespace) -> int:
+    from crategoblin.identify.claude import load_env
     from crategoblin.web.app import serve
 
+    load_env(ROOT / ".env")  # names only matter here (Discogs linking: DISCOGS_CONSUMER_*)
     cfg = config.load()
     if args.port:
         cfg["web"]["port"] = args.port

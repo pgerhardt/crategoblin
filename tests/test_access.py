@@ -153,14 +153,15 @@ def test_access_still_enforced_on_loopback_with_lan_mode_on(tmp_path):
     assert c.get("/").status_code == 403
 
 
-def test_lan_listener_needs_one_signed_in_person(tmp_path):
+def test_lan_listener_needs_a_signed_in_person_and_stays_the_first(tmp_path):
     app = lan_app(tmp_path)
     home = TestClient(app, base_url="http://192.168.4.18:8797", client=("192.168.4.50", 1))
     assert home.get("/").status_code == 403                     # nobody yet
     online = TestClient(app, base_url="http://127.0.0.1:8790")
     for who in ("a@example.com", "b@example.com"):
         online.get("/", headers={HEADER: token(who)})
-    assert home.get("/").status_code == 403                     # two people: whose?
+    assert home.get("/").status_code == 200                     # the first: the box's owner
+    assert app.state.accounts.lan_user() == "a@example.com"
 
 
 def every_route(app):

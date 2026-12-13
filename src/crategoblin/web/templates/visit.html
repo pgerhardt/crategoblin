@@ -5,17 +5,18 @@
 <header class="top"><a class="back" href="/visits" aria-label="Visits">‹</a>
   <details class="rename"><summary><h1>{{ v|vname }}</h1></summary>
     <form method="post" action="/visits/{{ v.id }}/name"><input name="name" value="{{ v.name }}" maxlength="80" placeholder="Store name" aria-label="Store name"><button>Save</button></form>
+    {% if others %}<form method="post" action="/visits/{{ v.id }}/store"><label class="quiet" for="same-store">Same store as</label> <select id="same-store" name="to"><option value=""{% if not same_store %} selected{% endif %}>Found automatically</option><option value="-"{% if same_store == '-' %} selected{% endif %}>A store of its own</option>{% for o in others %}<option value="{{ o.id }}"{% if same_store == o.id %} selected{% endif %}>{{ o|vname }} · {{ o.started|when }}</option>{% endfor %}</select><button>Save</button></form>{% endif %}
   </details>
 </header>
-<p class="quiet sub-head">{{ v.started|weekday }}, {{ v.started|when }} · {{ card.records }} records{% if card.finds %} · {{ card.finds }} finds{% endif %}{% if card.check %} · {{ card.check }} to check{% endif %}</p>
-<nav class="chips" aria-label="This visit"><a href="/visits/{{ v.id }}?view=records"{% if view == 'records' %} aria-current="true"{% endif %}>Records</a><a href="/visits/{{ v.id }}?view=crates"{% if view == 'crates' %} aria-current="true"{% endif %}>Crates</a><a href="/finds?visit={{ v.id }}">Finds</a><a href="/finds?f=listen&amp;visit={{ v.id }}">Good listens</a><a href="/finds?f=shiny&amp;visit={{ v.id }}">Shiny</a><a href="/visits/{{ v.id }}/review">Review</a></nav>
+<p class="quiet sub-head">{{ v.started|weekday }}, {{ v.started|when }} · {{ card.records }} records{% if card.finds %} · {{ card.finds }} finds{% endif %}{% if card.check %} · {{ card.check }} to check{% endif %}{% if repeat %} · <a href="/stores/{{ repeat.store.id }}">visit {{ repeat.nth }} here</a>{% endif %}</p>
+<nav class="chips" aria-label="This visit"><a href="/visits/{{ v.id }}?view=records"{% if view == 'records' and not only %} aria-current="true"{% endif %}>Records</a>{% if repeat %}<a href="/visits/{{ v.id }}?view=records&amp;only=new"{% if only %} aria-current="true"{% endif %}>New{% if recs and recs.repeat %} {{ recs.new }}{% endif %}</a>{% endif %}<a href="/visits/{{ v.id }}?view=crates"{% if view == 'crates' %} aria-current="true"{% endif %}>Crates</a><a href="/finds?visit={{ v.id }}">Finds</a><a href="/finds?f=listen&amp;visit={{ v.id }}">Good listens</a><a href="/finds?f=shiny&amp;visit={{ v.id }}">Shiny</a><a href="/visits/{{ v.id }}/review">Review</a></nav>
 {% if view == 'records' %}
-<p class="quiet sort">Sort: {% for k, name in sorts.items() %}{% if not loop.first %} · {% endif %}{% if sort == k %}<b>{{ name }}</b>{% else %}<a href="?view=records{{ '' if k == 'value' else '&amp;sort=' ~ k }}">{{ name }}</a>{% endif %}{% endfor %}{% if card.busy %} · <a href="?view=crates">crates still working</a>{% endif %}</p>
+<p class="quiet sort">Sort: {% for k, name in sorts.items() %}{% if not loop.first %} · {% endif %}{% if sort == k %}<b>{{ name }}</b>{% else %}<a href="?view=records{{ '' if k == 'value' else '&amp;sort=' ~ k }}{{ '&amp;only=new' if only else '' }}">{{ name }}</a>{% endif %}{% endfor %}{% if card.busy %} · <a href="?view=crates">crates still working</a>{% endif %}</p>
 <div class="list">
 {% for x in recs.sure %}{% include "_visit_rec.html" %}{% endfor %}
 {% if recs.check %}<h2 class="section">Check these</h2>
 {% for x in recs.check %}{% include "_visit_rec.html" %}{% endfor %}{% endif %}
-{% if not recs.sure and not recs.check %}<p class="quiet">No records named yet.</p>{% endif %}
+{% if not recs.sure and not recs.check %}<p class="quiet">{% if only %}Nothing new since {{ repeat.last|vname }}.{% else %}No records named yet.{% endif %}</p>{% endif %}
 </div>
 {% else %}
 <div class="crates" id="crates" data-url="/visits/{{ v.id }}/crates" data-every="{{ poll }}"{% if not card.busy %} data-settled="1"{% endif %}>{% include "_crates.html" %}</div>
