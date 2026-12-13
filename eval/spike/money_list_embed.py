@@ -92,6 +92,15 @@ def main() -> None:
     random.shuffle(queries)
     inside = {Path(f).stem for f in files}
     chosen = [q for q in queries if q[1] in inside][:n] + [q for q in queries if not q[1]][:50]
+    if os.environ.get("CG_COVER_TEST"):  # the frozen test (eval/cover_model/pairs.py)
+        frozen = json.loads(Path(os.environ["CG_COVER_TEST"]).read_text())
+        chosen = [(Path(q["crop"]), q["key"]) for q in frozen["queries"]]
+        keep = set(frozen["index"])
+        files = [f for f in files if Path(f).stem in keep]
+        keys = [Path(f).stem for f in files + distract]
+        index = embed(sess, [cv2.imread(f) for f in files + distract])
+        print(f"frozen test: {len(chosen)} queries, index {len(files)} + {len(distract)}",
+              flush=True)
     imgs = [cv2.imread(str(c)) for c, _ in chosen]
 
     def straight(c: Path) -> np.ndarray:

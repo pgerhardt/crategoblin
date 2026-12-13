@@ -176,3 +176,36 @@ training, at 3 times the memory. If base clears the bar below, large is not need
 no change to vLLM, drivers or Docker.
 
 Training would add a few hours of GPU 0 time at night, paused whenever a crate runs.
+
+## Prep done before any download (2026-12-13, branch cover-model)
+
+- **eval/cover_model/distort.py**: the store-like views described above. It is seeded and
+  tested offline.
+- **eval/cover_model/pairs.py**: freezes the test and builds the training pairs.
+  - The test is the spike's rule (seed 1, 150 queries in the index and 50 not), frozen to
+    data/cover-model/test.json. The index is the 492 data/art covers present today plus
+    the 1,997 distractors.
+  - `CG_COVER_TEST` makes eval/spike/money_list_embed.py use the frozen test.
+- **eval/cover_model/fetch_caa.py**: the Cover Art Archive fetcher. It is written but not
+  run.
+  - One request per second across MusicBrainz and CAA.
+  - Resumable through state.jsonl.
+  - Stops below 62 GB free.
+  - Uses a generic User-Agent.
+
+**The split by video leaves almost no real pairs today.** The frozen test's 200 queries
+come from 20 of the 22 crate videos. Only 1 sure-named crop is outside them.
+- So the first model trains on CAA scans with synthetic distortions alone.
+- Crops from new crates join training as they come.
+- I kept the same test rather than shrinking it, so the numbers stay comparable with
+  Parts 2 and 3.
+
+**Baseline on the frozen test** (straightened cover, centre crop, not fine-tuned):
+
+| model | top-1 | top-5 | right at ≤ 2% false (1 of 50) |
+|---|---|---|---|
+| DINOv2-base | 55/150 (37%) | 65/150 (43%) | 1/150, with 10 wrong |
+| DINOv2-large | 66/150 (44%) | 78/150 (52%) | 2/150, with 7 wrong |
+
+The bar in this plan is a top-5 of at least 70% with no more than 2% false matches, so
+these baselines are far from it on both counts.
