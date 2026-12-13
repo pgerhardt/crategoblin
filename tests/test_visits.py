@@ -471,3 +471,19 @@ def test_a_read_only_row_renders_with_a_discogs_search(tmp_path, filmed):
     for sort in ("wanted", "keeper", "listen"):
         assert c.get(f"/jobs/{job}/results?sort={sort}").status_code == 200
     assert c.get("/finds").status_code == 200 and c.get("/visits").status_code == 200
+
+
+def test_every_page_carries_the_in_app_navigation_that_keeps_uploads_going(tmp_path, filmed):
+    app, c, _ = make(tmp_path)
+    filmed[1] = (1_765_500_000.0, 60.0)
+    c.post("/visits", data={"name": "Shop"})
+    job = upload(c, video(1))
+    app.state.worker.run_one()
+    visit = app.state.store.db.execute("select id from visits").fetchone()[0]
+    for url in ("/", "/finds", "/visits", f"/visits/{visit}", f"/visits/{visit}?view=records",
+                f"/jobs/{job}/results", f"/jobs/{job}/results?sort=wanted"):
+        page = c.get(url).text
+        assert "<main>" in page and "window.cgNav" in page, url
+    home = c.get("/").text
+    assert '<script data-cg-once>' in home and 'id="queue"' in home and 'id="file"' in home
+    assert "keep going while you look around the app" in home

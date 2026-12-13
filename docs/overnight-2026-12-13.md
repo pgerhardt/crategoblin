@@ -314,3 +314,31 @@ Guitar") or the title is shared by many ("When You're Smiling"). The code is the
 switched off ([read_rows] near_names = false). The Curly Putman case is a different
 problem: the two readings disagree ("Crazy Katman" / "Carly Putnam") and the album's
 title is longer than what was read.
+
+## 16. Uploads keep going while moving around the app (branch m33-keep-uploading)
+
+static/nav.js, on every page. While a video is being sent (window.cgUploading), a tap
+on a link inside the app, a form sent or the back/forward buttons swap the page's
+content in place (fetch + history.pushState) instead of loading a new page, so the page
+that is sending stays alive. The sending page is kept aside; visiting it again shows it
+afresh with its live parts (picker, queue of clips, 45s switch, crate list) kept as they
+were, so the progress line goes on. Swapped pages' own scripts run; scripts marked
+data-cg-once (tus.js, nav.js) only once. With nothing being sent, links are plain links,
+exactly as before. Anything it cannot do (another site, not a page, an error) falls back
+to a plain visit, where the leave-page warning still applies (reload, closing, other
+sites). Locking the phone still pauses; "Paused, tap to resume" is unchanged.
+Made safe to run twice or after a swap: rate.js (one click listener per page load),
+crates.js and poll.js (stop when their page is swapped away, except the sending page),
+poll.js opens results in place. The job page now says how far an upload is instead of
+"Upload not finished".
+
+Tested on a throwaway copy of the app (own data, stub pipeline, every upload chunk
+slowed to 4 s) in the built-in browser, during a 30 MB upload: Record -> Finds ->
+Visits -> back -> Record (progress still moving), crate results with details opened
+(still loaded), thumbs up (one toggle, saved), sort link, back/forward, visit page and
+its Records chip, delete page and "Keep it", rename the visit on the sending page
+(progress kept), End visit while sending (upload carries on, crate shows in Visits),
+45s switch state kept, the job page redirecting to its results when done. Direct loads
+of every page: 9 pages screenshotted at 390 px from main and from this branch on the
+same data: identical, apart from cover thumbnails still loading and the "Turn on alerts"
+button, which comes and goes between runs of main itself.

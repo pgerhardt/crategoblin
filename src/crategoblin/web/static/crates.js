@@ -6,6 +6,11 @@
   var timer = null;
   function tick() {
     timer = null;
+    // a page swapped away (nav.js): stop, unless it is the sending page kept aside
+    if (!box.isConnected) {
+      if (box.closest("[data-cg-keep]")) schedule(every * 3);
+      return;
+    }
     fetch(box.dataset.url, { cache: "no-store" }).then(function (r) {
       var settled = r.headers.get("X-Settled");
       return r.text().then(function (html) {

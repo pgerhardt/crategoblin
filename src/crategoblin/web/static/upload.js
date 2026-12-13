@@ -68,7 +68,7 @@
     function at_(n) {
       show(n, f.size);
       state("uploading " + Math.floor(100 * n / f.size) + "% (" + (n / 1048576).toFixed(1) +
-            " of " + (f.size / 1048576).toFixed(0) + " MB) · keep this page open");
+            " of " + (f.size / 1048576).toFixed(0) + " MB) · keep the app open");
     }
     at_(at);
     return window.cgPatch(url, at, f.slice(at, at + CHUNK), at_)
@@ -143,6 +143,7 @@
     var files = Array.prototype.slice.call(input.files).map(stamp);
     if (!files.length) return;
     input.disabled = true;
+    window.cgUploading = true;
     window.cgAwake(true);
     var states = files.map(row), skipped = 0, sent = [];
     files.forEach(function (f, i) { states[i]("queued"); });
@@ -164,11 +165,13 @@
         });
       });
     }, Promise.resolve()).then(function () {
+      window.cgUploading = false;
       window.cgAwake(false);
       fill.parentNode.hidden = true;
       input.disabled = false;
       input.value = "";
       // one video sent: open it, as before; several: stay on this list
+      if (!input.isConnected) { summary(sent.length + " uploaded"); return; }  // looking elsewhere
       if (files.length === 1 && sent.length === 1) { location.href = sent[0]; return; }
       if (files.length === 1 && skipped === 1) {
         location.href = list.querySelector("a").href; return;

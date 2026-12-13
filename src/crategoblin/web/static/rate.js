@@ -1,7 +1,9 @@
 // Thumbs up / down on a record: tap to set, tap again to clear, the other to switch.
 (function () {
-  var job = location.pathname.split("/")[2];
+  if (window.cgRateOn) return;  // once per page load: nav.js may run this again
+  window.cgRateOn = true;
   document.addEventListener("click", function (e) {
+    var job = location.pathname.split("/")[2];
     var b = e.target.closest(".rate button");
     if (!b) return;
     var box = b.parentNode, on = b.getAttribute("aria-pressed") === "true";

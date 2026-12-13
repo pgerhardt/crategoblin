@@ -88,7 +88,7 @@
 
   function pct(f, n) {
     return "Uploading " + Math.floor(100 * n / f.size) + "% · " + (n / 1048576).toFixed(1) +
-      " of " + (f.size / 1048576).toFixed(0) + " MB · keep this page open";
+      " of " + (f.size / 1048576).toFixed(0) + " MB · keep the app open";
   }
   function send(f, url, at, tries, say) {
     if (at >= f.size) return Promise.resolve(url);
@@ -162,7 +162,8 @@
     e.preventDefault();
     input.click();
   });
-  // leaving this page stops what it is sending: ask first
+  // leaving the app (a reload, another site, closing it) stops what it is sending: ask
+  // first. Moving around inside the app keeps it going (nav.js)
   window.addEventListener("beforeunload", function (e) {
     if (!window.cgUploading) return;
     e.preventDefault(); e.returnValue = "";
