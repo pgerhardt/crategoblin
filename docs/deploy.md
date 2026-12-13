@@ -100,6 +100,29 @@ systemctl --user status crategoblin-vllm crategoblin-web cloudflared
 Then open `https://app.crategoblin.com` on the phone. Access asks for your email and
 sends a code; after that you land on the upload page.
 
+## Updating the box: it deploys from `main`
+
+The live folder tracks `main` (since 2026-12-12). Work happens on branches; a change
+goes live only once it is merged into `main`. When no job is uploading, queued or
+running:
+
+```bash
+cd ~/claude-projects/crategoblin
+.venv/bin/python - <<'PY'   # back up the job list first (sqlite's online backup)
+import sqlite3, time
+src = sqlite3.connect("data/web/jobs.db")
+dst = sqlite3.connect(time.strftime("data/web/jobs.db.bak-%Y%m%d-%H%M%S"))
+src.backup(dst)
+PY
+git fetch origin main && git merge --ff-only FETCH_HEAD
+.venv/bin/ruff check . && .venv/bin/pytest -q
+systemctl --user restart crategoblin-web
+```
+
+Then the checks above: 403 on 127.0.0.1:8790 without a token, the public address
+redirects to Access, and the Tailscale listener answers. `site.toml`, `.env`,
+`data/web/vapid.pem` and everything under `data/` stay out of git.
+
 ## Limits that apply online (`[web]` in config.toml)
 
 - `max_upload_mb`: the largest video accepted (default 4000).
