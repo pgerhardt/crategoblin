@@ -141,6 +141,10 @@ class Flow:
         self.shiny = shiny.Shiny(Path((cfg.get("shiny") or {}).get(
             "db_path", "data/discogs/shiny.db")), cfg.get("shiny") or {})  # app: under root
         self.hours = float(self.web.get("visit_hours", 8))
+        # the first screen ([web] home): "visits" (the Visits list; Dig moves to /dig)
+        # or "dig" (the capture screen at /)
+        self.home = "visits" if self.web.get("home") == "visits" else "dig"
+        self.dig_url = "/dig" if self.home == "visits" else "/"
         self._ranked: dict[Path, tuple[float, list[dict]]] = {}
         self._named: dict[str, float] = {}  # visit -> when its store was last looked up
         self._lock = threading.Lock()
@@ -610,6 +614,10 @@ class Flow:
 
         @app.get("/", response_class=HTMLResponse)
         def home(request: Request):
+            return all_visits(request) if self.home == "visits" else dig(request)
+
+        @app.get("/dig", response_class=HTMLResponse)
+        def dig(request: Request):
             who = request.state.user
             v = visits.open(who, self.hours)
             if v:  # the live visit: the capture block on top of the visit screen
@@ -632,7 +640,7 @@ class Flow:
             if lat is None or lon is None:
                 lat = lon = None
             visits.start(request.state.user, f.get("name", "").strip(), lat, lon)
-            return RedirectResponse("/", 303)
+            return RedirectResponse(self.dig_url, 303)
 
         @app.post("/visits/{vid}/end")
         def end(request: Request, vid: str):
@@ -643,7 +651,8 @@ class Flow:
         async def rename(request: Request, vid: str):
             v = mine(request, vid)
             visits.rename(v.id, (await form(request)).get("name", ""))
-            return RedirectResponse("/" if not v.ended and not v.day else f"/visits/{vid}", 303)
+            return RedirectResponse(self.dig_url if not v.ended and not v.day else f"/visits/{vid}",
+                                    303)
 
         @app.post("/jobs/{job_id}/label")
         async def label(request: Request, job_id: str):
@@ -660,8 +669,9 @@ class Flow:
                 if not v.name and card["rows"]:
                     self.name_soon(v, card["rows"][0]["job"])
                 cards.append(card)
+            live = visits.open(request.state.user, self.hours)
             return pages.TemplateResponse(request, "visits.html", {
-                "tab": "visits", "cards": cards,
+                "tab": "visits", "cards": cards, "live": live,
                 "n_deleted": len(visits.deleted(request.state.user))})
 
         @app.get("/visits/deleted", response_class=HTMLResponse)

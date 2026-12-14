@@ -253,6 +253,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     from crategoblin.web.words import W
 
     pages.env.globals["w"] = W  # one name per thing (words.W)
+    pages.env.globals["nav_home"] = lambda: flow.home  # [web] home: which tab is first
     limit = int(web["max_upload_mb"]) * 1024 * 1024
     fp_mb = float(web.get("fingerprint_mb", 2))
     stale_days = float((cfg.get("discogs") or {}).get("cache_days", 7))
@@ -613,7 +614,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         where = visits.crate_of(job)
         live = visits.open(request.state.user, flow.hours)
         page = (f"/jobs/{job_id}/results" if not where else
-                "/" if live and live.id == where[0].id else f"/visits/{where[0].id}")
+                flow.dig_url if live and live.id == where[0].id else f"/visits/{where[0].id}")
         return RedirectResponse(f"{page}#rec={job_id}/{rkey(r)}", 303)
 
     @app.get("/jobs/{job_id}/review", response_class=HTMLResponse)

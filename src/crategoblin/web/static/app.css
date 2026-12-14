@@ -422,3 +422,8 @@ body.sheet-open { overflow: hidden; }
 .fm-text { display: flex; flex-direction: column; min-width: 0; }
 .fm-text strong, .fm-text .quiet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fm-none { padding: 8px 4px; }
+
+/* Visits first ([web] home = "visits"): the live visit on top, one tap to record */
+.live-card { border: 1.5px solid var(--accent); }
+.live-card .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #d12d2d; vertical-align: middle; }
+.live-card .live-go { font-weight: 600; font-size: 17px; }

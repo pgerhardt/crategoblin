@@ -39,6 +39,12 @@
   // many in-app pages lie behind this one) and in sessionStorage (trails, and the
   // tab and depth handed to the next plain page load).
   var TOPS = { dig: "/", finds: "/finds", review: "/review", visits: "/visits" };
+  (function () {  // the tabs' own links say where each tab starts ([web] home moves Dig)
+    var nav = document.querySelector("nav.tabs");
+    if (nav) Array.prototype.forEach.call(nav.querySelectorAll("a[data-tab]"), function (a) {
+      TOPS[a.getAttribute("data-tab")] = a.getAttribute("href");
+    });
+  })();
   function ssGet(k) { try { return window.sessionStorage.getItem(k); } catch (e) { return null; } }
   function ssSet(k, v) { try { window.sessionStorage.setItem(k, v); } catch (e) { /* private mode */ } }
   function serverTab() { return document.body.getAttribute("data-tab") || null; }

@@ -3,6 +3,9 @@
 {% block title %}Visits · crategoblin{% endblock %}
 {% block body %}
 <header class="top"><h1>{{ w.visits }}</h1>{{ gear() }}</header>
+{% set dig_url = "/dig" if nav_home() == "visits" else "/" %}
+{% if live %}<a class="card live-card" href="{{ dig_url }}"><span class="card-top"><b><span class="dot" aria-hidden="true"></span> {{ live|vname }}</b><span class="quiet">{{ w.live_now }}</span></span><span class="live-go">{{ w.record_crate }} ›</span></a>
+{% else %}<a class="card live-card" href="{{ dig_url }}"><span class="live-go">{{ w.start_visit }} ›</span><span class="quiet">then record a crate</span></a>{% endif %}
 {% for c in cards %}
 <a class="card" href="/visits/{{ c.v.id }}">
   <span class="card-top"><b>{{ c.v|vname }}</b><span class="quiet">{{ c.v.started|weekday }}</span></span>
@@ -11,7 +14,7 @@
   {% if c.best %}<span class="crate-best">{{ c.best|price }}<span class="artist">{{ c.best.title }}</span></span>{% endif %}
 </a>
 {% else %}
-<p class="quiet">No visits yet. Start one from the {{ w.dig }} tab.</p>
+<p class="quiet">No visits yet.</p>
 {% endfor %}
 {% if n_deleted %}<p class="deleted-link"><a href="/visits/deleted">Recently deleted ({{ n_deleted }})</a></p>{% endif %}
 {% endblock %}

@@ -197,6 +197,7 @@ angles = [60.0, 120.0]     # every corner angle within this, else the plain crop
 max_side = 2048            # straightened cover size before shrinking to [web] thumb_px
 
 [web]  # `cg serve`: phone-first web app on the box
+home = "visits"        # first screen: "visits" (the Visits list; Dig, to record, at /dig) or "dig" (Dig at /)
 host = "127.0.0.1"
 port = 8790
 data_dir = "data/web"      # uploads, job runs and jobs.db
