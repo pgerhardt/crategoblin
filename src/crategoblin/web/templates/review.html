@@ -28,16 +28,21 @@
     {% if r.catno or c.catno_fix %}<dt>Catalog no.</dt><dd>{% if c.catno_fix %}{{ c.catno_fix }} (your fix{% if r.catno %}; app read {{ r.catno }}{% endif %}){% else %}{{ r.catno }}{% endif %}</dd>{% endif %}
     {% if not queue or r.thin %}<dt>Price</dt><dd>{{ r|price_long }}{% if r.tier and not r.thin %} · {{ r.tier }}{% endif %}</dd>{% endif %}
     <dt>Unsure?</dt><dd>{% if r.check or r.check_pressing %}{{ (r.why or ["unsure"])|join(", ") }}{% elif r.why %}sure · {{ r.why|join(", ") }}{% else %}sure{% endif %}</dd>
-    {% if r.review_note %}<dt>Note</dt><dd class="rv-note">{{ r.review_note }}</dd>{% endif %}
+    {% if r.review_note %}<dt>Note</dt><dd class="rv-note">{% if r.review_note_old %}<span class="quiet">{{ w.rv_note_old }}</span> {% endif %}{{ r.review_note }}</dd>{% endif %}
     {% if c.changed %}<dt>Note</dt><dd>a re-run named this differently since your last verdict</dd>{% endif %}
   </dl>
-  {% if r.pstate == "investigate" and not r.renamed %}<div class="sh-pressing" role="group" aria-label="Which pressing">{% for val, label in pressing_choices(r) %}<form method="post" action="/jobs/{{ c.job.id }}/mark"><input type="hidden" name="rkey" value="{{ c.rkey }}"><input type="hidden" name="name" value="pressing"><input type="hidden" name="value" value="{{ val }}"><input type="hidden" name="back" value="{{ base }}"><button>{{ label }}</button></form>{% endfor %}</div>{% endif %}
   {% if c.prev and c.prev.close %}<p class="rv-prev">{% if c.prev.same %}{{ w.rv_same_before }}{% else %}{{ w.rv_just_before }} ({{ c.prev.t|mmss }}): {{ c.prev.title }}{% if c.prev.artist %} · {{ c.prev.artist }}{% endif %}{% endif %}</p>{% endif %}
   {% if c.seen %}<p class="rv-seen quiet">{{ w.rv_seen|format(c.seen|length) }}{% for s in c.seen %}{% set sr = step_range(c.job, s.crop) %} <button type="button" class="linkish st-goto" data-crop="{{ s.crop }}" data-t="{{ s.t }}"{% if sr %} data-lo="{{ sr.lo }}" data-hi="{{ sr.hi }}"{% endif %}>{{ s.t|mmss }}</button>{% endfor %}</p>{% endif %}
   {% if c.r.row_ruled %}<p class="rv-said">{{ w.rv_ruled_repeat if c.r.row_ruled == "repeat" else w.rv_ruled_none }}</p>{% endif %}
-  <div class="rv-btns" role="group" aria-label="Verdict">
-    <button type="button" data-v="1" aria-pressed="{{ 'true' if c.verdict == 1 else 'false' }}">{{ w.right }}</button>
-    <button type="button" data-v="-1" aria-pressed="{{ 'true' if c.verdict == -1 else 'false' }}">{{ w.wrong }}</button>
+  {% set opts = pressing_options(c.r) if c.r.pstate == "investigate" and not c.r.renamed else [] %}
+  {% if opts %}<div class="rv-press" role="group" aria-label="{{ w.rv_which_pressing }}">
+    <h3>{{ w.rv_which_pressing }}</h3>
+    {% for o in opts %}<button type="button" class="rv-pick" data-val="{{ o.id }}" data-name="{{ o.name }}"><b>{{ o.choice }}</b>{% if o.tell %}<span class="quiet">{{ o.tell }}</span>{% endif %}</button>{% endfor %}
+    <p class="quiet">{{ w.rv_which_pressing_why }}</p>
+  </div>{% endif %}
+  <div class="rv-btns{% if opts %} rv-btns-2{% endif %}" role="group" aria-label="Verdict">
+    {% if not opts %}<button type="button" data-v="1" aria-pressed="{{ 'true' if c.verdict == 1 else 'false' }}">{{ w.right }}</button>{% endif %}
+    <button type="button" data-v="-1" aria-pressed="{{ 'true' if c.verdict == -1 else 'false' }}">{{ w.rv_wrong_record if opts else w.wrong }}</button>
     <button type="button" data-v="2" aria-pressed="{{ 'true' if c.verdict == 2 else 'false' }}">{{ w.hold }}</button>
   </div>
   <div class="rv-wrong"{% if c.verdict != -1 %} hidden{% endif %}>

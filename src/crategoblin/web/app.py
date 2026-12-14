@@ -256,6 +256,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     pages.env.filters["suggest_lines"] = suggest_lines
     pages.env.filters["edition_price"] = upside.edition_price
     pages.env.globals["pressing_choices"] = upside.choices
+    pages.env.globals["pressing_options"] = upside.options
     pages.env.globals["w"] = W  # one name per thing (words.W)
     pages.env.globals["nav_home"] = lambda: flow.home  # [web] home: which tab is first
     limit = int(web["max_upload_mb"]) * 1024 * 1024

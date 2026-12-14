@@ -61,6 +61,32 @@ def choices(r: dict) -> list[tuple[str, str]]:
     return out + [(HOLD, W["hold"])]
 
 
+def options(r: dict) -> list[dict]:
+    """The pressing choices on a Review card: what to tap (the edition's choice), its name,
+    and a few words on how to tell it from the other, from what differs in the data
+    (label, catalog number, year, country)."""
+    eds = [e for e in r.get("editions") or [] if e.get("choice")]
+    out = []
+    for e in eds:
+        others = [o for o in eds if o is not e]
+        o = others[0] if others else {}
+        tell = []
+        said = str(e["choice"]).lower()  # label and catalog number are on the button already
+        if e.get("label") and str(e["label"]).lower() not in said \
+                and str(e["label"]).lower() != str(o.get("label") or "").lower():
+            tell.append(f"label says {e['label']}")
+        if e.get("catno") and str(e["catno"]).lower() not in said \
+                and str(e["catno"]).lower() != str(o.get("catno") or "").lower():
+            tell.append(f"catalog no. {e['catno']}")
+        if e.get("year") and e.get("year") != o.get("year"):
+            tell.append(str(e["year"]))
+        if e.get("country") and e.get("country") != o.get("country"):
+            tell.append(str(e["country"]))
+        out.append({"id": str(e["id"]), "choice": e["choice"], "name": e.get("name") or e["choice"],
+                    "tell": ", ".join(tell)})
+    return out
+
+
 def floor(tiers: dict | None, min_tier: str) -> float:
     return float((tiers or {}).get(min_tier, 10))
 

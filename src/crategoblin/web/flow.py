@@ -279,6 +279,12 @@ class Flow:
                 n = notes.get(verdicts.rkey(r))
                 if n and n.get("note"):
                     r["review_note"] = n["note"]
+                    # written about a still since remade (a sharper, truer frame)
+                    s = self.store.run_dir(job.id) / "stills" / str(r.get("crop") or "-")
+                    try:
+                        r["review_note_old"] = s.stat().st_mtime > float(n.get("at") or 0)
+                    except (OSError, ValueError):
+                        r["review_note_old"] = False
         # "Same record as the one before" / "Not a record": counted once, or not at all
         gone = {k: m["value"] for k, m in self.store.marks(owner, job.id, "row").items()
                 if m["value"] in ("repeat", "none")}
