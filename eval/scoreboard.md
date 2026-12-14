@@ -229,3 +229,4 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-13 11:18 | pmg-review-pdf-IMG_5965 | 82 | 86.6 | 1.4 | 0.0 | 84.6 | 0.0 | live visit crate; keys with pmg's review PDF rulings |
 | 2026-12-13 11:18 | pmg-review-pdf-IMG_5966 | 10 | 100.0 | 36.8 | 10.5 | 80.0 | 0.0 | live visit crate; keys with pmg's review PDF rulings |
 | 2026-12-13 11:18 | pmg-review-pdf-IMG_5967 | 27 | 100.0 | 15.6 | 0.0 | 74.1 | 7.4 | live visit crate; keys with pmg's review PDF rulings |
+| 2026-12-13 21:44 | cases-missed-value-v1 | 3 cases | - | - | - | - | - | cases: 3 of 3 pass; failing: none |
