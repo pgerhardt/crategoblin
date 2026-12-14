@@ -18,7 +18,7 @@ RULES: list[tuple[re.Pattern, str]] = [
 START = {"Finding records": "Finding records…", "Naming them": "Naming…",
          "Pricing": "Getting prices…",
          "Cover pictures": "Straightening covers…", "Keepers": "Picking keepers…",
-         "Cover art": "Getting cover art…"}
+         "Cover art": "Getting cover art…", "Stills": "Saving stills…"}
 
 
 def plain(line: str) -> str | None:
