@@ -126,6 +126,12 @@ def test_review_waits_for_the_pressing_and_counts_its_upside(crate):  # noqa: F8
     assert "Firesides And Guitars" in rv and LINE in rv
     first = rv.index('<section class="rv"')
     assert "Firesides And Guitars" in rv[first:rv.find('<section class="rv"', first + 1)]
+    card = rv[first:rv.find('<section class="rv"', first + 1)]
+    # one question: which pressing (tapping one also says the name is right), else
+    # Wrong record or Hold; no Right next to it, and no form for a script to swallow
+    assert "Which pressing is it?" in card and card.count('class="rv-pick"') == 2
+    assert 'data-v="1"' not in card and "Wrong record" in card and ">Hold<" in card
+    assert "<form method=\"post\" action=\"/jobs/" not in card
     c.post(f"/jobs/{job}/rate", content=f"rkey={key(a)}&verdict=1", headers=FORM)
     # labeled: it leaves the queue at once (pmg 2026-12-14); the pressing stays to settle
     assert "Firesides And Guitars" not in c.get("/review", headers=ALICE_H).text

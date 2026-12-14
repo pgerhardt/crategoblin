@@ -87,6 +87,11 @@ W = {
     "to_review_n": "to review", "visit_n_here": "visit {n} here", "records": "records",
     # one verdict control
     "right": "Right", "wrong": "Wrong", "hold": "Hold",
+    "rv_which_pressing": "Which pressing is it?",
+    "rv_which_pressing_why": "Tapping one also says the name is right.",
+    "rv_wrong_record": "Wrong record",
+    "rv_confirmed": "Confirmed: %s.",
+    "rv_note_old": "(written about an earlier picture of this record)",
     # alert settings
     "a_gold": "{tier} and up", "a_wantlist": "Wantlist matches", "a_demand": "In demand",
     "a_shiny": "Shiny pressings", "a_essentials": "Essentials",

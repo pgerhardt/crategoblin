@@ -82,9 +82,24 @@
   }
   var list = document.querySelector(".rv-list");
   list.addEventListener("click", function (e) {
-    var b = e.target.closest(".rv-btns button, .rv-alts button");
+    var b = e.target.closest(".rv-btns button, .rv-alts button, .rv-pick");
     if (!b) return;
     var card = b.closest(".rv");
+    if (b.classList.contains("rv-pick")) {  // this pressing: the name is right too
+      var val = b.dataset.val, name = b.dataset.name;
+      card.querySelectorAll(".rv-pick").forEach(function (x) { x.disabled = true; });
+      mark(card, "pressing", val).then(function () { return rate(card, 1, "", ""); }).then(function () {
+        card.querySelectorAll(".rv-pick").forEach(function (x) { x.disabled = false; });
+        card.dataset.v = "1";
+        leave(card, "Confirmed: " + name + ".", function () {
+          return mark(card, "pressing", "").then(function () { return rate(card, 0); });
+        });
+      }).catch(function () {
+        card.querySelectorAll(".rv-pick").forEach(function (x) { x.disabled = false; });
+        say("Not saved: no connection? Tap it again.");
+      });
+      return;
+    }
     if (b.dataset.act) {  // a choice under "What is it?" (Wrong is already saved)
       var act = b.dataset.act, done;
       if (act === "dunno") done = rate(card, -1, "", "");
@@ -113,7 +128,9 @@
       say("Not saved: no connection? Tap again.");
     });
   });
-  list.addEventListener("submit", function (e) { e.preventDefault(); });  // the list picks
+  list.addEventListener("submit", function (e) {  // "What is it?" searches as you type
+    if (e.target.closest(".rv-fix")) e.preventDefault();
+  });
   if (!location.hash) {
     var first = document.querySelector('.rv[data-v="0"]');
     if (first && first !== document.querySelector(".rv")) first.scrollIntoView({ block: "start" });
