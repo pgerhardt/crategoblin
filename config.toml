@@ -479,6 +479,11 @@ identify_always = true # with no dearer pressing to rule out, a pressing the vid
                        # still priced and linked as that pressing (not the master's common copy)
 identified_max = 4     # a label read fitting more pressings than this proves little (a
                        # catalog number fitting more: the most-owned this many are priced)
+reissue_gap = 15       # scarce original: the album's earliest pressing, when a reissue at least
+scarce_have_ratio = 0.6 # this many years later is owned by more (it has at most this share of the
+scarce_want_ratio = 2.0 # reissue's owners, or wants this many times its owners): an upside, never
+                        # a common copy; with no trusted asking price still "Check pressing"
+scarce_min_want = 25    # ... and wanted by at least this many collectors
 
 [album]  # price a master over every Discogs master for the same album (median)
 enabled = true

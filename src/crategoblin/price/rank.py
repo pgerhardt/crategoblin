@@ -68,6 +68,7 @@ class Priced:
     check_pressing: bool = False      # a dearer pressing exists: "Check pressing" group
     value_upside: float | None = None # what that pressing asks
     upside_if: str = ""               # "if 1957 original"
+    reissue_note: str = ""            # "2014 reissue": the price is a reissue's (scarce original)
     tells: list[str] = field(default_factory=list)  # how to tell them apart at the bin
     pressing: str = ""                # "pressing identified from catalog number WGM-8113"
     pressing_ids: list[str] = field(default_factory=list)  # the pressings it settled on
