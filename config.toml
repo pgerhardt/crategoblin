@@ -119,6 +119,8 @@ min_title_ratio = 85     # a picked record's title must match the title read thi
 min_artist_ratio = 85    # ... and its artist the artist read (compilations exempt) ...
 min_artist_name_len = 5  # ... or share one name this long ("Steve & Eydie" / "Steve Lawrence")
 min_candidate_score = 30  # ... each explaining at least this much of what it read (0-100)
+series_titles = ["Music Treasures of the World"]  # a series sleeve: read alone (no artist,
+                           # no number) it names no disc (pmg's rulings W006, W169)
 fts_candidates = 200
 
 [claude]  # API fallback for crops the local pipeline leaves unnamed (key from .env)

@@ -1,7 +1,7 @@
 # series sleeve (W006 in the forwarded review notes)
 id = "notes-w006"
 runs = "vlm-gate"
-open = true                          # a known miss: kept to measure a fix by
+# fixed 2026-12-14: [vlm] series_titles
 job = "6a15376bd1cb"
 t = 69.7
 record = "Music Treasures Of The World (a series sleeve; the disc is not identified)"

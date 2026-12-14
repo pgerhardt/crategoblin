@@ -38,7 +38,7 @@ WRONG_NAME = ("gem", "gem_type", "gem_why", "gem_score", "gem_signals", "keeper"
               # the pressing lines ("Dearer: ...", "Common: ..."), the set badge and the
               # names, catalog numbers and demand of the wrong entry
               "tells", "set", "set_line", "set_seen", "catnos", "names", "liquidity",
-              "album_entries", "master_of", "value_own")
+              "album_entries", "master_of", "value_own", "version_catnos")
 
 
 def parse_ref(text: str) -> tuple[str, str] | None:

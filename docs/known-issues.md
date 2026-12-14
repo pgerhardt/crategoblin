@@ -61,11 +61,11 @@ still; eval/cases/wrong-match/notes-*.toml keeps the mismatches as open cases):
 
 | Cause | Entries | Count | State |
 |---|---|---|---|
-| Catalog number misread by a digit or prefix (SA 21/81, CXS 108/185, LSP-4398/4318, ST-1247/1747, LM-1617/1817, M-157/AK-157, SS-2389/2500) | W021, W059, W060, W078, W079, W088, W140, R006, R025 | 9 | open; the name was right in each. Corrected per row as a catalog-number fix |
+| Catalog number misread by a digit or prefix (SA 21/81, CXS 108/185, LSP-4398/4318, ST-1247/1747, LM-1617/1817, M-157/AK-157, SS-2389/2500) | W021, W059, W060, W078, W079, W088, W140, R006, R025 | 9 | partly fixed 2026-12-14: a master match shows the number of its vinyl version one character away (rank.near_version; display only, no pressing pinned). On keyed rows 5 fixed, 0 broken; on the 19-crate replay 19 numbers change, nothing else. A prefix alone (M-157/AK-157) is not taken: mono and stereo share digits (LM-1817 / LSC 1817). A release match already did this (F-53914 / F-55914); crates ranked before 2026-12-13 11:22 still show the old read |
 | Text of the box or jacket behind read as the record (a loose disc in front of a box; a back cover in front of a jacket) | W067, W068, W165 | 3 | open |
 | A compilation or cast album credited to one artist when only the title was read | W018, W116, W167 | 3 | already marked unsure (no artist read: confidence 0.5); now listed, marked UNSURE |
 | Catalog number taken from the sleeve behind | W071, W167 | 2 | open |
-| A series or company sleeve named as an album | W006, W169 (W011 Colgems ad sleeve: a check) | 2 | open |
+| A series or company sleeve named as an album | W006, W169 (W011 Colgems ad sleeve: a check) | 2 | fixed 2026-12-14 for series titles read alone ([vlm] series_titles: Music Treasures of the World): on the keys 3 wrong names gone, no right lost. The Colgems inner sleeve (IMG_5962 0:49) reads as a whole record (artist, title, label) and is not caught |
 | An LP named as a two-song single | W170, W181 | 2 | W181 named right by the 12-14 re-run; W170 open. Tried: rejecting masters whose dump formats lack LP in LP crates: on the keys 5 right and 6 wrong such rows (the dump's format list is incomplete), so not kept |
 | A composer read as the artist | W103 | 1 | open |
 | One name stitched from two covers | W003 | 1 | fixed 2026-12-14 (identify/vlm.py stitched) |
@@ -75,3 +75,17 @@ Repeats: of the notes' 34 "likely repeat" groups, 23 already show as one record 
 Dec 11 and Hillcrest visits (same Discogs entry; the two visits count as one store); the 11
 apart are each a wrong name on one side, so merging by looser names would only add wrong
 merges. Kept as eval/cases/repeats/notes-repeats-2026-12-13 (joined_min = 23).
+
+## Tried 2026-12-14, not fixed (queue item 2)
+
+- A number read on the record underneath (Tops 45-R298 / AE 354) and box or jacket text
+  behind a loose disc (W067, W068, W165): the model's reading has the box's or the lower
+  label's text in the same fields as a record's, with nothing marking which object it came
+  from; no rule on the reading alone separates them without also dropping real box sets.
+  Needs the crop (a second look at where the text sits), not a gate.
+- An EP matched as the single with the same songs (Coke Time CEP-6144X): the label was
+  read as "Idol Lovers / I'm Walking Behind You / CS-8141X", so neither the number nor the
+  artist leads to the EP; an EP-prefix preference would not have fired.
+- Names from one half of a reading (an artist alone or a title alone): measured on the
+  keys, 16 right and 5 wrong artist-only names where the artist has 2+ albums, so leaving
+  them unnamed would cost more than it saves. Kept as they are.

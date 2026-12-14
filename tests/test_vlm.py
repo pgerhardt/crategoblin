@@ -244,3 +244,12 @@ def test_an_artist_stitched_from_two_covers_does_not_fit():
     assert vlm.stitched("roger williams", "john gary williams", "john gary")
     assert not vlm.stitched("peggy gorme steve lawrence", "steve eydie", "together")
     assert se  # (Steve & Eydie: a shared first name is the act, never "stitched")
+
+
+def test_a_series_title_read_alone_names_no_disc():
+    cfg = {"series_titles": ["Music Treasures of the World"]}
+    assert vlm.series_sleeve({"artist": "", "title": "MUSIC TREASURES OF THE WORLD"}, cfg)
+    assert not vlm.series_sleeve({"artist": "Ormandy", "title": "Music Treasures of the World"}, cfg)
+    assert not vlm.series_sleeve({"title": "Music Treasures of the World",
+                                  "catalog_number": "MT-12"}, cfg)
+    assert not vlm.series_sleeve({"title": "The Pick Of The Country"}, cfg)
