@@ -22,7 +22,7 @@ from pathlib import Path
 from PIL import Image
 
 FILE = "art.json"
-USER_AGENT = "crategoblin/0.1 +https://github.com/pgerhardt/crategoblin"
+USER_AGENT = "record-prices/0.1"  # generic: no names, accounts or contacts
 Fetch = Callable[[str], bytes]
 
 
