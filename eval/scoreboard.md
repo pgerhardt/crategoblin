@@ -230,3 +230,16 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-13 11:18 | pmg-review-pdf-IMG_5966 | 10 | 100.0 | 36.8 | 10.5 | 80.0 | 0.0 | live visit crate; keys with pmg's review PDF rulings |
 | 2026-12-13 11:18 | pmg-review-pdf-IMG_5967 | 27 | 100.0 | 15.6 | 0.0 | 74.1 | 7.4 | live visit crate; keys with pmg's review PDF rulings |
 | 2026-12-13 21:44 | cases-missed-value-v1 | 3 cases | - | - | - | - | - | cases: 3 of 3 pass; failing: none |
+| 2026-12-14 14:38 | review-keys-283205C9-C4E9-4468-8DDC-AF2A35B9F1DC | 59 | 96.6 | 5.0 | 0.0 | 78.0 | 1.7 | live crate, keys with all of pmg's Review verdicts to 2026-12-14 (notes tier apart) |
+| 2026-12-14 14:38 | review-keys-IMG_5922 | 43 | 100.0 | 2.2 | 2.2 | 93.0 | 0.0 | live crate, keys with all of pmg's Review verdicts to 2026-12-14 (notes tier apart) |
+| 2026-12-14 14:38 | review-keys-IMG_5926 | 140 | 97.9 | 4.2 | 0.7 | 86.3 | 3.6 | live crate, keys with all of pmg's Review verdicts to 2026-12-14 (notes tier apart) |
+| 2026-12-14 14:38 | review-keys-IMG_5954 | 45 | 95.6 | 6.5 | 0.0 | 91.1 | 0.0 | live crate, keys with all of pmg's Review verdicts to 2026-12-14 (notes tier apart) |
+| 2026-12-14 14:38 | review-keys-IMG_5955 | 68 | 98.5 | 5.6 | 1.4 | 95.4 | 0.0 | live crate, keys with all of pmg's Review verdicts to 2026-12-14 (notes tier apart) |
+| 2026-12-14 14:38 | review-keys-IMG_5960 | 78 | 98.7 | 2.5 | 1.2 | 83.1 | 5.2 | live crate, keys with all of pmg's Review verdicts to 2026-12-14 (notes tier apart) |
+| 2026-12-14 14:38 | review-keys-IMG_5961 | 53 | 100.0 | 15.9 | 0.0 | 90.2 | 3.9 | live crate, keys with all of pmg's Review verdicts to 2026-12-14 (notes tier apart) |
+| 2026-12-14 14:38 | review-keys-IMG_5962 | 47 | 100.0 | 14.5 | 0.0 | 82.6 | 4.3 | live crate, keys with all of pmg's Review verdicts to 2026-12-14 (notes tier apart) |
+| 2026-12-14 14:38 | review-keys-IMG_5964 | 78 | 79.5 | 5.9 | 2.9 | 25.0 | 37.5 | live crate, keys with all of pmg's Review verdicts to 2026-12-14 (notes tier apart) |
+| 2026-12-14 14:38 | review-keys-IMG_5965 | 82 | 86.6 | 1.4 | 0.0 | 84.6 | 0.0 | live crate, keys with all of pmg's Review verdicts to 2026-12-14 (notes tier apart) |
+| 2026-12-14 14:38 | review-keys-IMG_5966 | 10 | 100.0 | 36.8 | 10.5 | 80.0 | 0.0 | live crate, keys with all of pmg's Review verdicts to 2026-12-14 (notes tier apart) |
+| 2026-12-14 14:38 | review-keys-IMG_5967 | 27 | 100.0 | 15.6 | 0.0 | 74.1 | 7.4 | live crate, keys with all of pmg's Review verdicts to 2026-12-14 (notes tier apart) |
+| 2026-12-14 14:38 | review-keys-IMG_5974 | 26 | 96.2 | 0.0 | 0.0 | 0.0 | 100.0 | live crate, keys with all of pmg's Review verdicts to 2026-12-14 (notes tier apart) |

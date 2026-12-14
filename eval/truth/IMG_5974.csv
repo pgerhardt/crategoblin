@@ -1,0 +1,27 @@
+t_start,t_end,artist,title,alt_artist,alt_title,label,catno,master_id,confidence,notes,release_id,exclude
+0.0,0.7,,,,,,,,,not reviewed yet: not scored,,x
+0.9,3.0,,,,,,,,,not reviewed yet: not scored,,x
+3.4,4.2,,,,,,,,,not reviewed yet: not scored,,x
+4.4,5.8,,,,,,,,,not reviewed yet: not scored,,x
+5.8,7.9,,,,,,,,,not reviewed yet: not scored,,x
+8.0,9.8,,,,,,,,,not reviewed yet: not scored,,x
+9.8,11.8,,,,,,,,,not reviewed yet: not scored,,x
+12.0,13.8,,,,,,,,,not reviewed yet: not scored,,x
+13.9,14.7,,,,,,,,,not reviewed yet: not scored,,x
+14.9,16.1,,,,,,,,,not reviewed yet: not scored,,x
+16.2,17.5,,,,,,,,,not reviewed yet: not scored,,x
+17.6,19.1,,,,,,,,,not reviewed yet: not scored,,x
+19.2,20.3,,,,,,,,,not reviewed yet: not scored,,x
+20.4,23.7,,,,,,,,,not reviewed yet: not scored,,x
+23.8,24.8,,,,,,,,,not reviewed yet: not scored,,x
+24.9,25.9,,,,,,,,,not reviewed yet: not scored,,x
+26.0,27.0,,,,,,,,,not reviewed yet: not scored,,x
+27.1,28.1,,,,,,,,,not reviewed yet: not scored,,x
+28.2,29.3,,,,,,,,,not reviewed yet: not scored,,x
+29.5,30.4,,,,,,,,,not reviewed yet: not scored,,x
+30.5,31.8,,,,,,,,,not reviewed yet: not scored,,x
+31.9,33.4,,,,,,,,,not reviewed yet: not scored,,x
+33.6,35.9,Crystal Gayle,When I Dream,,,,,140867,high,"pmg Review 2026-12-13: incorrect, Fix match picked m140867 (app said Crystal Gayle - Crystal)",,
+36.2,36.7,,,,,,,,,not reviewed yet: not scored,,x
+36.9,37.2,,,,,,,,,not reviewed yet: not scored,,x
+37.5,38.2,,,,,,,,,not reviewed yet: not scored,,x
