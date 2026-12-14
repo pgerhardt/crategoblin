@@ -18,3 +18,6 @@ Answer any time; nothing is waiting on them. The default I took is in brackets.
    "Bernard Webb = McCartney" can be found? [asked; not downloaded]
 8. Phone walk (docs/phone-walk-2026-12-14.md): titles now wrap to two lines instead of
    "…" (rows a little taller). Keep, or go back to one line?
+9. 283205C9 at 0:34: the key says "25 Most Beloved" (title partly read, low confidence),
+   but the cover text read there is "ANDRE KOSTELANETZ | wonderland | of sound". Is the
+   key's row the record before or after, or is it really Kostelanetz?
