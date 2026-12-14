@@ -17,7 +17,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 API = "https://api.discogs.com"
-USER_AGENT = "crategoblin/0.1 +https://github.com/pgerhardt/crategoblin"
+USER_AGENT = "record-prices/0.1"  # generic: no names, accounts or contacts
 
 # fetch(url, headers) -> (status, headers, body bytes)
 Fetch = Callable[[str, dict], tuple[int, dict, bytes]]
