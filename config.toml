@@ -123,6 +123,10 @@ series_titles = ["Music Treasures of the World"]  # a series sleeve: read alone 
                            # no number) it names no disc (pmg's rulings W006, W169)
 fts_candidates = 200
 
+ocr_over_name_only = true  # model read only a name the cover text lacks, and the text spells an album: take it
+ocr_min_words = 3          # words of that album found in the text (artist + title, filler left out)
+ocr_min_cover = 0.8        # share of its words found
+
 [claude]  # API fallback for crops the local pipeline leaves unnamed (key from .env)
 enabled = false
 model = "claude-haiku-5-5"            # asked first

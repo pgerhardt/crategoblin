@@ -348,7 +348,49 @@ def name_crop(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, 
                        cfg.get("min_artist_name_len", 5)):
         entry["vlm_rejected"] = cands[i].text
         return
+    spelled = ocr_spelled(entry, d, cands[i], cfg)
+    if spelled is not None:  # the cover's text names an album the model's name-only read missed
+        entry["vlm_rejected"] = cands[i].text
+        ocr.name_entry(entry, spelled, "ocr")
+        return
     ocr.name_entry(entry, cands[i], "vlm")
+
+
+_FILLER = {"the", "a", "an", "and", "of", "with", "to", "in", "on", "for", "by", "his", "her",
+           "their", "orchestra", "various", "vol", "volume"}
+
+
+def _words(s: str | None) -> set[str]:
+    return {t for t in re.findall(r"[a-z0-9]+", (s or "").lower()) if t not in _FILLER and len(t) > 1}
+
+
+def ocr_spelled(entry: dict, d: dict, pick: catalog.Candidate, cfg: dict
+                ) -> catalog.Candidate | None:
+    """The album the cover's OCR text spells out, when the model read only a name (no
+    title) that appears nowhere in that text ("Skyline" for a "Shine" title logo, the text
+    reading "Shine | Featuring | NEW SONG | with | Rick Powell"): the OCR candidate with at
+    least [vlm] ocr_min_words of its words in the text, covering [vlm] ocr_min_cover of
+    them. None when the rule is off or nothing qualifies. Measured over the 18 keyed crates
+    (docs/notes-2026-12-14.md): wider versions (a title read too, or some support for the
+    pick) undid right names, so it stays this narrow."""
+    if not cfg.get("ocr_over_name_only") or (d.get("title") or "").strip():
+        return None
+    text = _words(entry.get("ocr_text"))
+    if not text or _words(f"{pick.artist} {pick.title}") & text:
+        return None
+    best, key = None, (0, 0.0)
+    for c in entry.get("candidates") or []:
+        w = _words(f"{c.get('artist')} {c.get('title')}")
+        if not w:
+            continue
+        k = (len(w & text), len(w & text) / len(w))
+        if k > key:
+            best, key = c, k
+    if best is None or key[0] < int(cfg.get("ocr_min_words", 3)) \
+            or key[1] < float(cfg.get("ocr_min_cover", 0.8)):
+        return None
+    return catalog.Candidate(best["kind"], int(best["id"]), best.get("artist"), best.get("title"),
+                             best.get("year"), 0.0, float(best.get("score") or 0.0))
 
 
 def one_pressing(d: dict, cands: list[catalog.Candidate], cfg: dict) -> catalog.Candidate | None:

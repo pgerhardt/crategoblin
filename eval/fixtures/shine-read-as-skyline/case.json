@@ -22,7 +22,49 @@
   "artist": "Skyline",
   "title": "Skyline",
   "master_id": "1445645",
-  "method": "vlm"
+  "method": "vlm",
+  "candidates": [
+   {
+    "kind": "release",
+    "id": 6629352,
+    "artist": "New Song With Rick Powell",
+    "title": "Shine",
+    "year": 1981,
+    "score": 66.7
+   },
+   {
+    "kind": "master",
+    "id": 569220,
+    "artist": "Shine",
+    "title": "Shine",
+    "year": 1989,
+    "score": 66.7
+   },
+   {
+    "kind": "master",
+    "id": 803948,
+    "artist": "Shine",
+    "title": "Shine",
+    "year": 1983,
+    "score": 66.7
+   },
+   {
+    "kind": "release",
+    "id": 6139009,
+    "artist": "Rick Powell",
+    "title": "Sing A Song Of Love",
+    "year": 1979,
+    "score": 42.4
+   },
+   {
+    "kind": "release",
+    "id": 5144470,
+    "artist": "Rick Powell",
+    "title": "God's Kids And Rick Powell Sing Songs From God's Word",
+    "year": 1978,
+    "score": 39.0
+   }
+  ]
  },
  "rows": [
   {

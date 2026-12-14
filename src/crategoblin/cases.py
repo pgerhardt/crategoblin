@@ -145,7 +145,8 @@ def run_gate(cfg: dict, data: dict) -> dict:
     rd = e["vlm_read"]
     named = (not vlm.series_sleeve(rd, vcfg) and vlm.title_fits(rd, c, vcfg.get("min_title_ratio", 0))
              and vlm.artist_fits(rd, c, vcfg.get("min_artist_ratio", 0),
-                                 vcfg.get("min_artist_name_len", 5)))
+                                 vcfg.get("min_artist_name_len", 5))
+             and vlm.ocr_spelled(e, rd, c, vcfg) is None)
     rows = [f"{r['artist']} - {r['title']}" for r in data.get("rows", [])]
     return {"named_as_picked": named, "rows": " | ".join(rows)}
 
