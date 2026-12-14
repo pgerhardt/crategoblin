@@ -38,9 +38,26 @@ def settings(cfg: dict | None = None) -> dict:
             "lock": ROOT / g.get("batch_lock", "data/locks/batch.lock")}
 
 
-def scoped(cmd: Sequence[str], max_gib: float) -> list[str]:
+_scope_ok: bool | None = None
+
+
+def scope_works() -> bool:
+    """systemd-run --user can make a scope here (checked once): else the watchdog alone."""
+    global _scope_ok
+    if _scope_ok is None:
+        try:
+            _scope_ok = subprocess.run(
+                ["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=1G", "true"],
+                check=False, capture_output=True, timeout=20).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            _scope_ok = False
+    return _scope_ok
+
+
+def scoped(cmd: Sequence[str], max_gib: float, check: Callable[[], bool] = scope_works
+           ) -> list[str]:
     """cmd inside a user scope with a memory ceiling, where systemd-run is available."""
-    if not shutil.which("systemd-run") or os.environ.get("CG_NO_SCOPE"):
+    if not shutil.which("systemd-run") or os.environ.get("CG_NO_SCOPE") or not check():
         return list(cmd)
     return ["systemd-run", "--user", "--scope", "--quiet", "-p", f"MemoryMax={max_gib:g}G",
             "-p", "MemorySwapMax=0", "--", *cmd]

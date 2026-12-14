@@ -128,6 +128,6 @@ def test_guard_runs_jobs_one_at_a_time(tmp_path, monkeypatch):
 def test_scope_sets_a_memory_ceiling(monkeypatch):
     monkeypatch.delenv("CG_NO_SCOPE", raising=False)
     monkeypatch.setattr(guard.shutil, "which", lambda c: "/usr/bin/systemd-run")
-    cmd = guard.scoped(["cg", "rank"], 24)
+    cmd = guard.scoped(["cg", "rank"], 24, check=lambda: True)
     assert cmd[:3] == ["systemd-run", "--user", "--scope"] and "MemoryMax=24G" in cmd
     assert cmd[-2:] == ["cg", "rank"]
