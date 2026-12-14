@@ -352,6 +352,19 @@ def export_ratings(db: Path, out: Path, include_stale: bool = False) -> int:
     return len(rows)
 
 
+def _named_crops(run: Path, cfg: dict) -> list[str]:
+    """Before pricing: the crop each named record will show (rank.records picks the same
+    one pricing does), so covers can be straightened while prices are fetched."""
+    from crategoblin.price import rank
+
+    pred = next((run / n for n in ("predictions_claude.json", "predictions_vlm.json",
+                                   "predictions_ocr.json") if (run / n).exists()), None)
+    if pred is None:
+        return []
+    recs = rank.records(json.loads(pred.read_text()), rank_config(cfg).get("confidence"))
+    return list(dict.fromkeys(p.crop for p in recs if p.crop))
+
+
 def cmd_covers(args: argparse.Namespace) -> int:
     """Straightened cover thumbnails for the web app's list (display only)."""
     from crategoblin.identify import cover, vlm
@@ -369,7 +382,8 @@ def cmd_covers(args: argparse.Namespace) -> int:
         vcfg["answer_cache"] = str(ROOT / vcfg["answer_cache"])
     client = vlm.Client(vcfg, run / "vlm_cache")
     try:
-        done = cover.make_thumbs(run, client.ask, int(cfg["web"]["thumb_px"]), cfg["cover"])
+        done = cover.make_thumbs(run, client.ask, int(cfg["web"]["thumb_px"]), cfg["cover"],
+                                 None if (run / "ranked.json").exists() else _named_crops(run, cfg))
     finally:
         client.save()
     n = sum(v == "straight" for v in done.values())

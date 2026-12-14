@@ -47,6 +47,10 @@ def stages(video: Path, run: Path, cfg: dict) -> list[tuple[str, list[str], Path
         ("Cover art", ["art", str(run)], run / "art.json")]
 
 
+# stages that need only the names, started beside one that mostly waits on Discogs
+BESIDE = {"Pricing": "Cover pictures"}
+
+
 def job_env(job: Job) -> dict[str, str]:
     """The stages' environment: a 45s job reads [singles] over config.toml (CG_KIND)."""
     env = dict(os.environ)
@@ -79,15 +83,29 @@ def cli_runner(cfg: dict) -> Runner:
     def run(job: Job, video: Path, run_dir: Path, progress: Progress) -> None:
         run_dir.mkdir(parents=True, exist_ok=True)
         log = run_dir.parent / "log.txt"
-        for name, args, done in stages(video, run_dir, cfg):
-            if done.exists():
+        from crategoblin import guard
+
+        todo = stages(video, run_dir, cfg)
+        by_name = {n: (a, d) for n, a, d in todo}
+        beside_done: set[str] = set()
+        for name, args, done in todo:
+            if done.exists() or name in beside_done:
                 continue
+            # a stage that needs only the names runs beside one that waits on Discogs
+            side = BESIDE.get(name) if cfg.get("stream", True) else None
+            side_p = None
+            if side in by_name and not by_name[side][1].exists():
+                beside_done.add(side)
+                timing(run_dir, side, start=time.time())
+                side_log = run_dir.parent / f"log-{side.replace(' ', '-').lower()}.txt"
+                side_fh = side_log.open("w")
+                side_p, side_low = guard.popen(
+                    [sys.executable, "-m", "crategoblin.cli", *by_name[side][0]], cfg,
+                    stdout=side_fh, stderr=subprocess.STDOUT, text=True, env=job_env(job))
             progress(name, START.get(name, ""))
             timing(run_dir, name, start=time.time())
             with log.open("a") as fh:
                 fh.write(f"== {name}\n")
-                from crategoblin import guard
-
                 # its own memory ceiling, stopped if the box runs low (guard.py)
                 p, low = guard.popen([sys.executable, "-m", "crategoblin.cli", *args], cfg,
                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -97,10 +115,30 @@ def cli_runner(cfg: dict) -> Runner:
                     words = plain(line)
                     if words:
                         progress(name, words)
-                if p.wait() != 0:
+                rc = p.wait()
+                if side_p is not None:
+                    side_rc = side_p.wait()
+                    side_fh.close()
+                    fh.write(f"== {side} (beside {name})\n{side_log.read_text()}")
+                    side_log.unlink(missing_ok=True)
+                    timing(run_dir, side, end=time.time())
+                    if side_rc != 0 and rc == 0:
+                        if side_low.is_set():
+                            raise RuntimeError(f"{side} stopped: the box ran low on memory")
+                        raise RuntimeError(f"{side} failed (see log)")
+                if rc != 0:
                     if low.is_set():
                         raise RuntimeError(f"{name} stopped: the box ran low on memory")
                     raise RuntimeError(f"{name} failed (see log)")
+                if side_p is not None:
+                    # again on the finished list: the few records pricing re-cropped
+                    fh.flush()
+                    # (the rest are answered from the model's cache in a second or two)
+                    q, _ = guard.popen([sys.executable, "-m", "crategoblin.cli",
+                                        *by_name[side][0]], cfg, stdout=fh,
+                                       stderr=subprocess.STDOUT, text=True, env=job_env(job))
+                    if q.wait() != 0:
+                        raise RuntimeError(f"{side} failed (see log)")
             timing(run_dir, name, end=time.time())
     return run
 

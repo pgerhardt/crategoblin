@@ -216,3 +216,40 @@ def test_where_in_the_crate():
     assert in_crate(66, 100) == "about 2/3 of the way in"
     assert in_crate(95, 100) == "near the back of the crate"
     assert in_crate(5, None) == "" and in_crate(5, 0) == ""
+
+
+def test_covers_are_straightened_beside_pricing(tmp_path, monkeypatch):
+    import subprocess
+    import threading
+    import time as t
+
+    from crategoblin import guard
+    from crategoblin.web import worker
+
+    run = tmp_path / "job" / "run"
+    marks = []
+
+    def fake_stages(video, run_dir, cfg):
+        return [("Pricing", ["P"], run_dir / "ranked.json"),
+                ("Cover pictures", ["C"], run_dir / "covers.json")]
+
+    def fake_popen(cmd, cfg, **kw):
+        what = cmd[-1]
+        marks.append((what, "start", t.time()))
+        out = run / ("ranked.json" if what == "P" else "covers.json")
+        kw.pop("bufsize", None)
+        p = subprocess.Popen(["sh", "-c", f"sleep 0.3; echo {what}; touch {out}"], **kw)
+        return p, threading.Event()
+
+    monkeypatch.setattr(worker, "stages", fake_stages)
+    monkeypatch.setattr(guard, "popen", fake_popen)
+    job = type("J", (), {"kind": "lp"})()
+    worker.cli_runner({"stream": True})(job, tmp_path / "v.mov", run, lambda *a: None)
+    starts: dict = {}
+    for w, _, at in marks:
+        starts.setdefault(w, at)
+    assert abs(starts["C"] - starts["P"]) < 0.25  # side by side, not one after the other
+    assert [w for w, ev, at in marks] == ["C", "P", "C"]  # and topped up on the final list
+    assert (run / "ranked.json").exists() and (run / "covers.json").exists()
+    log = (tmp_path / "job" / "log.txt").read_text()
+    assert "== Cover pictures (beside Pricing)" in log and "C\n" in log
