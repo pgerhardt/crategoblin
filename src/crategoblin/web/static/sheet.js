@@ -31,7 +31,7 @@
     prev.disabled = !many || at === 0;
     next.disabled = !many || at === list.length - 1;
   }
-  function load(url) {
+  function load(url, focus) {
     var mine = ++ask;
     body.setAttribute("aria-busy", "true");
     fetch(url, { credentials: "same-origin" }).then(function (r) {
@@ -43,12 +43,18 @@
       body.removeAttribute("aria-busy");
       panel.scrollTop = 0;
       if (window.cgLoadRec) window.cgLoadRec(body);
+      var q = focus && body.querySelector(".sh-fix [name=correction]");
+      if (q) { q.scrollIntoView({ block: "center" }); q.focus({ preventScroll: true }); }
     }).catch(function () {
       if (mine !== ask) return;
       body.innerHTML = '<p class="quiet">Could not load this record. Check the connection and try again.</p>';
       body.removeAttribute("aria-busy");
     });
   }
+  // Fix match (fixmatch.js): the record the owner picked, shown at once
+  window.cgSheetReload = function (job, rkey, focus) {
+    if (!box.hidden) load("/jobs/" + job + "/sheet?t=" + rkey, focus);
+  };
   function show(url) {
     box.hidden = false;
     document.body.classList.add("sheet-open");
@@ -142,6 +148,8 @@
   function send(sh, v, correction) {
     var data = "rkey=" + encodeURIComponent(sh.dataset.rkey) + "&verdict=" + v;
     if (correction) data += "&correction=" + encodeURIComponent(correction);
+    var pick = sh.querySelector(".sh-fix [name=pick]");
+    if (v === -1 && pick && pick.value) data += "&pick=" + encodeURIComponent(pick.value);
     return fetch("/jobs/" + sh.dataset.job + "/rate", { method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: data
     }).then(function (r) { if (!r.ok) throw r; });
@@ -161,8 +169,12 @@
     var sh = b.closest(".sh"), was = Number(sh.dataset.v), note = sh.querySelector(".sh-saved");
     var v = b.getAttribute("aria-pressed") === "true" ? 0 : Number(b.dataset.v);
     mark(sh, v);
-    send(sh, v, v === -1 ? sh.querySelector(".sh-fix input").value : "").then(function () {
+    send(sh, v, v === -1 ? sh.querySelector(".sh-fix [name=correction]").value : "").then(function () {
       note.textContent = v === 0 ? "Cleared" : "Saved";
+      // Wrong (or undoing it) changes what may be shown as fact: redraw, then the search
+      if (v === -1 || was === -1) {
+        window.cgSheetReload(sh.dataset.job, sh.dataset.rkey, v === -1);
+      }
     }).catch(function () {
       mark(sh, was);
       note.textContent = "Not saved: no connection? Tap again.";
@@ -175,7 +187,7 @@
     e.stopPropagation();
     var note = sh.querySelector(".sh-saved");
     if (f.classList.contains("sh-fix")) {
-      send(sh, -1, f.querySelector("input").value).then(function () { note.textContent = "Saved"; })
+      send(sh, -1, f.querySelector("[name=correction]").value).then(function () { note.textContent = "Saved"; })
         .catch(function () { note.textContent = "Not saved: tap Save again."; });
       return;
     }

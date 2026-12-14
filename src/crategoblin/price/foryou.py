@@ -99,6 +99,9 @@ class Profile:
     def owns(self, r: dict) -> bool:
         kind, rid = r.get("kind"), str(r.get("id"))
         master = rid if kind == "master" else str(r.get("master_of") or "")
+        if r.get("renamed"):  # the owner named it: their entry, not the app's
+            kind, rid, master = "release", str(r.get("fixed_release") or ""), str(
+                r.get("fixed_master") or "")
         return (kind == "release" and rid in self.own_releases or
                 bool(master) and master in self.own_masters or
                 any(str(x) in self.own_releases for x in r.get("pressing_ids") or []))

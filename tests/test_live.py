@@ -323,3 +323,18 @@ def test_two_workers_name_each_still_once(tmp_path):
         t.join()
     assert sorted(seen) == sorted(set(seen)) and len(seen) == 7
     assert live.counts(job) == (7, 0)
+
+
+def test_each_live_request_leaves_one_journal_line_without_identities(tmp_path, capsys):
+    _app, c, _namer = make(tmp_path)
+    capsys.readouterr()
+    c.get("/api/live/hello")
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    c.post(f"/api/live/crates/{job}/stills?seq=1&t=1&sharp=500", content=b"not a jpeg",
+           headers={"Content-Type": "image/jpeg"})
+    c.get("/api/live/crates/ffffffffffff")
+    lines = [x for x in capsys.readouterr().out.splitlines() if x.startswith("live api:")]
+    assert lines[0].startswith("live api: GET /api/live/hello 200 ")
+    assert any(" 415 " in x and "refused=bad content type" in x for x in lines)
+    assert any(" 404 " in x and "refused=" in x for x in lines)
+    assert all("@" not in x and "127.0.0.1" not in x and "testclient" not in x for x in lines)

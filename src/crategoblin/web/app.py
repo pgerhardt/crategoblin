@@ -129,6 +129,33 @@ def mmss(t: float) -> str:
     return f"{m}:{s:02d}"
 
 
+def discogs_url(r: dict, job=None) -> str:
+    """Where a record's Discogs link goes: its pressing's marketplace page when the pressing
+    is known (the owner's correction, a release match, or a pressing the video named);
+    otherwise the album's marketplace, narrowed to the crate's format."""
+    from urllib.parse import urlencode as _enc
+
+    fixed = r.get("fixed_url") or ""
+    if r.get("renamed") and not fixed:  # the owner's name only: search Discogs for it
+        return "https://www.discogs.com/search/?" + _enc(
+            {"q": f"{r.get('artist') or ''} {r.get('title') or ''}".strip(), "type": "all"})
+    m = re.search(r"/release/(\d+)", fixed)
+    if m:
+        return f"https://www.discogs.com/sell/release/{m.group(1)}"
+    if fixed:
+        return fixed
+    if r.get("kind") == "release":
+        return f"https://www.discogs.com/sell/release/{r.get('id')}"
+    ids = r.get("pressing_ids") or []
+    # one pressing, or a catalog number several share (repressings): the most-owned of
+    # them, first in the list (a label alone narrows too little to name one)
+    if len(ids) == 1 or (ids and "catalog number" in (r.get("pressing") or "")):
+        return f"https://www.discogs.com/sell/release/{ids[0]}"
+    q = {"master_id": r.get("id"), "format": "Vinyl",
+         "format_desc": '7"' if job is not None and getattr(job, "kind", "") == "45" else "LP"}
+    return "https://www.discogs.com/sell/list?" + _enc(q)
+
+
 def in_crate(t: float, seconds: float | None) -> str:
     """Where a record sits in its crate, from when it showed in the clip (flipping front
     to back at an even pace): "near the front", "about 1/3 in", ... ; "" if unknown."""
@@ -207,6 +234,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     pages.env.filters["money"] = money
     pages.env.filters["mmss"] = mmss
     pages.env.filters["in_crate"] = in_crate
+    pages.env.globals["discogs_url"] = discogs_url
     # the sheet's Music line: the Essentials reason without what the line already says
     pages.env.tests["ne_rating_want"] = lambda p: not (p.startswith("★") or p.endswith(" want"))
     pages.env.filters["title"] = title_of
@@ -250,10 +278,12 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             ip = client_ip(request.client.host if request.client else "",
                            request.headers.get("x-forwarded-for", ""), lan_proxies)
             if not allowed(ip, lan_allow):
+                request.state.refusal = "source not private"
                 return PlainTextResponse("forbidden", status_code=403)
             # no identity on the home network / VPN: the box's LAN user (accounts.py)
             request.state.user = accounts.lan_user() or store.sole_person()
             if not request.state.user and access is not None:
+                request.state.refusal = "no person on the box yet"
                 return PlainTextResponse("sign in online once first", status_code=403)
             return await call_next(request)
         if access is not None:
@@ -266,6 +296,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
                 request.state.user = await run_in_threadpool(
                     access.verify, request.headers.get(HEADER))
             except AccessError:
+                request.state.refusal = "no valid access token"
                 return PlainTextResponse("forbidden", status_code=403)
             request.state.via_access = True
             if request.state.user not in known:
@@ -277,6 +308,36 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
                     if n:
                         print(f"adopted {n} jobs from before sign-in", flush=True)
         return await call_next(request)
+
+    @app.middleware("http")
+    async def live_log(request: Request, call_next):
+        """One journal line per /api/live request (the phone app's API): method, path,
+        status, bytes in and out, milliseconds, where from (loopback / tailscale / lan /
+        online) and, for a refusal, why. Never a person, token, header or address."""
+        if not request.url.path.startswith("/api/live"):
+            return await call_next(request)
+        t0 = time.monotonic()
+        try:
+            resp = await call_next(request)
+        except Exception:
+            print(f"live api: {request.method} {request.url.path} 500 "
+                  f"{(time.monotonic() - t0) * 1000:.0f}ms {source_class(request)} "
+                  "error=exception", flush=True)
+            raise
+        why = getattr(request.state, "refusal", "")
+        if resp.status_code >= 400 and not why:
+            body = b""
+            async for chunk in resp.body_iterator:
+                body += chunk if isinstance(chunk, bytes) else chunk.encode()
+            why = refusal_class(body[:400])
+            from starlette.responses import Response as _Resp
+            resp = _Resp(body, status_code=resp.status_code, headers=dict(resp.headers))
+        print(f"live api: {request.method} {request.url.path} {resp.status_code} "
+              f"in={request.headers.get('content-length') or 0} "
+              f"out={resp.headers.get('content-length') or '-'} "
+              f"{(time.monotonic() - t0) * 1000:.0f}ms {source_class(request)}"
+              + (f" refused={why}" if why else ""), flush=True)
+        return resp
 
     def dated(job):
         """Jobs from before filming dates were kept get theirs on first view."""
@@ -410,7 +471,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         job = job_or_404(job_id, request)
         r = shown(request, job, t)
         got = None
-        if r.get("kind") != "read":
+        if r.get("kind") != "read" and not r.get("wrong_only"):
             got = listen.find(r.get("artist") or "", r.get("title") or "", job.kind or "lp")
         fav = bool(got) and favorites.has(request.state.user, job.id, t)
         return JSONResponse({"found": bool(got), "fav": fav, **(got or {})},
@@ -423,7 +484,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         r = next((r for r in recs if rkey(r) == t), None)
         if r is None:
             raise HTTPException(404, "no such record")
-        return fixes.apply([r], store.reviewed(request.state.user, job.id), rkey)[0]
+        return fixes.apply([r], store.reviewed(request.state.user, job.id), rkey,
+                           job.kind or "lp")[0]
 
     @app.get("/jobs/{job_id}/story")
     def story(request: Request, job_id: str, t: str = ""):
@@ -431,14 +493,19 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         per master), from Discogs and Wikipedia facts only."""
         job = job_or_404(job_id, request)
         r = shown(request, job, t)
+        if r.get("renamed"):  # the owner renamed it: the story of their entry, or none
+            r = ({"kind": "release", "id": r["fixed_release"], "artist": r.get("artist"),
+                  "title": r.get("title")} if r.get("fixed_release") else {"check": True})
         if r.get("check") or not stories.on:
             return JSONResponse({"sentences": [], "plain": "", "sources": [],
                                  "checked": False})
-        got = stories.story(r, kind45=job.kind == "45")
+        got = stories.request(r, kind45=job.kind == "45")
+        pending = bool(got.get("pending"))
         return JSONResponse({k: got.get(k) or [] for k in ("sentences", "sources")}
-                            | {"plain": got.get("plain") or "",
+                            | {"plain": got.get("plain") or "", "pending": pending,
                                "checked": bool(got.get("checked"))},
-                            headers={"Cache-Control": "private, max-age=600"})
+                            headers={"Cache-Control": "no-store" if pending
+                                     else "private, max-age=600"})
 
     @app.post("/jobs/{job_id}/favorite")
     async def favorite(request: Request, job_id: str):
@@ -463,12 +530,12 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         recs = json.loads(f.read_text())
         rated = store.ratings(request.state.user, job.id,
                               {rkey(r): (r["kind"], str(r["id"])) for r in recs})
+        recs = art.merge(keeper.merge(gems.merge(verdicts.apply(recs, rated, rkey), f.parent),
+                                      f.parent), f.parent)
+        # the owner's fixes after the run's extras: a renamed record drops the wrong name's
         recs = market.annotate(fixes.apply(  # thumbs, the owner's fixes, thin markets
-            verdicts.apply(recs, rated, rkey), store.reviewed(request.state.user, job.id),
-            rkey), thin_n)
-        flow.shiny.annotate(most_wanted.annotate(
-            art.merge(keeper.merge(gems.merge(recs, f.parent), f.parent), f.parent),
-            cfg.get("most_wanted")))
+            recs, store.reviewed(request.state.user, job.id), rkey, job.kind or "lp"), thin_n)
+        flow.shiny.annotate(most_wanted.annotate(recs, cfg.get("most_wanted")))
         flow.mark_sets(job, recs)  # one disc of a set: which of its discs the visit showed
         flow.mark_history(job, recs)  # a repeat visit: seen at this store before, or new
         if flow.foryou:  # For you: the person's own taste (owned records marked)
@@ -644,6 +711,18 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         if r is None:
             raise HTTPException(404, "no such record")
         crop = r.get("crop") or ""
+        # Fix match: the Discogs entry the owner picked ("r123" / "m123"), Wrong only
+        pick = (form.get("pick") or "").strip().lower()
+        pick = pick if verdict == -1 and re.fullmatch(r"[rm]\d{1,10}", pick) else None
+        correction = (form.get("correction") or "").strip()[:200] or None
+        if verdict == -1 and not pick and correction:
+            from crategoblin.web.fixes import parse_ref
+            ref = parse_ref(correction)  # a Discogs link saved as the name: that entry
+            if ref:
+                got = fixes.entry(ref[0] + ref[1], job.kind or "lp")
+                if got:
+                    pick = got["pick"]
+                    correction = f"{got['artist']} - {got['title']}"
         store.rate(request.state.user, job.id, rkey(r), verdict, {
             "kind": r["kind"], "id": str(r["id"]), "t": float(r["t"]),
             "artist": r.get("artist"), "title": r.get("title"), "value": r.get("value"),
@@ -653,13 +732,26 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             "source": r.get("source"), "priced_common": int(priced_common(r)), "crop": str(store.run_dir(job_id) / crop) if crop else "",
             "still": str(store.run_dir(job_id) / "stills" / crop) if crop else "",
             "version": VERSION,
-            "correction": (form.get("correction") or "").strip()[:200] or None,
-            "catno_fix": (form.get("catno") or "").strip()[:60] or None})
+            "correction": correction,
+            "catno_fix": (form.get("catno") or "").strip()[:60] or None,
+            "pick": pick})
         fix = store.reviewed(request.state.user, job.id).get(rkey(r)) or {}
-        if fix.get("catno_fix") or fix.get("correction"):
+        if fix.get("catno_fix") or fix.get("correction") or fix.get("pick"):
             # price the pressing the fix names now (read-only), so pages draw from the cache
-            threading.Thread(target=fixes.warm, args=(r, fix), daemon=True).start()
+            threading.Thread(target=fixes.warm, args=(r, fix, job.kind or "lp"),
+                             daemon=True).start()
         return JSONResponse({"verdict": verdict})
+
+    @app.get("/jobs/{job_id}/fixsearch")
+    def fix_search(request: Request, job_id: str, q: str = ""):
+        """Fix match: Discogs entries for what the owner typed, from the local catalog
+        only (no network), the job's format first; a cover picture where one is kept."""
+        job = job_or_404(job_id, request)
+        out = fixes.search(q, job.kind or "lp")
+        for c in out:
+            f = art_dir / f"{c['release_id']}.jpg"
+            c["thumb"] = f"/art/{c['release_id']}?t=1" if art.thumb_path(f).exists() else ""
+        return JSONResponse({"results": out}, headers={"Cache-Control": "no-store"})
 
     def method_of(job_id: str, crop: str) -> str:
         """Which stage named this crop (ocr, vlm, claude-...), from the run's predictions."""
@@ -860,6 +952,40 @@ def client_ip(peer: str, forwarded: str, proxies: set[str]) -> str:
             if h not in proxies:
                 return h
     return peer
+
+
+TAILNET = ipaddress.ip_network("100.64.0.0/10")
+
+
+def source_class(request) -> str:
+    """Where a request came from, in one word: never the address itself."""
+    try:
+        addr = ipaddress.ip_address(request.client.host if request.client else "")
+    except ValueError:
+        return "unknown"
+    if getattr(request.state, "via_access", False):
+        return "online"
+    if addr.is_loopback:
+        return "loopback"
+    if addr.version == 4 and addr in TAILNET:
+        return "tailscale"
+    return "lan" if addr.is_private else "other"
+
+
+# the live API's refusals (live_api.py), as classes for the journal
+REFUSALS = (("too large", "too large"), ("too many stills", "too large"),
+            ("more bytes than size", "too large"), ("jpeg expected", "bad content type"),
+            ("not a video file", "bad content type"), ("json body expected", "bad body"),
+            ("bad content-length", "bad body"), ("no such visit", "unknown visit"),
+            ("not a live crate", "unknown crate"), ("no such job", "unknown crate"),
+            ("crate is closed", "crate closed"), ("out of range", "bad still"),
+            ("size changed", "upload out of step"), ("not now", "upload out of step"),
+            ("offset", "upload out of step"), ("forbidden", "refused"))
+
+
+def refusal_class(body: bytes) -> str:
+    text = body.decode("utf-8", "replace").lower()
+    return next((c for k, c in REFUSALS if k in text), "other")
 
 
 def allowed(ip: str, nets: list) -> bool:

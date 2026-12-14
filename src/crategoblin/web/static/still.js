@@ -20,13 +20,24 @@
       box.insertBefore(line, a);
     }).catch(function () {});
   }
-  function story(d) {
-    var box = d.querySelector(".story[data-url]");
+  function story(d, again) {
+    var box = again || d.querySelector(".story[data-url]");
     if (!box) return;
-    var url = box.dataset.url;
+    var url = again ? box.dataset.storyUrl : box.dataset.url;
+    if (!again) { box.dataset.storyUrl = url; box.dataset.tries = "0"; }
     box.removeAttribute("data-url");
     fetch(url).then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
-      if (!s || (!s.sentences.length && !s.plain)) return;
+      if (!s || !box.isConnected) return;
+      // still being written (one at a time, Wikipedia paced): the plain line now, the
+      // story when it is ready
+      var tries = +box.dataset.tries;
+      if (s.pending && tries < 12) {
+        box.dataset.tries = String(tries + 1);
+        setTimeout(function () { story(d, box); }, 5000);
+      }
+      if (again && s.pending) return;
+      box.textContent = "";
+      if (!s.sentences.length && !s.plain) return;
       if (s.sentences.length) {
         var h = document.createElement("h4"); h.textContent = "Why it's interesting";
         var p = document.createElement("p"); p.textContent = s.sentences.join(" ");

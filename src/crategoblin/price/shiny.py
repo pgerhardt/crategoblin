@@ -200,7 +200,7 @@ class Shiny:
         """r["shiny"]: what to look for, on sure album matches with a Shiny pressing."""
         for r in recs:
             h = self.hints_for(r.get("id")) if r.get("kind") == "master" and not r.get(
-                "check") else []
+                "check") and not r.get("renamed") else []
             if h:
                 r["shiny"] = h
             else:

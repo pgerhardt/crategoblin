@@ -116,6 +116,8 @@ class Store:
             self.db.execute("alter table ratings add column correction text")
         if "catno_fix" not in rcols:  # the right catalog number, when only that was wrong
             self.db.execute("alter table ratings add column catno_fix text")
+        if "pick" not in rcols:  # Fix match: the Discogs entry picked ("r123" / "m123")
+            self.db.execute("alter table ratings add column pick text")
         have = {r[1] for r in self.db.execute("pragma table_info(jobs)")}
         for col, kind in ADDED.items():
             if col not in have:
@@ -215,11 +217,11 @@ class Store:
         """rkey -> {verdict, correction, kind, id, at, stale} for this person's verdicts."""
         with self._lock:
             rows = self.db.execute("select rkey, verdict, correction, kind, id, at, stale, "
-                                   "catno_fix "
+                                   "catno_fix, pick "
                                    "from ratings where owner = ? and job = ?",
                                    (owner, job)).fetchall()
         return {r[0]: dict(zip(("verdict", "correction", "kind", "id", "at", "stale",
-                                "catno_fix"), r[1:]))
+                                "catno_fix", "pick"), r[1:]))
                 for r in rows}
 
     def ratings(self, owner: str, job: str, current: dict[str, tuple[str, str]]) -> dict:

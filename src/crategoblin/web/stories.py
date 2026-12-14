@@ -33,7 +33,11 @@ DEFAULTS = {"enabled": True, "cache_dir": "data/stories", "wiki_gap_s": 1.0,
             "claude_fallback": False, "claude_model": "claude-haiku-5-5",
             "claude_max_usd_per_story": 0.005,
             "ahead": False, "claude_check": False,
-            "claude_max_usd_per_day": 0.25}
+            "claude_max_usd_per_day": 0.25, "wiki_backoff_s": 60, "wiki_backoff_max_s": 1800}
+
+
+class WikiAway(RuntimeError):
+    """Wikipedia refused lately (403/429): not asked again until the back-off ends."""
 UA = "record-stories/0.1"  # no names or contacts
 WIKI = "https://en.wikipedia.org/w/api.php"
 
@@ -177,7 +181,17 @@ class Stories:
         self._last = 0.0
         self._writing: dict[str, threading.Lock] = {}
         self._kind45 = False
-        self.refused = False  # Wikipedia said no to an anonymous request: stop asking
+        self._net = threading.Lock()   # one Wikipedia request at a time, from the whole box
+        self._away_until = 0.0         # Wikipedia refused: wait until then (doubling)
+        self._backoff = 0.0
+        self._queue: list = []         # stories asked for on a sheet, written one by one
+        self._queued: set[str] = set()
+        self._wake = threading.Condition()
+        self._worker: threading.Thread | None = None
+
+    @property
+    def refused(self) -> bool:
+        return time.time() < self._away_until
 
     # ---- the network -----------------------------------------------------------------
 
@@ -192,25 +206,31 @@ class Stories:
         return r.json()
 
     def wiki(self, **params) -> dict:
-        """One Wikipedia API call, cached on disk and paced."""
+        """One Wikipedia API call, cached on disk; one at a time and at most one every
+        `wiki_gap_s`. A refusal (403/429) backs off: no request for `wiki_backoff_s`,
+        doubling up to `wiki_backoff_max_s`, and WikiAway meanwhile."""
         key = hashlib.sha1(json.dumps(params, sort_keys=True).encode()).hexdigest()
         f = self.dir / "wiki" / f"{key}.json"
         if f.exists():
             return json.loads(f.read_text())
-        if self.refused:
-            raise RuntimeError("wikipedia refused earlier: not asking again until restart")
-        with self._lock:
+        with self._net:
+            if self.refused:
+                raise WikiAway("wikipedia backing off")
             wait = self._last + float(self.cfg["wiki_gap_s"]) - time.time()
             if wait > 0:
                 time.sleep(wait)
             self._last = time.time()
-        try:
-            got = self._wiki(params)
-        except RuntimeError as e:
-            if "refused" in str(e):
-                self.refused = True  # stop asking; the person running the box is told
-                print(f"stories: {e}; Wikipedia lookups stopped", flush=True)
-            raise
+            try:
+                got = self._wiki(params)
+            except RuntimeError as e:
+                if "refused" not in str(e):
+                    raise
+                self._backoff = min(max(2 * self._backoff, float(self.cfg["wiki_backoff_s"])),
+                                    float(self.cfg["wiki_backoff_max_s"]))
+                self._away_until = time.time() + self._backoff
+                print(f"stories: {e}; asking again in {self._backoff:.0f} s", flush=True)
+                raise WikiAway(str(e)) from e
+            self._backoff = 0.0
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps(got))
         return got
@@ -306,6 +326,8 @@ class Stories:
         try:
             hits = self.wiki(action="query", list="search", srsearch=query,
                              srlimit=5).get("query", {}).get("search") or []
+        except WikiAway:
+            raise  # not "no page": the story waits for Wikipedia
         except Exception:  # noqa: BLE001 - Wikipedia away or refusing: no Wikipedia facts
             return None
         a_min, t_min = float(self.cfg["artist_min"]), float(self.cfg["title_min"])
@@ -331,6 +353,8 @@ class Stories:
             try:
                 pages = self.wiki(action="query", prop="extracts", explaintext=1,
                                   redirects=1, titles=title).get("query", {}).get("pages") or []
+            except WikiAway:
+                raise
             except Exception:  # noqa: BLE001
                 return None
             text = (pages[0].get("extract") if pages else "") or ""
@@ -392,12 +416,66 @@ class Stories:
             got = self.cached(rec)
             if got is not None:
                 return got
-            got = self._write(rec, kind45, notable)
+            try:
+                got = self._write(rec, kind45, notable)
+            except WikiAway:
+                return self.waiting(rec)  # shown plain, not kept: written later
             if self._checker and got["sentences"] and not got.get("checked"):
                 return got  # Claude could not check it (away, or a cap): shown, not kept
             self.dir.mkdir(parents=True, exist_ok=True)
             (self.dir / f"{self.key(rec)}.json").write_text(json.dumps(got, indent=1))
             return got
+
+    def waiting(self, rec: dict) -> dict:
+        """The plain line while a record's story is still to be written."""
+        try:
+            plain = plain_line(self.discogs(str(rec.get("kind") or ""), str(rec.get("id") or "")))
+        except Exception:  # noqa: BLE001 - Discogs away: no line either
+            plain = ""
+        return {"sentences": [], "plain": plain, "sources": [], "dropped": [], "by": "",
+                "pending": True}
+
+    def request(self, rec: dict, kind45: bool = False) -> dict:
+        """A record's story for a sheet being opened: the cached one, or the plain line
+        now and the story queued, written in the background one record at a time (so
+        opening sheets never fires Wikipedia requests of its own)."""
+        if not self.on or rec.get("kind") not in ("master", "release"):
+            return self.story(rec, kind45)
+        got = self.cached(rec)
+        if got is not None:
+            return got
+        k = self.key(rec)
+        with self._wake:
+            if k not in self._queued:
+                self._queued.add(k)
+                self._queue.append((rec, kind45))
+                self._wake.notify()
+            if self._worker is None or not self._worker.is_alive():
+                self._worker = threading.Thread(target=self._drain, daemon=True,
+                                                name="stories")
+                self._worker.start()
+        return self.waiting(rec)
+
+    def _drain(self) -> None:
+        while True:
+            with self._wake:
+                while not self._queue:
+                    self._wake.wait()
+                rec, kind45 = self._queue[0]
+            wait = self._away_until - time.time()
+            if wait > 0:
+                time.sleep(wait)  # Wikipedia said no lately: nothing asked till then
+            try:
+                got = self.story(rec, kind45)
+            except Exception as e:  # noqa: BLE001 - one record's failure is not the queue's
+                print(f"stories: {self.key(rec)} not written ({type(e).__name__})", flush=True)
+                got = {}
+            with self._wake:
+                self._queue.pop(0)
+                if got.get("pending"):
+                    self._queue.append((rec, kind45))  # after the back-off, at the back
+                else:
+                    self._queued.discard(self.key(rec))
 
     def _ask(self, prompt: str, ask) -> list[str]:
         from crategoblin.identify.vlm import parse_json
