@@ -80,3 +80,14 @@ def test_build_counts_each_album_once(tmp_path):
     d = gems.build(None, tmp_path / "t.json", rows=rows, log=lambda s: None)
     assert d["albums"] == 2 and d["tags"]["g:Jazz"] == 1 and d["pairs"]["g:Jazz|s:Disco"] == 1
     assert gems.load_tags(tmp_path / "t.json")["sampled"] == {"m1"}
+
+
+def test_merge_handles_several_gems_and_plain_records(tmp_path):
+    import json as _json
+
+    from crategoblin.price import gems as g
+    (tmp_path / g.FILE).write_text(_json.dumps({
+        "master-1": {"gem": True, "gem_why": "a"}, "master-3": {"gem": True, "gem_why": "c"}}))
+    recs = [{"kind": "master", "id": i} for i in (1, 2, 3)]
+    g.merge(recs, tmp_path)
+    assert [r.get("gem_why") for r in recs] == ["a", None, "c"]
