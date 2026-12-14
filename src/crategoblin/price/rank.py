@@ -88,6 +88,7 @@ class Priced:
     catno: str = ""                   # catalog number read off the label (45s mode)
     names: list = field(default_factory=list)  # the matched release's artists and track titles
     catnos: list = field(default_factory=list)  # the matched release's catalog numbers
+    version_catnos: list = field(default_factory=list)  # a master's vinyl versions' numbers
     set: dict = field(default_factory=dict)      # 2+ vinyl discs: {"discs", "box", "sides"} (sets.py)
     set_seen: dict = field(default_factory=dict)  # sides/discs read off its label (sets.py)
     sleeve: str = ""                  # 45s: "loose", "picture sleeve", ... (identify/sleeve.py)
@@ -262,6 +263,9 @@ def lookup(client: Client, p: Priced, quest_masters: set[str], con=None,
                 p.quest |= bool(ver.get("stats", {}).get("user", {}).get("in_wantlist"))
             n = int((acfg or {}).get("common_pressings", 3))
             fcfg = (acfg or {}).get("formats")
+            p.version_catnos = sorted({n.strip() for v in versions if _vinyl(v, fcfg)
+                                       for n in str(v.get("catno") or "").split(",")
+                                       if n.strip()})
             c = common_price(client, versions, m.get("main_release"), n, fcfg)
             if c.value is not None:
                 p.value, p.value_high, p.source = c.value, c.high, c.source
@@ -632,10 +636,29 @@ def shown_catno(p) -> str:
     from rapidfuzz import fuzz
 
     nums = [c for c in getattr(p, "catnos", []) or [] if c]
+    if not nums and p.catno:
+        return near_version(p.catno, getattr(p, "version_catnos", []) or [])
     if not nums or not p.catno:
         return p.catno
     best = max(nums, key=lambda c: fuzz.ratio(_catno_key(c), _catno_key(p.catno)))
     return best if fuzz.ratio(_catno_key(best), _catno_key(p.catno)) >= 60 else p.catno
+
+
+def near_version(read: str, nums: list[str]) -> str:
+    """A master match: the number of one of its vinyl versions that differs from what was
+    read by one character put for another (LSP-4398 for LSP-4318, ST-1247 for ST-1747);
+    else what was read. Shown only: it pins no pressing and changes no price. A dropped or
+    added character is not taken (5515 is not 515), nor another prefix on the same digits
+    (LM-1817 and LSC 1817 are the mono and stereo pressings)."""
+    from rapidfuzz.distance import Levenshtein
+
+    plain = _catno_key(read)
+    if not plain or not nums or any(_catno_key(n) == plain for n in nums):
+        return read
+    def dist(n: str) -> int:
+        return Levenshtein.distance(_catno_key(n), plain, weights=(2, 2, 1))
+    best = min(nums, key=dist)
+    return best if dist(best) <= 1 else read
 
 
 def label_doubt(p: Priced) -> str:
