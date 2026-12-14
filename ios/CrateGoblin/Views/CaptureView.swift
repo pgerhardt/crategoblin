@@ -55,24 +55,31 @@ struct CaptureView: View {
                 if let v = live.visit {
                     Text(v.name).font(.headline).lineLimit(1)
                     Text("\(v.crates) crate\(v.crates == 1 ? "" : "s") · \(live.finds.count) finds")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(.white.opacity(0.7))
                 } else {
-                    Button("Start visit") { storeName = ""; askName = true }
-                        .font(.headline)
-                    Text(live.status).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Button { storeName = ""; askName = true } label: {
+                        Label("Start visit", systemImage: "storefront")
+                    }
+                    .buttonStyle(.borderedProminent).tint(.yellow).foregroundStyle(.black)
+                    .font(.headline)
+                    Text(live.status).font(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
                 }
             }
             Spacer()
             if !uploader.online {
                 Image(systemName: "wifi.slash").foregroundStyle(.orange)
             }
-            Button { showCrates = true } label: { Image(systemName: "square.stack.3d.up") }
-                .padding(.horizontal, 8)
-            Button { showSettings = true } label: { Image(systemName: "gearshape") }
+            Button { showCrates = true } label: {
+                Label("Crates", systemImage: "square.stack.3d.up").labelStyle(.titleAndIcon)
+            }
+            .buttonStyle(.bordered).tint(.yellow)
+            Button { showSettings = true } label: { Image(systemName: "gearshape.fill") }
+                .buttonStyle(.bordered).tint(.white)
         }
-        .font(.title3)
+        .font(.headline)
+        .foregroundStyle(.white)
         .padding(.horizontal).padding(.vertical, 10)
-        .background(.ultraThinMaterial)
+        .background(Color.black.opacity(0.85))
     }
 
     private func findBanner(_ r: CrateRecord) -> some View {
@@ -149,7 +156,7 @@ struct CaptureView: View {
             .frame(width: 110, alignment: .trailing)
         }
         .padding(.horizontal).padding(.vertical, 14)
-        .background(.ultraThinMaterial)
+        .background(Color.black.opacity(0.85))
     }
 
     private var nextCrateLabel: String {

@@ -48,6 +48,11 @@ struct CratesView: View {
                 Section("Crates on this phone") {
                     ForEach(store.crates) { c in row(c) }
                 }
+                if let all = API.shared.pageURL("/visits") {
+                    Section {
+                        Link("All visits and results (web app)", destination: all)
+                    }
+                }
                 if let v = live.visit, let url = API.shared.pageURL("/visits/\(v.id)") {
                     Section {
                         Link("Open this visit in the web app", destination: url)
