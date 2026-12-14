@@ -154,6 +154,8 @@ burst_gap_seconds = 0.25  # ... space requests this closely (the window still ca
 backoff_seconds = 10.0     # ... wait this long (also the base wait after a 429 or 5xx)
 retries = 3
 
+stats_from_release = true  # a pressing's price and copies for sale from GET /releases (same numbers; also gives its rating)
+
 [discogs.cache_days_for]  # by request kind; the rest use cache_days
 "/marketplace/stats/{id}" = 2          # lowest asking price, copies for sale: drift daily
 "/masters/{id}" = 2                    # the master's copies for sale and lowest price

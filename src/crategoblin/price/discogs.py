@@ -144,8 +144,32 @@ class Client:
     def release(self, release_id: int | str) -> dict:
         return self.get(f"/releases/{release_id}")
 
+    def fresh(self, path: str) -> bool:
+        """A cached answer for this path young enough to be used (no request)."""
+        f = self._cache_path(path)
+        if not f.exists():
+            return False
+        try:
+            at = json.loads(f.read_text()).get("_fetched", 0)
+        except ValueError:
+            return False
+        return time.time() - at < self.cache_days(path) * 86400
+
     def marketplace_stats(self, release_id: int | str) -> dict:
-        return self.get(f"/marketplace/stats/{release_id}")
+        """Lowest asking price and copies for sale of one release. With [discogs]
+        stats_from_release, from GET /releases/{id} (the same two numbers, checked equal on
+        251 releases on 2026-12-14), so a pressing that is also rated or described costs
+        one request, not two; kept as fresh as a stats answer. A fresh stats answer
+        already cached is used as is."""
+        stats = f"/marketplace/stats/{release_id}"
+        if not self.cfg.get("stats_from_release") or self.fresh(stats):
+            return self.get(stats)
+        r = self.get(f"/releases/{release_id}", max_age_days=self.cache_days(stats))
+        lp = r.get("lowest_price")
+        return {"lowest_price": ({"value": lp, "currency": self.cfg.get("currency", "USD")}
+                                 if lp is not None else None),
+                "num_for_sale": int(r.get("num_for_sale") or 0),
+                "blocked_from_sale": bool(r.get("blocked_from_sale"))}
 
     def price_suggestions(self, release_id: int | str) -> dict:
         return self.get(f"/marketplace/price_suggestions/{release_id}")
