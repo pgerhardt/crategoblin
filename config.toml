@@ -423,8 +423,21 @@ rough_ratio = 1.0          # ... at least as many want it as have it ...
 rough_artist_max = 8       # ... an artist with few masters in the catalog, and no chart mention
 # Gem types (names, colours, which signal) are still being designed; each would be
 # [[gems.types]] key = "...", name = "...", colour = "#...", signal = "sampled|loved_rare|odd_mix|rediscovered|rough"
-# With none, every gem shows as a plain gem.
-types = []
+# With none, every gem shows as a plain gem. The first one, for the owner's rulings:
+
+[[gems.types]]
+key = "garnet"
+name = "Star garnet"   # a star on an obscure record (hidden talent)
+colour = "#9b2335"
+signal = "hidden_talent"
+
+[[gems.rulings]]  # the owner's own gem calls, kept whatever the record's price (cg cases: gem/)
+kind = "master"
+id = "279399"     # Peter & Gordon - Woman (1966)
+signal = "hidden_talent"
+why = "Written by Paul McCartney as \"A. Smith\""
+who = "pmg"
+when = "2026-12-14T21:46:13Z"
 
 [keeper.styles]  # Discogs genres and styles: the best and the worst found count
 Rockabilly = 1.2

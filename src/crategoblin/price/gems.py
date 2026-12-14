@@ -15,6 +15,11 @@ Each gem gets one type, the strongest that fits (names in web/words.py, threshol
   text the stories gather). Nothing is guessed; WhoSampled is never asked.
 - opal, rediscovered: reissued only long after the original, and wanted well beyond its
   haves.
+- garnet, hidden talent (a star on an obscure record): a famous name credited out of
+  sight, as writer or under another name. For now only the owner's rulings ([[gems.rulings]]:
+  Peter & Gordon "Woman", written by Paul McCartney as "A. Smith"); a rule from the dump's
+  credits is measured, not shipped (docs/notes-2026-12-14.md). A significance gem: it
+  holds at any price.
 - diamond, in the rough: well rated, wanted, few own it, by an artist with few records
   in the catalog, and no chart mention in the gathered Wikipedia text.
 
@@ -35,7 +40,7 @@ from itertools import combinations
 from pathlib import Path
 
 FILE = "gems.json"
-SIGNALS = ("sampled", "loved_rare", "odd_mix", "rediscovered", "rough")  # the strongest first
+SIGNALS = ("hidden_talent", "sampled", "loved_rare", "odd_mix", "rediscovered", "rough")  # strongest first
 SAMPLED = re.compile(r"\b(sampled|samples? (of|from) this|was sampled|interpolat\w+)\b", re.IGNORECASE)
 CHART = re.compile(r"\b(billboard|hot 100|chart(ed|s)?|top (ten|10|40|forty)|number one|"
                    r"no\. ?1|peaked|hit single|gold record|platinum)\b", re.IGNORECASE)
@@ -247,6 +252,16 @@ def merge(recs: list[dict], run_dir: Path) -> list[dict]:
     return recs
 
 
+def ruled(r: dict, cfg: dict) -> dict[str, str]:
+    """The owner's gem rulings for a sure record ([[gems.rulings]]: kind, id, signal, why),
+    {signal: reason}. An unsure name never counts."""
+    if r.get("check") or not r.get("id"):
+        return {}
+    return {str(x["signal"]): str(x["why"]) for x in cfg.get("rulings") or []
+            if (str(x.get("kind")), str(x.get("id"))) == (str(r.get("kind")), str(r.get("id")))
+            and x.get("signal") and x.get("why")}
+
+
 def for_run(recs: list[dict], release, con, cfg: dict, tags: dict, story_dir: Path,
             artist_masters) -> dict:
     """Gem fields for a run's sure records: {kind-id: {gem, gem_why, gem_score}}.
@@ -263,7 +278,13 @@ def for_run(recs: list[dict], release, con, cfg: dict, tags: dict, story_dir: Pa
             continue
         try:
             rel = release(rid)
-        except Exception:  # noqa: BLE001, S112  (not cached, or refused: no gem)
+        except Exception:  # noqa: BLE001  (not cached, or refused: only a ruling)
+            if ruled(r, cfg):
+                got = ruled(r, cfg)
+                top = next(k for k in SIGNALS if k in got)
+                out[f"{r['kind']}-{r['id']}"] = {
+                    "gem": True, "gem_type": gem_type(got, cfg.get("types") or []),
+                    "gem_why": got[top], "gem_score": 0.0, "gem_signals": got}
             continue
         k = kfacts(rel, None, 0)
         mid = r["id"] if r["kind"] == "master" else rel.get("master_id")
@@ -279,7 +300,7 @@ def for_run(recs: list[dict], release, con, cfg: dict, tags: dict, story_dir: Pa
              "sampled": bool(src), "sample_src": src, "compilation": k["compilation"],
              "artist_masters": artist_masters(r.get("artist") or ""),
              "first_year": first, "gap": gap, "wiki": wiki}
-        got = classify(f, cfg)
+        got = {**ruled(r, cfg), **(classify(f, cfg) or {})} or None
         if got:
             top = next(k for k in SIGNALS if k in got)
             out[f"{r['kind']}-{r['id']}"] = {

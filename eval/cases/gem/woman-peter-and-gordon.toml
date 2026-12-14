@@ -1,0 +1,19 @@
+# A star on an obscure record: a significance gem, not a value one.
+id = "woman-peter-and-gordon"
+job = "703b2e1a54d0"                 # IMG_5965 (45s), Hillcrest Hope
+t = 65.1                             # 1:05
+job_kind = "45"
+record = "Peter & Gordon - Woman (Capitol 45, 1966; Discogs master 279399)"
+said_then = "a sure name at $0.42, no gem (no rating or price signal)"
+truth = """pmg: "The Woman 7\" by a. smith feels like a star on an obscure record - i think it
+was paul mccartney that wrote it?" then "doesnt seem valuable though" and "for sure add it
+to the \"test\" folder". Paul McCartney wrote it under a pseudonym: "A. Smith" on US
+copies, "Bernard Webb" on UK copies."""
+who = "pmg"
+when = "2026-12-14T21:48:10Z"
+ruling = "confirmed"
+
+[expect]                             # a gem at any price, from the owner's ruling ([[gems.rulings]])
+gem = true
+gem_signal = "hidden_talent"
+gem_why_has = "Paul McCartney"
