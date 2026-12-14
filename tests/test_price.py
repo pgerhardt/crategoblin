@@ -45,7 +45,8 @@ def test_get_caches_and_never_stores_the_token(tmp_path):
     assert c.master(100)["title"] == "S.R.O."
     assert len(fake.urls) == 1 and c.cache_hits == 1
     assert fake.headers[0]["Authorization"] == "Discogs token=t0k3n"
-    assert "crategoblin" in fake.headers[0]["User-Agent"]
+    ua = fake.headers[0]["User-Agent"]
+    assert ua and "github" not in ua and "@" not in ua  # generic: no names or contacts
     for f in (tmp_path / "cache").iterdir():
         assert "t0k3n" not in f.read_text()
 
