@@ -63,6 +63,12 @@ def floor(tiers: dict | None, min_tier: str) -> float:
     return float((tiers or {}).get(min_tier, 10))
 
 
+def _band(v: float, tiers: dict | None) -> int:
+    """How many tier floors a price clears (editions in one band show one price)."""
+    return sum(float(f) <= v for f in (tiers or {}).values()
+               if isinstance(f, (int, float)))
+
+
 def annotate(recs: list[dict], cfg: dict | None, tiers: dict | None, min_tier: str) -> list[dict]:
     """Mark each row's pressing state (`pstate`), `rank_value`, and for an open check
     `upside_line` and `upside_clears` (the sought-after edition is at or above min_tier's
@@ -84,7 +90,8 @@ def annotate(recs: list[dict], cfg: dict | None, tiers: dict | None, min_tier: s
             continue
         hi = r.get("value_high")
         if (r.get("kind") == "master" and not r.get("pressing_ids") and not r.get("thin")
-                and v is not None and hi and money(hi) != money(v) and hi > v * (1 + spread)):
+                and v is not None and hi and money(hi) != money(v) and hi > v * (1 + spread)
+                and _band(v, tiers) != _band(hi, tiers)):  # one tier: one price
             r["pstate"] = "approx"
             r["approx"] = f"~{money(v)}–{money(hi).removeprefix('$')}"
             r["upside_line"] = "multiple pressings"

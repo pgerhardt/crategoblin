@@ -65,10 +65,14 @@ def test_states_one_price_approx_unknown_and_lone_listings_rank_below():
                           "editions": [{**EDITIONS[0], "sold": 8.0}, EDITIONS[1]]}],
                         {}, {"gold": 10}, "gold")[0]
     assert r["pstate"] == "investigate" and not r["upside_clears"]
+    tiers = {"silver": 5, "gold": 10, "platinum": 15, "legendary": 20}
     approx = upside.annotate([{"kind": "master", "value": 15.0, "value_high": 20.0,
-                               "tier": "gold"}], {"approx_spread": 0.3}, None, "gold")[0]
+                               "tier": "gold"}], {"approx_spread": 0.3}, tiers, "gold")[0]
     assert approx["pstate"] == "approx" and approx["approx"] == "~$15–20"
     assert approx["upside_line"] == "multiple pressings"
+    one_tier = upside.annotate([{"kind": "master", "value": 11.0, "value_high": 14.0}],
+                               {"approx_spread": 0.2}, tiers, "gold")[0]
+    assert one_tier["pstate"] == "price"  # editions in one tier: one price
     close = upside.annotate([{"kind": "master", "value": 15.0, "value_high": 16.0}],
                             {"approx_spread": 0.3}, None, "gold")[0]
     assert close["pstate"] == "price" and "approx" not in close
