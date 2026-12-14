@@ -86,7 +86,10 @@ def cli_runner(cfg: dict) -> Runner:
             timing(run_dir, name, start=time.time())
             with log.open("a") as fh:
                 fh.write(f"== {name}\n")
-                p = subprocess.Popen([sys.executable, "-m", "crategoblin.cli", *args],
+                from crategoblin import guard
+
+                # its own memory ceiling, stopped if the box runs low (guard.py)
+                p, low = guard.popen([sys.executable, "-m", "crategoblin.cli", *args], cfg,
                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                      text=True, bufsize=1, env=job_env(job))
                 for line in p.stdout:
@@ -95,6 +98,8 @@ def cli_runner(cfg: dict) -> Runner:
                     if words:
                         progress(name, words)
                 if p.wait() != 0:
+                    if low.is_set():
+                        raise RuntimeError(f"{name} stopped: the box ran low on memory")
                     raise RuntimeError(f"{name} failed (see log)")
             timing(run_dir, name, end=time.time())
     return run

@@ -559,6 +559,17 @@ def cmd_cases(args: argparse.Namespace) -> int:
     return 0 if passed == n else 1
 
 
+def cmd_guard(args: argparse.Namespace) -> int:
+    """A batch job under the memory guard (crategoblin/guard.py)."""
+    from crategoblin import guard
+
+    cmd = args.cmd[1:] if args.cmd[:1] == ["--"] else args.cmd
+    if not cmd:
+        print("usage: cg guard -- <command> ...")
+        return 2
+    return guard.run(cmd, config.load(), serial=not args.parallel)
+
+
 def cmd_unknown(args: argparse.Namespace) -> int:
     """Every saved unknown cover as images plus unknown.csv (see web/unknown.py)."""
     import sqlite3
@@ -789,6 +800,11 @@ def main(argv: list[str] | None = None) -> int:
     ca.add_argument("--scoreboard", default=str(ROOT / "eval/scoreboard.md"))
     ca.add_argument("--out", help="export: CSV path (default data/cases/missed-value.csv)")
     ca.set_defaults(fn=cmd_cases)
+    gd = sub.add_parser("guard", help="run a batch job guarded: memory ceiling, stopped "
+                        "when the box runs low, one at a time (cg guard -- cmd ...)")
+    gd.add_argument("cmd", nargs=argparse.REMAINDER)
+    gd.add_argument("--parallel", action="store_true", help="do not wait for other guarded jobs")
+    gd.set_defaults(fn=cmd_guard)
     uk = sub.add_parser("unknown", help="covers saved as unknown in the web app")
     uk_sub = uk.add_subparsers(dest="what", required=True)
     ux = uk_sub.add_parser("export", help="write them as images plus unknown.csv")
