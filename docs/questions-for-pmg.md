@@ -21,3 +21,9 @@ Answer any time; nothing is waiting on them. The default I took is in brackets.
 9. 283205C9 at 0:34: the key says "25 Most Beloved" (title partly read, low confidence),
    but the cover text read there is "ANDRE KOSTELANETZ | wonderland | of sound". Is the
    key's row the record before or after, or is it really Kostelanetz?
+10. HDR speed-up (25–30% faster finding on 4K HDR crates) is held back only by the answer
+    keys: IMG_5961 at 1:22 is left blank in the key but is Tennessee Ernie Ford "Nearer The
+    Cross" (Capitol, clear on the still); IMG_5954 at 0:27 the key's title is "Guitar
+    Concertos" where Discogs lists the four concertos by name. May I fill in the first and
+    add Discogs's title as an alternative for the second (your call; I don't change keys
+    myself), and then re-judge?

@@ -59,7 +59,8 @@ def test_two_pass_keeps_the_top_and_flips_with_fewer_requests(tmp_path, monkeypa
     assert all(p.value < rank.flip_line(FLIP) for p in rough)
     assert len(two_fetch.urls) < len(full_fetch.urls)
     # the first snapshot after pass 1 is the full rough list
-    assert len(seen[0]) == N - 1 and all(p.rough for p in seen[0])  # one album folded
+    assert all(p.pending for p in seen[0])  # first: every name, prices on their way
+    assert len(seen[1]) == N - 1 and all(p.rough for p in seen[1])  # one album folded
 
 
 def test_album_records_are_always_looked_up_in_full(tmp_path, monkeypatch):

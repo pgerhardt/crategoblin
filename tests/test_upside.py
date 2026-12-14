@@ -196,3 +196,16 @@ def test_a_visits_to_review_counts_the_cards_still_waiting(crate):  # noqa: F811
     assert before >= 1
     c.post(f"/jobs/{job}/rate", content=f"rkey={key(a)}&verdict=1", headers=FORM)
     assert n() == before - 1                         # labeled: it left the queue
+
+
+def test_a_crate_being_priced_shows_its_names_at_once_on_the_visit(crate):  # noqa: F811
+    import json as _json
+    app, c, job, _ = crate
+    run = app.state.store.run_dir(job)
+    recs = _json.loads((run / "ranked.json").read_text())
+    for r in recs:
+        r.update(pending=True, value=None)
+    (run / "ranked.partial.json").write_text(_json.dumps(recs))
+    app.state.store.update(job, status="running", stage="Pricing", detail="Pricing 0 of 9")
+    page = c.get(f"/visits/{visit(app)}/list", headers=ALICE_H).text
+    assert "pricing…" in page

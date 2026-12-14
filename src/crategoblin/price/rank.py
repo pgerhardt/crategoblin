@@ -430,13 +430,17 @@ def price_run(client: Client, preds: list[dict], cfg: dict, quest_masters: set[s
     min_conf = (cfg.get("confidence") or {}).get("min", 0)
     order = sorted(out, key=lambda p: p.conf < min_conf)  # stable: video order within
     first = rough_lookup if two else lookup
+    if partial:  # every name at once, marked "pricing…" until its price is in (pmg 2026-12-14)
+        for p in out:
+            p.pending = True
+        partial(_snapshot(out, cfg, con))
     for n, p in enumerate(order, 1):
         first(client, p, quest_masters, con, cfg.get("album"))
-        if n % 10 == 0:
+        p.__dict__.pop("pending", None)
+        if n % 5 == 0 or n == len(out):
             log(f"priced {n}/{len(out)} ({client.requests} requests)")
         if partial and n % every == 0 and n < len(out):
-            done = {id(q) for q in order[:n]}
-            partial(_snapshot([q for q in out if id(q) in done], cfg, con))
+            partial(_snapshot(out, cfg, con))
     if two and not refine:
         settle(out, cfg, con)
         return out

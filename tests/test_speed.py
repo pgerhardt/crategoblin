@@ -74,4 +74,7 @@ def test_partial_rankings_and_early_prices_leave_the_final_list_unchanged(tmp_pa
                            partial=seen.append, every=1)
     assert later.urls == []  # everything was already fetched
     assert [p.__dict__ for p in again] == [p.__dict__ for p in plain]
-    assert len(seen) == 1 and len(seen[0]) == 1  # one record priced, one to go
+    # every name at once, each "pricing…" until looked up; then one priced, one to go
+    assert len(seen) == 2 and len(seen[0]) == 2 and all(p.pending for p in seen[0])
+    assert sorted(bool(getattr(p, "pending", False)) for p in seen[1]) == [False, True]
+    assert not any("pending" in p.__dict__ for p in again)  # nothing of it in ranked.json
