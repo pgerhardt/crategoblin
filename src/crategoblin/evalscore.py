@@ -90,12 +90,41 @@ _ROMAN = {"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7, "viii":
 _NUMBERED = re.compile(r"\b(vol|volume|part|pt|book|no)\s+(" + "|".join(_ROMAN) + r")\b")
 
 
+# Italian and French elision: "Dell' Oblio" is "Dell'Oblio", "L' Arlesienne" "L'Arlesienne"
+_ELISION = re.compile(r"\b(l|d|dell|nell|dall|all|sull|degl|dagl|un|qu|j|c|n|s|m|t)['\u2019]\s+",
+                      re.IGNORECASE)
+ALIASES: dict[str, str] | None = None  # variant word -> one spelling; None: from config.toml
+
+
+def aliases() -> dict[str, str]:
+    """[eval.aliases] of config.toml, one spelling for each listed variant: transliterated
+    composer names ("Tschaikowsky", "Haendel") that accents alone do not settle."""
+    global ALIASES
+    if ALIASES is None:
+        try:
+            from crategoblin import config
+            table = config.load().get("eval", {}).get("aliases", {})
+        except Exception:  # noqa: BLE001 - scoring works without the list
+            table = {}
+        ALIASES = {_plain(v): _plain(k) for k, vs in table.items() for v in vs}
+    return ALIASES
+
+
+def _plain(s: str) -> str:
+    s = unicodedata.normalize("NFKD", _ELISION.sub(r"\1'", str(s or "")))
+    s = s.encode("ascii", "ignore").decode().lower().replace("&", " and ").replace("'", "")
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", s).split())
+
+
 def _norm(s: str) -> str:
-    """Lowercase, accents and punctuation dropped, "&" read as "and", and a Roman volume
-    or part number read as digits ("Vol. I" == "Vol. 1")."""
-    s = unicodedata.normalize("NFKD", str(s or "")).encode("ascii", "ignore").decode()
-    s = s.lower().replace("&", " and ").replace("'", "")
-    s = " ".join(re.sub(r"[^a-z0-9]+", " ", s).split())
+    """Lowercase, accents and punctuation dropped, "&" read as "and", an elided article
+    joined ("Dell' Oblio" == "Dell'Oblio"), a listed transliteration read as one spelling
+    ([eval.aliases]), and a Roman volume or part number read as digits ("Vol. I" ==
+    "Vol. 1")."""
+    s = _plain(s)
+    al = aliases()
+    if al:
+        s = " ".join(al.get(w, w) for w in s.split())
     return _NUMBERED.sub(lambda m: f"{m.group(1)} {_ROMAN[m.group(2)]}", s)
 
 
