@@ -274,13 +274,13 @@ def for_run(recs: list[dict], release, con, cfg: dict, tags: dict, story_dir: Pa
         if r.get("check") or not r.get("id"):
             continue
         rid = r["id"] if r["kind"] == "release" else (r.get("common_ids") or [None])[0]
-        if not rid:
-            continue
         try:
-            rel = release(rid)
-        except Exception:  # noqa: BLE001  (not cached, or refused: only a ruling)
-            if ruled(r, cfg):
-                got = ruled(r, cfg)
+            rel = release(rid) if rid else None
+        except Exception:  # noqa: BLE001  (not cached, or refused)
+            rel = None
+        if rel is None:  # nothing to judge it by: only the owner's ruling
+            got = ruled(r, cfg)
+            if got:
                 top = next(k for k in SIGNALS if k in got)
                 out[f"{r['kind']}-{r['id']}"] = {
                     "gem": True, "gem_type": gem_type(got, cfg.get("types") or []),
