@@ -177,21 +177,29 @@ def thumbnail(img: np.ndarray, q: np.ndarray | None, px: int, cfg: dict) -> np.n
 def make_thumbs(run: Path, ask, px: int, cfg: dict) -> dict:
     """Straightened thumbnails, covers/<crop>, for every record ranked in a run.
 
-    `ask(crop_path, prompt)` is the local model. Returns {crop: "straight" | "plain"};
+    `ask(crop_path, prompt)` is the local model, asked `cfg["workers"]` crops at a time
+    (the server batches them). Returns {crop: "straight" | "plain"}, in list order;
     a crop marked plain gets no file here, so the web app falls back to its plain crop."""
+    from concurrent.futures import ThreadPoolExecutor
+
     out = run / "covers"
     out.mkdir(exist_ok=True)
     ranked = json.loads((run / "ranked.json").read_text())
-    done: dict = {}
-    for crop in dict.fromkeys(r["crop"] for r in ranked if r.get("crop")):
+
+    def one(crop: str) -> str | None:
         src = run / crop
         img = cv2.imread(str(src)) if src.exists() else None
         if img is None:
-            continue
+            return None
         q = corners_from_answer(ask(src, CORNERS_PROMPT), img.shape, cfg)
         th = thumbnail(img, q, px, cfg)
-        done[crop] = "plain" if th is None else "straight"
         if th is not None:
             cv2.imwrite(str(out / crop), th, [cv2.IMWRITE_JPEG_QUALITY, 82])
+        return "plain" if th is None else "straight"
+
+    crops = list(dict.fromkeys(r["crop"] for r in ranked if r.get("crop")))
+    with ThreadPoolExecutor(max(1, int(cfg.get("workers", 1)))) as ex:
+        got = list(ex.map(one, crops))
+    done = {c: g for c, g in zip(crops, got) if g is not None}
     (out / "index.json").write_text(json.dumps(done, indent=1))
     return done

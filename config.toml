@@ -200,6 +200,7 @@ min_area = 0.12            # corners enclosing less of the frame than this are n
 aspect = [0.5, 2.4]        # width / height of the corners' box a cover can have on screen
 angles = [60.0, 120.0]     # every corner angle within this, else the plain crop is kept
 max_side = 2048            # straightened cover size before shrinking to [web] thumb_px
+workers = 12               # covers asked of the local model at once (it batches; 1 took 89 s for 63)
 
 [web]  # `cg serve`: phone-first web app on the box
 home = "visits"        # first screen: "visits" (the Visits list; Dig, to record, at /dig) or "dig" (Dig at /)
