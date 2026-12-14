@@ -477,3 +477,21 @@ body.sheet-open { overflow: hidden; }
 .rv-pick{display:block;width:100%;text-align:left;min-height:44px;padding:.6rem .8rem;margin:.4rem 0}
 .rv-pick span{display:block;font-size:.85rem;margin-top:.15rem}
 .rv-btns-2{grid-template-columns:1fr 1fr}
+
+/* Tap targets at least 44 px, and titles that wrap instead of cutting off (phone walk,
+   2026-12-14: docs/phone-walk-2026-12-14.md) */
+.gear { width: 44px; height: 44px; }
+.back { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
+.chips button, .chips a, .play-list, .seg button, .views button { min-height: 44px; }
+.viewbar .play-list { width: 44px; height: 44px; }
+details > summary { min-height: 44px; min-width: 44px; display: flex; align-items: center; justify-content: center; }
+.rv-alts .linkish, .rv-seen .linkish { min-height: 44px; }
+input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select { min-height: 44px; }
+input[type=checkbox], input[type=radio] { width: 24px; height: 24px; }
+.title, .artist { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; overflow: hidden; }
+.where { white-space: normal; }
+.menu-box a, .menu-box button { display: flex; align-items: center; min-height: 44px; }
+.sub-head .only-new { min-height: 32px; padding: 6px 0; }
+form[action^="/unknown/"] button { min-height: 44px; }
+.quiet-link { display: inline-block; padding: 12px 0; }
