@@ -133,6 +133,7 @@ def _price_warmer(cfg: dict, con, run: Path):
     if not os.environ.get("DISCOGS_TOKEN"):
         return None
     client = discogs.Client(cfg["discogs"], ROOT / cfg["discogs"]["cache_dir"])
+    client.local = _details(cfg)
     return Warmer(client, con, rank_config(cfg)["album"], log=lambda s: print(s, flush=True),
                   partial=lambda snap: write_partial(run, snap), rank_cfg=rank_config(cfg),
                   every=cfg["ranking"].get("partial_every", 10),
@@ -254,6 +255,7 @@ def cmd_rank(args: argparse.Namespace) -> int:
         return 1
     load_env(ROOT / ".env")
     client = discogs.Client(cfg["discogs"], ROOT / cfg["discogs"]["cache_dir"])
+    client.local = _details(cfg)
     asked_before = client.requests  # the live worker keeps one client across batches
     from crategoblin.price import quest as quest_mod
 
@@ -475,6 +477,24 @@ def cmd_art(args: argparse.Namespace) -> int:
     load_env(ROOT / ".env")
     client = discogs.Client(cfg["discogs"], ROOT / cfg["discogs"]["cache_dir"])
     art.run(run, client, acfg, ROOT / acfg.get("dir", "data/art"), int(cfg["web"]["thumb_px"]))
+    return 0
+
+
+def _details(cfg: dict):
+    """The dump's release details (identify/details.py) when built, else None."""
+    from crategoblin.identify import details
+
+    return details.open_local(cfg, ROOT)
+
+
+def cmd_details_build(args: argparse.Namespace) -> int:
+    """The release-details side table from the Discogs releases dump (identify/details.py)."""
+    from crategoblin.identify import catalog, details
+
+    cfg = config.load()
+    dump = Path(args.releases) if args.releases else catalog.latest_dump(
+        ROOT / "data/discogs", "releases")
+    details.build(ROOT / cfg["catalog"]["details_db"], dump)
     return 0
 
 
@@ -769,6 +789,10 @@ def main(argv: list[str] | None = None) -> int:
     ar = sub.add_parser("art", help="Discogs cover art for a run's sure records (display)")
     ar.add_argument("run_dir")
     ar.set_defaults(fn=cmd_art)
+
+    db_ = sub.add_parser("details-build", help="release details side table from the dump")
+    db_.add_argument("--releases", default="")
+    db_.set_defaults(fn=cmd_details_build)
 
     kp = sub.add_parser("keepers", help="keeper scores for a run's sure records (after rank)")
     kp.add_argument("run_dir")

@@ -358,3 +358,53 @@ def test_a_find_whose_name_the_ocr_never_read_waits_in_check():
 
 def test_half_a_dollar_is_not_zero():
     assert rank.money(0.5) == "$1" and rank.money(0.49) == "<$1"
+
+
+def test_release_details_come_from_the_dump_when_it_has_them(tmp_path):
+    import gzip
+
+    from crategoblin.identify import details
+    from crategoblin.price import sets
+
+    dump = tmp_path / "releases.xml.gz"
+    with gzip.open(dump, "wt") as f:
+        f.write('<releases><release id="7"><labels><label name="X" catno="X 1"/></labels>'
+                '<formats><format name="Vinyl" qty="2" text="Gatefold"><descriptions>'
+                '<description>LP</description></descriptions></format></formats>'
+                '<master_id is_main_release="true">70</master_id><country>US</country>'
+                '<tracklist><track><position>A1</position></track><track><position>B1'
+                '</position><sub_tracks><track><position>B1a</position></track>'
+                '</sub_tracks></track><track><position>C1</position></track>'
+                '<track><position>D1</position></track></tracklist></release>'
+                '<release id="8"><formats><format name="CD" qty="1"/></formats></release>'
+                '</releases>')
+    db = tmp_path / "details.db"
+    assert details.build(db, dump, log=lambda s: None) == 1  # vinyl only
+    fake = Fake({"/releases/9": [200, {"id": 9, "formats": [{"name": "Vinyl", "qty": "1"}]}]})
+    c = client(tmp_path, fake)
+    c.local = details.Local(db)
+    r = c.details(7)
+    assert not fake.urls and r["master_id"] == 70 and r["labels"][0]["catno"] == "X 1"
+    assert [t["position"] for t in r["tracklist"]] == ["A1", "B1", "C1", "D1"]
+    assert sets.info(r) == {"discs": 2, "box": False, "sides": ["A", "B", "C", "D"]}
+    assert c.details(9)["id"] == 9 and len(fake.urls) == 1  # not in the dump: the API
+
+
+def test_cache_lifetime_by_request_kind(tmp_path):
+    c = discogs.Client({**CFG, "cache_days_for": {"/marketplace/stats/{id}": 2}},
+                       tmp_path / "c", token="t")
+    assert c.cache_days("/marketplace/stats/12") == 2
+    assert c.cache_days("/masters/12/versions?page=1") == 7
+
+
+def test_a_sibling_masters_main_release_comes_from_the_catalog(tmp_path):
+    import sqlite3
+
+    con = sqlite3.connect(":memory:")
+    con.execute("CREATE TABLE masters (master_id INTEGER, main_release_id INTEGER)")
+    con.execute("INSERT INTO masters VALUES (100, 555)")
+    fake = Fake()
+    c = client(tmp_path, fake)
+    assert rank._main_release(c, 100, con) == 555 and not fake.urls
+    rank._main_release(c, 100, None)
+    assert fake.urls and "/masters/100" in fake.urls[0]

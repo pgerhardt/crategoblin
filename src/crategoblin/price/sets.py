@@ -18,6 +18,7 @@ from __future__ import annotations
 import re
 
 from crategoblin.price.discogs import Client, DiscogsError
+from crategoblin.price.discogs import details as discogs_details
 
 SIDE = re.compile(r"\bside[\s:#-]+([1-9]|[a-h])\b", re.IGNORECASE)  # "Side 3", "SIDE: C"
 GLUED = re.compile(r"\bside([1-9]|[a-h])\b", re.IGNORECASE)  # "SIDE7": often an OCR run-on
@@ -133,7 +134,7 @@ def mark(client: Client, p, pressings: int = 3) -> None:
     found = []
     for rid in ids:
         try:
-            found.append(info(client.release(rid)))
+            found.append(info(discogs_details(client, rid)))
         except DiscogsError:
             continue
     multi = [f for f in found if f]

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import math
 import re
+import sqlite3
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -218,13 +219,26 @@ def _versions(client: Client, master_id) -> list[dict]:
     return v.get("versions", [])
 
 
+def _main_release(client: Client, master_id: int | str, con=None):
+    """A master's main release: from the local catalog (the dump) when it knows it, else
+    one API request."""
+    if con is not None:
+        try:
+            row = con.execute("SELECT main_release_id FROM masters WHERE master_id = ?",
+                              (int(master_id),)).fetchone()
+        except (ValueError, sqlite3.Error):
+            row = None
+        if row and row[0]:
+            return row[0]
+    return client.master(master_id).get("main_release")
+
+
 def _main_price(client: Client, master_id: int | str, n: int = 3,
-                fcfg: dict | None = None) -> float | None:
+                fcfg: dict | None = None, con=None) -> float | None:
     """A sibling master's common-copy price (album.py's median takes these). Never the
     master's own lowest price: Discogs gives that over every format, CDs included."""
-    m = client.master(master_id)
-    return common_price(client, _versions(client, master_id), m.get("main_release"), n,
-                        fcfg).value
+    return common_price(client, _versions(client, master_id),
+                        _main_release(client, master_id, con), n, fcfg).value
 
 
 def lookup(client: Client, p: Priced, quest_masters: set[str], con=None,
@@ -269,7 +283,7 @@ def lookup(client: Client, p: Priced, quest_masters: set[str], con=None,
                 from crategoblin.price.album import siblings
                 ids = siblings(con, p.id, acfg)
                 if len(ids) > 1:
-                    prices = [x for x in [p.value] + [_main_price(client, i, n, fcfg)
+                    prices = [x for x in [p.value] + [_main_price(client, i, n, fcfg, con)
                                                        for i in ids[1:]] if x is not None]
                     if len(prices) > 1 and not (backed and median(prices) > p.value):
                         p.value = round(median(prices), 2)

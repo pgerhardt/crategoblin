@@ -63,6 +63,7 @@ fuzzy_match_threshold = 85
 
 [catalog]
 db_path = "data/discogs/catalog-kinds.db"  # relative to the repo root; built 2026-12-12 with vinyl kinds (catalog.db: the older build, no kinds)
+details_db = "data/discogs/release-details.db"  # formats, tracks, identifiers per vinyl release (`cg details-build`): not asked of the API
 dump_dir = "data/discogs"
 vinyl_formats = ["Vinyl"]             # release formats kept in the releases table
 batch_size = 5000                     # rows per insert batch while indexing
@@ -152,6 +153,12 @@ burst_above = 15          # while more than this many requests remain in Discogs
 burst_gap_seconds = 0.25  # ... space requests this closely (the window still caps at 60/min)
 backoff_seconds = 10.0     # ... wait this long (also the base wait after a 429 or 5xx)
 retries = 3
+
+[discogs.cache_days_for]  # by request kind; the rest use cache_days
+"/marketplace/stats/{id}" = 2          # lowest asking price, copies for sale: drift daily
+"/masters/{id}" = 2                    # the master's copies for sale and lowest price
+"/masters/{id}/versions" = 30          # pressings and their have / want: drift slowly
+"/marketplace/price_suggestions/{id}" = 7
 
 [liquidity]  # placeholder "how fast it sells": community wants across pressings per copy for sale
 adjust_ranking = true  # rank by value x (1 + weight x liquidity); false ranks by value alone
