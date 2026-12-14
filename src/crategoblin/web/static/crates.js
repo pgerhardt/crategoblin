@@ -3,7 +3,8 @@
   var box = document.getElementById("crates");
   if (!box) return;
   var every = 1000 * Number(box.dataset.every || 2);
-  var timer = null;
+  var timer = null, lastSaid = "", lastList = 0;
+  var listEvery = 1000 * Number(box.dataset.listEvery || 8);
   function tick() {
     timer = null;
     // a page swapped away (nav.js): stop, unless it is the sending page kept aside
@@ -20,6 +21,17 @@
           if (on) on.setAttribute("aria-current", "true");
         }
         if (settled && !box.dataset.settled && window.cgListReload) window.cgListReload();
+        // while a crate is worked on, its names and then its prices fill the list in place
+        // (no reload): refresh the list when the crate's progress words change, at most
+        // every listEvery seconds
+        else if (!settled && window.cgListReload) {
+          var said = box.textContent.replace(/\s+/g, " ");
+          var now = Date.now();
+          if (said !== lastSaid && now - lastList > listEvery) {
+            lastSaid = said; lastList = now;
+            window.cgListReload();
+          }
+        }
         if (settled) box.dataset.settled = "1"; else delete box.dataset.settled;
         if (!settled || window.cgUploading) schedule(every);
       });

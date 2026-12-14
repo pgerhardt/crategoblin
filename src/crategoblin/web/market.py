@@ -54,6 +54,8 @@ def long(r: dict) -> str:
 
 def price_html(r: dict) -> Markup:
     """The list row's price span: a thin market drops the tier colour and says so."""
+    if r.get("pending"):  # named, price still being looked up (a crate being priced)
+        return Markup('<span class="price unknown pending">pricing…</span>')
     if r.get("pstate") == "investigate":
         return Markup('<span class="price pcheck">Check pressing</span>')
     if r.get("approx"):

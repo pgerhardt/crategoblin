@@ -93,7 +93,7 @@ def test_progress_lines_in_plain_words():
     assert plain("59 segments -> /x/predictions.json") == "Found 59 records"
     assert plain("ocr: 25/59") == "Naming 25 of 59"
     assert plain("named 37/45 crops (ocr 17, vlm 20) in 155.0s") == "Named 37 of 45"
-    assert plain("priced 10/39 (0 requests)") == "Getting prices, 10 of 39"
+    assert plain("priced 10/39 (0 requests)") == "Pricing 10 of 39"
     assert plain("[W:onnxruntime] CUDAExecutionProvider") is None
 
 
@@ -128,3 +128,9 @@ def test_a_two_album_set_is_not_another_copy_of_one_album():
                     (1644335, "The Monkees", "More Of The Monkees"),
                     (2415742, "The Monkees", "The Monkees / More Of The Monkees")])
     assert set(siblings(con, 23658, CFG)) == {23658, 1644335}
+
+
+def test_a_record_still_being_priced_says_so():
+    from crategoblin.web import market
+    assert "pricing…" in market.price_html({"pending": True, "value": None})
+    assert "Value unknown" in market.price_html({"value": None})

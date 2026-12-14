@@ -476,7 +476,10 @@ class Flow:
         owner's thumbs applied), dearest first or best listen first; unsure ones apart.
         On a repeat visit to a store each is marked new there or seen before; only="new"
         keeps the new ones. Each row knows every crate of the visit it was seen in."""
-        crates = [(c.job, v, c) for c in self.visits.crates(v.id) if c.job.status == "done"]
+        # a crate still being worked on shows what it has so far: its names as soon as they
+        # are read, each "pricing…" until its price is in (ranked.partial.json)
+        crates = [(c.job, v, c) for c in self.visits.crates(v.id)
+                  if c.job.status in ("done", "live") or c.job.status == "running" and not c.job.rerun]
         rows = self.sightings(owner, crates, history=True)
         key = SORT_KEY.get(sort, "value")
         key = "rank_value" if key == "value" else key

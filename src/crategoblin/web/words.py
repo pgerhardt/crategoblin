@@ -12,7 +12,7 @@ RULES: list[tuple[re.Pattern, str]] = [
     (re.compile(r"^vlm: (\d+) crops,"), "Took a closer look at {0}"),
     (re.compile(r"^claude: (\d+) unnamed crops"), "Checking {0} hard ones"),
     (re.compile(r"^named (\d+)/(\d+) crops"), "Named {0} of {1}"),
-    (re.compile(r"^priced (\d+)/(\d+)"), "Getting prices, {0} of {1}"),
+    (re.compile(r"^priced (\d+)/(\d+)"), "Pricing {0} of {1}"),
 ]
 
 START = {"Finding records": "Finding records…", "Naming them": "Naming…",
