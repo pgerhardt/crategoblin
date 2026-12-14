@@ -30,6 +30,7 @@ create table if not exists settings (
 # what can send a phone alert (Settings page): (name, label, on by default)
 KINDS = [("gold", W["a_gold"], True),
          ("quest", W["a_wantlist"], True),
+         ("pressing", W["a_pressing"] + " (a dearer pressing at that tier or up)", True),
          ("wanted", W["a_demand"] + " (many want it, few have it)", False),
          ("shiny", W["a_shiny"] + " (a pressing collectors look for exists)", False),
          ("keeper", W["a_essentials"] + " (worth owning for the music)", False)]
@@ -54,6 +55,9 @@ def why_alert(r: dict, min_tier: str, on: dict[str, bool], keeper_min: float) ->
         return W["b_wantlist"]
     if r.get("check"):
         return ""
+    if (on.get("pressing", True) and r.get("upside_clears") and r.get("check_pressing")
+            and r.get("value_upside")):  # upside.annotate marks it
+        return "pressing"
     if (on.get("gold", True) and not r.get("thin") and not r.get("set_missing")
             and rank(r.get("tier")) >= rank(min_tier)):
         return "FLIP" if r.get("flip") else "money"
@@ -77,17 +81,28 @@ def alert_for(recs: list[dict], min_tier: str, crate: str, on: dict[str, bool] |
     if not tagged:
         return None
     # money and want-list finds lead; then the rest, dearest first
-    tagged.sort(key=lambda rw: (rw[1] not in (W["b_wantlist"], "FLIP", "money"),
+    tagged.sort(key=lambda rw: (rw[1] not in (W["b_wantlist"], "FLIP", "money", "pressing"),
                                 -(rw[0].get("value") or 0)))
     good = [r for r, _ in tagged]
     top, why = tagged[0]
     from crategoblin.price.rank import money
 
-    tag = "" if why == "money" else f" {why}"
     n = len(good)
-    return {"title": f"{crate}: {n} find{'s' if n > 1 else ''}",
+    title = f"{crate}: {n} find{'s' if n > 1 else ''}"
+    if why == "pressing":
+        return {"title": title, "body": pressing_words(top)}
+    tag = "" if why == "money" else f" {why}"
+    return {"title": title,
             "body": f"Best: {top.get('title')}, {top.get('artist')}, "
                     f"{money(top.get('value'))}{tag}"}
+
+
+def pressing_words(r: dict) -> str:
+    """'Check pressing: Firesides And Guitars, $11 or up to $200'."""
+    from crategoblin.price.rank import money
+
+    return (f"{W['check_pressing']}: {r.get('title')}, {money(r.get('value'))} "
+            f"or up to {money(r.get('value_upside'))}")
 
 
 class Push:

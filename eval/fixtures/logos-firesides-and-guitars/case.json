@@ -1,0 +1,82 @@
+{
+ "row": {
+  "t": 91.2,
+  "artist": "Logos",
+  "title": "Firesides And Guitars",
+  "kind": "master",
+  "id": "753633",
+  "value": 10.75,
+  "value_low": 6.99,
+  "value_high": 200.0,
+  "source": "lowest asking price over the 2 most-owned pressings",
+  "want": 189,
+  "have": 129,
+  "for_sale": 47,
+  "quest": false,
+  "quest_match": "",
+  "owned": "",
+  "tier": "gold",
+  "flip": false,
+  "liquidity": 0.7261996578269294,
+  "hint": "sells fast",
+  "score": 13.48232621257382,
+  "price_have": 114,
+  "price_for_sale": 33,
+  "price_want": 180,
+  "crop": "crop_0064_0091.2s.jpg",
+  "sightings": 1,
+  "value_own": 10.75,
+  "album_entries": 1,
+  "rough": false,
+  "master_of": "",
+  "trust": "ok",
+  "conf": 1.0,
+  "why": [],
+  "check": false,
+  "common_ids": [
+   "5514169",
+   "7438624"
+  ],
+  "reads": [
+   {
+    "is_record": true,
+    "artist": "Logos",
+    "title": "Fireides and Guitars",
+    "label": "",
+    "catalog_number": "",
+    "other_text": ""
+   }
+  ],
+  "text": "Logos |   ayf",
+  "check_pressing": true,
+  "value_upside": 200.0,
+  "upside_if": "original 1974: 1 for sale at $200, 143 want",
+  "reissue_note": "2014 reissue",
+  "tells": [
+   "Original: Audio House AHSPL 113L74, 1974 US",
+   "Common: Out-Sider OSR025, 2014 Spain"
+  ],
+  "pressing": "",
+  "pressing_ids": [],
+  "big": false,
+  "rating": 4.5,
+  "votes": 10,
+  "good_listen": 4.442,
+  "name_read": true,
+  "catno": "",
+  "names": [],
+  "catnos": [],
+  "set": {},
+  "set_seen": {
+   "sides": [],
+   "discs": [],
+   "of": 0,
+   "glued": [],
+   "parts": [],
+   "prefix": []
+  },
+  "sleeve": "",
+  "errors": []
+ },
+ "job": "931245916973"
+}

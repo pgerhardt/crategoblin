@@ -427,3 +427,12 @@ body.sheet-open { overflow: hidden; }
 .live-card { border: 1.5px solid var(--accent); }
 .live-card .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #d12d2d; vertical-align: middle; }
 .live-card .live-go { font-weight: 600; font-size: 17px; }
+/* the upside line under a row price ("or $200 if 1974 original") */
+.right .upside { font-size: 12px; font-weight: 600; color: var(--fg); max-width: 9.5em; text-align: right; line-height: 1.2; }
+/* the sheet pressing choice: original or reissue */
+.sh-pressing { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 10px; }
+.sh-pressing form { flex: 1 1 40%; }
+.sh-pressing button { width: 100%; min-height: 44px; border-radius: 12px; border: 1px solid var(--fg); background: none; color: var(--fg); font-weight: 600; font-size: 15px; }
+.sh-pressing button.ghost { border-color: var(--line); font-weight: 500; }
+.sh-missed { display: flex; gap: 8px; margin: 8px 0; }
+.sh-missed input[name=note] { flex: 1; min-width: 0; }

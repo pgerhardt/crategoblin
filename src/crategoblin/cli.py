@@ -515,6 +515,39 @@ def cmd_review(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_cases(args: argparse.Namespace) -> int:
+    """Run the regression cases (eval/cases, offline from eval/fixtures), or export the
+    app's "Flag as missed value" marks to turn into new ones."""
+    from crategoblin import cases
+
+    cfg = config.load()
+    if args.what == "export":
+        out = Path(args.out) if args.out else ROOT / "data" / "cases" / "missed-value.csv"
+        n = cases.export(ROOT / cfg["web"]["data_dir"] / "jobs.db", out)
+        print(f"{n} flagged record(s) -> {out}")
+        return 0
+    got = []
+    for c in cases.load(ROOT):
+        if args.kind and c["kind"] != args.kind:
+            continue
+        ok, bad = cases.run(ROOT, cfg, c)
+        got.append((c, ok))
+        print(f"{'PASS' if ok else 'FAIL'}  {c['kind']:<14} {c['id']}")
+        for b in bad:
+            print(f"      {b}")
+    n, passed = len(got), sum(ok for _, ok in got)
+    print(f"{passed} of {n} cases pass")
+    if args.name:
+        board = Path(args.scoreboard)
+        when = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M")
+        failing = ", ".join(c["id"] for c, ok in got if not ok) or "none"
+        with open(board, "a") as f:
+            f.write(f"| {when} | {args.name} | {n} cases | - | - | - | - | - | cases: "
+                    f"{passed} of {n} pass; failing: {failing} |\n")
+        print(f"logged to {board}")
+    return 0 if passed == n else 1
+
+
 def cmd_unknown(args: argparse.Namespace) -> int:
     """Every saved unknown cover as images plus unknown.csv (see web/unknown.py)."""
     import sqlite3
@@ -737,6 +770,14 @@ def main(argv: list[str] | None = None) -> int:
     rx.add_argument("job", help="the crate's job id")
     rx.add_argument("--out", help="CSV path (default data/review/JOB.csv)")
     rx.set_defaults(fn=cmd_review)
+    ca = sub.add_parser("cases", help="regression cases (eval/cases): run them offline, "
+                        "or export the app's missed-value flags")
+    ca.add_argument("what", nargs="?", choices=["run", "export"], default="run")
+    ca.add_argument("--kind", help="only this kind: missed-value, pressing-link, wrong-match")
+    ca.add_argument("--name", help="log the result to the scoreboard under this name")
+    ca.add_argument("--scoreboard", default=str(ROOT / "eval/scoreboard.md"))
+    ca.add_argument("--out", help="export: CSV path (default data/cases/missed-value.csv)")
+    ca.set_defaults(fn=cmd_cases)
     uk = sub.add_parser("unknown", help="covers saved as unknown in the web app")
     uk_sub = uk.add_subparsers(dest="what", required=True)
     ux = uk_sub.add_parser("export", help="write them as images plus unknown.csv")

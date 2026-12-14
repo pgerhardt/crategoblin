@@ -1,0 +1,19 @@
+# A dear record shown as cheap (a false negative on value).
+id = "logos-firesides-and-guitars"
+job = "931245916973"                 # Hillcrest Hope LP visit, Crate 7 (IMG_5962)
+t = 91.2                             # 1:31 in the video
+record = "Logos - Firesides And Guitars (Discogs master 753633)"
+said_then = """$11 gold, priced from the 2014 Out-Sider reissue (OSR025); no Check pressing:
+the album has two vinyl pressings, so both counted as the common copies"""
+truth = """pmg suspects the 1974 Audio House original (AHSPL 113L74; 1 for sale at $200,
+143 want). A suspicion from the cover, not a confirmed pressing: the label was not filmed."""
+who = "pmg"
+when = "2026-12-14T03:44:39Z"
+ruling = "suspected"                 # suspected | confirmed
+
+[expect]                             # a run must still show the original as the upside
+check_pressing = true
+upside_year = 1974
+value_upside_min = 100
+clears_value_bar = true
+upside_line_has = "1974 original"

@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 
 from crategoblin.price import art, gems, keeper, sets, shiny
 from crategoblin.price import wanted as most_wanted
-from crategoblin.web import market, stores, verdicts
+from crategoblin.web import market, stores, upside, verdicts
 from crategoblin.web.push import alert_for, rank, wanted
 from crategoblin.web.visits import Visit
 from crategoblin.web.words import W
@@ -141,6 +141,7 @@ class Flow:
         self.shiny = shiny.Shiny(Path((cfg.get("shiny") or {}).get(
             "db_path", "data/discogs/shiny.db")), cfg.get("shiny") or {})  # app: under root
         self.hours = float(self.web.get("visit_hours", 8))
+        self.tiers, self.pcfg = cfg.get("tiers"), cfg.get("pressing") or {}
         # the first screen ([web] home): "visits" (the Visits list; Dig moves to /dig)
         # or "dig" (the capture screen at /)
         self.home = "visits" if self.web.get("home") == "visits" else "dig"
@@ -169,14 +170,16 @@ class Flow:
             for c in self.visits.crates(v.id):
                 if c.job.status != "done" or c.job.deleted_at:
                     continue
-                q = review.queue(self.ranked(c.job), review.key_doubts(self.keys_dir, c.job.name))
+                recs = upside.annotate(self.rule(owner, c.job, self.ranked(c.job)),
+                                       self.pcfg, self.tiers, self.min_tier)
+                q = review.queue(recs, review.key_doubts(self.keys_dir, c.job.name))
                 if not q:
                     continue
                 q.sort(key=lambda pr: pr[0])  # unsure first, then key doubts; by time within
                 cards = review.cards(c.job, self.store.run_dir(c.job.id), [r for _, r in q],
                                      self.store.reviewed(owner, c.job.id))
                 n_all += len(cards)
-                n_rated += sum(1 for x in cards if x["verdict"])
+                n_rated += sum(1 for x in cards if not self.waits(x))
                 kind = " · 45s" if c.job.kind == "45" else ""
                 label = f"{visit_name(v)} · Crate {c.n}{kind}"
                 for x in cards:
@@ -184,11 +187,25 @@ class Flow:
                 groups.append({"label": label, "cards": cards})
         return groups, n_all, n_rated
 
-    def at_stake(self, card: dict) -> bool:
-        """A waiting record that would be min_tier or better if its name is right: the
-        ones the Review tab's badge counts."""
+    @staticmethod
+    def waits(card: dict) -> bool:
+        """Still waiting for the owner: no verdict yet, or a Check pressing not settled
+        (named right or not, which pressing it is decides the money)."""
+        return not card["verdict"] or upside.open_check(card["r"])
+
+    @staticmethod
+    def stake(card: dict) -> float:
+        """The money a verdict settles: the price if right, or a pressing's upside."""
         r = card["r"]
-        return not card["verdict"] and rank(r.get("tier")) >= rank(self.min_tier)
+        up = r.get("value_upside") if upside.open_check(r) else 0
+        return max(r.get("value") or 0, up or 0)
+
+    def at_stake(self, card: dict) -> bool:
+        """A waiting record that would be min_tier or better if its name is right, or an
+        unsettled Check pressing whose upside clears min_tier: the Review tab's badge."""
+        r = card["r"]
+        return self.waits(card) and (rank(r.get("tier")) >= rank(self.min_tier)
+                                     or bool(r.get("upside_clears")))
 
     def waiting(self, owner: str, fresh: bool = False) -> int:
         """How many records wait in this person's Review queue that would be min_tier or
@@ -234,8 +251,13 @@ class Flow:
         """The owner's catalog-number and name fixes shown (web.fixes)."""
         if self.fixes is None:
             return recs
-        return self.fixes.apply(recs, self.store.reviewed(owner, job.id), verdicts.rkey,
-                                job.kind or "lp")
+        return self.rule(owner, job, self.fixes.apply(
+            recs, self.store.reviewed(owner, job.id), verdicts.rkey, job.kind or "lp"))
+
+    def rule(self, owner: str, job, recs: list[dict]) -> list[dict]:
+        """The owner's pressing rulings ("It's the original" / "It's the reissue")."""
+        got = {k: m["value"] for k, m in self.store.marks(owner, job.id, "pressing").items()}
+        return upside.rule(recs, got, verdicts.rkey, self.tiers, self.thin_listings) if got else recs
 
     def ranked(self, job) -> list[dict]:
         """A finished crate's records, each set among them marked against the discs seen
@@ -407,6 +429,7 @@ class Flow:
         crates = [(c.job, v, c) for c in self.visits.crates(v.id) if c.job.status == "done"]
         rows = self.sightings(owner, crates, history=True)
         key = SORT_KEY.get(sort, "value")
+        key = "rank_value" if key == "value" else key
         rows.sort(key=lambda x: (-(x["r"].get(key) or 0), x["n"], x["r"].get("t") or 0))
         sure = [x for x in rows if not x["r"].get("check")]
         check = [x for x in rows if x["r"].get("check")]
@@ -441,7 +464,9 @@ class Flow:
                 rows.append({"r": r, "job": job, "v": v, "n": c.n, "badge": badge(r)})
         if self.foryou:  # over the whole list at once (what is common, judged across it)
             self.foryou.annotate(owner, [x["r"] for x in rows])
-        rows.sort(key=lambda x: (bool(x["r"].get("thin")), -(x["r"].get("value") or 0),
+        # an open Check pressing: both prices, ranked by a blend, clears the bar on its upside
+        upside.annotate([x["r"] for x in rows], self.pcfg, self.tiers, self.min_tier)
+        rows.sort(key=lambda x: (bool(x["r"].get("thin")), -(x["r"].get("rank_value") or 0),
                                  x["n"], x["r"].get("t") or 0))
         by, once = {}, []
         for x in rows:  # an album seen in two crates (or twice in one) is listed once
@@ -457,7 +482,7 @@ class Flow:
             sure = not r.get("check")
             x["bar"] = {
                 "value": sure and not r.get("thin") and not r.get("set_missing")
-                and rank(r.get("tier")) >= rank(self.min_tier),
+                and (rank(r.get("tier")) >= rank(self.min_tier) or bool(r.get("upside_clears"))),
                 "demand": sure and bool(r.get("quest") or r.get("mw_hot")),
                 "keeper": sure and (r.get("keeper") or -9) >= self.keep_min}
             x["story"] = sure and bool(r.get("gem")) and self.has_story(r)
@@ -554,6 +579,7 @@ class Flow:
                 recs = [r for r in recs if self.find_key(job, r) not in sent]
                 self.push.claim([self.find_key(job, r) for r in recs])
                 key = f"{job.id}:full:{int(job.finished or time.time())}"
+            upside.annotate(recs, self.pcfg, self.tiers, self.min_tier)
             msg = alert_for(recs, self.min_tier, name, self.push.settings(job.owner),
                             self.keeper_alert)
             if msg:
@@ -581,14 +607,18 @@ class Flow:
         crate = f"Crate {where[1].n}" if where else "Live crate"
         recs = market.annotate([dict(r) for r in added], self.thin_listings)
         self.shiny.annotate(most_wanted.annotate(recs, self.mw))
+        upside.annotate(recs, self.pcfg, self.tiers, self.min_tier)
         for r in self.mark_sets(job, recs):
             why = why_alert(r, self.min_tier, on, self.keeper_alert)
             if not why or not self.push.claim([self.find_key(job, r)]):
                 continue
+            from crategoblin.web.push import pressing_words
+
             tag = (r.get("tier") or "").capitalize() if why == "money" else why
             self.push.send_later(job.owner, {
-                "title": f"{crate}: {tag}",
-                "body": f"{r.get('title')}, {r.get('artist')}, {money(r.get('value'))}",
+                "title": f"{crate}: {W['check_pressing'] if why == 'pressing' else tag}",
+                "body": pressing_words(r) if why == "pressing" else
+                f"{r.get('title')}, {r.get('artist')}, {money(r.get('value'))}",
                 "url": f"/r/{job.id}/{r.get('kind')}-{r.get('id')}?t={r['t']:.1f}"})
 
     # ---- routes -----------------------------------------------------------------------
@@ -850,8 +880,8 @@ class Flow:
             groups, n_all, n_rated = self.review_groups(request.state.user, v)
             # money at stake first: the price if the name is right, dearest first
             cards = sorted((c for g in groups for c in g["cards"]
-                            if bool(c["verdict"]) == bool(rated)),
-                           key=lambda c: -(c["r"].get("value") or 0))
+                            if self.waits(c) != bool(rated)),
+                           key=lambda c: -self.stake(c))
             return pages.TemplateResponse(request, "review.html", {
                 "tab": "review", "only": "", "at": "", "queue": True, "rated": bool(rated),
                 "visit": v, "heading": visit_name(v) if v else "", "n_all": n_all,

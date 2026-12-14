@@ -35,10 +35,11 @@ def test_the_new_names_reach_badges_and_alert_settings(crate):  # noqa: F811
     assert flow.badge({"quest": True}) == "WANTLIST"
     assert flow.badge({"mw_hot": True}) == "IN DEMAND"
     page = c.get("/settings", headers=ALICE_H).text
-    for label in ("Gold and up", "Wantlist matches", "In demand", "Shiny pressings", "Essentials"):
+    for label in ("Gold and up", "Wantlist matches", "Check pressing", "In demand", "Shiny pressings",
+                  "Essentials"):
         assert label in page, label
     assert "To review" in page and "Check these" not in page
-    assert [k for k, _, _ in push.KINDS] == ["gold", "quest", "wanted", "shiny", "keeper"]
+    assert [k for k, _, _ in push.KINDS] == ["gold", "quest", "pressing", "wanted", "shiny", "keeper"]
 
 
 def test_no_old_names_left_in_templates():

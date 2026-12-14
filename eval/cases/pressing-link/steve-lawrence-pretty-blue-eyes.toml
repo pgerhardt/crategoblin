@@ -1,0 +1,17 @@
+# The pressing the video names, and its Discogs link.
+id = "steve-lawrence-pretty-blue-eyes"
+job = "703b2e1a54d0"
+job_kind = "45"                      # a 45s crate
+t = 56.9
+record = "Steve Lawrence - Pretty Blue Eyes (Discogs master 501851), Goldies 45 D-2425"
+said_then = """linked to the album page (master 501851): the pressing was looked for only when
+a dearer pressing existed"""
+truth = "release 6683806 (Goldies 45, D-2425): catalog number and label read off the label"
+who = "pmg"
+when = "2026-12-14T03:17:36Z"
+ruling = "confirmed"
+
+[expect]
+pressing_ids = ["6683806"]
+pressing_has = "D-2425"
+link = "https://www.discogs.com/sell/release/6683806"

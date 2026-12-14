@@ -1,0 +1,18 @@
+# The owner's correction of a name.
+id = "crystal-gayle-when-i-dream"
+job = "76355a802969"
+t = 34.2
+record = "Crystal Gayle - When I Dream (Discogs master 140867)"
+said_then = """Crystal Gayle - Crystal (master 350474), unsure (0.5): the cover read
+"CnyJd | IFSTRA UNDER THE DIRECTION | CUGREATES", the model read artist "Crystal"."""
+truth = "pmg's ruling: Crystal Gayle, When I Dream (typed \"Crystal Gale - When I Dream\")"
+who = "pmg"
+when = "2026-12-14T03:33:07Z"
+ruling = "confirmed"
+
+[expect]                             # nothing of the old match shows as fact
+title = "When I Dream"
+artist_has = "Crystal Gayle"
+fixed_master = "140867"
+renamed = true
+link_has = "master_id=140867"
