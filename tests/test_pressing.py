@@ -234,3 +234,16 @@ def test_editions_in_one_tier_are_not_flagged():
     class Close(FakeLogos):
         SOLD: ClassVar[dict] = {7438624: 18.0, 5514169: 10.65}
     assert not logos(Close()).check_pressing
+
+
+def test_a_foreign_promo_is_a_long_shot_unless_the_video_says_so():
+    from crategoblin.price.pressing import Pressing, long_shot, long_shot_seen
+    cfg = {"home_countries": ["US"], "long_shot_formats": ["Promo", "Test Pressing", "Misprint"]}
+    uk_promo = Pressing("7864247", "Columbia", "DB 7834", 1966, "UK", '7", 45 RPM, Single, Promo', 6, 17)
+    us = Pressing("1", "Audio House", "AHSPL 113L74", 1974, "US", "LP, Album", 10, 143)
+    ca_mis = Pressing("2", "Capitol", "5579", 1966, "Canada", '7", Single, Misprint', 4, 5)
+    assert long_shot(uk_promo, cfg) and long_shot(ca_mis, cfg)
+    assert not long_shot(us, cfg)                      # a US original is never touched
+    assert not long_shot(uk_promo, {})                 # off with no home country
+    assert long_shot_seen(uk_promo, "MADE IN GT. BRITAIN", [])
+    assert not long_shot_seen(uk_promo, "CAPITOL 5579 WOMAN", [{"label": "Capitol"}])

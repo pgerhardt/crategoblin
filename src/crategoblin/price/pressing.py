@@ -379,6 +379,8 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
         cands = [q for q in cands if q not in shots]
         if sc and sc[0] in shots:
             sc = None
+        if not cands and p.rough:  # looked up in full as before, long shots or not
+            p = refine(p)
     if not cands:
         return pin(client, p, pressings, cfg, trust)
     if p.rough:

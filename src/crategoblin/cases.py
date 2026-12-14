@@ -19,7 +19,7 @@ import tomllib
 from dataclasses import fields
 from pathlib import Path
 
-KINDS = ("missed-value", "pressing-link", "wrong-match", "repeats", "gem")
+KINDS = ("missed-value", "pressing-link", "wrong-match", "repeats", "gem", "misprint")
 DROP = ("submitter", "contributors", "images", "thumb", "videos", "notes", "uri",
         "resource_url", "community_contributors")
 # what the pressing check sets: cleared before a case runs it again
@@ -190,11 +190,15 @@ def run(root: Path, cfg: dict, case: dict) -> tuple[bool, list[str]]:
         sig = gems.ruled(row, cfg.get("gems") or {})
         top = next((k for k in gems.SIGNALS if k in sig), "")
         got = {"gem": bool(sig), "gem_signal": top, "gem_why": sig.get(top, "")}
+    elif case["kind"] == "misprint":
+        from crategoblin.web.misprint import Misprints
+
+        got = {"misprint": Misprints(None, cfg.get("misprints") or {}).why(row)}
     elif case.get("runs") == "vlm-gate":
         got = run_gate(cfg, data)
     elif case.get("runs") == "repeats":
         got = run_repeats(data)
-    elif case["kind"] == "wrong-match":
+    elif case["kind"] == "wrong-match" or case.get("runs") == "fix":
         got = run_fix(cfg, row, data["fix"], data.get("catalog") or {}, case.get("job_kind", "lp"))
         got = shown(cfg, got)
     else:

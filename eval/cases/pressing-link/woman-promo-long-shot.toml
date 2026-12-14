@@ -1,0 +1,22 @@
+# A Pressing Check false positive: a foreign promo set off "investigate" on a 45 bought in a US bin.
+id = "woman-promo-long-shot"
+job = "703b2e1a54d0"                 # IMG_5965 (45s), Hillcrest Hope
+t = 65.1
+job_kind = "45"
+record = "Peter & Gordon - Woman (US Capitol 5579, Scranton, A. Smith credit; release 5001621)"
+said_then = """Check pressing "$47 or $6": the upside was the 1966 UK Columbia promo DB 7834
+(release 7864247, sold-based $46.75 VG, 6 have / 17 want)."""
+truth = """pmg, 2026-12-14 22:00Z (own research; medians from pmg's Discogs sales history view,
+2026-12-14, not fetched by the app): the copy is the US Scranton "A. Smith" variant, release
+5001621, median $1.49 (110 have / 13 want); "Value: $2-5, with no demonstrated collector
+premium". UK Columbia promo 7864247 $45.45 (6/17); Canadian A. Smith misprint 25086703
+$20.00 (4/5); UK Columbia original 2312340 $5.19 (229/31); US Los Angeles A. Smith 4661894
+$1.99 (88/13); US Scranton Bernard Webb 2122346 $1.56 (329/28). Nothing in the video says UK
+or promo."""
+who = "pmg"
+when = "2026-12-14T22:00:53Z"
+ruling = "confirmed"
+
+[expect]                             # foreign pressings and promos are long shots, listed under More
+check_pressing = false
+long_shots_has = "UK DB 7834 (Promo)"

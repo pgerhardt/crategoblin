@@ -254,3 +254,26 @@ def test_covers_are_straightened_beside_pricing(tmp_path, monkeypatch):
     assert (run / "ranked.json").exists() and (run / "covers.json").exists()
     log = (tmp_path / "job" / "log.txt").read_text()
     assert "== Cover pictures (beside Pricing)" in log and "C\n" in log
+
+
+def test_a_misprint_shows_only_for_a_known_misprint_pressing(tmp_path):
+    import json as _json
+    import sqlite3 as _sq
+
+    from crategoblin.web.misprint import Misprints
+    db = tmp_path / "d.db"
+    c = _sq.connect(db)
+    c.execute("create table details (release_id integer primary key, master_id integer, "
+              "formats text, positions text, identifiers text, labels text, country text, "
+              "released text)")
+    c.execute("insert into details values (25086703, 279399, ?, '', '', '', 'Canada', '1966')",
+              (_json.dumps([{"name": "Vinyl", "text": "A Smith",
+                             "descriptions": ["7\"", "Single", "Misprint"]}]),))
+    c.commit()
+    m = Misprints(db, {"rulings": [{"release": "5001621", "why": "Credits A. Smith"}]})
+    assert m.why({"kind": "master", "id": "279399", "pressing_ids": ["25086703"]}).endswith(
+        "misprint (A Smith)")
+    assert m.why({"kind": "master", "id": "279399", "pressing_ids": []}) == ""   # album only
+    assert m.why({"kind": "master", "id": "279399",
+                  "fixed_url": "https://www.discogs.com/release/5001621"}) == "Credits A. Smith"
+    assert m.why({"kind": "release", "id": "25086703", "check": True}) == ""      # unsure

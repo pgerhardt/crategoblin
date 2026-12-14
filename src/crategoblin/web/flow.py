@@ -144,6 +144,8 @@ class Flow:
         self.keeper_alert = float((cfg.get("push") or {}).get("keeper_min", 3.0))
         self.thin_listings = int((cfg.get("price_trust") or {}).get("thin_listings", 1))
         self.unknowns = None  # web/unknown.Unknowns, set by the app
+        from crategoblin.web.misprint import Misprints
+        self.misprints = Misprints(None, cfg.get("misprints") or {})  # the app gives the dump
         self.foryou = None  # web/foryou.ForYou, set by the app
         self.keys_dir: Path | None = None  # eval/truth, set by the app
         self.story_dir: Path | None = None  # data/stories, set by the app
