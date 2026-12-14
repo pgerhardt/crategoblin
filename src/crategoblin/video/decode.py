@@ -84,7 +84,9 @@ def frames(
     """Yield (seconds, HxWx3 uint8 RGB) frames."""
     info = probe(path)
     size = scaled_size(info, width)
-    cmd = ["ffmpeg", "-v", "error"]
+    from crategoblin.video import limit
+
+    cmd = ["ffmpeg", "-v", "error", *limit.threads_args()]
     if start:
         cmd += ["-ss", f"{start}"]
     cmd += ["-i", str(path)]
@@ -95,24 +97,30 @@ def frames(
     cmd += ["-vf", _filters(info, fps, size), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
     step = 1.0 / (fps or info.fps)
     nbytes = size[0] * size[1] * 3
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE)
-    try:
-        i = 0
-        while True:
-            buf = proc.stdout.read(nbytes)
-            if len(buf) < nbytes:
-                break
-            yield start + i * step, np.frombuffer(buf, np.uint8).reshape(size[1], size[0], 3)
-            i += 1
-    finally:
-        proc.stdout.close()
-        proc.wait()
+    with limit.slot():  # at most [video] max_ffmpeg decoders on the box
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE)
+        try:
+            i = 0
+            while True:
+                buf = proc.stdout.read(nbytes)
+                if len(buf) < nbytes:
+                    break
+                yield start + i * step, np.frombuffer(buf, np.uint8).reshape(size[1], size[0], 3)
+                i += 1
+        finally:
+            proc.stdout.close()
+            if proc.poll() is None:
+                proc.terminate()  # stopped early (one frame wanted): no need to finish
+            proc.wait()
 
 
 def frame_at(path: Path, t: float, width: int | None = None) -> np.ndarray:
     """One frame at time t, full resolution unless width is given."""
-    for _, img in frames(path, width=width, start=max(t, 0.0), max_frames=1):
-        return img
+    import contextlib
+
+    with contextlib.closing(frames(path, width=width, start=max(t, 0.0), max_frames=1)) as it:
+        for _, img in it:
+            return img  # closing() ends the decoder and frees its slot now
     raise ValueError(f"no frame at {t}s in {path}")
 
 

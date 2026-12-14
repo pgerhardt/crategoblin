@@ -44,7 +44,10 @@ artist_shown = true       # ... and its artist (Claude and the local model both 
 max_usd_per_video = 2.0
 
 [video]
-crop_workers = 8         # full-size record frames decoded side by side
+crop_workers = 4         # full-size record frames decoded side by side (<= max_ffmpeg)
+max_ffmpeg = 4           # ffmpeg decoders at once on the whole box (web, pipeline, scripts)
+ffmpeg_threads = 2       # threads per ffmpeg (decoder and filters)
+lock_dir = "data/locks/ffmpeg"  # the slots' lock files (see video/limit.py)
 analysis_fps = 10
 analysis_width = 320
 min_segment_seconds = 0.3
@@ -563,3 +566,7 @@ enabled = false            # no pricing a single over other masters of the same 
 [quest]  # want-list finds (price/quest.py): the owner's Discogs want list, read-only
 refresh_hours = 24         # read the want list and collection again after this long
 owned = true               # also read the collection, to show "owned" in the details
+
+[guard]  # our jobs must never take the box down (docs/incident-2026-12-13-oom.md)
+min_available_gib = 8    # decoders wait, and guarded batch jobs stop, below this much free memory
+batch_memory_max_gib = 24  # a guarded batch job's ceiling (systemd-run --user scope MemoryMax)

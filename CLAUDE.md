@@ -5,6 +5,8 @@
 - Run `ruff check .` and `pytest -q` before committing. Tests must not use the network; replay
   recorded fixtures.
 - Decode video only through `crategoblin.video.decode` (handles rotation and HDR tone mapping).
+  It holds one of [video] max_ffmpeg box-wide slots; run bulk jobs with `cg guard --`
+  (docs/incident-2026-12-13-oom.md).
 - Tunable numbers go in `config.toml`, not in code. Secrets go in `.env`, never in git.
 - Local models first; Claude API only as fallback, with the per-video cost cap enforced.
 - The live app runs from `main` in the main checkout (systemd user unit `crategoblin-web`,
