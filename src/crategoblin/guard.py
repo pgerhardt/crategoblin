@@ -6,8 +6,9 @@
   killing pmg's own apps;
 - under a watchdog that stops it (SIGTERM, then SIGKILL) when the whole box has less than
   [guard] min_available_gib available;
-- one at a time: a lock file (data/locks/batch.lock) serialises guarded jobs, so bulk
-  work (re-ranks, embeddings, training) never piles up side by side.
+- one at a time per resource: a lock file ($XDG_RUNTIME_DIR/crategoblin-batch-<resource>.lock)
+  serialises guarded jobs on the same resource (gpu0, gpu1, cpu, net), so two bulk jobs
+  never step on each other, while jobs on different resources may run side by side.
 """
 from __future__ import annotations
 
@@ -22,7 +23,7 @@ import time
 from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 
-from crategoblin.video.limit import ROOT, available_gib
+from crategoblin.video.limit import available_gib, lock_home
 
 STOPPED_LOW_MEMORY = 75
 
@@ -35,7 +36,7 @@ def settings(cfg: dict | None = None) -> dict:
     g = cfg.get("guard") or {}
     return {"max_gib": float(g.get("batch_memory_max_gib", 24)),
             "min_gib": float(g.get("min_available_gib", 8)),
-            "lock": ROOT / g.get("batch_lock", "data/locks/batch.lock")}
+            "lock": Path(lock_home(g.get("batch_lock", "crategoblin-batch.lock")))}
 
 
 _scope_ok: bool | None = None
@@ -106,11 +107,16 @@ def popen(cmd: Sequence[str], cfg: dict | None = None, **kw) -> tuple[subprocess
     return p, watch(p, s["min_gib"])
 
 
-def run(cmd: Sequence[str], cfg: dict | None = None, serial: bool = True) -> int:
-    """Run cmd guarded and, by default, one guarded job at a time. Its exit code, or 75
-    when the watchdog stopped it for lack of memory."""
+def run(cmd: Sequence[str], cfg: dict | None = None, serial: bool = True,
+        resource: str = "") -> int:
+    """Run cmd guarded and, by default, one guarded job at a time on its resource ("gpu0",
+    "gpu1", "cpu", "net": two bulk jobs on different resources may overlap). Its exit
+    code, or 75 when the watchdog stopped it for lack of memory."""
     s = settings(cfg)
-    with one_at_a_time(s["lock"]) if serial else contextlib.nullcontext():
+    lock = s["lock"]
+    if resource:
+        lock = lock.with_name(f"{lock.stem}-{resource}{lock.suffix}")
+    with one_at_a_time(lock) if serial else contextlib.nullcontext():
         p, fired = popen(cmd, cfg)
         code = p.wait()
     if fired.is_set():

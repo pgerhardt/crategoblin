@@ -42,6 +42,30 @@ def test_sharpest_frame_near_the_segmenters_pick(tmp_path):
     assert still.make(video, run, "nope.jpg", run / "stills" / "b.jpg", frames=fr) is None
 
 
+def test_picked_on_small_frames_then_decoded_once_at_full_size(tmp_path):
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "predictions.json").write_text(json.dumps(
+        [{"t": 5.0, "t_start": 4.2, "t_end": 9.0, "crop": "c.jpg"}]))
+    video = tmp_path / "v.mov"
+    video.write_bytes(b"x")
+    widths, full = [], []
+
+    def frames(path, start=0.0, duration=None, width=None, scale_first=False, **kw):
+        widths.append(width)
+        yield from fake_frames(4.8)(path, start, duration)
+
+    def frame_at(path, t, width=None):
+        full.append(round(t, 2))
+        return np.zeros((128, 72, 3), np.uint8)
+
+    out = still.make(video, run, "c.jpg", run / "stills" / "c.jpg", frames=frames,
+                     pick_width=960, frame_at=frame_at)
+    import cv2
+    assert widths == [960] and full == [4.8]           # small frames, then the sharp one
+    assert cv2.imread(str(out)).shape[:2] == (128, 72)  # the full-size frame is kept
+
+
 def test_still_route_is_per_owner_and_details_load_it_lazily(tmp_path, monkeypatch):
     from crategoblin.video import decode
     monkeypatch.setattr(decode, "frames", fake_frames(1.0))
