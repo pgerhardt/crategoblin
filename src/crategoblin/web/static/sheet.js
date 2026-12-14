@@ -186,6 +186,15 @@
     e.preventDefault();
     e.stopPropagation();
     var note = sh.querySelector(".sh-saved");
+    if (f.classList.contains("sh-mark")) {  // a pressing choice or a missed-value flag
+      fetch(f.action, { method: "POST", credentials: "same-origin", body: new URLSearchParams(new FormData(f)) })
+        .then(function (r) {
+          if (!r.ok) throw r;
+          note.textContent = "Saved";
+          window.cgSheetReload(sh.dataset.job, sh.dataset.rkey, false);
+        }).catch(function () { note.textContent = "Not saved: no connection? Tap again."; });
+      return;
+    }
     if (f.classList.contains("sh-fix")) {
       send(sh, -1, f.querySelector("[name=correction]").value).then(function () { note.textContent = "Saved"; })
         .catch(function () { note.textContent = "Not saved: tap Save again."; });

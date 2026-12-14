@@ -100,6 +100,14 @@ def sha256_of(path: Path) -> str:
     return h.hexdigest()
 
 
+MARKS = """
+create table if not exists marks (
+  owner text not null, job text not null, rkey text not null, name text not null,
+  value text not null, note text, kind text, id text, artist text, title text,
+  at real not null, primary key (owner, job, rkey, name));
+"""
+
+
 class Store:
     def __init__(self, root: Path):
         self.root = root
@@ -118,6 +126,9 @@ class Store:
             self.db.execute("alter table ratings add column catno_fix text")
         if "pick" not in rcols:  # Fix match: the Discogs entry picked ("r123" / "m123")
             self.db.execute("alter table ratings add column pick text")
+        # per person, per record: a pressing ruling ("up" / "common") and a "missed
+        # value" flag with an optional note (cg cases export)
+        self.db.executescript(MARKS)
         have = {r[1] for r in self.db.execute("pragma table_info(jobs)")}
         for col, kind in ADDED.items():
             if col not in have:
@@ -212,6 +223,38 @@ class Store:
                     f"({', '.join('?' * len(cols))})",
                     (owner, job, rkey, verdict, time.time(), 0, *row.values()))
             self.db.commit()
+
+    def mark(self, owner: str, job: str, rkey: str, name: str, value: str | None,
+             r: dict | None = None, note: str | None = None) -> None:
+        """Set (or with value None clear) one of this person's marks on a record:
+        name "pressing" ("up" / "common") or "missed" ("1", with a note)."""
+        r = r or {}
+        with self._lock:
+            if value is None:
+                self.db.execute("delete from marks where owner = ? and job = ? and rkey = ? "
+                                "and name = ?", (owner, job, rkey, name))
+            else:
+                self.db.execute(
+                    "insert or replace into marks values (?,?,?,?,?,?,?,?,?,?,?)",
+                    (owner, job, rkey, name, value, note, r.get("kind"),
+                     str(r.get("id") or ""), r.get("artist"), r.get("title"), time.time()))
+            self.db.commit()
+
+    def marks(self, owner: str, job: str, name: str) -> dict[str, dict]:
+        """rkey -> {value, note, at} of this person's marks of one name on a job."""
+        with self._lock:
+            rows = self.db.execute("select rkey, value, note, at from marks where owner = ? "
+                                   "and job = ? and name = ?", (owner, job, name)).fetchall()
+        return {r[0]: {"value": r[1], "note": r[2], "at": r[3]} for r in rows}
+
+    def all_marks(self, name: str, owner: str | None = None) -> list[dict]:
+        """Every mark of one name (one person's, or everyone's), oldest first."""
+        q = "select owner, job, rkey, value, note, kind, id, artist, title, at from marks " \
+            "where name = ?" + (" and owner = ?" if owner else "") + " order by at"
+        with self._lock:
+            rows = self.db.execute(q, (name, owner) if owner else (name,)).fetchall()
+        keys = ("owner", "job", "rkey", "value", "note", "kind", "id", "artist", "title", "at")
+        return [dict(zip(keys, r)) for r in rows]
 
     def reviewed(self, owner: str, job: str) -> dict[str, dict]:
         """rkey -> {verdict, correction, kind, id, at, stale} for this person's verdicts."""

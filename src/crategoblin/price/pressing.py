@@ -428,9 +428,17 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
     p.check_pressing = True
     p.value_upside = v.upside.ask
     p.upside_if = if_words(v, pressings)
+    mark_upside(p, v.upside, v.common)
     p.value_high = max(p.value_high or 0, v.upside.ask)
     p.tells = tells(client, v)
     return p
+
+
+def mark_upside(p, up: Pressing, common: Pressing | None) -> None:
+    """Which pressing the upside is (and the common one): for the row's second price, a
+    ruling on the record ("It's the original"), and its link."""
+    p.upside_id, p.upside_year, p.upside_listed = up.id, up.year, up.for_sale
+    p.common_id = common.id if common else ""
 
 
 def scarce(client: Client | None, p, orig: Pressing, re_: Pressing,
@@ -448,6 +456,7 @@ def scarce(client: Client | None, p, orig: Pressing, re_: Pressing,
     p.check_pressing = True
     p.value_upside = orig.ask if orig.trusted else None
     p.upside_if = f"original {orig.year}: {market}, {orig.want:,} want"
+    mark_upside(p, orig, re_)
     # name the reissue only when the price is its own
     same = re_.ask is not None and p.value is not None and abs(re_.ask - p.value) < 0.01
     p.reissue_note = f"{re_.year} reissue" if same else "price of the common copies"

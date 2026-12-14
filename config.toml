@@ -485,6 +485,8 @@ scarce_have_ratio = 0.6 # this many years later is owned by more (it has at most
 scarce_want_ratio = 2.0 # reissue's owners, or wants this many times its owners): an upside, never
                         # a common copy; with no trusted asking price still "Check pressing"
 scarce_min_want = 25    # ... and wanted by at least this many collectors
+upside_rank_weight = 0.25      # a Check pressing ranks at its price + this share of the dearer pressing's
+upside_rank_weight_one = 0.1   # ... this share when that price rests on one copy for sale
 
 [album]  # price a master over every Discogs master for the same album (median)
 enabled = true

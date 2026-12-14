@@ -64,4 +64,5 @@ W = {
     # alert settings
     "a_gold": "{tier} and up", "a_wantlist": "Wantlist matches", "a_demand": "In demand",
     "a_shiny": "Shiny pressings", "a_essentials": "Essentials",
+    "a_pressing": "Check pressing",
 }

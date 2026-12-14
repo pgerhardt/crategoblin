@@ -22,7 +22,7 @@ from fastapi.templating import Jinja2Templates
 
 from crategoblin.price import art, gems, keeper
 from crategoblin.price import wanted as most_wanted
-from crategoblin.web import market, review, verdicts
+from crategoblin.web import market, review, upside, verdicts
 from crategoblin.web.fixes import Fixes
 from crategoblin.web.flow import Flow
 from crategoblin.web.flow import badge as badge_of
@@ -252,6 +252,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     pages.env.globals["inline"] = assets.__getitem__
     from crategoblin.web.words import W
 
+    pages.env.filters["upside_name"] = lambda w: (  # "original 1974: ..." -> "1974 original"
+        upside.words({"upside_if": w}).removeprefix("if ") or "dearer pressing")
     pages.env.globals["w"] = W  # one name per thing (words.W)
     pages.env.globals["nav_home"] = lambda: flow.home  # [web] home: which tab is first
     limit = int(web["max_upload_mb"]) * 1024 * 1024
@@ -485,8 +487,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         r = next((r for r in recs if rkey(r) == t), None)
         if r is None:
             raise HTTPException(404, "no such record")
-        return fixes.apply([r], store.reviewed(request.state.user, job.id), rkey,
-                           job.kind or "lp")[0]
+        return flow.rule(request.state.user, job, fixes.apply(
+            [r], store.reviewed(request.state.user, job.id), rkey, job.kind or "lp"))[0]
 
     @app.get("/jobs/{job_id}/story")
     def story(request: Request, job_id: str, t: str = ""):
@@ -534,8 +536,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         recs = art.merge(keeper.merge(gems.merge(verdicts.apply(recs, rated, rkey), f.parent),
                                       f.parent), f.parent)
         # the owner's fixes after the run's extras: a renamed record drops the wrong name's
-        recs = market.annotate(fixes.apply(  # thumbs, the owner's fixes, thin markets
-            recs, store.reviewed(request.state.user, job.id), rkey, job.kind or "lp"), thin_n)
+        recs = market.annotate(flow.rule(request.state.user, job, fixes.apply(
+            recs, store.reviewed(request.state.user, job.id), rkey, job.kind or "lp")), thin_n)
         flow.shiny.annotate(most_wanted.annotate(recs, cfg.get("most_wanted")))
         flow.mark_sets(job, recs)  # one disc of a set: which of its discs the visit showed
         flow.mark_history(job, recs)  # a repeat visit: seen at this store before, or new
@@ -598,7 +600,34 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         return pages.TemplateResponse(request, "_sheet.html", {
             "r": r, "job": job, "k": t, "v": rated.get(t, 0), "fix": fix,
             "where": visits.crate_of(job), "badge": badge_of(r),
-            "unknown": flow.unknowns.saved(request.state.user, job.id)})
+            "unknown": flow.unknowns.saved(request.state.user, job.id),
+            "missed": store.marks(request.state.user, job.id, "missed").get(t)})
+
+    @app.post("/jobs/{job_id}/mark")
+    async def set_mark(request: Request, job_id: str):
+        """The owner's marks on a record: which pressing it is ("pressing": "up", the
+        dearer pressing, or "common"), or a "missed value" flag with a note (cg cases
+        export); an empty value clears the mark."""
+        from urllib.parse import parse_qs
+
+        job = job_or_404(job_id, request)
+        form = {k: v[0] for k, v in parse_qs((await request.body()).decode()[:2000]).items()}
+        name, value = form.get("name", ""), form.get("value", "")
+        ok = {"pressing": ("up", "common", ""), "missed": ("1", "")}
+        if name not in ok or value not in ok[name]:
+            raise HTTPException(400, "pressing: up, common or empty; missed: 1 or empty")
+        f = store.run_dir(job_id) / "ranked.json"
+        recs = json.loads(f.read_text()) if f.exists() else []
+        r = next((r for r in recs if rkey(r) == form.get("rkey")), None)
+        if r is None:
+            raise HTTPException(404, "no such record")
+        note = (form.get("note") or "").strip()[:300] or None
+        store.mark(request.state.user, job.id, rkey(r), name, value or None, r, note)
+        flow._waiting.pop(request.state.user, None)  # the Review badge counts again
+        back = form.get("back", "")
+        if back.startswith("/review") and "//" not in back:  # a plain form (Review)
+            return RedirectResponse(back, 303)
+        return JSONResponse({"name": name, "value": value})
 
     @app.get("/r/{job_id}/{key}")
     def record_link(request: Request, job_id: str, key: str, t: str = ""):

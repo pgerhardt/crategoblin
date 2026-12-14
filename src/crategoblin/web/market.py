@@ -20,7 +20,7 @@ def annotate(recs: list[dict], listings: int = 1) -> list[dict]:
     """Mark thin-market records (in place) and take FLIP and the money tier away from them:
     one asking price does not make a record "mythic" (pmg's review, 2026-12-13)."""
     for r in recs:
-        if thin(r, listings):
+        if thin(r, listings) and not r.get("thin"):
             r["thin"] = True
             r["flip"] = False
             if r.get("tier"):
