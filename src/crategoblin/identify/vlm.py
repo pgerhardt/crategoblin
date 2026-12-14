@@ -284,13 +284,40 @@ def vote_catno(con, d: dict, reads: list[dict], cfg: dict) -> dict:
         if catalog._plain_catno(n) and catalog._plain_catno(n) not in PROMPT_ECHOES:
             votes.setdefault(catalog._plain_catno(n), []).append(n)
     label = str(d.get("label") or "").strip()
+    found: list[tuple[str, float]] = []  # numbers on that label in the catalog, most votes first
     for _, said in sorted(votes.items(), key=lambda kv: (-len(kv[1]), kv[0])):
         for n in dict.fromkeys(said):
-            if catalog.by_catno(con, n, label, cfg.get("search_candidates", 20),
-                                cfg.get("label_ratio", 70), cfg.get("catno_prefixes", ())):
-                return d if n == d.get("catalog_number") else {**d, "catalog_number": n,
-                                                               "catalog_number_read": d.get("catalog_number")}
-    return d
+            hits = catalog.by_catno(con, n, label, cfg.get("search_candidates", 20),
+                                    cfg.get("label_ratio", 70), cfg.get("catno_prefixes", ()))
+            if hits:
+                found.append((n, max(side_fit(d, c) for c in hits)))
+                break
+    if not found:
+        return d
+    n = found[0][0]
+    # one character apart, both real ("C-82" and "C-32"): the one whose record carries the
+    # title or artist read wins over the vote ([singles.vlm] catno_side_fit)
+    fit = cfg.get("catno_side_fit")
+    if fit and found[0][1] < fit:
+        better = [m for m, f in found[1:] if f >= fit]
+        if better:
+            n = better[0]
+    return d if n == d.get("catalog_number") else {**d, "catalog_number": n,
+                                                   "catalog_number_read": d.get("catalog_number")}
+
+
+def side_fit(d: dict, c: catalog.Candidate) -> float:
+    """How well a pressing's credit explains the label read: the best of the title read
+    against its title (or either side of "A / B"), and the artist read against its artist."""
+    best = 0.0
+    title = _fold(str(d.get("title") or ""))
+    if title:
+        sides = [c.title or "", *(c.title or "").split(" / ")]
+        best = max(fuzz.token_set_ratio(title, _fold(s)) for s in sides)
+    artist = _fold(str(d.get("artist") or ""))
+    if artist and c.artist:
+        best = max(best, fuzz.token_set_ratio(artist, _fold(c.artist)))
+    return best
 
 
 def extract_prompt(cfg: dict | None) -> str:
@@ -401,12 +428,23 @@ def one_pressing(d: dict, cands: list[catalog.Candidate], cfg: dict) -> catalog.
     exact = [c for c in cands if c.exact]
     if not cfg.get("exact_artist") or not exact or len(exact) != len(cands):
         return None
-    if len({catalog.normalize(c.text) for c in exact}) != 1:
+    artist = str(d.get("artist") or "").strip()
+    if not artist:
+        # nothing read but the songs: one record under that number and label is it
+        # ([singles.vlm] exact_no_artist; an EP's label lists songs, not the act)
+        if cfg.get("exact_no_artist") and len({catalog.normalize(c.text) for c in exact}) == 1:
+            return exact[0]
         return None
-    if not str(d.get("artist") or "").strip():
+    # another act's record shares the number on that label (a Capitol 4542 in Holland):
+    # the ones whose artist fits the read, if they are one record ([singles.vlm] exact_artist_only)
+    ratio = cfg.get("exact_artist_ratio", 85)
+    if cfg.get("exact_artist_only"):
+        exact = [c for c in exact
+                 if fuzz.token_set_ratio(_fold(artist), _fold(c.artist or "")) >= ratio]
+    if not exact or len({catalog.normalize(c.text) for c in exact}) != 1:
         return None
-    ratio = fuzz.token_set_ratio(_fold(str(d["artist"])), _fold(exact[0].artist or ""))
-    return exact[0] if ratio >= cfg.get("exact_artist_ratio", 85) else None
+    return exact[0] if fuzz.token_set_ratio(_fold(artist), _fold(exact[0].artist or "")) >= ratio \
+        else None
 
 
 def same_song(a: catalog.Candidate, b: catalog.Candidate, min_ratio: float = 90) -> bool:

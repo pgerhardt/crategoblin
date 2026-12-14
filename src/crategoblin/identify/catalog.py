@@ -411,6 +411,10 @@ def _plain_catno(s: str) -> str:
     return re.sub(r"[^0-9a-z]", "", (s or "").lower())
 
 
+_LABEL_FILLER = {"records", "record", "recording", "recordings", "inc", "company", "the",
+                 "corp", "corporation", "ltd", "music", "label"}
+
+
 def by_catno(con, catno: str, label: str = "", limit: int = 10,
              label_ratio: float = 70, prefixes: Iterable[str] = ()) -> list[Candidate]:
     """Pressings whose catalog number is the one read off a label (45s mode reads it first:
@@ -429,13 +433,23 @@ def by_catno(con, catno: str, label: str = "", limit: int = 10,
                              f'catno : "{longest}"' if len(longest) >= 3 else ""])
     if len(words) == 1 and len(want) >= 5:  # "443305": the dash of "4-43305" not read
         queries.update(dict.fromkeys(f'catno : "{want[:i]} {want[i:]}"' for i in (1, 2)))
+    # a short, common number ("163") has more than the LIMIT of pressings: the label read
+    # narrows it first (the label's words, less the generic ones)
+    lw = [w for w in re.findall(r"[0-9a-z]+", normalize(label)) if len(w) >= 3
+          and w not in _LABEL_FILLER]
+    if lw:
+        queries = {f'({q}) AND label : ({" OR ".join(lw)})': None for q in queries if q} | queries
     rows: list = []
     for q in filter(None, queries):
-        rows += con.execute(
-            "SELECT r.release_id, r.master_id, r.artist, r.title, r.year, r.label, r.catno, "
-            + ("r.fmt " if allowed is not None else "NULL ")
-            + "FROM releases_fts JOIN releases r ON r.release_id = releases_fts.rowid "
-            "WHERE releases_fts MATCH ? LIMIT 500", (q,)).fetchall()
+        try:
+            rows += con.execute(
+                "SELECT r.release_id, r.master_id, r.artist, r.title, r.year, r.label, r.catno, "
+                + ("r.fmt " if allowed is not None else "NULL ")
+                + "FROM releases_fts JOIN releases r ON r.release_id = releases_fts.rowid "
+                "WHERE releases_fts MATCH ? LIMIT 500", (q,)).fetchall()
+        except sqlite3.OperationalError:  # an index without the label column
+            if " AND label : " not in q:
+                raise
     out: list[Candidate] = []
     seen: set[int] = set()
     for rid, _mid, artist, title, year, lab, cat, kind in rows:

@@ -269,3 +269,68 @@ def test_the_cover_text_wins_over_a_name_only_read_it_does_not_contain():
     assert vlm.ocr_spelled(entry, {"artist": "Skyline", "title": ""}, pick, {}) is None
     shine = catalog.Candidate("master", 569220, "Shine", "Shine", None, 0.0)
     assert vlm.ocr_spelled(entry, {"artist": "Shine", "title": ""}, shine, cfg) is None
+
+
+def test_one_pressing_keeps_the_act_read_when_others_share_the_number():
+    """Capitol 4542 is Kay Starr in the US and the Diamond Four in Holland: the B-side read
+    ("Kay's Lament") picks none, the artist read narrows the number to Kay Starr's single.
+    An EP label that names only songs: the one record under number and label is it."""
+    cfg = {"exact_artist": True, "exact_artist_ratio": 85, "exact_artist_only": True,
+           "exact_no_artist": True}
+    kay = catalog.Candidate("release", 1, "Kay Starr", "Foolin' Around", 1961, 0.0, 100.0,
+                            exact=True)
+    dutch = catalog.Candidate("release", 2, "Diamond Four", "Oh Mijn Liefste", 1961, 0.0,
+                              100.0, exact=True)
+    d = {"artist": "Kay Starr", "title": "Kay's Lament"}
+    assert vlm.one_pressing(d, [dutch, kay, kay], cfg) is kay
+    assert vlm.one_pressing(d, [dutch, kay], {**cfg, "exact_artist_only": False}) is None
+    assert vlm.one_pressing({**d, "artist": "Pat Boone"}, [dutch, kay], cfg) is None
+    ep = {"artist": "", "title": "Dark Eyes"}
+    assert vlm.one_pressing(ep, [kay], cfg) is kay
+    assert vlm.one_pressing(ep, [kay, dutch], cfg) is None  # two records: no telling
+    assert vlm.one_pressing(ep, [kay], {**cfg, "exact_no_artist": False}) is None
+
+
+def test_a_title_read_settles_two_real_numbers_one_character_apart(tmp_path):
+    """Cricket C-82 ("Storytime Favorites In Song") and C-32 ("Ten Little Indians") are both
+    real: the label turns read C-32A twice, the frame C-82A once, the title read is the
+    C-82 record's. With [singles.vlm] catno_side_fit the title wins; without, the vote."""
+    import sqlite3
+    db = tmp_path / "c.db"
+    con = sqlite3.connect(db)
+    con.executescript(catalog.SCHEMA)
+    for row in [(1, None, "Toni Waiman", "Storytime Favorites In Song", "Cricket", "C-82",
+                 "US", 1955, '7"'),
+                (2, None, "Toni Waiman", "Ten Little Indians", "Cricket", "C-32", "US", 1955,
+                 '7"')]:
+        con.execute("INSERT INTO releases VALUES (?,?,?,?,?,?,?,?,?)", row)
+    con.execute("INSERT INTO releases_fts(releases_fts) VALUES ('rebuild')")
+    con.commit()
+    con.close()
+    cat = catalog.Catalog(db, ['7"'])
+    read = {"artist": "Jack and the Beanstalk", "title": "Storytime Favorites in Song",
+            "label": "Cricket", "catalog_number": "C-82A"}
+    turns = [{"catalog_number": "C-32A"}, {"catalog_number": "C-32A"}]
+    cfg = {"search_candidates": 20, "label_ratio": 70}
+    assert vlm.vote_catno(cat, read, turns, cfg)["catalog_number"] == "C-32A"
+    assert vlm.vote_catno(cat, read, turns, {**cfg, "catno_side_fit": 85}) == read
+
+
+def test_by_catno_finds_a_common_number_on_the_label_read(tmp_path):
+    """Hit Records 163 among more than 500 other pressings numbered 163."""
+    import sqlite3
+    db = tmp_path / "c.db"
+    con = sqlite3.connect(db)
+    con.executescript(catalog.SCHEMA)
+    for i in range(600):
+        con.execute("INSERT INTO releases VALUES (?,?,?,?,?,?,?,?,?)",
+                    (i + 10, None, f"Act {i}", f"Song {i}", f"Label {i}", "163", "US", 1960,
+                     '7"'))
+    con.execute("INSERT INTO releases VALUES (?,?,?,?,?,?,?,?,?)",
+                (5000, None, "The Chords", "Mr. Lonely / 2 + 2", "Hit Records", "163", "US",
+                 1964, '7"'))
+    con.execute("INSERT INTO releases_fts(releases_fts) VALUES ('rebuild')")
+    con.commit()
+    con.close()
+    cat = catalog.Catalog(db, ['7"'])
+    assert [c.id for c in catalog.by_catno(cat, "163", "Hit Records", 20, 70)] == [5000]
