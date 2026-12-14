@@ -140,3 +140,21 @@ def test_exclude_column_is_optional(tmp_path):
     new = tmp_path / "new.csv"
     new.write_text("t_start,t_end,artist,title,exclude\n0,1,A,B,\n2,3,,,yes\n")
     assert [t.exclude for t in load_truth(new)] == [False, True]
+
+
+def test_transliterated_composers_and_elided_articles_match():
+    """Händel / Haendel / Handel and "Dell' Oblio" / "Dell'Oblio" are one name each
+    ([eval.aliases]); "Various" and "Unknown Artist" stay apart."""
+    from crategoblin import evalscore as ev
+    tr = ev.Truth(0, 1, "Handel", "Cantata: Nel Dolce Dell'Oblio / Sonatas / Trio Sonata",
+                  "")
+    pred = {"t": 0.5, "artist": "Georg Friedrich Händel",
+            "title": "Cantata: Nel Dolce Dell' Oblio / Sonatas In D Minor & C Major / "
+                     "Trio Sonata In F Major"}
+    assert ev.same_record(tr, pred)
+    assert ev._norm("Haendel") == ev._norm("Händel") == "handel"
+    assert ev._norm("Peter Tschaikowsky") == "peter tchaikovsky"
+    assert ev._norm("L' Arlésienne") == ev._norm("L'Arlesienne")
+    various = ev.Truth(0, 1, "Various", "25 Favorites")
+    assert not ev.same_record(various, {"t": 0.5, "artist": "Unknown Artist",
+                                        "title": "25 Favorites"})
