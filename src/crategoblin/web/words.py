@@ -73,7 +73,7 @@ W = {
     "rv_none_done": "Nothing reviewed yet.",
     "rv_none_waiting": "Nothing waits for you. Records the app is unsure of land here.",
     "step_earlier": "Earlier frame", "step_later": "Later frame",
-    "step_hint": "‹ › earlier / later shots",
+    "step_hint": "earlier / later",
     # the visit screen
     "crate": "Crate", "best_so_far": "Best so far", "lps": "LPs", "s45": "45s",
     "new": "new", "below_bar": "Below the bar", "more": "More",

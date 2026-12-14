@@ -26,8 +26,9 @@
       img.src = pic.src;
       box.classList.remove("st-busy");
       var off = t - +box.dataset.t;
-      label.textContent = mmss(t) + (Math.abs(off) < 0.01 ? " · the app's pick" :
-        " · " + (off > 0 ? "+" : "") + off.toFixed(2) + " s");
+      label.textContent = Math.abs(off) < 0.13 ? "the app's pick" :
+        (off > 0 ? "+" : "\u2212") + Math.abs(off).toFixed(2) + " s";
+      label.title = mmss(t);
       var a = img.closest("a");
       if (a) a.href = pic.src;
       [t - +box.dataset.step, t + +box.dataset.step].forEach(function (n) {  // one each side
