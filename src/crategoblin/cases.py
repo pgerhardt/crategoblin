@@ -143,7 +143,7 @@ def run_gate(cfg: dict, data: dict) -> dict:
     c = catalog.Candidate("master", int(e.get("master_id") or 0), e["artist"], e["title"],
                           None, 0.0)
     rd = e["vlm_read"]
-    named = (vlm.title_fits(rd, c, vcfg.get("min_title_ratio", 0))
+    named = (not vlm.series_sleeve(rd, vcfg) and vlm.title_fits(rd, c, vcfg.get("min_title_ratio", 0))
              and vlm.artist_fits(rd, c, vcfg.get("min_artist_ratio", 0),
                                  vcfg.get("min_artist_name_len", 5)))
     rows = [f"{r['artist']} - {r['title']}" for r in data.get("rows", [])]

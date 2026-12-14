@@ -320,6 +320,9 @@ def name_crop(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, 
         entry["vlm_read"]["catalog_number_label"] = d["catalog_number"]
     if not readable(d):
         return
+    if series_sleeve(d, cfg):
+        entry["vlm_series"] = True
+        return
     cands = candidates_for(con, d, entry.get("candidates", []), cfg)
     if flipped(d, lines or [], cands, cfg):
         entry["vlm_upside_down"] = True
@@ -409,6 +412,17 @@ def passes_gates(d: dict, c: catalog.Candidate, cfg: dict) -> bool:
     return title_fits(d, c, cfg.get("min_title_ratio", 0), cfg.get("split_sides", False)) \
         and artist_fits(
         d, c, cfg.get("min_artist_ratio", 0), cfg.get("min_artist_name_len", 5))
+
+
+def series_sleeve(d: dict, cfg: dict) -> bool:
+    """Only the name of a record series or club was read, with no artist and no catalog
+    number ("Music Treasures of the World"): it names the sleeve, not the disc inside, so
+    nothing is named from it ([vlm] series_titles, from the owner's rulings)."""
+    if str(d.get("artist") or "").strip() or str(d.get("catalog_number") or "").strip():
+        return False
+    read = _fold(str(d.get("title") or ""))
+    return bool(read) and any(fuzz.ratio(read, _fold(t)) >= 90
+                              for t in cfg.get("series_titles", []))
 
 
 def readable(d: dict) -> bool:
