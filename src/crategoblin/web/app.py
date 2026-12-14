@@ -373,7 +373,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     flow.accounts, flow.discogs = accounts, discogs_link or Link()
     from crategoblin.web.misprint import Misprints
     flow.misprints = Misprints(root / (cfg.get("catalog") or {}).get(
-        "details_db", "data/discogs/release-details.db"), cfg.get("misprints") or {})
+        "details_db", "data/discogs/release-details.db"), cfg.get("misprints") or {},
+        cached=getattr(fixes, "cached", None))
     from crategoblin.web.unknown import Unknowns
 
     flow.unknowns = Unknowns(store)
