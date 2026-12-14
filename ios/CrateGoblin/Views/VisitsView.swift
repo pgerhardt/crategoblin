@@ -1,26 +1,17 @@
 import SwiftUI
 import WebKit
 
-/// The web app's Visits page (the same list as app.crategoblin.com/visits), shown in the
-/// app so it opens on your visits; links inside it work as on the web.
-struct VisitsView: View {
+/// A page of the web app (Visits, Finds, Review) as a tab of the app. The web app's own tab
+/// bar is hidden here: the app's tab bar does that job. Pull down to reload.
+struct WebTab: View {
+    let path: String
     @EnvironmentObject var settings: Settings
-    @State private var reload = 0
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if let url = API.shared.pageURL("/visits") {
-                    WebPage(url: url, headers: settings.authHeaders, reload: reload)
-                } else {
-                    Text("Set the box address in Settings").foregroundStyle(.secondary)
-                }
-            }
-            .navigationTitle("Visits")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                Button { reload += 1 } label: { Image(systemName: "arrow.clockwise") }
-            }
+        if let url = API.shared.pageURL(path) {
+            WebPage(url: url, headers: settings.authHeaders)
+        } else {
+            Text("Set the box address in Settings").foregroundStyle(.secondary)
         }
     }
 }
@@ -28,13 +19,20 @@ struct VisitsView: View {
 struct WebPage: UIViewRepresentable {
     let url: URL
     let headers: [String: String]
-    let reload: Int
 
-    final class Coordinator { var loaded: (URL, Int)? }
+    /// hides the web app's bottom tab bar inside the app
+    static let css = "nav.tabs{display:none!important} body.tabbed{padding-bottom:0!important}"
+
+    final class Coordinator { var loaded: URL? }
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> WKWebView {
-        let v = WKWebView()
+        let config = WKWebViewConfiguration()
+        let js = "var s=document.createElement('style');s.textContent='\(Self.css)';"
+            + "document.documentElement.appendChild(s);"
+        config.userContentController.addUserScript(
+            WKUserScript(source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        let v = WKWebView(frame: .zero, configuration: config)
         v.allowsBackForwardNavigationGestures = true
         v.scrollView.refreshControl = UIRefreshControl()
         v.scrollView.refreshControl?.addAction(UIAction { [weak v] _ in
@@ -45,8 +43,8 @@ struct WebPage: UIViewRepresentable {
     }
 
     func updateUIView(_ v: WKWebView, context: Context) {
-        if let l = context.coordinator.loaded, l.0 == url, l.1 == reload { return }
-        context.coordinator.loaded = (url, reload)
+        if context.coordinator.loaded == url { return }
+        context.coordinator.loaded = url
         var req = URLRequest(url: url)
         for (k, val) in headers { req.setValue(val, forHTTPHeaderField: k) }
         v.load(req)
