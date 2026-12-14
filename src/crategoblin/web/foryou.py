@@ -81,7 +81,8 @@ class ForYou:
 
     def info(self, r: dict) -> dict:
         """The record's cached Discogs release ({} when not cached)."""
-        rid = r.get("id") if r.get("kind") == "release" else (r.get("common_ids") or [None])[0]
+        rid = r.get("fixed_release") or (
+            r.get("id") if r.get("kind") == "release" else (r.get("common_ids") or [None])[0])
         if not rid or self.cached is None:
             return {}
         hit = self._info.get(str(rid))

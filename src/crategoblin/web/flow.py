@@ -230,7 +230,8 @@ class Flow:
         """The owner's catalog-number and name fixes shown (web.fixes)."""
         if self.fixes is None:
             return recs
-        return self.fixes.apply(recs, self.store.reviewed(owner, job.id), verdicts.rkey)
+        return self.fixes.apply(recs, self.store.reviewed(owner, job.id), verdicts.rkey,
+                                job.kind or "lp")
 
     def ranked(self, job) -> list[dict]:
         """A finished crate's records, each set among them marked against the discs seen
@@ -306,7 +307,8 @@ class Flow:
         earlier = self.earlier(v, job.kind or "") if v else []
         if not earlier:
             return None
-        return stores.history(recs, earlier, self.masters)
+        # a record the owner renamed: the app's match is not a fact, so no history from it
+        return stores.history([r for r in recs if not r.get("renamed")], earlier, self.masters)
 
     def store_page(self, owner: str, st: stores.Store) -> dict:
         """A store's visits, and what its latest visit did not show again (per kind)."""

@@ -151,3 +151,163 @@ def test_the_crate_page_shows_the_fix_marked_as_yours(tmp_path):
     page = c.get(f"/jobs/{job}/results").text
     assert "Corrected by you" in page and "United Artists XW077" in page
     assert "app read XW007" in page and "discogs.com/sell/release/5120430" in page
+
+
+# ---- Fix match: the owner picks the Discogs entry from the box's own catalog ----------
+
+KINDS = [  # release_id, master_id, artist, title, label, catno, country, year, fmt
+    (9794275, 140867, "Crystal Gayle", "When I Dream", "United Artists Records", "UA-LA858-H", "US", 1978, "LP"),
+    (1228561, 140867, "Crystal Gayle", "When I Dream", "United Artists Records", "UA-LA858-H", "US", 1978, "LP"),
+    (3322966, 402739, "Crystal Gayle", "When I Dream", "United Artists Records", "UA-X1288-Y", "US", 1978, '7"'),
+    (2082264, 140867, "Crystal Gayle", "When I Dream", "United Artists Records", "UAG 30169", "UK", 1978, "LP"),
+    (5000001, 350474, "Crystal Gayle", "Crystal", "United Artists Records", "UA-LA614-G", "US", 1976, "LP"),
+]
+
+
+def kinds_catalog(tmp_path):
+    db = tmp_path / "catalog-kinds.db"
+    c = sqlite3.connect(db)
+    c.execute("create table masters (master_id integer primary key, artist text, title text, "
+              "year integer, main_release_id integer, fmts text)")
+    c.execute("create table releases (release_id integer primary key, master_id integer, "
+              "artist text, title text, label text, catno text, country text, year integer, "
+              "fmt text)")
+    c.execute("create virtual table releases_fts using fts5(artist, title, label, catno, "
+              "content='releases', content_rowid='release_id', "
+              "tokenize='unicode61 remove_diacritics 2')")
+    c.execute("create virtual table masters_fts using fts5(artist, title, content='masters', "
+              "content_rowid='master_id', tokenize='unicode61 remove_diacritics 2')")
+    c.executemany("insert into releases values (?, ?, ?, ?, ?, ?, ?, ?, ?)", KINDS)
+    c.executemany("insert into masters values (?, ?, ?, ?, ?, ?)", [
+        (140867, "Crystal Gayle", "When I Dream", 1978, 9794275, "LP"),
+        (402739, "Crystal Gayle", "When I Dream", 1978, 3322966, '7"'),
+        (350474, "Crystal Gayle", "Crystal", 1976, 5000001, "LP")])
+    c.execute("insert into releases_fts(releases_fts) values ('rebuild')")
+    c.execute("insert into masters_fts(masters_fts) values ('rebuild')")
+    c.commit()
+    return db
+
+
+class FakeRel(Fake):
+    def release(self, rid):
+        d = super().release(rid)
+        return {**d, "year": 1978, "genres": ["Rock"], "styles": ["Country Rock"],
+                "community": {**d["community"], "rating": {"average": 4.2, "count": 30}}}
+
+
+@pytest.fixture
+def fm(tmp_path):
+    fake = FakeRel({"9794275": (6.0, 40), "1228561": (8.0, 3), "3322966": (2.0, 9)})
+    return Fixes({"tiers": TIERS}, tmp_path, client=fake, cached=fake, catalog=catalog(tmp_path),
+                 kinds=kinds_catalog(tmp_path))
+
+
+def test_fix_match_finds_albums_pressings_and_pasted_links(fm):
+    from crategoblin.web.fixes import parse_ref
+    got = fm.search("crystal gayle when i dream", "lp")
+    assert got[0]["ref"] == "m140867" and got[0]["master"]        # the LP album first
+    assert got[0]["release_id"] == "9794275" and got[0]["pressings"] == 3
+    assert "m402739" in [c["ref"] for c in got]                   # the single, after it
+    assert fm.search("crystal gayle when i dream", "45")[0]["ref"] == "m402739"
+    assert [c["ref"] for c in fm.search("UAG 30169", "lp")] == ["r2082264"]  # a number: pressings
+    assert fm.search("when i dre", "lp")[0]["ref"] == "m140867"   # as it is typed
+    for link, want in (("https://www.discogs.com/release/1228561-Crystal-Gayle-When-I-Dream", "r1228561"),
+                       ("https://www.discogs.com/sell/release/1228561", "r1228561"),
+                       ("https://www.discogs.com/fr/master/140867-Crystal-Gayle", "m140867"),
+                       ("https://www.discogs.com/sell/list?master_id=140867&format=Vinyl", "m140867"),
+                       ("m140867", "m140867"), ("[r1228561]", "r1228561")):
+        assert "".join(parse_ref(link)) == want, link
+        assert fm.search(link, "lp")[0]["ref"] == want, link
+    assert fm.search("", "lp") == [] and fm.search("zzzz qqqq", "lp") == []
+
+
+def wrong(r, correction="", pick=None):
+    return {rkey(r): {"verdict": -1, "correction": correction, "kind": r["kind"],
+                      "id": r["id"], "catno_fix": None, "pick": pick}}
+
+
+def wrongly_named():
+    return {**rec(34.2, "master", "350474", "Crystal Gayle", "Crystal", value=1.0),
+            "tier": "bronze", "gem": True, "gem_type": "loved", "keeper": 3.1, "art": "5000001",
+            "want": 900, "have": 40, "pressing_ids": ["5000001"], "seen_before": "2 Dec",
+            "flip": True}
+
+
+def test_a_wrong_verdict_leaves_nothing_of_the_old_match_shown_as_fact(fm):
+    from crategoblin.web.app import discogs_url
+    r = wrongly_named()
+    [named] = fm.apply([r], wrong(r, "Crystal Gale - When I Dream"), rkey)  # name only
+    assert (named["artist"], named["title"]) == ("Crystal Gale", "When I Dream")
+    for k in ("gem", "keeper", "art", "want", "have", "pressing_ids", "seen_before"):
+        assert k not in named, k
+    assert named["value"] is None and named["tier"] == "" and not named["flip"]
+    assert discogs_url(named).startswith("https://www.discogs.com/search/?q=Crystal+Gale")
+    fm.warm(r, wrong(r, pick="m140867")[rkey(r)])
+    [picked] = fm.apply([r], wrong(r, "Crystal Gale - When I Dream", "m140867"), rkey)
+    assert (picked["artist"], picked["title"]) == ("Crystal Gayle", "When I Dream")
+    assert picked["value"] == 6.0 and picked["tier"] == "silver"   # its main pressing's price
+    assert "master_id=140867" in discogs_url(picked) and "format_desc=LP" in discogs_url(picked)
+    assert picked["keeper"] is not None and picked["rating"] == 4.2 and "gem" not in picked
+    assert picked["corrected"] == "Crystal Gale - When I Dream"
+    [exact] = fm.apply([r], wrong(r, "", "r1228561"), rkey)
+    assert discogs_url(exact) == "https://www.discogs.com/sell/release/1228561"
+    assert exact["catno"] == "UA-LA858-H"
+
+
+def test_fix_match_saves_per_person_and_exports_the_picked_entry(tmp_path):
+    pytest.importorskip("jwt")
+    from crategoblin.web.access import Access
+    from crategoblin.web.review import export
+    from test_access import AUD, TEAM, certs
+    from test_accounts import ALICE, BOB, runner
+    from test_accounts import upload as up
+    from test_web import TestClient, create_app
+    fake = FakeRel({"9794275": (6.0, 40)})
+    fx = Fixes({"tiers": TIERS}, tmp_path, client=fake, cached=fake, catalog=catalog(tmp_path),
+               kinds=kinds_catalog(tmp_path))
+    cfg = {"web": {"data_dir": "web", "chunk_mb": 10, "max_upload_mb": 5, "poll_seconds": 2,
+                   "thumb_px": 40, "min_clip_seconds": 0, "max_active_jobs": 9},
+           "video": {"analysis_fps": 10, "analysis_width": 320, "still_threshold": 12.0,
+                     "merge_threshold": 14.0, "min_segment_seconds": 0.3, "best_frame_trim": 0.2}}
+    app = create_app(cfg, tmp_path, runner, start_worker=False, fixes_src=fx,
+                     access=Access(TEAM, AUD, fetch=certs))
+    c = TestClient(app, base_url="http://127.0.0.1:8790")
+    job = up(c, name="IMG_7.MOV", headers=ALICE)
+    while app.state.worker.run_one():
+        pass
+    f = app.state.store.run_dir(job) / "ranked.json"
+    rows = json.loads(f.read_text())
+    rows[0].update(kind="master", id="350474", artist="Crystal Gayle", title="Crystal", check=False)
+    f.write_text(json.dumps(rows))
+    k = rkey(rows[0])
+    got = c.get(f"/jobs/{job}/fixsearch", params={"q": "when i dream"}, headers=ALICE).json()
+    assert got["results"][0]["ref"] == "m140867"
+    assert c.get(f"/jobs/{job}/fixsearch", params={"q": "when i dream"},
+                 headers=BOB).status_code == 404                       # not Bob's crate
+    assert c.post(f"/jobs/{job}/rate", data={"rkey": k, "verdict": -1, "pick": "m140867",
+                                             "correction": "Crystal Gayle - When I Dream"},
+                  headers=ALICE).status_code == 200
+    sheet = c.get(f"/jobs/{job}/sheet", params={"t": k}, headers=ALICE).text
+    assert "Crystal Gayle" in sheet and "When I Dream" in sheet and "Corrected by you" in sheet
+    assert "master_id=140867" in sheet and "master/350474" not in sheet
+    assert c.post(f"/jobs/{job}/rate", data={"rkey": k, "verdict": -1, "pick": "m140867"},
+                  headers=BOB).status_code == 404                      # nor Bob's verdict
+    # a pasted link saved with Save is that entry too
+    assert c.post(f"/jobs/{job}/rate", data={
+        "rkey": k, "verdict": -1, "correction": "https://www.discogs.com/release/9794275-x"},
+        headers=ALICE).status_code == 200
+    n = export(app.state.store.root / "jobs.db" if hasattr(app.state.store, "root") else
+               tmp_path / "web" / "jobs.db", app.state.store.run_dir(job), job, tmp_path / "k.csv")
+    assert n == 1
+    text = (tmp_path / "k.csv").read_text()
+    assert "9794275" in text and "Crystal Gayle" in text and "When I Dream" in text
+
+
+def test_wrong_with_no_name_yet_shows_nothing_of_the_match_as_fact(fm):
+    r = wrongly_named()
+    [out] = fm.apply([r], wrong(r), rkey)
+    assert out["wrong_only"] and out["value"] is None and out["tier"] == ""
+    for k in ("gem", "keeper", "art", "want", "pressing_ids", "seen_before"):
+        assert k not in out, k
+    [again] = fm.apply([r], {}, rkey)                     # no verdict: as the app named it
+    assert again["gem"] and again["value"] == 1.0

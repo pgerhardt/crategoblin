@@ -136,6 +136,9 @@ def discogs_url(r: dict, job=None) -> str:
     from urllib.parse import urlencode as _enc
 
     fixed = r.get("fixed_url") or ""
+    if r.get("renamed") and not fixed:  # the owner's name only: search Discogs for it
+        return "https://www.discogs.com/search/?" + _enc(
+            {"q": f"{r.get('artist') or ''} {r.get('title') or ''}".strip(), "type": "all"})
     m = re.search(r"/release/(\d+)", fixed)
     if m:
         return f"https://www.discogs.com/sell/release/{m.group(1)}"
@@ -468,7 +471,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         job = job_or_404(job_id, request)
         r = shown(request, job, t)
         got = None
-        if r.get("kind") != "read":
+        if r.get("kind") != "read" and not r.get("wrong_only"):
             got = listen.find(r.get("artist") or "", r.get("title") or "", job.kind or "lp")
         fav = bool(got) and favorites.has(request.state.user, job.id, t)
         return JSONResponse({"found": bool(got), "fav": fav, **(got or {})},
@@ -481,7 +484,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         r = next((r for r in recs if rkey(r) == t), None)
         if r is None:
             raise HTTPException(404, "no such record")
-        return fixes.apply([r], store.reviewed(request.state.user, job.id), rkey)[0]
+        return fixes.apply([r], store.reviewed(request.state.user, job.id), rkey,
+                           job.kind or "lp")[0]
 
     @app.get("/jobs/{job_id}/story")
     def story(request: Request, job_id: str, t: str = ""):
@@ -489,6 +493,9 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         per master), from Discogs and Wikipedia facts only."""
         job = job_or_404(job_id, request)
         r = shown(request, job, t)
+        if r.get("renamed"):  # the owner renamed it: the story of their entry, or none
+            r = ({"kind": "release", "id": r["fixed_release"], "artist": r.get("artist"),
+                  "title": r.get("title")} if r.get("fixed_release") else {"check": True})
         if r.get("check") or not stories.on:
             return JSONResponse({"sentences": [], "plain": "", "sources": [],
                                  "checked": False})
@@ -523,12 +530,12 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         recs = json.loads(f.read_text())
         rated = store.ratings(request.state.user, job.id,
                               {rkey(r): (r["kind"], str(r["id"])) for r in recs})
+        recs = art.merge(keeper.merge(gems.merge(verdicts.apply(recs, rated, rkey), f.parent),
+                                      f.parent), f.parent)
+        # the owner's fixes after the run's extras: a renamed record drops the wrong name's
         recs = market.annotate(fixes.apply(  # thumbs, the owner's fixes, thin markets
-            verdicts.apply(recs, rated, rkey), store.reviewed(request.state.user, job.id),
-            rkey), thin_n)
-        flow.shiny.annotate(most_wanted.annotate(
-            art.merge(keeper.merge(gems.merge(recs, f.parent), f.parent), f.parent),
-            cfg.get("most_wanted")))
+            recs, store.reviewed(request.state.user, job.id), rkey, job.kind or "lp"), thin_n)
+        flow.shiny.annotate(most_wanted.annotate(recs, cfg.get("most_wanted")))
         flow.mark_sets(job, recs)  # one disc of a set: which of its discs the visit showed
         flow.mark_history(job, recs)  # a repeat visit: seen at this store before, or new
         if flow.foryou:  # For you: the person's own taste (owned records marked)
@@ -704,6 +711,18 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         if r is None:
             raise HTTPException(404, "no such record")
         crop = r.get("crop") or ""
+        # Fix match: the Discogs entry the owner picked ("r123" / "m123"), Wrong only
+        pick = (form.get("pick") or "").strip().lower()
+        pick = pick if verdict == -1 and re.fullmatch(r"[rm]\d{1,10}", pick) else None
+        correction = (form.get("correction") or "").strip()[:200] or None
+        if verdict == -1 and not pick and correction:
+            from crategoblin.web.fixes import parse_ref
+            ref = parse_ref(correction)  # a Discogs link saved as the name: that entry
+            if ref:
+                got = fixes.entry(ref[0] + ref[1], job.kind or "lp")
+                if got:
+                    pick = got["pick"]
+                    correction = f"{got['artist']} - {got['title']}"
         store.rate(request.state.user, job.id, rkey(r), verdict, {
             "kind": r["kind"], "id": str(r["id"]), "t": float(r["t"]),
             "artist": r.get("artist"), "title": r.get("title"), "value": r.get("value"),
@@ -713,13 +732,26 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             "source": r.get("source"), "priced_common": int(priced_common(r)), "crop": str(store.run_dir(job_id) / crop) if crop else "",
             "still": str(store.run_dir(job_id) / "stills" / crop) if crop else "",
             "version": VERSION,
-            "correction": (form.get("correction") or "").strip()[:200] or None,
-            "catno_fix": (form.get("catno") or "").strip()[:60] or None})
+            "correction": correction,
+            "catno_fix": (form.get("catno") or "").strip()[:60] or None,
+            "pick": pick})
         fix = store.reviewed(request.state.user, job.id).get(rkey(r)) or {}
-        if fix.get("catno_fix") or fix.get("correction"):
+        if fix.get("catno_fix") or fix.get("correction") or fix.get("pick"):
             # price the pressing the fix names now (read-only), so pages draw from the cache
-            threading.Thread(target=fixes.warm, args=(r, fix), daemon=True).start()
+            threading.Thread(target=fixes.warm, args=(r, fix, job.kind or "lp"),
+                             daemon=True).start()
         return JSONResponse({"verdict": verdict})
+
+    @app.get("/jobs/{job_id}/fixsearch")
+    def fix_search(request: Request, job_id: str, q: str = ""):
+        """Fix match: Discogs entries for what the owner typed, from the local catalog
+        only (no network), the job's format first; a cover picture where one is kept."""
+        job = job_or_404(job_id, request)
+        out = fixes.search(q, job.kind or "lp")
+        for c in out:
+            f = art_dir / f"{c['release_id']}.jpg"
+            c["thumb"] = f"/art/{c['release_id']}?t=1" if art.thumb_path(f).exists() else ""
+        return JSONResponse({"results": out}, headers={"Cache-Control": "no-store"})
 
     def method_of(job_id: str, crop: str) -> str:
         """Which stage named this crop (ocr, vlm, claude-...), from the run's predictions."""

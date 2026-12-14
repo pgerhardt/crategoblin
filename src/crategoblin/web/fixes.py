@@ -20,6 +20,35 @@ from crategoblin.price.discogs import Client, DiscogsError
 from crategoblin.price.rank import tier
 
 WORD = re.compile(r"[0-9a-z]+")
+# Fix match: a Discogs entry named by link or short form ("r123" / "m123" / "[m123]")
+SHORT_REF = re.compile(r"^\[?([rm])(\d{1,10})\]?$", re.IGNORECASE)
+URL_REF = re.compile(r"discogs\.com/(?:[a-z]{2}/)?(?:sell/)?(release|master)s?/(?:view/)?(\d{1,10})",
+                     re.IGNORECASE)
+URL_MASTER_ID = re.compile(r"discogs\.com/.*[?&]master_id=(\d{1,10})", re.IGNORECASE)
+# a job's kind -> the catalog formats it names (Fix match lists those first)
+KIND_FMTS = {"45": ('7"',), "lp": ("LP",)}
+# what a record's wrong name brought along, dropped when the owner renames it
+WRONG_NAME = ("gem", "gem_type", "gem_why", "gem_score", "gem_signals", "keeper", "keeper_why",
+              "rating", "votes", "good_listen", "for_you", "for_you_why", "art", "shiny",
+              "pressing", "pressing_ids", "common_ids", "mw_score", "mw_why", "want", "have",
+              "for_sale", "price_for_sale", "value_low", "value_high", "value_upside",
+              "upside_if", "check_pressing", "quest", "quest_match", "rough", "thin",
+              "tier_if_sold", "seen_before", "new_here", "story")
+
+
+def parse_ref(text: str) -> tuple[str, str] | None:
+    """("r", "123") / ("m", "123") for a pasted Discogs link or short form, else None."""
+    t = (text or "").strip()
+    m = SHORT_REF.match(t)
+    if m:
+        return m.group(1).lower(), m.group(2)
+    m = URL_REF.search(t)
+    if m:
+        return ("m" if m.group(1).lower() == "master" else "r"), m.group(2)
+    m = URL_MASTER_ID.search(t)
+    if m:
+        return "m", m.group(1)
+    return None
 
 
 def key(s: str) -> str:
@@ -65,7 +94,8 @@ def same_artist(a: str, b: str, at_least: float = 85) -> bool:
 
 class Fixes:
     def __init__(self, cfg: dict, root: Path, client: Client | None = None,
-                 catalog: Path | None = None, cached: Client | None = None):
+                 catalog: Path | None = None, cached: Client | None = None,
+                 kinds: Path | None = None):
         dcfg = cfg.get("discogs") or {}
         self.tiers = cfg.get("tiers") or {}
         cache = root / dcfg.get("cache_dir", "data/discogs_api")
@@ -77,6 +107,16 @@ class Fixes:
                    if db.exists() else None)
         self._lock = threading.Lock()
         self._memo: dict[tuple, dict | None] = {}
+        self.kcfg = cfg.get("keeper") or {}
+        self.lcfg = cfg.get("good_listen") or {}
+        # Fix match searches the catalog built with vinyl kinds ([catalog] db_path)
+        kdb = kinds or root / ((cfg.get("catalog") or {}).get("db_path") or "-")
+        self.kinds = (sqlite3.connect(f"file:{kdb}?mode=ro", uri=True, check_same_thread=False)
+                      if kdb.is_file() else self.db)
+        self.has_fmt = False
+        if self.kinds is not None:
+            cols = {r[1] for r in self.kinds.execute("pragma table_info(releases)")}
+            self.has_fmt = "fmt" in cols
 
     def _fts(self, query: str) -> list[tuple]:
         if self.db is None:
@@ -128,6 +168,105 @@ class Fixes:
         return {"release_id": str(r[0]), "master_id": str(r[1] or ""), "artist": r[2],
                 "title": r[3], "label": r[4], "catno": r[5]}
 
+    # ---- Fix match: the owner picks the right Discogs entry ----------------------------
+
+    def _rows(self, where: str, args: tuple, limit: int = 400) -> list[dict]:
+        if self.kinds is None:
+            return []
+        fmt = "r.fmt" if self.has_fmt else "''"
+        with self._lock:
+            try:
+                rows = self.kinds.execute(
+                    f"select r.release_id, r.master_id, r.artist, r.title, r.label, r.catno, "
+                    f"r.year, r.country, {fmt} from {where} limit {int(limit)}", args).fetchall()
+            except sqlite3.Error:
+                return []
+        return [{"release_id": str(r[0]), "master_id": str(r[1] or ""), "artist": r[2] or "",
+                 "title": r[3] or "", "label": r[4] or "", "catno": r[5] or "",
+                 "year": r[6] or "", "country": r[7] or "", "fmt": r[8] or ""} for r in rows]
+
+    def _main(self, master_id: str) -> str:
+        with self._lock:
+            try:
+                row = self.kinds.execute("select main_release_id from masters where master_id = ?",
+                                         (int(master_id),)).fetchone()
+            except (sqlite3.Error, ValueError, AttributeError):
+                return ""
+        return str(row[0]) if row and row[0] else ""
+
+    def entry(self, ref: str, kind: str = "lp") -> dict | None:
+        """The release a pick stands for: "r123" that release; "m123" the master's main
+        release when it is of the job's kind, else its first-entered pressing of that kind
+        (the pressing itself not identified: "master_pick")."""
+        m = SHORT_REF.match(ref or "")
+        if not m:
+            return None
+        k, n = m.group(1).lower(), m.group(2)
+        if k == "r":
+            rows = self._rows("releases r where r.release_id = ?", (int(n),), 1)
+            return {**rows[0], "master_pick": False, "pick": f"r{n}"} if rows else None
+        rows = self._rows("releases r where r.master_id = ? order by r.release_id", (int(n),), 2000)
+        if not rows:
+            return None
+        fmts = KIND_FMTS.get(kind, ("LP",))
+        mine = [r for r in rows if r["fmt"] in fmts] or rows
+        main = self._main(n)
+        pick = next((r for r in mine if r["release_id"] == main), mine[0])
+        return {**pick, "master_id": n, "master_pick": True, "pick": f"m{n}",
+                "pressings": len(mine)}
+
+    def search(self, q: str, kind: str = "lp", limit: int = 8) -> list[dict]:
+        """Up to `limit` Discogs entries for what the owner typed, from the local catalog
+        (no network): a pasted link or r123 / m123 is that entry; a catalog number lists
+        the pressings with it; words list albums (masters) by artist and title, the job's
+        format first."""
+        q = (q or "").strip()[:200]
+        ref = parse_ref(q)
+        if ref:
+            e = self.entry(ref[0] + ref[1], kind)
+            return [self._cand(e, ref[0] == "m")] if e else []
+        words = WORD.findall(q.lower())[:8]
+        if not words:
+            return []
+        fts = " AND ".join(f'"{w}"*' for w in words)
+        rows = self._rows("releases_fts f join releases r on r.release_id = f.rowid "
+                          "where releases_fts match ?", (fts,))
+        fmts = KIND_FMTS.get(kind, ("LP",))
+        num = [w for w in q.split() if any(c.isdigit() for c in w)]
+        by_num = [r for r in rows if any(same_catno(r["catno"], x) for x in num)]
+        if by_num:  # a catalog number: the pressings that carry it
+            by_num.sort(key=lambda r: (r["fmt"] not in fmts, int(r["release_id"])))
+            return [self._cand({**r, "master_pick": False, "pick": f"r{r['release_id']}"},
+                               False) for r in by_num[:limit]]
+        groups: dict[str, list[dict]] = {}
+        for r in rows:
+            g = f"m{r['master_id']}" if r["master_id"] not in ("", "0") else f"r{r['release_id']}"
+            groups.setdefault(g, []).append(r)
+        text = " ".join(words)
+
+        def rank(item):
+            _g, rs = item
+            fit = max(fuzz.token_set_ratio(text, f"{r['artist']} {r['title']}".lower())
+                      for r in rs)
+            return (-fit, not any(r["fmt"] in fmts for r in rs), -len(rs))
+        out = []
+        for g, rs in sorted(groups.items(), key=rank)[:limit]:
+            if g[0] == "m":
+                e = self.entry(g, kind)
+                if e:
+                    out.append(self._cand(e, True))
+            else:
+                out.append(self._cand({**rs[0], "master_pick": False, "pick": g}, False))
+        return out
+
+    @staticmethod
+    def _cand(e: dict, master: bool) -> dict:
+        return {"ref": e["pick"], "master": master, "artist": re.sub(r"\s*\(\d+\)", "",
+                e["artist"]), "title": e["title"], "label": re.sub(r"\s*\(\d+\)", "",
+                e["label"]), "catno": e["catno"], "year": e["year"], "country": e["country"],
+                "fmt": e["fmt"], "release_id": e["release_id"],
+                "pressings": e.get("pressings", 1)}
+
     def price(self, release_id: str, fetch: bool) -> dict:
         """Lowest asking price, copies for sale, want and have: from the cache, and from
         Discogs (read-only) only when `fetch` (never while a page is being drawn)."""
@@ -142,9 +281,16 @@ class Fixes:
         return {"value": d.get("lowest_price"), "for_sale": d.get("num_for_sale") or 0,
                 "want": com.get("want") or 0, "have": com.get("have") or 0}
 
-    def resolve(self, rec: dict, fix: dict) -> dict | None:
+    def resolve(self, rec: dict, fix: dict, kind: str = "lp") -> dict | None:
         """What the owner's fix names: {"artist", "title", "catno", "release"?}, or None."""
         v = fix.get("verdict")
+        if v == -1 and fix.get("pick"):
+            e = self.entry(fix["pick"], kind)
+            if e:
+                name = f"{e['artist']} - {e['title']}"
+                return {"artist": re.sub(r"\s*\(\d+\)", "", e["artist"]), "title": e["title"],
+                        "catno": "" if e["master_pick"] else e["catno"],
+                        "said": fix.get("correction") or name, "release": e}
         if v == 1 and fix.get("catno_fix"):
             own = str(rec.get("id")) if rec.get("kind") == "release" else ""
             rel = self.by_catno(rec.get("artist") or "", fix["catno_fix"], own)
@@ -164,13 +310,14 @@ class Fixes:
                     "release": rel}
         return None
 
-    def warm(self, rec: dict, fix: dict) -> None:
+    def warm(self, rec: dict, fix: dict, kind: str = "lp") -> None:
         """Look the named release's price up now (when a verdict is saved)."""
-        got = self.resolve(rec, fix)
+        got = self.resolve(rec, fix, kind)
         if got and got["release"]:
             self.price(got["release"]["release_id"], fetch=True)
 
-    def apply(self, recs: list[dict], reviewed: dict[str, dict], rkey) -> list[dict]:
+    def apply(self, recs: list[dict], reviewed: dict[str, dict], rkey,
+              kind: str = "lp") -> list[dict]:
         """Copies of the records with this person's fixes shown (only fixes of the record
         as it is named now: a re-run that names the moment differently leaves them out)."""
         out = []
@@ -178,7 +325,15 @@ class Fixes:
             fix = reviewed.get(rkey(r))
             got = None
             if fix and (fix.get("kind"), str(fix.get("id"))) == (r.get("kind"), str(r.get("id"))):
-                got = self.resolve(r, fix)
+                got = self.resolve(r, fix, kind)
+            if not got and fix and fix.get("verdict") == -1 and (
+                    fix.get("kind"), str(fix.get("id"))) == (r.get("kind"), str(r.get("id"))):
+                # Wrong with no name yet: the app's match is not shown as fact any more
+                r = {k: v for k, v in r.items() if k not in WRONG_NAME}
+                r.update(renamed=True, wrong_only=True, value=None, tier="", flip=False,
+                         fixed_url="", source="marked wrong: no price until it is named")
+                out.append(r)
+                continue
             if not got:
                 out.append(r)
                 continue
@@ -189,8 +344,35 @@ class Fixes:
                  "corrected": got["said"],
                  "corrected_was": was}
             rel = got["release"]
-            if rel:
+            renamed = (got["artist"], got["title"]) != (was["artist"], was["title"])
+            if renamed:  # what the wrong name brought along goes with it
+                for k in WRONG_NAME:
+                    r.pop(k, None)
+                r["renamed"] = True
+            if rel and rel.get("master_pick"):
                 p = self.price(rel["release_id"], fetch=False)
+                fmt = '7"' if kind == "45" else "LP"
+                from urllib.parse import urlencode
+                r.update(fixed_url="https://www.discogs.com/sell/list?" + urlencode(
+                    {"master_id": rel["master_id"], "format": "Vinyl", "format_desc": fmt}),
+                         fixed_release=rel["release_id"], fixed_master=rel["master_id"],
+                         check=False, big=False, check_pressing=False, confirmed=True)
+                self.music(r, rel)
+                if p:
+                    r.update(value=p["value"], price_for_sale=p["for_sale"],
+                             for_sale=p["for_sale"], want=p["want"], have=p["have"],
+                             tier=tier(p["value"], self.tiers) if self.tiers else r.get("tier"),
+                             rough=False, value_high=None, trust="ok", flip=False,
+                             source="lowest asking price of its main pressing "
+                                    "(you named the album, not the pressing)")
+                else:
+                    r.update(value=None, tier="", flip=False, source="price not looked up yet")
+            elif rel:
+                p = self.price(rel["release_id"], fetch=False)
+                if renamed:
+                    r.update(fixed_release=rel["release_id"],
+                             fixed_master=rel.get("master_id") or "")
+                    self.music(r, rel)
                 r.update(fixed_url=f"https://www.discogs.com/release/{rel['release_id']}",
                          catno=rel["catno"] or r["catno"], check=False, big=False,
                          check_pressing=False, confirmed=True)
@@ -204,8 +386,33 @@ class Fixes:
                                  if rel.get("entries", 1) > 1 and not rel.get("own") else ""))
                 else:
                     r.update(value=None, tier="", flip=False, source="price not looked up yet")
-            elif got.get("artist") != was["artist"] or got.get("title") != was["title"]:
+            elif renamed:
                 r.update(value=None, tier="", flip=False, fixed_url="",
                          source="no single Discogs release found for your name")
             out.append(r)
         return out
+
+    def music(self, r: dict, rel: dict) -> None:
+        """Keeper score, rating and Top rated for the release the owner named, from the
+        cached Discogs release (no network while a page is drawn)."""
+        from crategoblin.price import keeper, listen
+
+        if self.cached is None:
+            return
+        try:
+            d = self.cached.release(rel["release_id"])
+        except DiscogsError:
+            return
+        if not d.get("community"):
+            return
+        mid = rel.get("master_id") or ""
+        con = self.kinds
+        with self._lock:
+            year = keeper.master_year(con, mid) if mid and con is not None else None
+            n = keeper.artist_masters(con, rel.get("artist") or "") if con is not None else 0
+        f = keeper.facts(d, year, n)
+        com = d.get("community") or {}
+        want, have = int(com.get("want") or 0), int(com.get("have") or 0)
+        r["keeper"], r["keeper_why"] = keeper.score(f, want, have, self.kcfg)
+        r["rating"], r["votes"] = f["rating"], f["votes"]
+        r["good_listen"] = listen.score(f["rating"], f["votes"], want, self.lcfg)

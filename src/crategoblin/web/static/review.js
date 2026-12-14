@@ -12,6 +12,8 @@
   function send(card, v, correction) {
     var body = "rkey=" + encodeURIComponent(card.dataset.rkey) + "&verdict=" + v;
     if (correction) body += "&correction=" + encodeURIComponent(correction);
+    var pick = card.querySelector(".rv-fix [name=pick]");
+    if (v === -1 && pick && pick.value) body += "&pick=" + encodeURIComponent(pick.value);
     var note = card.querySelector(".rv-saved");
     return fetch("/jobs/" + card.dataset.job + "/rate", { method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: body
@@ -42,9 +44,9 @@
     var card = b.closest(".rv"), was = Number(card.dataset.v);
     var v = b.getAttribute("aria-pressed") === "true" ? 0 : Number(b.dataset.v);
     mark(card, v);
-    send(card, v, v === -1 ? card.querySelector(".rv-fix input").value : "").then(function () {
+    send(card, v, v === -1 ? card.querySelector(".rv-fix [name=correction]").value : "").then(function () {
       if (v === 1 || v === 2) next(card);
-      if (v === -1) card.querySelector(".rv-fix input").focus({ preventScroll: true });
+      if (v === -1) card.querySelector(".rv-fix [name=correction]").focus({ preventScroll: true });
     }).catch(function () {
       mark(card, was);
       card.querySelector(".rv-saved").textContent = "Not saved: no connection? Tap again.";
@@ -54,7 +56,7 @@
     if (!e.target.classList.contains("rv-fix")) return;  // "Save as unknown cover" posts itself
     e.preventDefault();
     var card = e.target.closest(".rv");
-    send(card, -1, e.target.querySelector("input").value).then(function () { next(card); })
+    send(card, -1, e.target.querySelector("[name=correction]").value).then(function () { next(card); })
       .catch(function () { card.querySelector(".rv-saved").textContent = "Not saved: tap Save again."; });
   });
   if (!location.hash) {

@@ -110,6 +110,7 @@ def cards(job, run: Path, recs: list[dict], done: dict[str, dict]) -> list[dict]
             "verdict": d.get("verdict", 0) if same else 0,
             "correction": (d.get("correction") or "") if same else "",
             "catno_fix": (d.get("catno_fix") or "") if same else "",
+            "pick": (d.get("pick") or "") if same else "",
             "changed": bool(d) and not same,  # a re-run named this moment differently
         })
     return out
@@ -124,12 +125,13 @@ def export(db: Path, run: Path, job_id: str, out: Path, owner: str | None = None
 
     recs = {verdicts.rkey(r): r for r in json.loads((run / "ranked.json").read_text())}
     con = sqlite3.connect(db)
-    q = ("select rkey, verdict, correction, kind, id, owner, at, stale, catno_fix from ratings "
+    q = ("select rkey, verdict, correction, kind, id, owner, at, stale, catno_fix, pick "
+         "from ratings "
          "where job = ?" + (" and owner = ?" if owner else "") + " order by t")
     rows = con.execute(q, (job_id, owner) if owner else (job_id,)).fetchall()
     con.close()
     lines = []
-    for rkey, verdict, correction, kind, id_, who, at, stale, catno_fix in rows:
+    for rkey, verdict, correction, kind, id_, who, at, stale, catno_fix, chosen in rows:
         r = recs.get(rkey) or {}
         t = float(rkey)
         said = f"{r.get('artist') or ''} - {r.get('title') or ''}".strip(" -")
@@ -145,6 +147,10 @@ def export(db: Path, run: Path, job_id: str, out: Path, owner: str | None = None
             row.update(artist=artist.strip() if title else "",
                        title=(title or artist).strip(), confidence="low" if correction else "",
                        notes=f"review: incorrect (app said {said})")
+            if chosen and chosen[1:].isdigit():  # Fix match: the Discogs entry picked
+                row["master_id" if chosen[0] == "m" else "release_id"] = chosen[1:]
+                row.update(confidence="high",
+                           notes=f"review: incorrect, picked {chosen} (app said {said})")
         else:
             row.update(artist=r.get("artist") or "", title=r.get("title") or "",
                        confidence="hold", notes=f"review: hold (app said {said})")
