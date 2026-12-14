@@ -98,7 +98,7 @@ def test_an_owners_ruling_makes_a_gem_at_any_price_but_never_when_unsure():
     cfg = {"rulings": [{"kind": "master", "id": "279399", "signal": "hidden_talent",
                         "why": 'Written by Paul McCartney as "A. Smith"'}],
            "types": [{"key": "garnet", "signal": "hidden_talent"}]}
-    row = {"kind": "master", "id": "279399", "value": 0.42, "check": False, "common_ids": [1]}
+    row = {"kind": "master", "id": "279399", "value": 0.42, "check": False, "common_ids": []}
     assert gems.ruled(row, cfg) == {"hidden_talent": 'Written by Paul McCartney as "A. Smith"'}
     assert gems.ruled({**row, "check": True}, cfg) == {}
     assert gems.ruled({**row, "id": "1"}, cfg) == {}
