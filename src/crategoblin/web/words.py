@@ -49,6 +49,7 @@ W = {
     "wantlist": "Wantlist", "on_wantlist": "On your wantlist", "in_demand": "In demand",
     "to_review": "To review", "check_pressing": "Check pressing", "flip": "Flip",
     "shiny": "Shiny",
+    "misprint": "Misprint",
     # the visit screen
     "crate": "Crate", "best_so_far": "Best so far", "lps": "LPs", "s45": "45s",
     "new": "new", "below_bar": "Below the bar", "more": "More",

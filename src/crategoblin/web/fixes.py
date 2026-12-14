@@ -38,7 +38,7 @@ WRONG_NAME = ("gem", "gem_type", "gem_why", "gem_score", "gem_signals", "keeper"
               # the pressing lines ("Dearer: ...", "Common: ..."), the set badge and the
               # names, catalog numbers and demand of the wrong entry
               "tells", "set", "set_line", "set_seen", "catnos", "names", "liquidity",
-              "album_entries", "master_of", "value_own", "version_catnos")
+              "album_entries", "master_of", "value_own", "version_catnos", "long_shots", "misprint")
 
 
 def parse_ref(text: str) -> tuple[str, str] | None:
@@ -296,6 +296,12 @@ class Fixes:
                 return {"artist": re.sub(r"\s*\(\d+\)", "", e["artist"]), "title": e["title"],
                         "catno": "" if e["master_pick"] else e["catno"],
                         "said": fix.get("correction") or name, "release": e}
+        if v == 1 and str(fix.get("pick") or "").startswith("r"):
+            # the name confirmed and the pressing picked (pmg's ruling on Woman, 5001621)
+            e = self.entry(fix["pick"], kind)
+            if e:
+                return {"artist": rec.get("artist"), "title": rec.get("title"),
+                        "catno": e["catno"], "said": f"pressing {fix['pick']}", "release": e}
         if v == 1 and fix.get("catno_fix"):
             own = str(rec.get("id")) if rec.get("kind") == "release" else ""
             rel = self.by_catno(rec.get("artist") or "", fix["catno_fix"], own)

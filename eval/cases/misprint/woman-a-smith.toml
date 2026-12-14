@@ -1,0 +1,16 @@
+# A misprint the owner ruled: Discogs does not list release 5001621 as one.
+id = "woman-a-smith"
+job = "703b2e1a54d0"                 # IMG_5965 (45s)
+t = 65.1
+job_kind = "45"
+record = "Peter & Gordon - Woman, US Capitol 5579 (Scranton), credited to A. Smith; release 5001621"
+said_then = "no misprint fact (Discogs' formats for 5001621: 7\", 45 RPM, Single; text 'Scranton Pressing')"
+truth = """pmg, 2026-12-14 22:02Z: "A. Smith I guess is technically a misprint in that they were
+supposed to use Bernard Webb and later corrected it - misprints are probably their own
+category". Discogs tags only the Canadian A. Smith copy (25086703) "Misprint"."""
+who = "pmg"
+when = "2026-12-14T22:02:22Z"
+ruling = "confirmed"
+
+[expect]                             # with the pressing pinned to 5001621 (woman-pressing-pinned)
+misprint_has = "A. Smith"

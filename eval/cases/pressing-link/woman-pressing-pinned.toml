@@ -1,0 +1,20 @@
+# The owner names the pressing: release 5001621 (US Scranton, A. Smith credit).
+id = "woman-pressing-pinned"
+runs = "fix"                         # the owner's verdict applied (web/fixes.py)
+job = "703b2e1a54d0"                 # IMG_5965 (45s)
+t = 65.1
+job_kind = "45"
+record = "Peter & Gordon - Woman, US Capitol 5579, Scranton pressing crediting A. Smith"
+said_then = """Check pressing "$47 or $6" (UK promo upside); priced as the album's common copies."""
+truth = """pmg, 2026-12-14 22:00Z: "Your copy is the US Scranton A. Smith variant" (Discogs
+release 5001621; median $1.49, 110 have / 13 want, pmg's Discogs sales history,
+2026-12-14). Recorded as pmg's Right with the pressing picked."""
+who = "pmg"
+when = "2026-12-14T22:00:53Z"
+ruling = "confirmed"
+
+[expect]
+check_pressing = false
+confirmed = true
+catno = "5579"
+link = "https://www.discogs.com/sell/release/5001621"
