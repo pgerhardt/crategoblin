@@ -34,7 +34,11 @@ WRONG_NAME = ("gem", "gem_type", "gem_why", "gem_score", "gem_signals", "keeper"
               "for_sale", "price_for_sale", "value_low", "value_high", "value_upside",
               "upside_if", "upside_id", "upside_year", "upside_listed", "common_id", "suggested", "editions",
               "reissue_note", "check_pressing", "quest", "quest_match", "rough", "thin",
-              "tier_if_sold", "seen_before", "new_here", "story")
+              "tier_if_sold", "seen_before", "new_here", "story",
+              # the pressing lines ("Dearer: ...", "Common: ..."), the set badge and the
+              # names, catalog numbers and demand of the wrong entry
+              "tells", "set", "set_line", "set_seen", "catnos", "names", "liquidity",
+              "album_entries", "master_of", "value_own")
 
 
 def parse_ref(text: str) -> tuple[str, str] | None:
