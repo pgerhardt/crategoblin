@@ -45,6 +45,40 @@ def label_names(e: dict, artist: str, title: str, min_fit: float = 90) -> bool:
     return seen(artist) and any(seen(side) for side in title.split(" / "))
 
 
+def _plain(s: str) -> str:
+    import unicodedata
+    s = unicodedata.normalize("NFKD", str(s or ""))
+    return utils.default_process("".join(ch for ch in s if not unicodedata.combining(ch)))
+
+
+_GROUP = {"singers", "chorus", "choir", "band", "trio", "quartet", "brothers", "sisters",
+          "various", "artists", "their"}
+
+
+def artist_unread(e: dict, artist: str, title: str, cfg: dict) -> str:
+    """An OCR pick whose artist the cover text never shows (no word of it beyond the
+    title's own words), while the catalog has the same title by another artist: the
+    artist is a guess between them ("Don Baker" for Hugo Montenegro's "Great Songs From
+    Motion Pictures", "The Full Gospel Singers" for Robbie Hiner's "Sings The Old Time
+    Gospel"). Returns that other album, or ''."""
+    text = _plain(e.get("ocr_text")).replace(" ", "")
+    if not text:
+        return ""
+    own = {w for w in _plain(artist).split() if len(w) >= 3 and w not in FILLER | _GROUP}
+    own -= set(_plain(title).split())
+    if not own:
+        return ""
+    near = float(cfg.get("artist_seen_fit", 80))
+    if any(w in text or (len(w) >= 5 and fuzz.partial_ratio(w, text) >= near) for w in own):
+        return ""
+    a = _plain(artist)
+    for c in e.get("candidates") or []:
+        if _plain(c.get("artist")) != a and _fit(c.get("title") or "", title) >= cfg.get(
+                "same_title_fit", 85):
+            return f"{c.get('artist')} - {c.get('title')}"
+    return ""
+
+
 def confidence(e: dict, sightings: int, cfg: dict) -> tuple[float, list[str]]:
     """Score in [0, 1] and the reasons it was lowered (short, most telling first)."""
     pen = cfg["penalty"]
@@ -71,6 +105,9 @@ def confidence(e: dict, sightings: int, cfg: dict) -> tuple[float, list[str]]:
             drop("self_titled", "name only")
         if len(artist.strip()) <= 2:
             drop("short_artist", "odd artist")
+        if cfg["penalty"].get("artist_unread") and artist.lower() not in COMPILATION \
+                and artist_unread(e, artist, title, cfg):
+            drop("artist_unread", "artist not on the cover")
     else:
         rd = _read(e)
         ra, rt = (rd.get("artist") or "").strip(), (rd.get("title") or "").strip()
