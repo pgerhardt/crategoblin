@@ -377,15 +377,22 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
         return p
     common = next((q for q in sorted(pressings, key=lambda q: (-q.have, q.id))
                    if q.id in common_ids), None)
-    for q in [*cands, *([common] if common else [])]:
-        if q.ask is None and q.for_sale is None:
-            price(client, q, trust)
-        sold(client, q, cfg)
 
     def against(q: Pressing) -> Pressing | None:
         return sc[1] if sc and q.id == sc[0].id else common
 
-    high = [q for q in cands if opportunity(q, against(q), p.value, cfg)]
+    # only an edition whose wants could pass the demand test is priced (with what it is
+    # set against): the rest can never be an opportunity whatever they cost
+    maybe = [q for q in cands if could_be(q, against(q), cfg)]
+    # (the common copies as before: a scarce original's own reissue is set against
+    # unpriced, as it always was)
+    todo = {q.id: q for q in [*maybe, *([common] if common and maybe else [])]}
+    for q in todo.values():
+        if q.ask is None and q.for_sale is None:
+            price(client, q, trust)
+        sold(client, q, cfg)
+
+    high = [q for q in maybe if opportunity(q, against(q), p.value, cfg)]
     if not high:
         return pin(client, p, pressings, cfg, trust)
     up = max(high, key=lambda q: (ref(q) or 0, q.want))
@@ -471,6 +478,16 @@ def opportunity(up: Pressing, common: Pressing | None, common_value: float | Non
     demand = up.want / max(up.for_sale or 0, 1) >= float(cfg.get("demand_min", 10))
     want_gap = up.want - (common.want if common else 0) >= int(cfg.get("want_gap_min", 25))
     return gap_ok and (demand or want_gap)
+
+
+def could_be(up: Pressing, common: Pressing | None, cfg: dict) -> bool:
+    """Whether `up` can pass opportunity()'s demand test at any price: the test needs
+    `min_want` wants, and either wants per copy for sale (so at least `demand_min` wants)
+    or `want_gap_min` more wants than the common edition. From the versions list alone."""
+    if up.want < int(cfg.get("min_want", 5)):
+        return False
+    return (up.want >= float(cfg.get("demand_min", 10))
+            or up.want - (common.want if common else 0) >= int(cfg.get("want_gap_min", 25)))
 
 
 def _name(q: Pressing, other: Pressing | None, up: bool) -> str:
