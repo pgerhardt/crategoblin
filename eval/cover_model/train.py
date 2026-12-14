@@ -121,6 +121,40 @@ def score(model, root: Path, test: dict) -> dict:
     return out
 
 
+class Pairs(torch.utils.data.Dataset):
+    """(clean, distorted view) of one scan; each worker distorts with its own seed."""
+
+    def __init__(self, scans, order, seed):
+        self.scans, self.order, self.seed = scans, order, seed
+
+    def __len__(self):
+        return len(self.order)
+
+    def __getitem__(self, k):
+        m = cv2.imread(str(self.scans[self.order[k]]))
+        if m is None:
+            m = np.zeros((256, 256, 3), np.uint8)
+        r = np.random.default_rng((self.seed, int(k)))
+        return tensor(m, False), tensor(distort(m, r), True)
+
+
+def batches(scans, order, a, rng, ep):
+    """Batches of (clean, view): prepared in the loop (workers 0, as before) or by a
+    DataLoader with a.workers processes (cv2 limited to one thread each)."""
+    if not a.workers:
+        for i in range(0, len(order) - a.batch + 1, a.batch):
+            imgs = [cv2.imread(str(scans[j])) for j in order[i:i + a.batch]]
+            imgs = [m for m in imgs if m is not None]
+            yield (torch.stack([tensor(m, False) for m in imgs]),
+                   torch.stack([tensor(distort(m, rng), True) for m in imgs]))
+        return
+    dl = torch.utils.data.DataLoader(
+        Pairs(scans, order, ep), batch_size=a.batch, drop_last=True, num_workers=a.workers,
+        pin_memory=True, persistent_workers=False, prefetch_factor=2,
+        worker_init_fn=lambda _: (cv2.setNumThreads(1), torch.set_num_threads(1)))
+    yield from dl
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True)
@@ -133,6 +167,10 @@ def main() -> int:
     ap.add_argument("--dim", type=int, default=256)
     ap.add_argument("--temp", type=float, default=0.05)
     ap.add_argument("--score-only", action="store_true", help="score the untrained head")
+    ap.add_argument("--workers", type=int, default=6,
+                    help="DataLoader worker processes preparing batches (0: in the loop; "
+                    "measured 2026-12-14: 0 167, 6 461, 12 427 images/s)")
+    ap.add_argument("--max-batches", type=int, default=0, help="stop each epoch early (timing)")
     a = ap.parse_args()
     root = Path(a.root)
     out = root / "data/cover-model/runs" / a.name
@@ -155,12 +193,12 @@ def main() -> int:
         order = rng.permutation(len(scans))
         model.train()
         t0, losses = time.time(), []
-        for i in range(0, len(order) - a.batch + 1, a.batch):
+        for bi, (clean, view) in enumerate(batches(scans, order, a, rng, ep)):
+            if a.max_batches and bi >= a.max_batches:
+                break
             wait_idle(root)
-            imgs = [cv2.imread(str(scans[j])) for j in order[i:i + a.batch]]
-            imgs = [m for m in imgs if m is not None]
-            clean = torch.stack([tensor(m, False) for m in imgs]).to(dev)
-            view = torch.stack([tensor(distort(m, rng), True) for m in imgs]).to(dev)
+            clean, view = clean.to(dev, non_blocking=True), view.to(dev, non_blocking=True)
+            imgs = clean
             with torch.autocast("cuda", dtype=torch.float16):
                 za, zb = model(view), model(clean)
                 logits = za @ zb.T / a.temp
@@ -175,7 +213,9 @@ def main() -> int:
         print(f"epoch {ep + 1}: loss {np.mean(losses):.3f}, {dt:.0f} s, "
               f"{2 * len(scans) / max(dt, 1):.0f} images/s", flush=True)
         torch.save({"head": model.head.state_dict(),
-                    "blocks": {k: v for k, v in model.state_dict().items() if v.requires_grad}},
+                    # parameters, not state_dict(): its tensors carry no requires_grad
+                    "blocks": {k: v.detach() for k, v in model.named_parameters()
+                               if v.requires_grad}},
                    out / "last.pt")
         log.append({"epoch": ep + 1, "loss": float(np.mean(losses)), "seconds": dt})
     wait_idle(root)
