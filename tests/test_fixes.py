@@ -318,7 +318,8 @@ def test_wrong_with_no_name_yet_shows_nothing_of_the_match_as_fact(fm):
 def test_right_with_a_picked_pressing_pins_it_and_keeps_the_gem(fm):
     from crategoblin.web.app import discogs_url
     r = {**rec(65.1, "master", "140867", "Crystal Gayle", "When I Dream", value=0.42),
-         "gem": True, "gem_why": "a ruling", "check_pressing": True, "value_upside": 46.75}
+         "gem": True, "gem_why": "a ruling", "check_pressing": True, "value_upside": 46.75,
+         "tells": ["Dearer: Columbia DB 7834, 1966 UK"], "suggested": {"VG": 47.0}}
     fix = {rkey(r): {"verdict": 1, "kind": "master", "id": "140867", "correction": None,
                      "catno_fix": None, "pick": "r1228561"}}
     fm.warm(r, fix[rkey(r)])
@@ -327,3 +328,5 @@ def test_right_with_a_picked_pressing_pins_it_and_keeps_the_gem(fm):
     assert out["value"] == 8.0 and out["catno"] == "UA-LA858-H"      # that release's own price
     assert discogs_url(out) == "https://www.discogs.com/sell/release/1228561"
     assert out["gem"] and (out["artist"], out["title"]) == ("Crystal Gayle", "When I Dream")
+    assert "tells" not in out and "suggested" not in out and "value_upside" not in out
+    assert out["corrected"] == "the pressing: United Artists Records, UA-LA858-H, US, 1978"
