@@ -534,6 +534,10 @@ ask_min_listings = 3   # with no sold-based figure, an asking price counts only 
 demand_min = 10        # wants per copy for sale ...
 want_gap_min = 25      # ... or this many more wants than the common edition
 approx_spread = 0.3    # a price range wider than this share reads "~$x–$y · multiple pressings"
+home_countries = ["US"]  # the bins' country: a pressing from elsewhere, or a promo, test pressing,
+                        # acetate or misprint, is a long shot (listed under More), never the
+                        # reason for Check pressing unless the video reads its country or a promo mark
+long_shot_formats = ["Promo", "Test Pressing", "White Label", "Misprint", "Acetate"]
 
 [album]  # price a master over every Discogs master for the same album (median)
 enabled = true

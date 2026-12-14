@@ -42,6 +42,7 @@
   <details class="sh-more"><summary>{{ w.more }}</summary>
   <dl class="more">
     {% if r.tells %}<dt>Pressing</dt><dd>{% for t in r.tells %}{{ t }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% if r.pressing %}<br>{{ r.pressing }}{% endif %}</dd>{% elif r.pressing %}<dt>Pressing</dt><dd>{{ r.pressing }}</dd>{% endif %}
+    {% if r.long_shots %}<dt>Long shots</dt><dd>{% for h in r.long_shots %}{{ h }}{% if not loop.last %}<br>{% endif %}{% endfor %}<br><span class="quiet">dearer pressings unlikely in a bin here</span></dd>{% endif %}
     {% if r.shiny %}<dt>{{ w.b_shiny }}</dt><dd>A pressing collectors look for exists; check yours:{% for h in r.shiny %}<br>{{ h }}{% endfor %}</dd>{% endif %}
     {% if r.set_line %}<dt>Set</dt><dd>{{ r.set_line }}{% if r.set_sides %}<br>This one: {% for s in r.set_sides %}side {{ s }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</dd>{% endif %}
     {% if r.sleeve %}<dt>Sleeve</dt><dd>{{ r.sleeve }}</dd>{% endif %}

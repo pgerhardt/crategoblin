@@ -89,6 +89,7 @@ class Priced:
     names: list = field(default_factory=list)  # the matched release's artists and track titles
     catnos: list = field(default_factory=list)  # the matched release's catalog numbers
     version_catnos: list = field(default_factory=list)  # a master's vinyl versions' numbers
+    long_shots: list = field(default_factory=list)  # pressings left out of Check pressing
     set: dict = field(default_factory=dict)      # 2+ vinyl discs: {"discs", "box", "sides"} (sets.py)
     set_seen: dict = field(default_factory=dict)  # sides/discs read off its label (sets.py)
     sleeve: str = ""                  # 45s: "loose", "picture sleeve", ... (identify/sleeve.py)
