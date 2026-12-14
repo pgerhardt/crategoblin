@@ -242,8 +242,8 @@ def merge(recs: list[dict], run_dir: Path) -> list[dict]:
     for r in recs:
         x = k.get(f"{r.get('kind')}-{r.get('id')}") or {}
         if x.get("gem"):
-            for k in ("gem", "gem_type", "gem_why", "gem_score", "gem_signals"):
-                r[k] = x.get(k)
+            for name in ("gem", "gem_type", "gem_why", "gem_score", "gem_signals"):
+                r[name] = x.get(name)
     return recs
 
 
