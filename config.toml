@@ -232,6 +232,10 @@ best_so_far = 5            # while pricing, the progress view shows this many to
 still_window_seconds = 1.0 # a record's still: the sharpest full-size frame this close to
 still_quality = 92         # the segmenter's pick (JPEG quality)
 still_pick_width = 960     # rank a still's frames this wide, then decode the sharpest at full size
+still_max_change = 8.0     # ... among frames that still look like the record's crop (48x64 grey change)
+step_seconds = 0.25        # the Review / sheet frame stepper: one step
+step_margin_seconds = 1.0  # ... reaching this far before and after the record's stretch
+step_width = 1080          # ... frames this wide (kept on disk under the run's steps/)
 fingerprint_mb = 2         # the same video again: checked before uploading by hashing
                            # this many MB at its start, middle and end (then in full)
 max_active_jobs = 12       # per person: videos uploading, waiting or running at once (GPU: one at a time)

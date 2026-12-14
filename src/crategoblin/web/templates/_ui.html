@@ -2,3 +2,10 @@
 {% macro gear() -%}
 <a class="gear" href="/settings" aria-label="{{ w.settings }}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></a>
 {%- endmacro %}
+
+{# A record's still with the frame stepper (static/step.js): earlier / later shots. #}
+{% macro stepper(job, crop, src, alt="Frame") %}{% set sr = step_range(job, crop) %}
+<figure class="stepper"{% if sr %} data-job="{{ job.id }}" data-crop="{{ crop }}" data-t="{{ sr.t }}" data-lo="{{ sr.lo }}" data-hi="{{ sr.hi }}" data-step="{{ sr.step }}"{% endif %}>
+  <a href="{{ src }}" target="_blank"><img src="{{ src }}" alt="{{ alt }}" loading="lazy"></a>
+  {% if sr %}<figcaption><button type="button" class="st-btn ghost" data-dir="-1" aria-label="{{ w.step_earlier }}">‹</button><span class="st-t quiet">{{ w.step_hint }}</span><button type="button" class="st-btn ghost" data-dir="1" aria-label="{{ w.step_later }}">›</button></figcaption>{% endif %}
+</figure>{% endmacro %}

@@ -92,14 +92,14 @@ def test_choosing_an_edition_confirms_that_release(crate):  # noqa: F811
     sheet = c.get(f"/jobs/{job}/sheet?t={t}", headers=ALICE_H).text
     assert "Sought-after pressing possible" in sheet and "Sold-based (VG)" in sheet
     assert "Audio House AHSPL 113L74" in sheet and "Out-Sider OSR025" in sheet
-    assert "Can&#39;t tell yet" in sheet and "1 from $200 asking" in sheet
+    assert "Hold" in sheet and "1 from $200 asking" in sheet
     assert c.post(f"/jobs/{job}/mark", content=f"rkey={t}&name=pressing&value=7438624",
                   headers=FORM).status_code == 200
     sheet = c.get(f"/jobs/{job}/sheet?t={t}", headers=ALICE_H).text
     assert "$222" in sheet and "sold-based VG price of the 1974 original" in sheet
     assert "https://www.discogs.com/sell/release/7438624" in sheet
     assert "You said it&#39;s the 1974 original" in sheet and "Undo pressing choice" in sheet
-    assert "Can&#39;t tell yet" not in sheet and "FLIP" not in sheet
+    assert "FLIP" not in sheet
     page = c.get(f"/visits/{visit(app)}", headers=ALICE_H).text
     assert LINE not in page and "$222" in page
     # the reissue
@@ -107,11 +107,11 @@ def test_choosing_an_edition_confirms_that_release(crate):  # noqa: F811
     sheet = c.get(f"/jobs/{job}/sheet?t={t}", headers=ALICE_H).text
     assert "/sell/release/5514169" in sheet and "$11" in sheet
     # held: still open, marked held
-    c.post(f"/jobs/{job}/mark", content=f"rkey={t}&name=pressing&value=hold", headers=FORM)
+    c.post(f"/jobs/{job}/mark", content=f"rkey={t}&name=pressing&value=held", headers=FORM)
     sheet = c.get(f"/jobs/{job}/sheet?t={t}", headers=ALICE_H).text
     assert "held to check" in sheet and "Unhold" in sheet
     c.post(f"/jobs/{job}/mark", content=f"rkey={t}&name=pressing&value=", headers=FORM)
-    assert "Can&#39;t tell yet" in c.get(f"/jobs/{job}/sheet?t={t}", headers=ALICE_H).text
+    assert ">Hold<" in c.get(f"/jobs/{job}/sheet?t={t}", headers=ALICE_H).text
     assert c.post(f"/jobs/{job}/mark", content=f"rkey={t}&name=pressing&value=maybe",
                   headers=FORM).status_code == 400
 
@@ -127,11 +127,14 @@ def test_review_waits_for_the_pressing_and_counts_its_upside(crate):  # noqa: F8
     first = rv.index('<section class="rv"')
     assert "Firesides And Guitars" in rv[first:rv.find('<section class="rv"', first + 1)]
     c.post(f"/jobs/{job}/rate", content=f"rkey={key(a)}&verdict=1", headers=FORM)
-    assert "Firesides And Guitars" in c.get("/review", headers=ALICE_H).text
+    # labeled: it leaves the queue at once (pmg 2026-12-14); the pressing stays to settle
+    assert "Firesides And Guitars" not in c.get("/review", headers=ALICE_H).text
+    assert "Firesides And Guitars" in c.get("/review?show=done", headers=ALICE_H).text
     go = c.post(f"/jobs/{job}/mark", content=f"rkey={key(a)}&name=pressing&value=5514169"
                 "&back=/review", headers=FORM, follow_redirects=False)
     assert go.status_code == 303 and go.headers["location"] == "/review"
     assert "Firesides And Guitars" not in c.get("/review", headers=ALICE_H).text
+    assert flow.waiting(owner, fresh=True) == 0
 
 
 def test_a_check_pressing_alert_names_both_editions_and_has_its_own_switch():
@@ -168,7 +171,7 @@ def test_flag_as_missed_value_is_kept_per_person_and_exported(crate, tmp_path): 
 def test_a_held_record_is_listed_on_its_visit_with_where_to_find_it(crate):  # noqa: F811
     app, c, job, _ = crate
     a, _ = setup(app, job)
-    c.post(f"/jobs/{job}/mark", content=f"rkey={key(a)}&name=pressing&value=hold", headers=FORM)
+    c.post(f"/jobs/{job}/mark", content=f"rkey={key(a)}&name=pressing&value=held", headers=FORM)
     page = c.get(f"/visits/{visit(app)}", headers=ALICE_H).text
     held = page[page.index("Held to check (1)"):page.index("</section>", page.index("Held to check"))]
     assert "Firesides And Guitars" in held and LINE in held and "Crate 1 ·" in held

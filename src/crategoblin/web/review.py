@@ -91,9 +91,28 @@ def queue(recs: list[dict], doubts: list[tuple[float, float]]) -> list[tuple[int
     return out
 
 
-def cards(job, run: Path, recs: list[dict], done: dict[str, dict]) -> list[dict]:
-    """One card per record: what to show and the verdict already given (if any)."""
+def sightings(run: Path) -> dict[tuple[str, str], list[dict]]:
+    """Every crop that named each record, in video order: [{t, crop}]."""
+    f = run / "predictions.json"
+    out: dict[tuple[str, str], list[dict]] = {}
+    if not f.exists():
+        return out
+    for e in sorted(json.loads(f.read_text()), key=lambda e: float(e.get("t") or 0)):
+        k = (("master", str(e["master_id"])) if e.get("master_id") else
+             ("release", str(e["release_id"])) if e.get("release_id") else None)
+        if k and e.get("crop"):
+            out.setdefault(k, []).append({"t": float(e["t"]), "crop": e["crop"]})
+    return out
+
+
+def cards(job, run: Path, recs: list[dict], done: dict[str, dict],
+          crate: list[dict] | None = None) -> list[dict]:
+    """One card per record: what to show and the verdict already given (if any); with the
+    whole `crate`, the record just before it (a flip can name one sleeve twice, Logos at
+    IMG_5962 1:31) and every time it was seen."""
     reads = reads_by_crop(run)
+    seen = sightings(run)
+    order = sorted(crate or [], key=lambda x: float(x.get("t") or 0))
     out = []
     for r in recs:
         k = verdicts.rkey(r)
@@ -112,8 +131,24 @@ def cards(job, run: Path, recs: list[dict], done: dict[str, dict]) -> list[dict]
             "catno_fix": (d.get("catno_fix") or "") if same else "",
             "pick": (d.get("pick") or "") if same else "",
             "changed": bool(d) and not same,  # a re-run named this moment differently
+            "seen": [s for s in seen.get((r.get("kind"), str(r.get("id"))), [])] if len(
+                seen.get((r.get("kind"), str(r.get("id"))), [])) > 1 else [],
+            "prev": _before(order, r),
         })
     return out
+
+
+def _before(order: list[dict], r: dict) -> dict | None:
+    """The record seen just before `r` in its crate, and whether it is the same one."""
+    t = float(r.get("t") or 0)
+    prev = [x for x in order if float(x.get("t") or 0) < t]
+    if not prev:
+        return None
+    p = prev[-1]
+    return {"t": float(p.get("t") or 0), "artist": p.get("artist") or "",
+            "title": p.get("title") or "unnamed", "crop": p.get("crop") or "",
+            "same": (p.get("kind"), str(p.get("id"))) == (r.get("kind"), str(r.get("id"))),
+            "close": t - float(p.get("t") or 0) <= 2.0}
 
 
 def export(db: Path, run: Path, job_id: str, out: Path, owner: str | None = None) -> int:

@@ -10,8 +10,8 @@
       {% if sort == "wanted" and r.mw_score %}<span class="hint">{{ r.want|want_have(r.have) }}</span>{% elif sort == "keeper" and r.keeper_why %}<span class="hint">{{ r.keeper_why }}</span>{% elif sort == "foryou" and r.for_you_why %}<span class="hint">{{ r.for_you_why }}</span>{% elif r.thin %}<span class="hint">thin market</span>{% elif r.check_pressing and not r.check %}<span class="hint">common · {{ r.value_upside|money }} {{ r.upside_if }}</span>{% elif r.big and r.why %}<span class="hint">{{ r.why[0] }}</span>{% elif r.hint %}<span class="hint">{{ r.hint }}</span>{% endif %}
     </span>
   </summary>
-  {% if r.art %}<div class="pair"><figure><img data-src="/art/{{ r.art }}" alt=""><figcaption>Catalog</figcaption></figure>{% if r.crop %}<a class="still" href="/jobs/{{ job.id }}/still/{{ r.crop }}" target="_blank"><img data-src="/jobs/{{ job.id }}/still/{{ r.crop }}" alt=""></a>{% endif %}</div>
-  {% elif r.crop %}<a class="still" href="/jobs/{{ job.id }}/still/{{ r.crop }}" target="_blank"><img data-src="/jobs/{{ job.id }}/still/{{ r.crop }}" alt=""></a>{% endif %}
+  {% if r.art %}<div class="pair"><figure><img data-src="/art/{{ r.art }}" alt=""><figcaption>Catalog</figcaption></figure>{% if r.crop %}<a class="still" href="/jobs/{{ job.id }}/still/{{ r.crop }}?v=2" target="_blank"><img data-src="/jobs/{{ job.id }}/still/{{ r.crop }}?v=2" alt=""></a>{% endif %}</div>
+  {% elif r.crop %}<a class="still" href="/jobs/{{ job.id }}/still/{{ r.crop }}?v=2" target="_blank"><img data-src="/jobs/{{ job.id }}/still/{{ r.crop }}?v=2" alt=""></a>{% endif %}
   {% if r.find_ms %}<div class="around" aria-label="Around it in the clip">{% for ms in r.find_ms %}<img data-src="/jobs/{{ job.id }}/frame/{{ ms }}" alt="" width="120">{% endfor %}</div>{% endif %}
   {% if r.prev_rec or r.next_rec %}<p class="nbrs">Next to it: {% if r.prev_rec %}<a href="#{{ r.prev_rec.kind }}-{{ r.prev_rec.id }}">‹ {{ r.prev_rec.title or "unnamed" }}</a>{% endif %}{% if r.prev_rec and r.next_rec %} · {% endif %}{% if r.next_rec %}<a href="#{{ r.next_rec.kind }}-{{ r.next_rec.id }}">{{ r.next_rec.title or "unnamed" }} ›</a>{% endif %}</p>{% endif %}
   <dl class="more">

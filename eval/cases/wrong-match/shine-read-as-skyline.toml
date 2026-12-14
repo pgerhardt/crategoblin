@@ -1,0 +1,21 @@
+# A stylised title logo read as an artist name (pmg, Review, 2026-12-14)
+id = "shine-read-as-skyline"
+runs = "vlm-gate"
+open = true                          # known miss: the model reads the "Shine" logo as "Skyline"
+job = "6a15376bd1cb"                 # IMG_5960
+t = 66.1
+record = "New Song With Rick Powell - Shine (New Dawn ZLP 3182, 1981; Discogs release 6629352, no master)"
+said_then = """Skyline - Skyline (master 1445645), unsure: "no title read, name only, unsure match".
+The model read artist "Skyline", other text "Featuring New Song with Rick Powell"; OCR read
+"Shine | Featuring | NEW SONG | with | Rick Powell"."""
+truth = """pmg, 2026-12-14 22:33Z (Review, with an eBay listing): the cover is "Shine" featuring New
+Song with Rick Powell (New Dawn / Zondervan, 1981). In the local catalog as release 6629352;
+Fix match finds it first for "Shine New Song Rick Powell", "New Song Shine" and "Rick Powell
+Shine". pmg's verdict on the row is pmg's to give."""
+who = "pmg"
+when = "2026-12-14T22:33:05Z"
+ruling = "confirmed"
+cause = "stylised title logo"
+
+[expect]
+named_as_picked = false

@@ -1,64 +1,119 @@
-// Review: Correct / Incorrect / Hold on one record per card, saved at once (no reload),
-// with the count of records done; opens at the first record not yet reviewed.
+// Review: Right / Wrong / Hold on one record per card, saved at once (no reload). A card
+// leaves the list as soon as it is labeled, with a short note and Undo; Wrong first opens
+// "What is it?" (static/fixmatch.js finds the match), and the card leaves once that is
+// answered or one of the plain choices under it is tapped.
 (function () {
   if (!document.querySelector(".rv")) return;
-  function progress() {
-    var all = document.querySelectorAll(".rv"), done = 0;
-    all.forEach(function (c) { if (c.dataset.v !== "0") done++; });
-    var p = document.getElementById("rv-progress");
-    if (p && p.dataset.all) p.textContent = (Number(p.dataset.rated) + done) + " of " + p.dataset.all;
-    else if (p) p.textContent = done + " of " + all.length;
+  var SAID = { "1": "Marked right.", "2": "Held: it is in the Held list.",
+    dunno: "Marked wrong, name unknown.", unknown: "Kept in Unknown covers.",
+    repeat: "Counted once: same record as the one before.",
+    none: "Left out: not a record." };
+  function post(url, body) {
+    return fetch(url, { method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: body
+    }).then(function (r) { if (!r.ok) throw r; return r; });
   }
-  function send(card, v, correction) {
+  function rate(card, v, correction, pick) {
     var body = "rkey=" + encodeURIComponent(card.dataset.rkey) + "&verdict=" + v;
     if (correction) body += "&correction=" + encodeURIComponent(correction);
-    var pick = card.querySelector(".rv-fix [name=pick]");
-    if (v === -1 && pick && pick.value) body += "&pick=" + encodeURIComponent(pick.value);
-    var note = card.querySelector(".rv-saved");
-    return fetch("/jobs/" + card.dataset.job + "/rate", { method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: body
-    }).then(function (r) {
-      if (!r.ok) throw r;
-      note.textContent = v === 0 ? "Cleared" : "Saved";
+    if (pick) body += "&pick=" + encodeURIComponent(pick);
+    return post("/jobs/" + card.dataset.job + "/rate", body);
+  }
+  function mark(card, name, value) {
+    return post("/jobs/" + card.dataset.job + "/mark", "rkey=" + encodeURIComponent(card.dataset.rkey) +
+      "&name=" + name + "&value=" + encodeURIComponent(value));
+  }
+  function badge(d) {  // the Review tab's count
+    document.querySelectorAll('a[data-tab="review"] .badge').forEach(function (b) {
+      var n = Math.max(0, (parseInt(b.textContent, 10) || 0) + d);
+      if (n) b.textContent = n; else b.remove();
     });
   }
-  function mark(card, v) {
+  function progress(d) {
+    var p = document.getElementById("rv-progress");
+    if (!p) return;
+    var m = /^(\d+) of (\d+)/.exec(p.textContent);
+    if (m) p.textContent = (Number(m[1]) + d) + " of " + m[2];
+  }
+  var toast = document.createElement("div");
+  toast.className = "rv-toast"; toast.hidden = true; toast.setAttribute("role", "status");
+  document.body.appendChild(toast);
+  var undoFn = null, timer = 0;
+  function say(text, undo) {
+    toast.textContent = text;
+    undoFn = undo || null;
+    if (undo) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "linkish"; b.textContent = "Undo";
+      b.addEventListener("click", function () { var f = undoFn; toast.hidden = true; if (f) f(); });
+      toast.appendChild(document.createTextNode(" "));
+      toast.appendChild(b);
+    }
+    toast.hidden = false;
+    clearTimeout(timer);
+    timer = setTimeout(function () { toast.hidden = true; }, 6000);
+  }
+  function next(card) {
+    var n = card.nextElementSibling;
+    while (n && (n.hidden || n.dataset.v !== "0")) n = n.nextElementSibling;
+    if (n) n.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  // the card leaves; Undo brings it back as it was and clears what was saved
+  function leave(card, text, undo) {
+    next(card);
+    card.hidden = true;
+    badge(-1); progress(1);
+    say(text, function () {
+      undo().then(function () {
+        card.hidden = false; badge(1); progress(-1);
+        pressed(card, 0);
+        card.scrollIntoView({ block: "start" });
+      }).catch(function () { say("Not undone: no connection? Try again."); });
+    });
+  }
+  window.cgReviewLeave = leave;  // fixmatch.js: after "Use this match"
+  window.cgReviewRate = rate;
+  function pressed(card, v) {
     card.dataset.v = String(v);
     card.querySelectorAll(".rv-btns button").forEach(function (b) {
       b.setAttribute("aria-pressed", String(Number(b.dataset.v) === v));
     });
-    card.querySelector(".rv-fix").hidden = v !== -1;
-    var unk = card.querySelector(".rv-unknown");
-    if (unk) unk.hidden = v !== -1;
-    progress();
-  }
-  function next(card) {
-    var n = card.nextElementSibling;
-    while (n && n.dataset.v !== "0") n = n.nextElementSibling;
-    if (n) n.scrollIntoView({ behavior: "smooth", block: "start" });
+    card.querySelector(".rv-wrong").hidden = v !== -1;
   }
   var list = document.querySelector(".rv-list");
   list.addEventListener("click", function (e) {
-    var b = e.target.closest(".rv-btns button");
+    var b = e.target.closest(".rv-btns button, .rv-alts button");
     if (!b) return;
-    var card = b.closest(".rv"), was = Number(card.dataset.v);
+    var card = b.closest(".rv");
+    if (b.dataset.act) {  // a choice under "What is it?" (Wrong is already saved)
+      var act = b.dataset.act, done;
+      if (act === "dunno") done = rate(card, -1, "", "");
+      else if (act === "unknown") done = post("/jobs/" + card.dataset.job + "/unknown", "t=" + encodeURIComponent(card.dataset.rkey));
+      else done = mark(card, "row", act);
+      b.disabled = true;
+      done.then(function () {
+        b.disabled = false;
+        leave(card, SAID[act], function () {
+          return act === "repeat" || act === "none" ? mark(card, "row", "") : Promise.resolve();
+        });
+      }).catch(function () { b.disabled = false; say("Not saved: no connection? Tap it again."); });
+      return;
+    }
+    var was = Number(card.dataset.v);
     var v = b.getAttribute("aria-pressed") === "true" ? 0 : Number(b.dataset.v);
-    mark(card, v);
-    send(card, v, v === -1 ? card.querySelector(".rv-fix [name=correction]").value : "").then(function () {
-      if (v === 1 || v === 2) next(card);
-      if (v === -1) card.querySelector(".rv-fix [name=correction]").focus({ preventScroll: true });
+    pressed(card, v);
+    rate(card, v, "", "").then(function () {
+      if (v === 1 || v === 2) leave(card, SAID[String(v)], function () { return rate(card, 0); });
+      else if (v === -1) {
+        say("Marked wrong. Tell us what it is if you know.");
+        card.querySelector(".rv-fix [name=correction]").focus({ preventScroll: true });
+      } else say("Cleared.");
     }).catch(function () {
-      mark(card, was);
-      card.querySelector(".rv-saved").textContent = "Not saved: no connection? Tap again.";
+      pressed(card, was);
+      say("Not saved: no connection? Tap again.");
     });
   });
-  list.addEventListener("submit", function (e) {
-    if (!e.target.classList.contains("rv-fix")) return;  // "Save as unknown cover" posts itself
-    e.preventDefault();
-    var card = e.target.closest(".rv");
-    send(card, -1, e.target.querySelector("[name=correction]").value).then(function () { next(card); })
-      .catch(function () { card.querySelector(".rv-saved").textContent = "Not saved: tap Save again."; });
-  });
+  list.addEventListener("submit", function (e) { e.preventDefault(); });  // the list picks
   if (!location.hash) {
     var first = document.querySelector('.rv[data-v="0"]');
     if (first && first !== document.querySelector(".rv")) first.scrollIntoView({ block: "start" });

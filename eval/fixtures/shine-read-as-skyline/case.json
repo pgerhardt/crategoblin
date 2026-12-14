@@ -1,0 +1,34 @@
+{
+ "job": "6a15376bd1cb",
+ "entry": {
+  "t": 66.1,
+  "crop": "crop_0049_0066.1s.jpg",
+  "ocr_text": "Shine | Featuring | NEW SONG | with | Rick Powell | ING | OT | BR | GC I Y | ByeThe",
+  "vlm_read": {
+   "is_record": true,
+   "artist": "Skyline",
+   "title": "",
+   "label": "",
+   "catalog_number": "",
+   "other_text": "Featuring New Song with Rick Powell"
+  },
+  "vlm_candidates": [
+   "Skyline Skyline",
+   "Skyline Express Skyline",
+   "Skyline City",
+   "Bronze Skyline",
+   "Orange Skyline Orange Skyline"
+  ],
+  "artist": "Skyline",
+  "title": "Skyline",
+  "master_id": "1445645",
+  "method": "vlm"
+ },
+ "rows": [
+  {
+   "t": 66.1,
+   "artist": "Skyline",
+   "title": "Skyline"
+  }
+ ]
+}
