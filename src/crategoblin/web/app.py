@@ -851,7 +851,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         run = store.run_dir(job_id)
         out = still_mod.make(store.video(job), run, name, run / "stills" / name,
                              float(web.get("still_window_seconds", 1.0)) / 2,
-                             int(web.get("still_quality", 92)))
+                             int(web.get("still_quality", 92)),
+                             pick_width=int(web.get("still_pick_width", 0)))
         if out is None:
             raise HTTPException(404)
         return FileResponse(out, media_type="image/jpeg",

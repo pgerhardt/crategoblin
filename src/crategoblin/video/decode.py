@@ -66,10 +66,18 @@ def scaled_size(info: VideoInfo, width: int | None) -> tuple[int, int]:
     return width, h
 
 
-def _filters(info: VideoInfo, fps: float | None, size: tuple[int, int]) -> str:
+def _filters(info: VideoInfo, fps: float | None, size: tuple[int, int],
+             scale_first: bool = False) -> str:
     parts = []
     if fps:
         parts.append(f"fps={fps}")
+    if scale_first and info.hdr:
+        # tone map the small frame, not the 4K one (float32 per pixel: ~20 CPU-seconds for
+        # a second of 4K HDR); colours differ slightly, fine for ranking frames
+        parts.append(f"scale={size[0]}:{size[1]}")
+        parts.append(TONEMAP)
+        parts.append("format=rgb24")
+        return ",".join(parts)
     if info.hdr:
         parts.append(TONEMAP)
     parts.append(f"scale={size[0]}:{size[1]}")
@@ -80,13 +88,14 @@ def _filters(info: VideoInfo, fps: float | None, size: tuple[int, int]) -> str:
 def frames(
     path: Path, fps: float | None = None, width: int | None = None,
     start: float = 0.0, duration: float | None = None, max_frames: int | None = None,
+    scale_first: bool = False,
 ) -> Iterator[tuple[float, np.ndarray]]:
     """Yield (seconds, HxWx3 uint8 RGB) frames."""
     info = probe(path)
     size = scaled_size(info, width)
     from crategoblin.video import limit
 
-    cmd = ["ffmpeg", "-v", "error", *limit.threads_args()]
+    cmd = ["ffmpeg", "-v", "error", *limit.threads_args(), *limit.hwaccel_args()]
     if start:
         cmd += ["-ss", f"{start}"]
     cmd += ["-i", str(path)]
@@ -94,7 +103,7 @@ def frames(
         cmd += ["-t", f"{duration}"]
     if max_frames:
         cmd += ["-frames:v", str(max_frames)]
-    cmd += ["-vf", _filters(info, fps, size), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+    cmd += ["-vf", _filters(info, fps, size, scale_first), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
     step = 1.0 / (fps or info.fps)
     nbytes = size[0] * size[1] * 3
     with limit.slot():  # at most [video] max_ffmpeg decoders on the box

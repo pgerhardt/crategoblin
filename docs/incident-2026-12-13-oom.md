@@ -29,8 +29,8 @@ second process had no way to see the web app's decoders.
 
 ## Fix (branch ffmpeg-limit)
 
-- `video/limit.py`: every ffmpeg holds one of `[video] max_ffmpeg = 4` slots, counted
-  with lock files under data/locks/ffmpeg (flock, released by the kernel if a process
+- `video/limit.py`: every ffmpeg holds one of `[video] max_ffmpeg` slots (4 at first; 8
+  after measuring, docs/box-limits.md), counted with lock files in $XDG_RUNTIME_DIR (flock, released by the kernel if a process
   dies), so the web app, the pipeline and every script share one limit. A decoder also
   waits while the box has under `[guard] min_available_gib = 8` available.
 - ffmpeg runs with `-threads 2 -filter_threads 2` (`[video] ffmpeg_threads`), which

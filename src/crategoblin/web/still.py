@@ -1,8 +1,9 @@
 """A record's best still: the sharpest full-resolution frame of its stretch of video.
 
 The segmenter picks frames at a reduced size and frame rate; this goes back to the video
-around that moment at full size and every frame (through crategoblin.video.decode, so
-rotation and HDR tone mapping are handled) and keeps the sharpest. Made on first view and
+around that moment at every frame (through crategoblin.video.decode, so rotation and HDR
+tone mapping are handled) and keeps the sharpest: ranked on frames [web]
+still_pick_width wide, then that one frame decoded at full size. Made on first view and
 kept on disk next to the run.
 """
 from __future__ import annotations
@@ -32,7 +33,7 @@ def window(seg: dict, half: float) -> tuple[float, float]:
 
 
 def make(video: Path, run: Path, crop: str, out: Path, half: float = 0.5,
-         quality: int = 92, frames=None) -> Path | None:
+         quality: int = 92, frames=None, pick_width: int = 0, frame_at=None) -> Path | None:
     """Write the still for `crop` to `out` (once); None when it cannot be made."""
     if out.exists():
         return out
@@ -50,11 +51,18 @@ def make(video: Path, run: Path, crop: str, out: Path, half: float = 0.5,
         if frames is None:
             from crategoblin.video.decode import frames
         a, b = window(seg, half)
-        best, best_s = None, -1.0
-        for _, img in frames(video, start=a, duration=b - a):
+        best, best_s, best_t = None, -1.0, a
+        # pick_width: find the sharpest moment on small frames, then decode that one frame
+        # at full size (a 4K window is ~700 MB of RGB through a pipe at full size)
+        for t, img in frames(video, start=a, duration=b - a, **(
+                {"width": pick_width, "scale_first": True} if pick_width else {})):
             s = sharpness(img)
             if s > best_s:
-                best, best_s = img, s
+                best, best_s, best_t = img, s, t
+        if best is not None and pick_width:
+            if frame_at is None:
+                from crategoblin.video.decode import frame_at
+            best = frame_at(video, best_t)
         if best is None:
             return None
         out.parent.mkdir(parents=True, exist_ok=True)

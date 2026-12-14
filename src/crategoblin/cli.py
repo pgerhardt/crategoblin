@@ -567,7 +567,7 @@ def cmd_guard(args: argparse.Namespace) -> int:
     if not cmd:
         print("usage: cg guard -- <command> ...")
         return 2
-    return guard.run(cmd, config.load(), serial=not args.parallel)
+    return guard.run(cmd, config.load(), serial=not args.parallel, resource=args.resource)
 
 
 def cmd_unknown(args: argparse.Namespace) -> int:
@@ -804,6 +804,8 @@ def main(argv: list[str] | None = None) -> int:
                         "when the box runs low, one at a time (cg guard -- cmd ...)")
     gd.add_argument("cmd", nargs=argparse.REMAINDER)
     gd.add_argument("--parallel", action="store_true", help="do not wait for other guarded jobs")
+    gd.add_argument("--resource", default="", help="what it mostly uses (gpu0, gpu1, cpu, "
+                    "net): waits only for guarded jobs on the same resource")
     gd.set_defaults(fn=cmd_guard)
     uk = sub.add_parser("unknown", help="covers saved as unknown in the web app")
     uk_sub = uk.add_subparsers(dest="what", required=True)

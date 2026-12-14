@@ -112,7 +112,6 @@ def test_guard_runs_jobs_one_at_a_time(tmp_path, monkeypatch):
     monkeypatch.setenv("CG_NO_SCOPE", "1")
     log = tmp_path / "log"
     cfg = {"guard": {"batch_lock": str(tmp_path / "batch.lock"), "min_available_gib": 0}}
-    monkeypatch.setattr(guard, "ROOT", Path("/"))
     job = [sys.executable, "-c",
            (f"import time; f=open({str(log)!r},'a'); f.write(f'start:{{time.time()}}\\n'); "
             f"f.flush(); time.sleep(0.2); f.write(f'end:{{time.time()}}\\n')")]
@@ -131,3 +130,27 @@ def test_scope_sets_a_memory_ceiling(monkeypatch):
     cmd = guard.scoped(["cg", "rank"], 24, check=lambda: True)
     assert cmd[:3] == ["systemd-run", "--user", "--scope"] and "MemoryMax=24G" in cmd
     assert cmd[-2:] == ["cg", "rank"]
+
+
+def test_the_slots_are_the_same_folder_for_every_checkout(monkeypatch):
+    monkeypatch.setenv("XDG_RUNTIME_DIR", "/run/user/1000")
+    assert limit.lock_home() == "/run/user/1000/crategoblin-ffmpeg"
+    assert limit.lock_home("/srv/locks") == "/srv/locks"
+    monkeypatch.delenv("XDG_RUNTIME_DIR")
+    assert limit.lock_home().startswith("/tmp/crategoblin-")
+
+
+def test_guarded_jobs_on_different_resources_overlap(tmp_path, monkeypatch):
+    monkeypatch.setenv("CG_NO_SCOPE", "1")
+    log = tmp_path / "log"
+    cfg = {"guard": {"batch_lock": str(tmp_path / "batch.lock"), "min_available_gib": 0}}
+    job = [sys.executable, "-c",
+           (f"import time; f=open({str(log)!r},'a'); f.write(f'start:{{time.time()}}\\n'); "
+            f"f.flush(); time.sleep(0.3); f.write(f'end:{{time.time()}}\\n')")]
+    ts = [threading.Thread(target=guard.run, args=(job, cfg), kwargs={"resource": r})
+          for r in ("gpu0", "cpu")]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join(30)
+    assert overlap(log) == 2
