@@ -16,3 +16,5 @@ Answer any time; nothing is waiting on them. The default I took is in brackets.
    user timer on the box), so a crate of familiar albums prices from cache? [not built]
 7. Download the Discogs artists dump (aliases, group members) so credit gems like
    "Bernard Webb = McCartney" can be found? [asked; not downloaded]
+8. Phone walk (docs/phone-walk-2026-12-14.md): titles now wrap to two lines instead of
+   "…" (rows a little taller). Keep, or go back to one line?

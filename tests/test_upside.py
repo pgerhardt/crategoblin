@@ -182,3 +182,17 @@ def test_a_held_record_is_listed_on_its_visit_with_where_to_find_it(crate):  # n
     held = page[page.index("Held to check (1)"):page.index("</section>", page.index("Held to check"))]
     assert "Firesides And Guitars" in held and LINE in held and "Crate 1 ·" in held
     assert "before " in held or "after " in held
+
+
+def test_a_visits_to_review_counts_the_cards_still_waiting(crate):  # noqa: F811
+    import re
+    app, c, job, _ = crate
+    a, _ = setup(app, job)
+
+    def n():
+        m = re.search(r">(\d+) to review<", c.get(f"/visits/{visit(app)}", headers=ALICE_H).text)
+        return int(m.group(1)) if m else 0
+    before = n()
+    assert before >= 1
+    c.post(f"/jobs/{job}/rate", content=f"rkey={key(a)}&verdict=1", headers=FORM)
+    assert n() == before - 1                         # labeled: it left the queue

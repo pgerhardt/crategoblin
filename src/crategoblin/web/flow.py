@@ -202,6 +202,12 @@ class Flow:
                 groups.append({"label": label, "cards": cards})
         return groups, n_all, n_rated
 
+    def to_review(self, owner: str, v) -> int:
+        """How many of this visit's records wait for a verdict: the cards its "N to review"
+        link opens (not every unsure name: a labeled one has left the queue)."""
+        groups, _, _ = self.review_groups(owner, only=v)
+        return sum(self.waits(c) for g in groups for c in g["cards"])
+
     @staticmethod
     def waits(card: dict) -> bool:
         """Still waiting for the owner: no verdict yet
@@ -542,6 +548,7 @@ class Flow:
     def visit_context(self, request, v: Visit, card: dict) -> dict:
         """What the visit screen shows, live or past."""
         who = request.state.user
+        card = {**card, "check": self.to_review(who, v)}
         return {"card": card, "poll": self.web["poll_seconds"],
                 "hidden": self.visits.hidden(v.id), "show": request.query_params.get("all"),
                 "repeat": self.repeat(v),
@@ -747,7 +754,7 @@ class Flow:
         def all_visits(request: Request):
             cards = []
             for v in visits.all(request.state.user):
-                card = self.visit_card(v)
+                card = {**self.visit_card(v), "check": self.to_review(request.state.user, v)}
                 if not v.name and card["rows"]:
                     self.name_soon(v, card["rows"][0]["job"])
                 cards.append(card)
