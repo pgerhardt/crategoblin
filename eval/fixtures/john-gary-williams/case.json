@@ -1,0 +1,57 @@
+{
+ "job": "1feea47558d9",
+ "entry": {
+  "t": 37.5,
+  "crop": "crop_0038_0037.5s.jpg",
+  "ocr_text": "ROGER | UC",
+  "vlm_read": {
+   "is_record": true,
+   "artist": "ROGER WILLIAMS",
+   "title": "JOHN GARY",
+   "label": "",
+   "catalog_number": "",
+   "other_text": ""
+  },
+  "vlm_candidates": [
+   "John Gary Williams John Gary Williams"
+  ],
+  "artist": "John Gary Williams",
+  "title": "John Gary Williams",
+  "master_id": "544498",
+  "method": "vlm"
+ },
+ "rows": [
+  {
+   "t": 34.9,
+   "artist": "Andr\u00e9 Kostelanetz",
+   "title": "The New Andre Kostelanetz \"Wonderland Of Sound\" (Today's Great Hits)",
+   "kind": "master",
+   "id": "321446",
+   "check": false
+  },
+  {
+   "t": 36.9,
+   "artist": "John Gary",
+   "title": "Catch A Rising Star",
+   "kind": "master",
+   "id": "598113",
+   "check": false
+  },
+  {
+   "t": 38.3,
+   "artist": "Roger Williams",
+   "title": "More Songs Of The Fabulous Fifties",
+   "kind": "master",
+   "id": "637055",
+   "check": false
+  },
+  {
+   "t": 41.8,
+   "artist": "Boston Pops Orchestra, Arthur Fiedler",
+   "title": "Jalousie",
+   "kind": "master",
+   "id": "408830",
+   "check": false
+  }
+ ]
+}

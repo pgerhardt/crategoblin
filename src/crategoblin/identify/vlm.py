@@ -480,6 +480,28 @@ def _fold(s: str) -> str:
     return catalog.normalize(s)
 
 
+def stitched(read: str, artist: str, title: str) -> bool:
+    """A credit made of two covers' words: it shares a surname with the artist read, each
+    has a name the other lacks, and the credit's other words are what was read as the
+    title. Two covers side by side give the model one cover's artist and the other's name
+    as the title: "Roger Williams" / "John Gary" read off a Roger Williams LP beside John
+    Gary's sleeve, credited "John Gary Williams". A misread first name with no such
+    borrowing ("Carl Schmidt" for Earl Schmidt) still fits."""
+    rw, aw = read.split(), artist.split()
+
+    def lacks(ws: list[str], other: list[str]) -> list[str]:
+        return [w for w in ws if w not in _JOINERS and len(w) >= 3
+                and not any(fuzz.ratio(w, o) >= 85 for o in other)]
+
+    mine, theirs = lacks(rw, aw), lacks(aw, rw)
+    shared = [w for w in rw if w not in mine and w not in _JOINERS]
+    # only over a shared surname: a shared first name is the act ("Steve & Eydie")
+    if not mine or not theirs or not shared or any(w in GIVEN_NAMES for w in shared):
+        return False
+    tw = set(title.split())
+    return all(any(fuzz.ratio(w, t) >= 85 for t in tw) for w in theirs)
+
+
 def artist_fits(d: dict, c: catalog.Candidate, min_ratio: float, min_name_len: int = 5
                 ) -> bool:
     """A pick must agree with the artist the model read, if it read one: otherwise "Lynn
@@ -510,6 +532,8 @@ def artist_fits(d: dict, c: catalog.Candidate, min_ratio: float, min_name_len: i
     # but not a shared surname under different first names ("Sandy Nelson" / "Ricky Nelson")
     if (len(rw) == 2 and len(aw) == 2 and fuzz.ratio(rw[1], aw[1]) >= 85
             and fuzz.ratio(rw[0], aw[0]) < 85):
+        return False
+    if stitched(read, artist, _fold(str(d.get("title") or ""))):
         return False
     names = [w for w in aw if len(w) >= min_name_len
              and (w not in GIVEN_NAMES or first_names_only)]

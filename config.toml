@@ -275,6 +275,7 @@ enabled = true             # one cached release request per sure record, after p
 m = 10                     # votes a rating needs before it counts as much as the prior
 prior = 3.7                # the rating assumed for a record with no votes
 want_weight = 0.15         # lift per tenfold wants (log10(1 + wants))
+top_min = 4.2              # Top rated in Finds lists these and up (a visit: a divider there)
 
 [preview]  # Listen: 30-second previews from the iTunes Search API (web/preview.py)
 enabled = true             # looked up from the box when a record's details are opened

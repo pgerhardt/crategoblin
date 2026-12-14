@@ -128,6 +128,7 @@ class Flow:
         self.min_tier = (cfg.get("push") or {}).get("min_tier", "gold")
         self.mw = cfg.get("most_wanted") or {}
         self.keep_min = float((cfg.get("keeper") or {}).get("list_min", 2.5))
+        self.top_min = float((cfg.get("good_listen") or {}).get("top_min", 4.2))
         self.keeper_alert = float((cfg.get("push") or {}).get("keeper_min", 3.0))
         self.thin_listings = int((cfg.get("price_trust") or {}).get("thin_listings", 1))
         self.unknowns = None  # web/unknown.Unknowns, set by the app
@@ -431,13 +432,11 @@ class Flow:
         key = SORT_KEY.get(sort, "value")
         key = "rank_value" if key == "value" else key
         rows.sort(key=lambda x: (-(x["r"].get(key) or 0), x["n"], x["r"].get("t") or 0))
-        sure = [x for x in rows if not x["r"].get("check")]
-        check = [x for x in rows if x["r"].get("check")]
+        sure, check = rows, []  # unsure names in the one list, marked (see sightings)
         new = sum(bool(x["r"].get("new_here")) for x in rows)
         repeat = any("new_here" in x["r"] for x in rows)
         if only == "new":
             sure = [x for x in sure if x["r"].get("new_here")]
-            check = [x for x in check if x["r"].get("new_here")]
         return {"sure": sure, "check": check, "new": new, "repeat": repeat}
 
     def sightings(self, owner: str, crates: list, history: bool = False) -> list[dict]:
@@ -480,12 +479,18 @@ class Flow:
         for x in once:
             r = x["r"]
             sure = not r.get("check")
+            # an unsure name stays where its claimed price or demand puts it, marked unsure
+            # (a dear record missed costs more than one pulled to look at); it is never a
+            # confirmed gem, Essential or Top rated
             x["bar"] = {
-                "value": sure and not r.get("thin") and not r.get("set_missing")
+                "value": not r.get("thin") and not r.get("set_missing")
                 and (rank(r.get("tier")) >= rank(self.min_tier) or bool(r.get("upside_clears"))),
-                "demand": sure and bool(r.get("quest") or r.get("mw_hot")),
-                "keeper": sure and (r.get("keeper") or -9) >= self.keep_min}
+                "demand": bool(r.get("quest") or r.get("mw_hot")),
+                "keeper": sure and (r.get("keeper") or -9) >= self.keep_min,
+                "top": sure and (r.get("good_listen") or -9) >= self.top_min}
             x["story"] = sure and bool(r.get("gem")) and self.has_story(r)
+            if not sure:
+                x["badge"] = W["b_unsure"]
         return once
 
     def visit_context(self, request, v: Visit, card: dict) -> dict:
@@ -614,7 +619,8 @@ class Flow:
                 continue
             from crategoblin.web.push import pressing_words
 
-            tag = (r.get("tier") or "").capitalize() if why == "money" else why
+            tag = ((r.get("tier") or "").capitalize() if why == "money" else
+                   f"{(r.get('tier') or '').capitalize()}, unsure match" if why == "UNSURE" else why)
             self.push.send_later(job.owner, {
                 "title": f"{crate}: {W['check_pressing'] if why == 'pressing' else tag}",
                 "body": pressing_words(r) if why == "pressing" else
@@ -984,9 +990,8 @@ class Flow:
                 return RedirectResponse(to + ("?" + urlencode(by) if by else ""), 301)
             who = request.state.user
             rows = self.sightings(who, visits.finished_jobs(who))
-            sure = [x for x in rows if not x["r"].get("check")]
             return pages.TemplateResponse(request, "finds.html", {
-                "tab": "finds", "sure": sure, "check": [], "scope": "finds",
+                "tab": "finds", "sure": rows, "check": [], "scope": "finds",
                 "where": "finds", "for_you_on": self.for_you_on(who),
                 "gem_types": self.gem_types})
 

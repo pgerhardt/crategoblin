@@ -36,3 +36,11 @@ def test_the_cases_catch_what_they_guard():
     off.setdefault("singles", {}).setdefault("pressing", {})["identify_always"] = False
     ok, _ = cases.run(ROOT, off, ALL["steve-lawrence-pretty-blue-eyes"])
     assert not ok
+
+
+def test_the_stitched_name_case_catches_the_old_gate(monkeypatch):
+    from crategoblin.identify import vlm
+
+    monkeypatch.setattr(vlm, "stitched", lambda *a: False)
+    ok, bad = cases.run(ROOT, CFG, ALL["john-gary-williams"])
+    assert not ok and any("named_as_picked" in b for b in bad)

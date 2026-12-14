@@ -1,0 +1,22 @@
+# A name stitched from two covers side by side.
+id = "john-gary-williams"
+runs = "vlm-gate"                    # the model's reading against the entry it picked
+job = "1feea47558d9"                 # 283205C9 (Dec 11 videos), Crate 3; also e12e188298b7
+t = 37.5                             # 0:37
+record = "a Roger Williams LP (the key: More Songs Of The Fabulous Fifties) beside John Gary's Catch A Rising Star"
+said_then = """John Gary Williams - John Gary Williams (master 544498), a sure match (1.0), a gem and
+a Check pressing ($6, or $40 if 1973 Stax), second in Finds. The model read artist
+"ROGER WILLIAMS" and title "JOHN GARY" off two covers; the credit shared "Williams" and
+its other words were the title read."""
+truth = """pmg: "The record is between John Gary and Roger Williams. The classifier misread as
+John Gary Williams and ignored the Roger Williams record proper". Found from pmg's
+screenshot and ruled in words."""
+who = "pmg"
+when = "2026-12-14T05:02:23Z"
+ruling = "confirmed"
+
+[expect]
+named_as_picked = false              # the stitched pick no longer passes the artist gate
+rows_lacks = "John Gary Williams"
+rows_has = "Roger Williams - More Songs Of The Fabulous Fifties"
+rows_has_2 = "John Gary - Catch A Rising Star"

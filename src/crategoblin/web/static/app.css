@@ -436,3 +436,7 @@ body.sheet-open { overflow: hidden; }
 .sh-pressing button.ghost { border-color: var(--line); font-weight: 500; }
 .sh-missed { display: flex; gap: 8px; margin: 8px 0; }
 .sh-missed input[name=note] { flex: 1; min-width: 0; }
+
+/* an unsure name, kept where its claimed price puts it */
+.rec .unsure { color: #c08a00; font-weight: 600; }
+.badge.unsure { color: #c08a00; border-color: #c08a00; }

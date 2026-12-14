@@ -118,16 +118,41 @@ def run_fix(cfg: dict, row: dict, fix: dict, catalog: dict, kind: str) -> dict:
         return fx.apply([dict(row)], {verdicts.rkey(row): fix}, verdicts.rkey, kind)[0]
 
 
+def run_gate(cfg: dict, data: dict) -> dict:
+    """The model's reading of one crop against the entry it picked (identify/vlm.py): does
+    the pick pass the title and artist gates now; and the crate's rows around it as the
+    fixed run named them (`rows`: artist - title)."""
+    from crategoblin.identify import catalog, vlm
+
+    vcfg = cfg.get("vlm") or {}
+    e = data["entry"]
+    c = catalog.Candidate("master", int(e.get("master_id") or 0), e["artist"], e["title"],
+                          None, 0.0)
+    rd = e["vlm_read"]
+    named = (vlm.title_fits(rd, c, vcfg.get("min_title_ratio", 0))
+             and vlm.artist_fits(rd, c, vcfg.get("min_artist_ratio", 0),
+                                 vcfg.get("min_artist_name_len", 5)))
+    rows = [f"{r['artist']} - {r['title']}" for r in data.get("rows", [])]
+    return {"named_as_picked": named, "rows": " | ".join(rows)}
+
+
 def check(got: dict, expect: dict) -> list[str]:
     """What fails of `expect` ({field: value}; "<field>_min" a floor, "<field>_has" text it
     must contain), [] when all holds."""
+    import re
+
     bad = []
-    for k, want in expect.items():
+    for k0, want in expect.items():
+        k = re.sub(r"_\d+$", "", k0)  # "rows_has_2": a second rows_has
         if k.endswith("_min"):
             f = k[:-4]
             v = got.get(f)
             if not isinstance(v, int | float) or v < want:
                 bad.append(f"{f} = {v!r}, want at least {want}")
+        elif k.endswith("_lacks"):
+            f = k[:-6]
+            if str(want).lower() in str(got.get(f) or "").lower():
+                bad.append(f"{f} contains {want!r}")
         elif k.endswith("_has"):
             f = k[:-4]
             if str(want).lower() not in str(got.get(f) or "").lower():
@@ -144,8 +169,10 @@ def run(root: Path, cfg: dict, case: dict) -> tuple[bool, list[str]]:
     fx = root / "eval" / "fixtures" / case["id"]
     data = json.loads((fx / "case.json").read_text())
     cfg = for_kind(cfg, case.get("job_kind", "lp"))  # a 45s crate prices 7-inch singles
-    row, expect = data["row"], case.get("expect") or {}
-    if case["kind"] == "wrong-match":
+    row, expect = data.get("row"), case.get("expect") or {}
+    if case.get("runs") == "vlm-gate":
+        got = run_gate(cfg, data)
+    elif case["kind"] == "wrong-match":
         got = run_fix(cfg, row, data["fix"], data.get("catalog") or {}, case.get("job_kind", "lp"))
         got = shown(cfg, got)
     else:

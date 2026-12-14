@@ -29,7 +29,8 @@
       all: { key: function (e) { return num(e, "keeper") + (foryou && num(e, "foryou") > -9 ? 0.3 * num(e, "foryou") : 0); },
              bar: function (e) { return bar(e, "k"); }, hint: "music" },
       essentials: { key: function (e) { return num(e, "keeper"); }, only: function (e) { return bar(e, "k"); }, hint: "music" },
-      top: { key: function (e) { return num(e, "listen"); }, only: function (e) { return num(e, "listen") > -9; }, hint: "top" },
+      top: { key: function (e) { return num(e, "listen"); }, only: function (e) { return num(e, "listen") > -9; },
+             bar: function (e) { return bar(e, "t"); }, hint: "top" },
       gems: { key: function (e) { return num(e, "gem"); }, only: function (e) { return num(e, "gem") > -9; }, hint: "gem", badge: "gem" },
       foryou: { key: function (e) { return num(e, "foryou"); }, only: function (e) { return num(e, "foryou") > -9; }, hint: "foryou",
                 none: foryou ? "empty" : "empty-foryou" }

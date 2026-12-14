@@ -225,3 +225,22 @@ def test_by_catno_drops_a_format_mark(tmp_path):
     assert catalog.by_catno(con, "45EP SPA-7-12", "RCA Victor") == []
     hit = catalog.by_catno(con, "45EP SPA-7-12", "RCA Victor", prefixes=["45EP"])
     assert [c.id for c in hit] == [1]
+
+
+def test_an_artist_stitched_from_two_covers_does_not_fit():
+    """pmg, 2026-12-14: a Roger Williams LP beside John Gary's sleeve was read as artist
+    "ROGER WILLIAMS", title "JOHN GARY", and named "John Gary Williams"."""
+    from crategoblin.identify import catalog, vlm
+
+    jgw = catalog.Candidate("master", 544498, "John Gary Williams", "John Gary Williams", None, 0.0)
+    assert not vlm.artist_fits({"artist": "ROGER WILLIAMS", "title": "JOHN GARY"}, jgw, 80, 5)
+    rw = catalog.Candidate("master", 637055, "Roger Williams",
+                           "More Songs Of The Fabulous Fifties", None, 0.0)
+    assert vlm.artist_fits({"artist": "ROGER WILLIAMS", "title": "JOHN GARY"}, rw, 80, 5)
+    # a misread first name with nothing borrowed from the title still fits
+    es = catalog.Candidate("master", 1, "Earl Schmidt Orchestra", "Greatest Hits", None, 0.0)
+    assert vlm.artist_fits({"artist": "CARL SCHMIDT", "title": "GREATEST HITS"}, es, 80, 5)
+    se = catalog.Candidate("master", 2, "Steve & Eydie", "Together", None, 0.0)
+    assert vlm.stitched("roger williams", "john gary williams", "john gary")
+    assert not vlm.stitched("peggy gorme steve lawrence", "steve eydie", "together")
+    assert se  # (Steve & Eydie: a shared first name is the act, never "stitched")
