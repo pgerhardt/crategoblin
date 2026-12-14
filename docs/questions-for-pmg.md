@@ -12,5 +12,7 @@ Answer any time; nothing is waiting on them. The default I took is in brackets.
    original's own reissue. Change that? It would move a few rows. [left as is]
 5. Hidden-talent gems from credits (writer / producer famous elsewhere): ship a rule after
    you judge the scan's hit list, or keep it to your rulings only? [rulings only]
-6. Fewer Discogs calls: price only the pressing you pin, and refresh other prices overnight at
-   low priority? [not built; measuring first]
+6. Fewer Discogs calls: a nightly low-priority refresh of prices for albums seen before (a
+   user timer on the box), so a crate of familiar albums prices from cache? [not built]
+7. Download the Discogs artists dump (aliases, group members) so credit gems like
+   "Bernard Webb = McCartney" can be found? [asked; not downloaded]
