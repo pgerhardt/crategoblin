@@ -47,6 +47,7 @@ State lives in the URL: /visits/{vid}?by=value|demand|music|order&amp;music=all|
 - Music · For you: `foryou`, flat; empty state explains Discogs linking; hint for_you_why; ★ rating.
 - Crate order: time in video; no bar, no hint; badge as Value.
 One price and at most one badge per row. Shiny has no view or filter of its own: SHINY? stays a badge in Value, and shiny records are listed in the existing "Check pressing" group.
+Credit variants (2026-12-14, Woman): a writer credited under another name (A. Smith vs Bernard Webb) is a collector story, not a price tier: it goes in the gem reason or story, never SHINY?. Misprints are their own quiet line on the sheet (web/misprint.py) and never a badge that outranks Wantlist, Check pressing or a gem.
 
 ## Finds
 Same row, same view switch and Music chips, scope = all visits, only records above the bar. The "where" line is "Store · Crate n". The f= filters go away (f=listen|foryou|wanted|keeper|shiny redirect to the matching view).

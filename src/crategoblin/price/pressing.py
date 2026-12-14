@@ -368,6 +368,19 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
     cands = candidates(pressings, common_ids, cfg)
     if sc and sc[0].id not in {q.id for q in cands}:
         cands.append(sc[0])
+    # a promo, test pressing or misprint, or a pressing from abroad, is a long shot in a
+    # home-country bin: listed under More, never the reason to investigate on its own
+    # unless the video says so (pmg on Woman, 2026-12-14: "$47 or $6" was a UK promo)
+    shots = [q for q in cands if long_shot(q, cfg) and not long_shot_seen(q, p.text, p.reads)]
+    if shots:
+        p.long_shots = [f"{_name(q, None, True)} {q.country} {q.catno}".strip()
+                        + (f" ({special(q, cfg)})" if special(q, cfg) else "")
+                        for q in shots]
+        cands = [q for q in cands if q not in shots]
+        if sc and sc[0] in shots:
+            sc = None
+        if not cands and p.rough:  # looked up in full as before, long shots or not
+            p = refine(p)
     if not cands:
         return pin(client, p, pressings, cfg, trust)
     if p.rough:
@@ -377,15 +390,22 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
         return p
     common = next((q for q in sorted(pressings, key=lambda q: (-q.have, q.id))
                    if q.id in common_ids), None)
-    for q in [*cands, *([common] if common else [])]:
-        if q.ask is None and q.for_sale is None:
-            price(client, q, trust)
-        sold(client, q, cfg)
 
     def against(q: Pressing) -> Pressing | None:
         return sc[1] if sc and q.id == sc[0].id else common
 
-    high = [q for q in cands if opportunity(q, against(q), p.value, cfg)]
+    # only an edition whose wants could pass the demand test is priced (with what it is
+    # set against): the rest can never be an opportunity whatever they cost
+    maybe = [q for q in cands if could_be(q, against(q), cfg)]
+    # (the common copies as before: a scarce original's own reissue is set against
+    # unpriced, as it always was)
+    todo = {q.id: q for q in [*maybe, *([common] if common and maybe else [])]}
+    for q in todo.values():
+        if q.ask is None and q.for_sale is None:
+            price(client, q, trust)
+        sold(client, q, cfg)
+
+    high = [q for q in maybe if opportunity(q, against(q), p.value, cfg)]
     if not high:
         return pin(client, p, pressings, cfg, trust)
     up = max(high, key=lambda q: (ref(q) or 0, q.want))
@@ -471,6 +491,48 @@ def opportunity(up: Pressing, common: Pressing | None, common_value: float | Non
     demand = up.want / max(up.for_sale or 0, 1) >= float(cfg.get("demand_min", 10))
     want_gap = up.want - (common.want if common else 0) >= int(cfg.get("want_gap_min", 25))
     return gap_ok and (demand or want_gap)
+
+
+def special(q: Pressing, cfg: dict) -> str:
+    """The kind of copy a pressing is, when it is not a plain release: 'Promo', 'Test
+    Pressing', 'Misprint' ... from its Discogs format ([pressing] long_shot_formats)."""
+    fmt = [f.strip().lower() for f in (q.fmt or "").split(",")]
+    return next((k for k in cfg.get("long_shot_formats", []) if k.lower() in fmt), "")
+
+
+def long_shot(q: Pressing, cfg: dict) -> bool:
+    """A pressing unlikely in a home-country bin: from another country, or a promo, test
+    pressing, acetate or misprint. Off with no [pressing] home_countries."""
+    home = cfg.get("home_countries") or []
+    if not home:
+        return False
+    return bool(special(q, cfg)) or (bool(q.country) and q.country not in home)
+
+
+_SAYS = {"UK": ("england", "great britain", "gt. britain", "made in uk", "u.k."),
+         "Canada": ("canada",), "Germany": ("germany",), "Japan": ("japan",)}
+_PROMO = ("promo", "promotional", "not for sale", "audition", "dj copy", "test pressing",
+          "white label", "demonstration")
+
+
+def long_shot_seen(q: Pressing, text: str, reads: list[dict]) -> bool:
+    """The video gives a long shot a reason: its catalog number or label read with it (the
+    identify step settles those), its country or a promo mark in the text read."""
+    low = " ".join([text or "", *(str(v) for r in reads for v in r.values())]).lower()
+    if q.country and any(w in low for w in (q.country.lower(), *_SAYS.get(q.country, ()))):
+        return True
+    return bool(special(q, {"long_shot_formats": ["Promo", "Test Pressing", "White Label"]})
+                ) and any(w in low for w in _PROMO)
+
+
+def could_be(up: Pressing, common: Pressing | None, cfg: dict) -> bool:
+    """Whether `up` can pass opportunity()'s demand test at any price: the test needs
+    `min_want` wants, and either wants per copy for sale (so at least `demand_min` wants)
+    or `want_gap_min` more wants than the common edition. From the versions list alone."""
+    if up.want < int(cfg.get("min_want", 5)):
+        return False
+    return (up.want >= float(cfg.get("demand_min", 10))
+            or up.want - (common.want if common else 0) >= int(cfg.get("want_gap_min", 25)))
 
 
 def _name(q: Pressing, other: Pressing | None, up: bool) -> str:

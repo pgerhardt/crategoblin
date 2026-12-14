@@ -439,6 +439,15 @@ why = "Written by Paul McCartney as \"A. Smith\""
 who = "pmg"
 when = "2026-12-14T21:46:13Z"
 
+[misprints]  # a pressing printed wrong (web/misprint.py): shown when the pressing is known
+enabled = true
+
+[[misprints.rulings]]  # the owner's own calls (Discogs does not list this one as a misprint)
+release = "5001621"    # Peter & Gordon - Woman, US Capitol 5579, Scranton
+why = "Credits A. Smith; later copies say Bernard Webb"
+who = "pmg"
+when = "2026-12-14T22:02:22Z"
+
 [keeper.styles]  # Discogs genres and styles: the best and the worst found count
 Rockabilly = 1.2
 "Rock & Roll" = 0.7
@@ -534,6 +543,10 @@ ask_min_listings = 3   # with no sold-based figure, an asking price counts only 
 demand_min = 10        # wants per copy for sale ...
 want_gap_min = 25      # ... or this many more wants than the common edition
 approx_spread = 0.3    # a price range wider than this share reads "~$x–$y · multiple pressings"
+home_countries = ["US"]  # the bins' country: a pressing from elsewhere, or a promo, test pressing,
+                        # acetate or misprint, is a long shot (listed under More), never the
+                        # reason for Check pressing unless the video reads its country or a promo mark
+long_shot_formats = ["Promo", "Test Pressing", "White Label", "Misprint", "Acetate"]
 
 [album]  # price a master over every Discogs master for the same album (median)
 enabled = true
