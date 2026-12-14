@@ -19,7 +19,7 @@ import tomllib
 from dataclasses import fields
 from pathlib import Path
 
-KINDS = ("missed-value", "pressing-link", "wrong-match", "repeats")
+KINDS = ("missed-value", "pressing-link", "wrong-match", "repeats", "gem")
 DROP = ("submitter", "contributors", "images", "thumb", "videos", "notes", "uri",
         "resource_url", "community_contributors")
 # what the pressing check sets: cleared before a case runs it again
@@ -184,7 +184,13 @@ def run(root: Path, cfg: dict, case: dict) -> tuple[bool, list[str]]:
     data = json.loads((fx / "case.json").read_text())
     cfg = for_kind(cfg, case.get("job_kind", "lp"))  # a 45s crate prices 7-inch singles
     row, expect = data.get("row"), case.get("expect") or {}
-    if case.get("runs") == "vlm-gate":
+    if case["kind"] == "gem":
+        from crategoblin.price import gems
+
+        sig = gems.ruled(row, cfg.get("gems") or {})
+        top = next((k for k in gems.SIGNALS if k in sig), "")
+        got = {"gem": bool(sig), "gem_signal": top, "gem_why": sig.get(top, "")}
+    elif case.get("runs") == "vlm-gate":
         got = run_gate(cfg, data)
     elif case.get("runs") == "repeats":
         got = run_repeats(data)

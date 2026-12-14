@@ -1,6 +1,7 @@
 """Gems (price/gems.py): good records that never got popular, offline on fixtures."""
 import json
 import sqlite3
+from pathlib import Path
 
 from crategoblin import config
 from crategoblin.price import gems
@@ -91,3 +92,19 @@ def test_merge_handles_several_gems_and_plain_records(tmp_path):
     recs = [{"kind": "master", "id": i} for i in (1, 2, 3)]
     g.merge(recs, tmp_path)
     assert [r.get("gem_why") for r in recs] == ["a", None, "c"]
+
+
+def test_an_owners_ruling_makes_a_gem_at_any_price_but_never_when_unsure():
+    cfg = {"rulings": [{"kind": "master", "id": "279399", "signal": "hidden_talent",
+                        "why": 'Written by Paul McCartney as "A. Smith"'}],
+           "types": [{"key": "garnet", "signal": "hidden_talent"}]}
+    row = {"kind": "master", "id": "279399", "value": 0.42, "check": False, "common_ids": [1]}
+    assert gems.ruled(row, cfg) == {"hidden_talent": 'Written by Paul McCartney as "A. Smith"'}
+    assert gems.ruled({**row, "check": True}, cfg) == {}
+    assert gems.ruled({**row, "id": "1"}, cfg) == {}
+
+    def missing(rid):
+        raise KeyError(rid)
+    out = gems.for_run([row], missing, None, cfg, {}, Path("/nonexistent"), lambda a: 0)
+    assert out["master-279399"]["gem_type"] == "garnet"
+    assert "McCartney" in out["master-279399"]["gem_why"]
