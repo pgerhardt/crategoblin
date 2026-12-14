@@ -103,7 +103,7 @@ def test_job_runs_and_results_render(tmp_path):
     page = c.get(f"/jobs/{job_id}/results").text
     assert "Love Is..." in page and "FLIP" in page and "To review" in page
     assert page.index('class="title">' + "Love Is...") < page.index("To review") < page.index('class="title">' + "Four Centuries")
-    assert "Open on Discogs" in page and "Match" in page
+    assert "on Discogs</a>" in page and "Match" in page
     assert " open>" not in page                          # everything folded by default
     assert "Top rated" in page and "early version" in page
     assert c.get(f"/jobs/{job_id}/results?sort=listen").status_code == 200

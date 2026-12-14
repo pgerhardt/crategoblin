@@ -38,7 +38,7 @@
   {% if unknown.get(k) %}<p class="quiet"><a href="/unknown#u-{{ unknown[k] }}">Saved as an unknown cover</a></p>
   {% elif r.kind == "read" or v == -1 %}<form class="unknown" method="post" action="/jobs/{{ job.id }}/unknown"><input type="hidden" name="t" value="{{ k }}"><input name="link" maxlength="200" placeholder="Discogs link (optional)" aria-label="Discogs link"><input name="name" maxlength="200" placeholder="Or the real name (optional)" aria-label="Real name"><button class="ghost">Save as unknown cover</button></form>{% endif %}
   <div class="act">
-    {% if r.kind == "read" and not r.fixed_url %}<a class="discogs" href="https://www.discogs.com/search/?q={{ (r.artist ~ ' ' ~ r.title)|urlencode }}&type=all" target="_blank" rel="noopener">Search Discogs</a>{% else %}<a class="discogs" href="{{ r.fixed_url or 'https://www.discogs.com/' ~ r.kind ~ '/' ~ r.id }}" target="_blank" rel="noopener">Open on Discogs</a>{% endif %}
+    {% if r.kind == "read" and not r.fixed_url %}<a class="discogs" href="https://www.discogs.com/search/?q={{ (r.artist ~ ' ' ~ r.title)|urlencode }}&type=all" target="_blank" rel="noopener">Search Discogs</a>{% else %}<a class="discogs" href="{{ discogs_url(r, job) }}" target="_blank" rel="noopener">{{ "Buy this pressing on Discogs" if "/sell/release/" in discogs_url(r, job) else "Copies on Discogs" }}</a>{% endif %}
     <span class="rate rv-btns" role="group" aria-label="Verdict" data-rkey="{{ k }}">
       <button type="button" data-v="1" aria-pressed="{{ 'true' if v == 1 else 'false' }}">{{ w.right }}</button>
       <button type="button" data-v="-1" aria-pressed="{{ 'true' if v == -1 else 'false' }}">{{ w.wrong }}</button>

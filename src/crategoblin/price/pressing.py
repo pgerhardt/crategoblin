@@ -171,12 +171,51 @@ def identify(pressings: list[Pressing], reads: list[dict], text: str, cfg: dict
 
 
 def _narrow(hit: list[Pressing], reads: list[dict], text: str) -> list[Pressing]:
+    # a catalog number several labels share (an oldies reissue keeps the original's
+    # number): the label named on the record settles which
+    low = text.lower()
+    named = [p for p in hit if _label_in(p.label, low)]
+    if named and len(named) < len(hit):
+        hit = named
     sound = next((s for s in (_sound(x.get("mono_or_stereo") or "") for x in reads) if s),
                  "") or _sound(text)
     if sound:
         same = [p for p in hit if sound in p.fmt.lower()]
         return same or hit
     return hit
+
+
+def _label_in(label: str, text: str) -> bool:
+    """A pressing's label printed in the record's text ("Goldies 45" in "goldies | ...")."""
+    name = re.sub(r"\b(records?|45|recording|series|inc|co)\b|[^a-z0-9 ]", " ", label.lower())
+    name = re.sub(r"\s+", " ", name).strip()
+    return len(name) >= 3 and re.search(rf"\b{re.escape(name)}\b", text) is not None
+
+
+def pin(client: Client, p, pressings: list[Pressing], cfg: dict, trust: dict) -> object:
+    """No dearer pressing to rule out, but the video may still name the pressing: then it
+    is priced and linked as that pressing (a master stays a master when nothing was read)."""
+    if not cfg.get("identify_always", True) or p.pressing:
+        return p
+    found, how = identify(pressings, list(p.reads), p.text, cfg)
+    cap = int(cfg.get("identified_max", 4))
+    if not found or (len(found) > cap and not how.startswith("catalog number")):
+        return p
+    found = sorted(found, key=lambda q: (-q.have, q.id))[:cap]
+    for q in found:
+        price(client, q, trust)
+    asks = [q for q in found if q.ask is not None]
+    if asks:
+        p.value = min(q.ask for q in asks)
+        p.value_low = p.value
+        p.value_high = max(q.ask for q in asks)
+        p.price_have = sum(q.have for q in asks)
+        p.price_for_sale = sum(q.for_sale or 0 for q in asks)
+        p.price_want = sum(q.want for q in asks)
+        p.source = f"lowest asking price, pressing identified from {how}"
+    p.pressing = f"pressing identified from {how}"
+    p.pressing_ids = [str(q.id) for q in found]
+    return p
 
 
 # ---- telling them apart ---------------------------------------------------------------
@@ -299,7 +338,7 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
         pressings, key=lambda q: (-q.have, q.id))[:n]}
     cands = candidates(pressings, common_ids, cfg)
     if not cands:
-        return p
+        return pin(client, p, pressings, cfg, trust)
     if p.rough:
         p = refine(p)
         common_ids = set(p.common_ids) or common_ids
@@ -309,7 +348,7 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
         price(client, q, trust)
     up = [q for q in cands if q.trusted and q.ask >= p.value + cfg["min_upside"]]
     if not up:
-        return p
+        return pin(client, p, pressings, cfg, trust)
     v = Verdict(upside=max(up, key=lambda q: q.ask),
                 common=next((q for q in sorted(pressings, key=lambda q: -q.have)
                              if q.id in common_ids), None))

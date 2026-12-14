@@ -150,4 +150,4 @@ def test_the_crate_page_shows_the_fix_marked_as_yours(tmp_path):
                                              "catno": "United Artists XW077"}).status_code == 200
     page = c.get(f"/jobs/{job}/results").text
     assert "Corrected by you" in page and "United Artists XW077" in page
-    assert "app read XW007" in page and "discogs.com/release/5120430" in page
+    assert "app read XW007" in page and "discogs.com/sell/release/5120430" in page

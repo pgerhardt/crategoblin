@@ -134,3 +134,33 @@ def test_deleted_visits_can_be_restored_from_visits(crate):  # noqa: F811
     assert f'action="/visits/{vid}/restore"' in page
     c.post(f"/visits/{vid}/restore", headers=ALICE_H)
     assert "Recently deleted" not in c.get("/visits", headers=ALICE_H).text
+
+
+def test_the_discogs_link_goes_to_the_pressing_when_known():
+    from types import SimpleNamespace
+
+    from crategoblin.web.app import discogs_url
+    s45, lp = SimpleNamespace(kind="45"), SimpleNamespace(kind="")
+    assert discogs_url({"kind": "release", "id": 7}, lp) == "https://www.discogs.com/sell/release/7"
+    assert discogs_url({"kind": "master", "id": 5, "pressing_ids": ["9"]}, s45) == \
+        "https://www.discogs.com/sell/release/9"
+    assert discogs_url({"kind": "master", "id": 5, "fixed_url":
+                        "https://www.discogs.com/release/3"}, s45).endswith("/sell/release/3")
+    assert discogs_url({"kind": "master", "id": 5, "pressing_ids": ["9", "8"],
+                        "pressing": "pressing identified from catalog number X-1"}, s45) == \
+        "https://www.discogs.com/sell/release/9"
+    assert "master_id=5" in discogs_url({"kind": "master", "id": 5, "pressing_ids": ["9", "8"],
+                                         "pressing": "pressing identified from label Decca"}, s45)
+    u = discogs_url({"kind": "master", "id": 501851}, s45)
+    assert "sell/list?master_id=501851" in u and "format_desc=7%22" in u
+    assert "format_desc=LP" in discogs_url({"kind": "master", "id": 5}, lp)
+
+
+def test_a_catalog_number_two_labels_share_is_settled_by_the_label_named():
+    from crategoblin.price import pressing as pr
+    mk = lambda i, label, have: pr.Pressing(str(i), label, "D-2425", None, "US", '7"', have, 1)
+    ps = [mk(3732960, "MCA Records", 50), mk(6683806, "Goldies 45", 10), mk(5, "Roulette", 90)]
+    ps[2].catno = "GG-128"
+    text = 'goldies | Almino Music | "PRETTY BLUE EYES" | STEVE LAWRENCE | D-2425'
+    found, how = pr.identify(ps, [], text, {"catno_ratio": 80})
+    assert [p.id for p in found] == ["6683806"] and how.startswith("catalog number")

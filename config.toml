@@ -289,6 +289,8 @@ single_fallback = true     # a 45 Apple misses by artist + song: try the artist'
 enabled = true
 cache_dir = "data/stories"    # one story per master (per release when there is no master)
 wiki_gap_s = 1.0              # at most one Wikipedia API call a second, from the box
+wiki_backoff_s = 60           # Wikipedia refused (429/403): ask nothing for this long,
+wiki_backoff_max_s = 1800     # doubling on each refusal up to this; sheets show the plain line meanwhile
 wiki_timeout_s = 10
 wiki_chars = 3500             # Wikipedia text given to the writer: intro + paragraphs naming the record
 title_min = 88                # a song or album page counts only if its title fits this well
@@ -473,6 +475,8 @@ read_still = true      # read the catalog number off the full-size still (local 
 still_long_side = 1280 # the still is sent to the model at this size
 catno_ratio = 80       # a misread catalog number still matches (same digits, letters this close)
 label_ratio = 85       # label name read vs. a pressing's label
+identify_always = true # with no dearer pressing to rule out, a pressing the video names is
+                       # still priced and linked as that pressing (not the master's common copy)
 identified_max = 4     # a label read fitting more pressings than this proves little (a
                        # catalog number fitting more: the most-owned this many are priced)
 

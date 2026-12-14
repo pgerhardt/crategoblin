@@ -9,6 +9,7 @@
     <h2 class="sh-name">{{ r.title or "unnamed" }}<span>{{ r.artist }}</span></h2>
   </div>
   <p class="sh-money">{{ r|price_long }}{% if r.tier and not r.thin %} · {{ r.tier }}{% endif %}{% if badge %} <span class="badge">{{ badge }}</span>{% endif %}</p>
+  {% if r.kind == "master" and not r.pressing_ids and not r.fixed_url and not r.check %}<p class="quiet">Pressing not identified: priced as the album's common copies</p>{% elif r.pressing %}<p class="quiet">{{ r.pressing|capitalize }}</p>{% endif %}
   {% if r.check or r.check_pressing %}<p class="sh-unsure">{{ w.to_review }}: {{ (r.why or ["unsure"])|join(", ") }}</p>{% endif %}
   {% if r.check_pressing and not r.check and r.value_upside %}<p class="quiet">Common pressing · {{ r.value_upside|money }} {{ r.upside_if }}</p>{% endif %}
 
@@ -41,7 +42,7 @@
     <dt>Price</dt><dd>{{ r.source or "no price" }}{% if r.value_high and (r.value_high|money) != (r.value|money) %} · {{ r.value|money }} to {{ r.value_high|money }} depending on pressing{% endif %}{% if r.trust == 'low' %} · low trust{% endif %}</dd>
     <dt>Match</dt><dd>{{ "%.2f"|format(r.conf or 0) }}{% if r.why %} · {{ r.why|join(", ") }}{% endif %}</dd>
   </dl>
-  <p>{% if r.kind == "read" and not r.fixed_url %}<a href="https://www.discogs.com/search/?q={{ (r.artist ~ ' ' ~ r.title)|urlencode }}&type=all" target="_blank" rel="noopener">Search Discogs</a>{% else %}<a href="{{ r.fixed_url or 'https://www.discogs.com/' ~ r.kind ~ '/' ~ r.id }}" target="_blank" rel="noopener">Open on Discogs</a>{% endif %}
+  <p>{% if r.kind == "read" and not r.fixed_url %}<a href="https://www.discogs.com/search/?q={{ (r.artist ~ ' ' ~ r.title)|urlencode }}&type=all" target="_blank" rel="noopener">Search Discogs</a>{% else %}<a href="{{ discogs_url(r, job) }}" target="_blank" rel="noopener">{{ "Buy this pressing on Discogs" if "/sell/release/" in discogs_url(r, job) else "Copies on Discogs" }}</a>{% endif %}
     · <a href="/jobs/{{ job.id }}/results?open={{ r.kind }}-{{ r.id }}#{{ r.kind }}-{{ r.id }}" data-sheet-leave>{{ w.crate_page_old }}</a></p>
   </details>
 

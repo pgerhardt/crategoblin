@@ -80,9 +80,46 @@ def test_wikipedia_refusing_leaves_discogs_only(tmp_path):
     s = Stories({"stories": {"wiki_gap_s": 0}}, tmp_path, client=FakeDiscogs(),
                 wiki_fetch=refuse, llm=writer([]))
     got = s.story(REC, kind45=True)
-    assert got["sentences"] == [] and got["wiki"] == []
+    assert got["sentences"] == [] and got["pending"]            # the plain line for now
+    assert got["plain"] == "Columbia · 1957 · US · Rockabilly"
     assert not (tmp_path / "data/stories/wiki").exists()        # a refusal is not cached
-    assert s.refused                                            # and no more asking
+    assert not list((tmp_path / "data/stories").glob("*.json"))  # nor the story
+    assert s.refused                                            # and no asking for a while
+
+
+def test_sheets_queue_stories_and_wikipedia_is_asked_one_at_a_time_with_back_off(tmp_path):
+    import threading
+    import time
+
+    asked, inside, most = [], [0], [0]
+    gate = threading.Lock()
+    refuse_first = [True]
+
+    def wiki(params):
+        with gate:
+            inside[0] += 1
+            most[0] = max(most[0], inside[0])
+        time.sleep(0.01)
+        with gate:
+            inside[0] -= 1
+        asked.append(time.time())
+        if refuse_first[0]:
+            refuse_first[0] = False
+            raise RuntimeError("wikipedia refused (429)")
+        return {"query": {"search": []}}
+
+    s = Stories({"stories": {"wiki_gap_s": 0, "wiki_backoff_s": 0.3}}, tmp_path,
+                client=FakeDiscogs(), wiki_fetch=wiki, llm=writer([]))
+    recs = [{**REC, "id": str(1000 + i)} for i in range(4)]
+    first = [s.request(r, kind45=True) for r in recs + recs]   # opened twice each
+    assert all(g["pending"] and g["plain"] for g in first)     # the plain line at once
+    deadline = time.time() + 10
+    while time.time() < deadline and not all(s.cached(r) for r in recs):
+        time.sleep(0.05)
+    assert all(s.cached(r) for r in recs)                      # all written in the end
+    assert most[0] == 1                                        # never two at once
+    assert asked[1] - asked[0] >= 0.29                         # waited out the 429
+    assert s.request(recs[0], kind45=True).get("pending") is None
 
 
 def test_the_check_looks_at_years_names_quotes_and_praise():
