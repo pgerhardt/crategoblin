@@ -531,7 +531,8 @@ def cmd_stills(args: argparse.Namespace) -> int:
         return still.make(video, run, crop, run / "stills" / crop,
                           float(web.get("still_window_seconds", 1.0)) / 2,
                           int(web.get("still_quality", 92)),
-                          pick_width=int(web.get("still_pick_width", 0))) is not None
+                          pick_width=int(web.get("still_pick_width", 0)),
+                          max_change=float(web.get("still_max_change", 0))) is not None
 
     with ThreadPoolExecutor(int(vcfg.get("max_ffmpeg", 8))) as ex:
         made = sum(ex.map(one, crops))

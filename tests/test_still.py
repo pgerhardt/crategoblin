@@ -76,7 +76,7 @@ def test_still_route_is_per_owner_and_details_load_it_lazily(tmp_path, monkeypat
     (run / "predictions.json").write_text(json.dumps(
         [{"t": 1.0, "t_start": 0.5, "t_end": 1.5, "crop": "crop_0001_0001.0s.jpg"}]))
     page = c.get(f"/jobs/{job}/results").text
-    assert f'data-src="/jobs/{job}/still/crop_0001_0001.0s.jpg"' in page
+    assert f'data-src="/jobs/{job}/still/crop_0001_0001.0s.jpg?v=2"' in page
     assert ' src="/jobs/' + job + '/still' not in page           # not until opened
     r = c.get(f"/jobs/{job}/still/crop_0001_0001.0s.jpg")
     assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
@@ -111,3 +111,62 @@ def test_cg_stills_makes_every_records_still_once(tmp_path, monkeypatch):
     assert cli.cmd_stills(argparse.Namespace(run_dir=str(run), video=str(video))) == 0
     assert sorted(made) == ["a.jpg", "b.jpg"]
     assert json.loads((run / "stills" / "done.json").read_text()) == {"records": 2, "made": 2}
+
+
+def test_a_sharper_frame_of_the_next_sleeve_is_not_the_records_still(tmp_path):
+    import cv2
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "predictions.json").write_text(json.dumps(
+        [{"t": 5.0, "t_start": 4.2, "t_end": 9.0, "crop": "c.jpg"}]))
+    cv2.imwrite(str(run / "c.jpg"), np.full((64, 36, 3), 128, np.uint8))  # the record: grey
+    video = tmp_path / "v.mov"
+    video.write_bytes(b"x")
+
+    def frames(path, start=0.0, duration=None, **kw):
+        for i in range(10):
+            img = np.full((64, 36, 3), 128, np.uint8)
+            if i == 3:
+                img[::2] = 0          # sharp, and still this record (half the rows darker)
+                img[1::2] = 140
+            if i == 7:
+                img[:] = 255          # sharper still: the next sleeve, white with stripes
+                img[::2] = 0
+            yield start + i * 0.1, img
+    out = still.make(video, run, "c.jpg", run / "stills" / "c.jpg", half=0.5, frames=frames,
+                     max_change=70.0)
+    img = cv2.imread(str(out))
+    assert img[1].mean() > 130 and img[0].mean() < 10            # frame 3, not frame 7
+
+    def elsewhere(path, start=0.0, duration=None, **kw):
+        for i in range(3):
+            yield start + i * 0.1, np.full((64, 36, 3), 250, np.uint8)
+    out = still.make(video, run, "c.jpg", run / "stills" / "d.jpg", half=0.5,
+                     frames=elsewhere, max_change=12.0)
+    assert abs(cv2.imread(str(out)).mean() - 128) < 3            # none close: the crop itself
+
+
+def test_the_frame_stepper_stays_in_the_records_stretch_and_keeps_frames(tmp_path, monkeypatch):
+    from crategoblin.video import decode
+    asked = []
+
+    def frame_at(path, t, width=None):
+        asked.append(round(t, 2))
+        return np.zeros((32, 18, 3), np.uint8)
+    monkeypatch.setattr(decode, "frame_at", frame_at)
+    app, c = make(tmp_path)
+    job = upload(c)
+    Worker(app.state.store, stub_runner).run_one()
+    run = app.state.store.run_dir(job)
+    (run / "predictions.json").write_text(json.dumps(
+        [{"t": 5.0, "t_start": 4.5, "t_end": 5.6, "crop": "crop_0001_0005.0s.jpg"}]))
+    r = c.get(f"/jobs/{job}/step?crop=crop_0001_0005.0s.jpg&t=5.3")
+    assert r.status_code == 200 and r.headers["x-frame-t"] == "5.25"   # quarter seconds
+    assert c.get(f"/jobs/{job}/step?crop=crop_0001_0005.0s.jpg&t=99").headers["x-frame-t"] == "6.5"
+    assert c.get(f"/jobs/{job}/step?crop=crop_0001_0005.0s.jpg&t=0").headers["x-frame-t"] == "3.5"
+    c.get(f"/jobs/{job}/step?crop=crop_0001_0005.0s.jpg&t=5.25")      # kept on disk
+    assert asked == [5.25, 6.5, 3.5] and (run / "steps" / "00005.25.jpg").exists()
+    assert c.get(f"/jobs/{job}/step?crop=nope.jpg&t=5").status_code == 404
+    assert c.get(f"/jobs/{job}/step?crop=..%2Fx.jpg&t=5").status_code == 404
+    app.state.store.video(app.state.store.get(job)).unlink()            # video gone: no stepper
+    assert c.get(f"/jobs/{job}/step?crop=crop_0001_0005.0s.jpg&t=4").status_code == 404

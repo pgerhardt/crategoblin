@@ -389,6 +389,30 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         stories.on = False  # no [stories] section (tests): never reach Wikipedia  # Milestone 11: covers the app could not name
     flow.story_dir = root / (cfg.get("stories") or {}).get("cache_dir", "data/stories")
     flow.keys_dir = root / "eval" / "truth"  # answer keys: their unsure rows join Review
+    _segs: dict[str, tuple[float, dict]] = {}
+
+    def step_range(job, crop: str) -> dict | None:
+        """Where the frame stepper may go for a record: its segment, step_margin_seconds
+        either side; None without the video (deleted) or the segment."""
+        if not crop or not store.video(job).exists():
+            return None
+        f = store.run_dir(job.id) / "predictions.json"
+        if not f.exists():
+            return None
+        m = f.stat().st_mtime
+        got = _segs.get(job.id)
+        if got is None or got[0] != m:
+            got = (m, {s["crop"]: s for s in json.loads(f.read_text()) if s.get("crop")})
+            _segs[job.id] = got
+        seg = got[1].get(crop)
+        if seg is None:
+            return None
+        margin = float(web.get("step_margin_seconds", 1.0))
+        return {"t": float(seg["t"]), "step": float(web.get("step_seconds", 0.25)),
+                "lo": max(float(seg.get("t_start", seg["t"])) - margin, 0.0),
+                "hi": float(seg.get("t_end", seg["t"])) + margin}
+
+    pages.env.globals["step_range"] = step_range
     pages.env.globals["review_waiting"] = lambda request: flow.waiting(
         getattr(request.state, "user", "") or "")
     flow.shiny.db = root / flow.shiny.db
@@ -614,18 +638,19 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     @app.post("/jobs/{job_id}/mark")
     async def set_mark(request: Request, job_id: str):
         """The owner's marks on a record: which pressing it is ("pressing": an edition's
-        release id, or "hold" while it can't be told yet), or a "missed value" flag with a note (cg cases
+        release id, or "held": look at the record again), or a "missed value" flag with a note (cg cases
         export); an empty value clears the mark."""
         from urllib.parse import parse_qs
 
         job = job_or_404(job_id, request)
         form = {k: v[0] for k, v in parse_qs((await request.body()).decode()[:2000]).items()}
         name, value = form.get("name", ""), form.get("value", "")
-        ok = {"pressing": ("up", "common", "hold", ""), "missed": ("1", "")}
+        ok = {"pressing": ("up", "common", "held", ""), "missed": ("1", ""),
+              "row": ("repeat", "none", "")}  # same record as the one before / not a record
         if name not in ok or not (value in ok[name] or (name == "pressing" and value.isdigit()
                                                         and len(value) <= 12)):
-            raise HTTPException(400, "pressing: an edition's release id, up, common, hold or "
-                                     "empty; missed: 1 or empty")
+            raise HTTPException(400, "pressing: an edition's release id, up, common, held or "
+                                     "empty; missed: 1 or empty; row: repeat, none or empty")
         f = store.run_dir(job_id) / "ranked.json"
         recs = json.loads(f.read_text()) if f.exists() else []
         r = next((r for r in recs if rkey(r) == form.get("rkey")), None)
@@ -664,15 +689,16 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         if not f.exists():
             return RedirectResponse(f"/jobs/{job_id}", 303)
         only = "unsure" if only == "unsure" else "all"
-        recs = review.pick(market.annotate(art.merge(json.loads(f.read_text()), f.parent), thin_n),
-                           only, at)
+        crate = flow.rule(request.state.user, job, market.annotate(
+            art.merge(json.loads(f.read_text()), f.parent), thin_n), drop=False)
+        recs = review.pick(crate, only, at)
         where = visits.crate_of(job)
         return pages.TemplateResponse(request, "review.html", {
             "tab": "visits", "only": only, "at": at,
             "heading": ("Crate " + str(where[1].n)) if where else title_of(job),
             "back": f"/jobs/{job_id}/results", "base": f"/jobs/{job_id}/review",
             "cards": review.cards(job, store.run_dir(job_id), recs,
-                                  store.reviewed(request.state.user, job_id))})
+                                  store.reviewed(request.state.user, job_id), crate=crate)})
 
     @app.get("/jobs/{job_id}/labelimg/{name}")
     def label_img(request: Request, job_id: str, name: str):
@@ -791,6 +817,9 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         for c in out:
             f = art_dir / f"{c['release_id']}.jpg"
             c["thumb"] = f"/art/{c['release_id']}?t=1" if art.thumb_path(f).exists() else ""
+            p = fixes.price(str(c["release_id"]), fetch=False)  # the cache only
+            c["price"] = (f"{money(p['value'])} lowest asking · {p['for_sale']} for sale"
+                          if p and p.get("value") is not None else "")
         return JSONResponse({"results": out}, headers={"Cache-Control": "no-store"})
 
     def method_of(job_id: str, crop: str) -> str:
@@ -857,11 +886,48 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         out = still_mod.make(store.video(job), run, name, run / "stills" / name,
                              float(web.get("still_window_seconds", 1.0)) / 2,
                              int(web.get("still_quality", 92)),
-                             pick_width=int(web.get("still_pick_width", 0)))
+                             pick_width=int(web.get("still_pick_width", 0)),
+                             max_change=float(web.get("still_max_change", 0)))
         if out is None:
             raise HTTPException(404)
         return FileResponse(out, media_type="image/jpeg",
                             headers={"Cache-Control": "max-age=86400"})
+
+    @app.get("/jobs/{job_id}/step")
+    def step_frame(request: Request, job_id: str, t: float, crop: str = ""):
+        """Step through a record's stretch of video: the frame at `t` (snapped to [web]
+        step_seconds), within the record's segment and step_margin_seconds either side;
+        decoded on demand (crategoblin.video.decode, one box-wide slot) and kept on disk."""
+        import cv2
+
+        from crategoblin.video.decode import frame_at
+        from crategoblin.web import still as still_mod
+
+        job = job_or_404(job_id, request)
+        if not SAFE_NAME.fullmatch(crop):
+            raise HTTPException(404)
+        run, video = store.run_dir(job_id), store.video(job)
+        seg = still_mod.segment_of(run, crop)
+        if seg is None or not video.exists():
+            raise HTTPException(404)
+        step = float(web.get("step_seconds", 0.25))
+        margin = float(web.get("step_margin_seconds", 1.0))
+        lo = max(float(seg.get("t_start", seg["t"])) - margin, 0.0)
+        hi = float(seg.get("t_end", seg["t"])) + margin
+        t = round(round(min(max(t, lo), hi) / step) * step, 2)
+        out = run / "steps" / f"{t:08.2f}.jpg"
+        if not out.exists():
+            try:
+                img = frame_at(video, t, width=int(web.get("step_width", 1080)))
+            except ValueError:
+                raise HTTPException(404) from None
+            out.parent.mkdir(parents=True, exist_ok=True)
+            tmp = out.with_suffix(".tmp.jpg")
+            cv2.imwrite(str(tmp), cv2.cvtColor(img, cv2.COLOR_RGB2BGR),
+                        [cv2.IMWRITE_JPEG_QUALITY, int(web.get("still_quality", 92))])
+            tmp.replace(out)
+        return FileResponse(out, media_type="image/jpeg", headers={
+            "Cache-Control": "max-age=86400", "X-Frame-T": str(t)})
 
     # ---- tus resumable upload ---------------------------------------------------------
 

@@ -1,7 +1,7 @@
-// Fix match: after Wrong, typing in the real-name field searches the box's own Discogs
-// catalog (title / artist, a catalog number, or a pasted Discogs link) and lists up to 8
-// entries; tapping one saves Wrong with that entry, so the record shows its name, price
-// and the rest at once. Typing and Save without a pick still saves the name alone.
+// Fix match ("What is it?"): after Wrong, typing searches the box's own Discogs catalog
+// (title / artist, a catalog number, or a pasted Discogs link) and lists up to 8 entries,
+// albums first, plus "use the name as typed". Tapping one only previews it ("Change to:
+// ..." with its price); nothing is saved until "Use this match".
 (function () {
   var timer = 0, ask = 0;
   function where(form) {
@@ -32,9 +32,8 @@
     if (!results.length) {
       var none = document.createElement("li");
       none.className = "quiet fm-none";
-      none.textContent = "Nothing in the catalog for that. Save keeps the name as typed.";
+      none.textContent = "Nothing in the catalog for that.";
       ul.appendChild(none);
-      return;
     }
     results.forEach(function (c) {
       var li = document.createElement("li");
@@ -43,6 +42,8 @@
       b.className = "fm-item";
       b.dataset.ref = c.ref;
       b.dataset.name = c.artist + " - " + c.title;
+      b.dataset.detail = [c.label, c.year].filter(function (x) { return x; }).join(", ");
+      b.dataset.price = c.price || "";
       if (c.thumb) {
         var img = document.createElement("img");
         img.src = c.thumb; img.alt = ""; img.loading = "lazy";
@@ -64,6 +65,11 @@
       li.appendChild(b);
       ul.appendChild(li);
     });
+    var li2 = document.createElement("li"), typed = document.createElement("button");
+    typed.type = "button"; typed.className = "fm-item fm-typed linkish";
+    typed.dataset.ref = ""; typed.dataset.name = q;
+    typed.textContent = "Use \u201c" + q + "\u201d as the name (not linked to Discogs)";
+    li2.appendChild(typed); ul.appendChild(li2);
   }
   document.addEventListener("input", function (e) {
     var input = e.target, form = input.closest && input.closest("form.sh-fix, form.rv-fix");
@@ -82,14 +88,46 @@
         .catch(function () {});
     }, 200);
   });
+  function preview(form, b) {
+    var box = form.parentNode.querySelector(".fm-preview");
+    if (!box) {
+      box = document.createElement("div");
+      box.className = "fm-preview";
+      listOf(form).after(box);
+    }
+    box.textContent = "";
+    var p = document.createElement("p");
+    var name = b.dataset.name.replace(" - ", " \u2013 ");
+    p.appendChild(document.createTextNode("Change to: "));
+    var strong = document.createElement("strong"); strong.textContent = name; p.appendChild(strong);
+    if (b.dataset.detail) p.appendChild(document.createTextNode(" (" + b.dataset.detail + ")"));
+    box.appendChild(p);
+    var pr = document.createElement("p"); pr.className = "quiet";
+    pr.textContent = b.dataset.ref ? (b.dataset.price || "Price looked up once you use it.")
+      : "Saved as a name only: no Discogs link and no price.";
+    box.appendChild(pr);
+    var use = document.createElement("button");
+    use.type = "button"; use.className = "fm-use"; use.textContent = "Use this match";
+    use.dataset.ref = b.dataset.ref; use.dataset.name = b.dataset.name;
+    box.appendChild(use);
+    box.hidden = false;
+    use.focus({ preventScroll: true });
+  }
   document.addEventListener("click", function (e) {
-    var b = e.target.closest && e.target.closest(".fm-item");
+    var it = e.target.closest && e.target.closest(".fm-item");
+    if (!it) return;
+    var form = it.closest(".fm-list").previousElementSibling;
+    preview(form, it);
+  });
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest(".fm-use");
     if (!b) return;
-    var ul = b.closest(".fm-list"), form = ul.previousElementSibling, at = where(form);
+    var box = b.closest(".fm-preview"), form = box.parentNode.querySelector("form.sh-fix, form.rv-fix");
+    var ul = listOf(form), at = where(form);
     if (!at) return;
     var note = at.host.querySelector(".sh-saved, .rv-saved");
     var body = "rkey=" + encodeURIComponent(at.rkey) + "&verdict=-1&correction=" +
-      encodeURIComponent(b.dataset.name) + "&pick=" + encodeURIComponent(b.dataset.ref);
+      encodeURIComponent(b.dataset.name) + (b.dataset.ref ? "&pick=" + encodeURIComponent(b.dataset.ref) : "");
     b.disabled = true;
     fetch("/jobs/" + at.job + "/rate", { method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: body
@@ -99,9 +137,13 @@
       var pick = form.querySelector("[name=pick]");
       if (pick) pick.value = b.dataset.ref;
       ul.textContent = "";
-      if (note) note.textContent = "Saved: " + b.dataset.name + " (corrected by you)";
-      var title = at.host.querySelector(".rv-name, h3");
-      if (title && at.host.classList.contains("rv")) title.textContent = b.dataset.name.replace(" - ", " \u2013 ");
+      box.hidden = true;
+      var said = "Changed to " + b.dataset.name.replace(" - ", " \u2013 ") + ".";
+      if (note) note.textContent = said;
+      if (at.host.classList.contains("rv") && window.cgReviewLeave) {
+        window.cgReviewLeave(at.host, said, function () { return window.cgReviewRate(at.host, -1, "", ""); });
+        return;
+      }
       // the sheet redraws with the price looked up for it (a moment for a new one)
       if (window.cgSheetReload && at.host.classList.contains("sh")) {
         setTimeout(function () { window.cgSheetReload(at.job, at.rkey); }, 1500);

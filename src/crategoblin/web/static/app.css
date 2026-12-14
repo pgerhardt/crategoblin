@@ -451,3 +451,22 @@ body.sheet-open { overflow: hidden; }
 .held-list { list-style: none; padding: 0; margin: 0 0 12px; }
 .held-list li a { display: block; padding: 8px 0; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
 .sh-note, .rv-note { font-size: 14px; background: var(--card, #f6f3ea); border-radius: 8px; padding: 6px 8px; }
+/* frame stepper (static/step.js) */
+.stepper{margin:.5rem 0;position:relative}
+.stepper img{display:block;max-width:100%;max-height:60vh;margin:auto;border-radius:6px}
+.stepper figcaption{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-top:.25rem}
+.stepper .st-btn{min-width:3rem;min-height:2.75rem;font-size:1.4rem;line-height:1}
+.stepper.st-busy img{opacity:.6}
+/* Review: "What is it?", plain choices, the note that a card was labeled */
+.linkish { background: none; border: 0; padding: .2rem 0; color: var(--fg); text-decoration: underline; font: inherit; cursor: pointer; min-height: 0; }
+.rv-wrong h3 { margin: .75rem 0 .25rem; font-size: 1rem; }
+.rv-said { margin: .5rem 0 0; }
+.rv-prev { margin: .25rem 0; font-weight: 600; }
+.rv-alts { list-style: none; padding: 0; margin: .75rem 0 0; }
+.rv-alts li { margin: .5rem 0; }
+.rv-alts li span { display: block; font-size: .85rem; }
+.fm-preview { border: 1px solid var(--line); border-radius: 8px; padding: .5rem .75rem; margin: .5rem 0; background: var(--card); }
+.fm-preview p { margin: .25rem 0; }
+.fm-typed { text-align: left; }
+.rv-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(5rem + env(safe-area-inset-bottom)); background: var(--fg); color: var(--bg); padding: .6rem 1rem; border-radius: 8px; z-index: 50; max-width: 90vw; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.rv-toast .linkish { color: var(--bg); font-weight: 600; margin-left: .5rem; }

@@ -185,14 +185,14 @@ class Flow:
             for c in self.visits.crates(v.id):
                 if c.job.status != "done" or c.job.deleted_at:
                     continue
-                recs = upside.annotate(self.rule(owner, c.job, self.ranked(c.job)),
+                recs = upside.annotate(self.rule(owner, c.job, self.ranked(c.job), drop=False),
                                        self.pcfg, self.tiers, self.min_tier)
                 q = review.queue(recs, review.key_doubts(self.keys_dir, c.job.name))
                 if not q:
                     continue
                 q.sort(key=lambda pr: pr[0])  # unsure first, then key doubts; by time within
                 cards = review.cards(c.job, self.store.run_dir(c.job.id), [r for _, r in q],
-                                     self.store.reviewed(owner, c.job.id))
+                                     self.store.reviewed(owner, c.job.id), crate=recs)
                 n_all += len(cards)
                 n_rated += sum(1 for x in cards if not self.waits(x))
                 kind = " · 45s" if c.job.kind == "45" else ""
@@ -204,9 +204,10 @@ class Flow:
 
     @staticmethod
     def waits(card: dict) -> bool:
-        """Still waiting for the owner: no verdict yet, or a Check pressing not settled
-        (named right or not, which pressing it is decides the money)."""
-        return not card["verdict"] or upside.open_check(card["r"])
+        """Still waiting for the owner: no verdict yet
+        (pmg, 2026-12-14: a labeled record leaves the queue at once; an unanswered
+        pressing question stays in Check pressing, a held one in the Held list)."""
+        return not card["verdict"] and not card["r"].get("held") and not card["r"].get("row_ruled")
 
     @staticmethod
     def stake(card: dict) -> float:
@@ -269,7 +270,7 @@ class Flow:
         return self.rule(owner, job, self.fixes.apply(
             recs, self.store.reviewed(owner, job.id), verdicts.rkey, job.kind or "lp"))
 
-    def rule(self, owner: str, job, recs: list[dict]) -> list[dict]:
+    def rule(self, owner: str, job, recs: list[dict], drop: bool = True) -> list[dict]:
         """The owner's pressing rulings (an edition, or Hold), and notes forwarded on a
         record (marks "note": shown as "Note: ..." on its Review card and sheet)."""
         notes = self.store.marks(owner, job.id, "note")
@@ -278,13 +279,28 @@ class Flow:
                 n = notes.get(verdicts.rkey(r))
                 if n and n.get("note"):
                     r["review_note"] = n["note"]
+        # "Same record as the one before" / "Not a record": counted once, or not at all
+        gone = {k: m["value"] for k, m in self.store.marks(owner, job.id, "row").items()
+                if m["value"] in ("repeat", "none")}
+        if gone and drop:
+            recs = [r for r in recs if verdicts.rkey(r) not in gone]
+        for r in recs:
+            if verdicts.rkey(r) in gone:
+                r["row_ruled"] = gone[verdicts.rkey(r)]
+        done = self.store.reviewed(owner, job.id)
+        for r in recs:  # Hold on the name: look at it again (the Held lists)
+            d = done.get(verdicts.rkey(r)) or {}
+            if d.get("verdict") == verdicts.HOLD and (d.get("kind"), str(d.get("id"))) == (
+                    r.get("kind"), str(r.get("id"))):
+                r["held"] = r["held_name"] = True
         got = {k: m["value"] for k, m in self.store.marks(owner, job.id, "pressing").items()}
         return upside.rule(recs, got, verdicts.rkey, self.tiers, self.thin_listings) if got else recs
 
     def ranked(self, job) -> list[dict]:
         """A finished crate's records, each set among them marked against the discs seen
         in the whole visit (sets.annotate)."""
-        return self.mark_sets(job, self._load(job))
+        # copies: the owner's rulings are written onto them (never onto the cached list)
+        return self.mark_sets(job, [dict(r) for r in self._load(job)])
 
     def mark_sets(self, job, recs: list[dict]) -> list[dict]:
         """Mark the records of `job` that belong to a set, with the discs seen across its
@@ -458,7 +474,7 @@ class Flow:
         repeat = any("new_here" in x["r"] for x in rows)
         if only == "new":
             sure = [x for x in sure if x["r"].get("new_here")]
-        held = sorted((x for x in rows if x["r"].get("held") and x["r"].get("check_pressing")),
+        held = sorted((x for x in rows if x["r"].get("held") and (x["r"].get("check_pressing") or x["r"].get("held_name"))),
                       key=lambda x: (x["n"], x["r"].get("t") or 0))
         return {"sure": sure, "check": check, "new": new, "repeat": repeat, "held": held}
 
@@ -902,18 +918,26 @@ class Flow:
             return RedirectResponse(f"/review?visit={v.id}", 303)
 
         @app.get("/review", response_class=HTMLResponse)
-        def review_queue(request: Request, visit: str = "", rated: str = ""):
+        def review_queue(request: Request, visit: str = "", rated: str = "", show: str = ""):
             """Everything waiting for this person's verdict, across all visits: the app's
             unsure records and those the answer key is unsure of, the most money at stake
             first. Rated records leave the queue ("Rated" shows them again)."""
             v = mine(request, visit) if visit else None
             groups, n_all, n_rated = self.review_groups(request.state.user, v)
             # money at stake first: the price if the name is right, dearest first
-            cards = sorted((c for g in groups for c in g["cards"]
-                            if self.waits(c) != bool(rated)),
+            show = "done" if rated else show  # old links: ?rated=1
+            show = show if show in ("held", "done") else ""
+
+            def wanted(c):
+                if show == "held":
+                    return bool(c["r"].get("held"))
+                if show == "done":
+                    return bool(c["verdict"]) and not c["r"].get("held")
+                return self.waits(c)
+            cards = sorted((c for g in groups for c in g["cards"] if wanted(c)),
                            key=lambda c: -self.stake(c))
             return pages.TemplateResponse(request, "review.html", {
-                "tab": "review", "only": "", "at": "", "queue": True, "rated": bool(rated),
+                "tab": "review", "only": "", "at": "", "queue": True, "show": show,
                 "visit": v, "heading": visit_name(v) if v else "", "n_all": n_all,
                 "n_rated": n_rated, "back": f"/visits/{v.id}" if v else "",
                 "base": "/review" + (f"?visit={v.id}" if v else ""), "cards": cards})

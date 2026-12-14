@@ -332,7 +332,8 @@ def still_reader(run, video, vcfg: dict, half: float = 0.5) -> Reader:
             return {}
         try:
             path = still.make(Path(video), Path(run), p.crop,
-                              Path(run) / "stills" / p.crop, half)
+                              Path(run) / "stills" / p.crop, half,
+                              max_change=float(vcfg.get("still_max_change", 12.0)))
             if path is None:
                 return {}
             d = vlm.parse_json(client.ask(path, EDITION_PROMPT))

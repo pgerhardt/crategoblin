@@ -4,7 +4,7 @@
   colour; both editions named with equal weight ("1974 original $222 / 2014 reissue $11
   sold-based"); ranks by the sought-after edition's sold-based value; clears the Value bar
   when that would. The owner settles it on the record by the edition's choice ("Audio
-  House AHSPL 113L74"), or holds it ("Can't tell yet").
+  House AHSPL 113L74"), or holds it ("Hold": look at it again).
 - pressing unknown, low opportunity ("approx"): one approximate price when the album's
   copies range widely ("~$15–$20", "multiple pressings").
 - confirmed: its price, as any record.
@@ -18,7 +18,8 @@ from crategoblin.price.rank import money, tier
 from crategoblin.web import market
 
 YEAR = re.compile(r"\b(1[89]\d\d|20\d\d)\b")
-HOLD = "hold"
+HOLD = "held"         # "Hold": I need to look at the record again (the Held list)
+LEGACY_HOLD = "hold"  # the old "Can't tell yet": read as unanswered (pmg, 2026-12-14)
 LEGACY = ("up", "common")  # rulings stored before editions: the sought-after / common one
 THIN_RANK = 1e6            # thin rows rank below every backed price
 
@@ -56,7 +57,8 @@ def line(r: dict) -> str:
 def choices(r: dict) -> list[tuple[str, str]]:
     """The taps that settle it: (edition id, what to look for), then Hold."""
     out = [(str(e["id"]), e["choice"]) for e in r.get("editions") or [] if e.get("choice")]
-    return out + [(HOLD, "Can't tell yet")]
+    from crategoblin.web.words import W
+    return out + [(HOLD, W["hold"])]
 
 
 def floor(tiers: dict | None, min_tier: str) -> float:
@@ -116,7 +118,7 @@ def rule(recs: list[dict], rulings: dict[str, str], rkey, tiers: dict | None,
     sold-based figure, and its link); Hold keeps the check open, marked held."""
     for r in recs:
         got = rulings.get(rkey(r))
-        if not got or not r.get("check_pressing") or r.get("renamed"):
+        if not got or got == LEGACY_HOLD or not r.get("check_pressing") or r.get("renamed"):
             continue
         if got == HOLD:
             r["held"] = True

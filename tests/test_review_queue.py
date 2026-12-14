@@ -40,7 +40,11 @@ def test_unsure_records_wait_and_leave_once_rated(tmp_path):
     c.post(f"/jobs/{job}/rate", data={"rkey": "5.0", "verdict": "2"}, headers=ALICE)
     page = c.get("/review", headers=ALICE).text
     assert cards(page) == [] and "Nothing waits" in page and ">1 of 1<" in page
-    assert cards(c.get("/review?rated=1", headers=ALICE).text) == [(job, "5.0")]
+    assert cards(c.get("/review?show=held", headers=ALICE).text) == [(job, "5.0")]  # Hold
+    assert cards(c.get("/review?rated=1", headers=ALICE).text) == []   # held, not reviewed
+    c.post(f"/jobs/{job}/rate", data={"rkey": "5.0", "verdict": "1"}, headers=ALICE)
+    assert cards(c.get("/review", headers=ALICE).text) == []
+    assert cards(c.get("/review?show=done", headers=ALICE).text) == [(job, "5.0")]
 
 
 def test_unsure_answer_key_rows_join_after_the_apps_own(tmp_path):
@@ -87,3 +91,32 @@ def test_money_at_stake_comes_first_and_the_badge_counts_only_it(tmp_path):
     assert len(got) == len(recs)
     assert got == sorted(got, key=lambda k: -float(k))   # dearest (latest) first
     assert c.get("/review/count", headers=ALICE).json() == {"waiting": len(recs) - 1}
+
+
+def test_same_record_and_not_a_record_leave_the_counts_and_can_be_undone(tmp_path):
+    app, c, job, recs = crate(tmp_path)
+    if len(recs) < 2:
+        pytest.skip("fixture has one record")
+    flow, owner = app.state.flow, app.state.store.get(job).owner
+    n = len(flow.fixed(owner, app.state.store.get(job), flow.ranked(app.state.store.get(job))))
+    c.post(f"/jobs/{job}/rate", data={"rkey": "5.0", "verdict": "-1"}, headers=ALICE)
+    assert c.post(f"/jobs/{job}/mark", data={"rkey": "5.0", "name": "row", "value": "none"},
+                  headers=ALICE).status_code == 200
+    j = app.state.store.get(job)
+    assert len(flow.fixed(owner, j, flow.ranked(j))) == n - 1
+    done = c.get("/review?show=done", headers=ALICE).text
+    assert cards(done) == [(job, "5.0")] and "not a record (left out of the counts)" in done
+    c.post(f"/jobs/{job}/mark", data={"rkey": "5.0", "name": "row", "value": ""}, headers=ALICE)
+    assert len(flow.fixed(owner, j, flow.ranked(j))) == n
+    assert c.post(f"/jobs/{job}/mark", data={"rkey": "5.0", "name": "row", "value": "x"},
+                  headers=ALICE).status_code == 400
+
+
+def test_an_old_cant_tell_answer_reads_as_unanswered():
+    from crategoblin.web import upside
+    r = {"check_pressing": True, "editions": [{"id": 1, "name": "a", "choice": "A 1"}]}
+    upside.rule([r], {"5.0": "hold"}, lambda x: "5.0", None)
+    assert not r.get("held") and r["check_pressing"]
+    upside.rule([r], {"5.0": "held"}, lambda x: "5.0", None)
+    assert r["held"] and r["check_pressing"]
+    assert [v for v, _ in upside.choices(r)] == ["1", "held"]
