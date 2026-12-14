@@ -193,3 +193,6 @@ def details(client, release_id) -> dict:
     """client.details() where the client has it (a recorder or a test double may not)."""
     f = getattr(client, "details", None)
     return f(release_id) if f is not None else client.release(release_id)
+
+
+CLIENT = Client  # the class itself, kept when Client is swapped for a factory (cli._resident)

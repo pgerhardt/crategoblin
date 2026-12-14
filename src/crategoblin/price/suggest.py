@@ -15,6 +15,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from crategoblin.price import discogs
 from crategoblin.price.discogs import Client, DiscogsError
 
 GRADES = {"Mint (M)": "M", "Near Mint (NM or M-)": "NM", "Very Good Plus (VG+)": "VG+",
@@ -114,7 +115,9 @@ _BY: dict[int, Suggester] = {}
 
 def for_client(client, cfg: dict):
     """One Suggester per client (its refusal state shared), or a plain reader."""
-    if not isinstance(client, Client):
+    # discogs.CLIENT, not Client: the live worker swaps discogs.Client for a caching
+    # factory (cli._resident), and a module imported after that sees the factory
+    if not isinstance(client, discogs.CLIENT):
         return _Plain(client)
     if not cfg.get("enabled", True):
         return _Plain(None)

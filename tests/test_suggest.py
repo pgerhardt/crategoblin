@@ -66,3 +66,14 @@ def test_unsure_rows_are_not_looked_up(tmp_path):
     p.check = True
     suggest.suggest_pass(c, [p], {"enabled": True})
     assert not calls and not p.suggested
+
+
+def test_suggestions_work_in_the_live_worker(tmp_path, monkeypatch):
+    """The live worker swaps discogs.Client for a caching factory (cli._keep_open); a module
+    imported after that held the factory, and every live batch with a Check pressing row
+    failed on isinstance (2026-12-14 smoke test)."""
+    from crategoblin.price import discogs
+    c = Client(CFG, tmp_path / "discogs_api", token="t", fetch=fake({}, []), sleep=lambda s: 0)
+    monkeypatch.setattr(discogs, "Client", lambda *a, **k: c)
+    monkeypatch.setattr(suggest, "Client", discogs.Client)  # as imported after the swap
+    assert isinstance(suggest.for_client(c, {"enabled": True}), suggest.Suggester)
