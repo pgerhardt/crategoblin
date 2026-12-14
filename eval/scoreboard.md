@@ -245,3 +245,4 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-14 14:38 | review-keys-IMG_5974 | 26 | 96.2 | 0.0 | 0.0 | 0.0 | 100.0 | live crate, keys with all of pmg's Review verdicts to 2026-12-14 (notes tier apart) |
 | 2026-12-14 14:42 | series-sleeve-IMG_5926 | 140 | 97.9 | 4.2 | 0.7 | 86.3 | 2.2 | replay: a series title read alone names no disc ([vlm] series_titles) |
 | 2026-12-14 14:42 | series-sleeve-IMG_5960 | 78 | 98.7 | 2.5 | 1.2 | 83.1 | 3.9 | replay: a series title read alone names no disc ([vlm] series_titles) |
+| 2026-12-14 16:20 | ocr-spelled-IMG_5960 | 78 | 98.7 | 2.5 | 1.2 | 84.4 | 3.9 | replay: OCR text spells one album, vision pick unsupported -> OCR (3/0.8/0.0) |

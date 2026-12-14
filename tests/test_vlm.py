@@ -253,3 +253,19 @@ def test_a_series_title_read_alone_names_no_disc():
     assert not vlm.series_sleeve({"title": "Music Treasures of the World",
                                   "catalog_number": "MT-12"}, cfg)
     assert not vlm.series_sleeve({"title": "The Pick Of The Country"}, cfg)
+
+
+def test_the_cover_text_wins_over_a_name_only_read_it_does_not_contain():
+    from crategoblin.identify import catalog, vlm
+    entry = {"ocr_text": "Shine | Featuring | NEW SONG | with | Rick Powell | ING | OT",
+             "candidates": [{"kind": "master", "id": 569220, "artist": "Shine", "title": "Shine"},
+                            {"kind": "release", "id": 6629352, "artist": "New Song With Rick Powell",
+                             "title": "Shine", "year": 1981, "score": 66.7}]}
+    pick = catalog.Candidate("master", 1445645, "Skyline", "Skyline", None, 0.0)
+    cfg = {"ocr_over_name_only": True, "ocr_min_words": 3, "ocr_min_cover": 0.8}
+    got = vlm.ocr_spelled(entry, {"artist": "Skyline", "title": ""}, pick, cfg)
+    assert got and got.id == 6629352 and got.kind == "release"
+    assert vlm.ocr_spelled(entry, {"artist": "Skyline", "title": "Skyline"}, pick, cfg) is None
+    assert vlm.ocr_spelled(entry, {"artist": "Skyline", "title": ""}, pick, {}) is None
+    shine = catalog.Candidate("master", 569220, "Shine", "Shine", None, 0.0)
+    assert vlm.ocr_spelled(entry, {"artist": "Shine", "title": ""}, shine, cfg) is None

@@ -1,7 +1,7 @@
 # A stylised title logo read as an artist name (pmg, Review, 2026-12-14)
 id = "shine-read-as-skyline"
 runs = "vlm-gate"
-open = true                          # known miss: the model reads the "Shine" logo as "Skyline"
+
 job = "6a15376bd1cb"                 # IMG_5960
 t = 66.1
 record = "New Song With Rick Powell - Shine (New Dawn ZLP 3182, 1981; Discogs release 6629352, no master)"
