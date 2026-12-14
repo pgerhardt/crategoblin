@@ -164,3 +164,32 @@ def test_a_catalog_number_two_labels_share_is_settled_by_the_label_named():
     text = 'goldies | Almino Music | "PRETTY BLUE EYES" | STEVE LAWRENCE | D-2425'
     found, how = pr.identify(ps, [], text, {"catno_ratio": 80})
     assert [p.id for p in found] == ["6683806"] and how.startswith("catalog number")
+
+
+def test_visits_first_puts_the_visits_list_at_the_door_and_dig_one_tap_away(tmp_path):
+    from fastapi.testclient import TestClient
+
+    import test_player as tp
+    real = tp.create_app
+
+    def visits_home(cfg, *a, **k):
+        cfg["web"]["home"] = "visits"
+        return real(cfg, *a, **k)
+    tp.create_app = visits_home
+    try:
+        app = tp.app_with_apple(tmp_path, [])
+    finally:
+        tp.create_app = real
+    c = TestClient(app, base_url="http://127.0.0.1:8790")
+    first = c.get("/", headers=ALICE_H).text
+    assert f"<h1>{W['visits']}</h1>" in first and 'data-tab="visits"' in first
+    tabs = re.findall(r'data-tab="(\w+)"', first.split('<nav class="tabs"')[1].split("</nav>")[0])
+    assert tabs == ["visits", "finds", "review", "dig"]
+    assert 'href="/dig" class="dig-tab"' in first and W["start_visit"] in first
+    assert 'data-tab="dig"' in c.get("/dig", headers=ALICE_H).text      # Dig, at /dig
+    go = c.post("/visits", content="name=Hillcrest", follow_redirects=False, headers={
+        **ALICE_H, "Content-Type": "application/x-www-form-urlencoded"})
+    assert go.headers["location"] == "/dig"                              # straight to record
+    first = c.get("/", headers=ALICE_H).text
+    assert "Hillcrest" in first and W["record_crate"] in first and W["live_now"] in first
+    assert c.get("/visits", headers=ALICE_H).status_code == 200          # old links work
