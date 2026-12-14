@@ -89,3 +89,9 @@ merges. Kept as eval/cases/repeats/notes-repeats-2026-12-13 (joined_min = 23).
 - Names from one half of a reading (an artist alone or a title alone): measured on the
   keys, 16 right and 5 wrong artist-only names where the artist has 2+ albums, so leaving
   them unnamed would cost more than it saves. Kept as they are.
+
+## Pressing Check flagged foreign promos (fixed 2026-12-14, [pressing] home_countries)
+
+Woman (IMG_5965 1:05) showed "$47 or $6" from a 1966 UK Columbia promo nobody finds in a US
+bin. Foreign and promo / test / misprint pressings are now long shots (docs/pressing-check.md).
+Case eval/cases/pressing-link/woman-promo-long-shot.
