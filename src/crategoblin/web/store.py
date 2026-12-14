@@ -122,6 +122,8 @@ class Store:
             self.db.execute("alter table ratings add column priced_common integer")
         if "correction" not in rcols:  # the real name, given with "Incorrect" on Review
             self.db.execute("alter table ratings add column correction text")
+        if "origin" not in rcols:  # where a verdict came from: '' tapped, or e.g. "pmg notes 2026-12-13"
+            self.db.execute("alter table ratings add column origin text not null default ''")
         if "catno_fix" not in rcols:  # the right catalog number, when only that was wrong
             self.db.execute("alter table ratings add column catno_fix text")
         if "pick" not in rcols:  # Fix match: the Discogs entry picked ("r123" / "m123")

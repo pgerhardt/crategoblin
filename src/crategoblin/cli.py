@@ -68,6 +68,14 @@ def cmd_eval(args: argparse.Namespace) -> int:
     preds = evalscore.load_predictions(Path(args.predictions)) if args.predictions else []
     s = evalscore.score(truth, preds, cfg["time_slack_seconds"], cfg["fuzzy_match_threshold"])
     print(json.dumps(s.summary(), indent=2))
+    # the "notes" tier (eval/truth-notes): identifications from forwarded notes, a tier
+    # below pmg's own rulings: reported apart, never in the headline or the scoreboard
+    side = ROOT / "eval" / "truth-notes" / Path(args.truth).name
+    if preds and side.exists():
+        n = evalscore.score(evalscore.load_truth(side), preds, cfg["time_slack_seconds"],
+                            cfg["fuzzy_match_threshold"])
+        print(json.dumps({"notes_tier": {k: v for k, v in n.summary().items()
+                                         if k in ("truth_records", "right", "wrong")}}))
     if args.name:
         board = Path(args.scoreboard)
         if not board.exists():
@@ -531,6 +539,9 @@ def cmd_cases(args: argparse.Namespace) -> int:
         if args.kind and c["kind"] != args.kind:
             continue
         ok, bad = cases.run(ROOT, cfg, c)
+        if c.get("open"):  # a known miss, kept to measure a fix by: not counted
+            print(f"{'FIXED' if ok else 'OPEN'}  {c['kind']:<14} {c['id']}")
+            continue
         got.append((c, ok))
         print(f"{'PASS' if ok else 'FAIL'}  {c['kind']:<14} {c['id']}")
         for b in bad:

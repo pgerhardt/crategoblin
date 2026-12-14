@@ -1,0 +1,17 @@
+# composer read as the artist (W103 in the forwarded review notes)
+id = "notes-w103"
+runs = "vlm-gate"
+open = true                          # a known miss: kept to measure a fix by
+job = "c3e8c177dacc"
+t = 50.9
+record = "Ira Wright And His Orchestra - Gershwin Hits (Rondolette SA 81)"
+said_then = "Ted Heath And His Music - George Gershwin Hits (model read: GEORGE GERSHWIN / GERSHWIN HITS)"
+truth = """pmg's forwarded notes (2026-12-13), checked against the still on 2026-12-14; applied
+as Wrong under "pmg notes 2026-12-13"."""
+who = "pmg notes"
+when = "2026-12-14T05:12:50Z"
+ruling = "notes"
+cause = "composer read as the artist"
+
+[expect]
+named_as_picked = false

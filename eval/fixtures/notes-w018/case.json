@@ -1,0 +1,32 @@
+{
+ "job": "c3e8c177dacc",
+ "entry": {
+  "t": 36.7,
+  "crop": "crop_0036_0036.7s.jpg",
+  "ocr_text": "ST | PEYTOY | 12 0 CLUCK HICH",
+  "vlm_read": {
+   "is_record": true,
+   "artist": "The Music From",
+   "title": "Peyton Place",
+   "label": "STEREOPHONIC",
+   "catalog_number": "",
+   "other_text": "RECORDED BY THE MUSIC FROM PEYTON PLACE\nROMANZA\n12 O'CLOCK HIGH\nWONDERLAND BY RIGHT"
+  },
+  "vlm_candidates": [
+   "The Randy Newman Orchestra Original Music From Peyton Place",
+   "William Randolph And The Music City Orchestra And Chorus Theme From Peyton Place / Tower Suite",
+   "The Randy Newman Orchestra Peyton Place (Original Music From The Hit Television Show)"
+  ],
+  "artist": "The Randy Newman Orchestra",
+  "title": "Peyton Place (Original Music From The Hit Television Show)",
+  "master_id": "615112",
+  "method": "vlm"
+ },
+ "rows": [
+  {
+   "t": 36.7,
+   "artist": "The Randy Newman Orchestra",
+   "title": "Peyton Place (Original Music From The Hit Television Show)"
+  }
+ ]
+}

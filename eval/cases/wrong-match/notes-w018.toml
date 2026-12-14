@@ -1,0 +1,17 @@
+# compilation credited to one artist (W018 in the forwarded review notes)
+id = "notes-w018"
+runs = "vlm-gate"
+open = true                          # a known miss: kept to measure a fix by
+job = "c3e8c177dacc"
+t = 36.7
+record = "Theme From Peyton Place With Other TV And Film Greats (a compilation)"
+said_then = "The Randy Newman Orchestra - Peyton Place (Original Music From The Hit Television Show) (model read: The Music From / Peyton Place)"
+truth = """pmg's forwarded notes (2026-12-13), checked against the still on 2026-12-14; applied
+as Wrong under "pmg notes 2026-12-13"."""
+who = "pmg notes"
+when = "2026-12-14T05:12:50Z"
+ruling = "notes"
+cause = "compilation credited to one artist"
+
+[expect]
+named_as_picked = false

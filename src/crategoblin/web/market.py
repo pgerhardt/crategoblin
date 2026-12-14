@@ -38,6 +38,12 @@ def short(r: dict) -> str:
 
 def long(r: dict) -> str:
     """The details' price: "1 copy listed at $50 · thin market (little sales data)"."""
+    if r.get("pstate") == "investigate":
+        return "Check pressing"
+    if r.get("approx"):
+        return f"{r['approx']} · multiple pressings"
+    if r.get("value") is None and r.get("kind") != "read":
+        return "Value unknown"
     if not r.get("thin"):
         return money(r.get("value"))
     n = r.get("price_for_sale") or 1
@@ -48,6 +54,13 @@ def long(r: dict) -> str:
 
 def price_html(r: dict) -> Markup:
     """The list row's price span: a thin market drops the tier colour and says so."""
+    if r.get("pstate") == "investigate":
+        return Markup('<span class="price pcheck">Check pressing</span>')
+    if r.get("approx"):
+        return Markup(f'<span class="price t-{escape(r.get("tier") or "none")}">'
+                      f'{escape(r["approx"])}</span>')
+    if r.get("value") is None and r.get("kind") != "read":
+        return Markup('<span class="price unknown">Value unknown</span>')
     if not r.get("thin"):
         return Markup(f'<span class="price t-{escape(r.get("tier") or "none")}">'
                       f'{escape(money(r.get("value")))}</span>')

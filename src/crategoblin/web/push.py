@@ -101,11 +101,14 @@ def alert_for(recs: list[dict], min_tier: str, crate: str, on: dict[str, bool] |
 
 
 def pressing_words(r: dict) -> str:
-    """'Check pressing: Firesides And Guitars, $11 or up to $200'."""
+    """'Check pressing: Firesides And Guitars, 1974 original $222 / 2014 reissue $11 ·
+    sold-based VG': both editions."""
     from crategoblin.price.rank import money
+    from crategoblin.web import upside
 
-    return (f"{W['check_pressing']}: {r.get('title')}, {money(r.get('value'))} "
-            f"or up to {money(r.get('value_upside'))}")
+    if r.get("editions"):
+        return f"{W['check_pressing']}: {r.get('title')}, {upside.line(r)}"
+    return f"{W['check_pressing']}: {r.get('title')}, {money(r.get('value_upside'))}"
 
 
 class Push:

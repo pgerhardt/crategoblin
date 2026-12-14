@@ -1,0 +1,32 @@
+{
+ "job": "6a15376bd1cb",
+ "entry": {
+  "t": 69.7,
+  "crop": "crop_0052_0069.7s.jpg",
+  "ocr_text": "Music | Treasures | The supreme musical | achievements | of mankind, | performed | with | magnificent | artistry, | recorded | in the full | range audible | to the human ear | of the | 33 | WVorld | Spe",
+  "vlm_read": {
+   "is_record": true,
+   "artist": "",
+   "title": "Music Treasures of the World",
+   "label": "",
+   "catalog_number": "",
+   "other_text": "The supreme musical achievements of mankind, performed with magnificent artistry, recorded in the full range audible to the human ear"
+  },
+  "vlm_candidates": [
+   "Various The World's Great Music Treasures",
+   "Music Treasures Philharmonic Symphony, Isaac Alb\u00e9niz, Modest Mussorgsky Music Treasures Of The World: Iberia & Night On Bald Mountain",
+   "Music Treasures Philharmonic Symphony Music Treasures Of The World: Nutcracker Suite & Favorite Selections From Immortal Masterworks"
+  ],
+  "artist": "Various",
+  "title": "The World's Great Music Treasures",
+  "master_id": null,
+  "method": "vlm"
+ },
+ "rows": [
+  {
+   "t": 69.7,
+   "artist": "Various",
+   "title": "The World's Great Music Treasures"
+  }
+ ]
+}

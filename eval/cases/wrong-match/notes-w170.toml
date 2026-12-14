@@ -1,0 +1,17 @@
+# LP named as a single (W170 in the forwarded review notes)
+id = "notes-w170"
+runs = "vlm-gate"
+open = true                          # a known miss: kept to measure a fix by
+job = "c3e8c177dacc"
+t = 12.6
+record = "Johnny Maddox - When You're Smiling (the LP, not the two-song single)"
+said_then = "Johnny Maddox - When You're Smiling / California, Here I Come (model read: JOHNNY MADDUX / WHEN YOU'RE SMILING)"
+truth = """pmg's forwarded notes (2026-12-13), checked against the still on 2026-12-14; applied
+as Wrong under "pmg notes 2026-12-13"."""
+who = "pmg notes"
+when = "2026-12-14T05:12:50Z"
+ruling = "notes"
+cause = "LP named as a single"
+
+[expect]
+named_as_picked = false

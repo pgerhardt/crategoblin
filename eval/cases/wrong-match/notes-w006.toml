@@ -1,0 +1,17 @@
+# series sleeve (W006 in the forwarded review notes)
+id = "notes-w006"
+runs = "vlm-gate"
+open = true                          # a known miss: kept to measure a fix by
+job = "6a15376bd1cb"
+t = 69.7
+record = "Music Treasures Of The World (a series sleeve; the disc is not identified)"
+said_then = "Various - The World's Great Music Treasures (model read: - / Music Treasures of the World)"
+truth = """pmg's forwarded notes (2026-12-13), checked against the still on 2026-12-14; applied
+as Wrong under "pmg notes 2026-12-13"."""
+who = "pmg notes"
+when = "2026-12-14T05:12:50Z"
+ruling = "notes"
+cause = "series sleeve"
+
+[expect]
+named_as_picked = false

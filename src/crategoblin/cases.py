@@ -19,14 +19,14 @@ import tomllib
 from dataclasses import fields
 from pathlib import Path
 
-KINDS = ("missed-value", "pressing-link", "wrong-match")
+KINDS = ("missed-value", "pressing-link", "wrong-match", "repeats")
 DROP = ("submitter", "contributors", "images", "thumb", "videos", "notes", "uri",
         "resource_url", "community_contributors")
 # what the pressing check sets: cleared before a case runs it again
 CHECK_FIELDS = {"check_pressing": False, "value_upside": None, "upside_if": "",
                 "upside_id": "", "upside_year": None, "upside_listed": None,
                 "common_id": "", "reissue_note": "", "pressing": "", "pressing_ids": [],
-                "tells": []}
+                "tells": [], "editions": [], "suggested": {}}
 
 
 def load(root: Path) -> list[dict]:
@@ -48,7 +48,7 @@ def priced(row: dict):
     names = {f.name for f in fields(Priced)}
     p = Priced(**{k: v for k, v in row.items() if k in names})
     for k, v in CHECK_FIELDS.items():
-        setattr(p, k, list(v) if isinstance(v, list) else v)
+        setattr(p, k, type(v)(v) if isinstance(v, (list, dict)) else v)
     return p
 
 
@@ -65,7 +65,8 @@ def run_check(cfg: dict, row: dict, client) -> dict:
 
     # as cg rank passes it: [album] with the job's [formats] (7-inch for a 45s crate)
     pcfg = {**cfg["pressing"], "common_pressings": (cfg.get("album") or {}).get(
-        "common_pressings", 3), "formats": cfg.get("formats") or {}}
+        "common_pressings", 3), "formats": cfg.get("formats") or {},
+        "suggestions": {**(cfg.get("suggestions") or {}), "cache_days": 1e9}}
     trust = cfg.get("price_trust") or {"min_have": 0, "max_listings": -1}
     q = pressing.check(client, priced(row), pcfg, trust, None, lambda r: r)
     return dict(q.__dict__)
@@ -83,6 +84,7 @@ def shown(cfg: dict, r: dict) -> dict:
     r["clears_value_bar"] = not r.get("check") and not r.get("thin") and (
         rank(r.get("tier")) >= rank(min_tier) or bool(r.get("upside_clears")))
     r["link"] = discogs_url(r)
+    r["choices"] = " | ".join(label for _, label in upside.choices(r)) if r.get("editions") else ""
     return r
 
 
@@ -116,6 +118,17 @@ def run_fix(cfg: dict, row: dict, fix: dict, catalog: dict, kind: str) -> dict:
         db = catalog_db(catalog, Path(d))
         fx = Fixes({"tiers": cfg.get("tiers")}, Path(d), catalog=db, kinds=db)
         return fx.apply([dict(row)], {verdicts.rkey(row): fix}, verdicts.rkey, kind)[0]
+
+
+def run_repeats(data: dict) -> dict:
+    """Groups of sightings that are one physical copy (from pmg's forwarded notes): how
+    many the store history joins as one record today (web/stores.same_record)."""
+    from crategoblin.web import stores
+
+    joined = [g["ids"] for g in data["groups"]
+              if all(stores.same_record(g["rows"][0], r) for r in g["rows"][1:])]
+    apart = [" / ".join(g["ids"]) for g in data["groups"] if g["ids"] not in joined]
+    return {"groups": len(data["groups"]), "joined": len(joined), "apart": ", ".join(apart)}
 
 
 def run_gate(cfg: dict, data: dict) -> dict:
@@ -172,6 +185,8 @@ def run(root: Path, cfg: dict, case: dict) -> tuple[bool, list[str]]:
     row, expect = data.get("row"), case.get("expect") or {}
     if case.get("runs") == "vlm-gate":
         got = run_gate(cfg, data)
+    elif case.get("runs") == "repeats":
+        got = run_repeats(data)
     elif case["kind"] == "wrong-match":
         got = run_fix(cfg, row, data["fix"], data.get("catalog") or {}, case.get("job_kind", "lp"))
         got = shown(cfg, got)

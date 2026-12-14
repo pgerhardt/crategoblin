@@ -1,0 +1,967 @@
+{
+ "groups": [
+  {
+   "ids": [
+    "W004",
+    "W005"
+   ],
+   "rows": [
+    {
+     "t": 94.7,
+     "kind": "release",
+     "id": "6300909",
+     "artist": "The Miracle Quartet",
+     "title": "It Took A Miracle",
+     "check": true,
+     "catno": "",
+     "job": "6a15376bd1cb"
+    },
+    {
+     "t": 111.5,
+     "kind": "release",
+     "id": "6300909",
+     "artist": "The Miracle Quartet",
+     "title": "It Took A Miracle",
+     "check": true,
+     "catno": "",
+     "job": "c3e8c177dacc"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W006",
+    "W169"
+   ],
+   "rows": [
+    {
+     "t": 69.7,
+     "kind": "release",
+     "id": "38476890",
+     "artist": "Various",
+     "title": "The World's Great Music Treasures",
+     "check": true,
+     "catno": "",
+     "job": "6a15376bd1cb"
+    },
+    {
+     "t": 90.3,
+     "kind": "release",
+     "id": "11135371",
+     "artist": "Music Treasures Philharmonic Symphony",
+     "title": "Music Treasures Of The World",
+     "check": true,
+     "catno": "",
+     "job": "c3e8c177dacc"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W014",
+    "W140"
+   ],
+   "rows": [
+    {
+     "t": 1.7,
+     "kind": "master",
+     "id": "574303",
+     "artist": "Boston Pops Orchestra, Arthur Fiedler",
+     "title": "Offenbach Ga\u00eet\u00e9 Parisienne",
+     "check": true,
+     "catno": "LM-1817",
+     "job": "6a15376bd1cb"
+    },
+    {
+     "t": 47.9,
+     "kind": "master",
+     "id": "421598",
+     "artist": "Jacques Offenbach",
+     "title": "Ga\u00eet\u00e9 Parisienne",
+     "check": false,
+     "catno": "LM-1617",
+     "job": "c3e8c177dacc"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W018",
+    "W031"
+   ],
+   "rows": [
+    {
+     "t": 36.7,
+     "kind": "master",
+     "id": "615112",
+     "artist": "The Randy Newman Orchestra",
+     "title": "Peyton Place (Original Music From The Hit Television Show)",
+     "check": true,
+     "catno": "",
+     "job": "c3e8c177dacc"
+    },
+    {
+     "t": 68.7,
+     "kind": "release",
+     "id": "14228702",
+     "artist": "Unknown Artist",
+     "title": "Theme From Peyton Place With Other TV And Film Greats",
+     "check": false,
+     "catno": "",
+     "job": "4fab9949f075"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W020",
+    "W021",
+    "W103"
+   ],
+   "rows": [
+    {
+     "t": 5.5,
+     "kind": "release",
+     "id": "13448084",
+     "artist": "Ira Wright And His Orchestra",
+     "title": "Gershwin Hits",
+     "check": false,
+     "catno": "",
+     "job": "6a15376bd1cb"
+    },
+    {
+     "t": 48.8,
+     "kind": "release",
+     "id": "13448084",
+     "artist": "Ira Wright And His Orchestra",
+     "title": "Gershwin Hits",
+     "check": false,
+     "catno": "SA 21",
+     "job": "c3e8c177dacc"
+    },
+    {
+     "t": 50.9,
+     "kind": "master",
+     "id": "752943",
+     "artist": "Ted Heath And His Music",
+     "title": "George Gershwin Hits",
+     "check": true,
+     "catno": "SA 81",
+     "job": "c3e8c177dacc"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W023",
+    "W024"
+   ],
+   "rows": [
+    {
+     "t": 35.7,
+     "kind": "master",
+     "id": "727946",
+     "artist": "The Total Eclipse",
+     "title": "Symphony For Soul",
+     "check": true,
+     "catno": "T 2107",
+     "job": "6a15376bd1cb"
+    },
+    {
+     "t": 66.8,
+     "kind": "master",
+     "id": "727946",
+     "artist": "The Total Eclipse",
+     "title": "Symphony For Soul",
+     "check": true,
+     "catno": "",
+     "job": "c3e8c177dacc"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W028",
+    "W029"
+   ],
+   "rows": [
+    {
+     "t": 27.4,
+     "kind": "release",
+     "id": "13764801",
+     "artist": "Elizabeth Suderburg",
+     "title": "Spanish Music For Voice & Guitar",
+     "check": false,
+     "catno": "",
+     "job": "b47f6116ca16"
+    },
+    {
+     "t": 18.0,
+     "kind": "release",
+     "id": "13764801",
+     "artist": "Elizabeth Suderburg",
+     "title": "Spanish Music For Voice & Guitar",
+     "check": false,
+     "catno": "TV 30738",
+     "job": "9606567ba7b8"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W037",
+    "W038"
+   ],
+   "rows": [
+    {
+     "t": 9.2,
+     "kind": "master",
+     "id": "1430999",
+     "artist": "Various",
+     "title": "Military Gold",
+     "check": false,
+     "catno": "",
+     "job": "b47f6116ca16"
+    },
+    {
+     "t": 2.0,
+     "kind": "master",
+     "id": "1430999",
+     "artist": "Various",
+     "title": "Military Gold",
+     "check": false,
+     "catno": "",
+     "job": "9606567ba7b8"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W039",
+    "W040"
+   ],
+   "rows": [
+    {
+     "t": 90.3,
+     "kind": "master",
+     "id": "1681007",
+     "artist": "The Statesmen Quartet",
+     "title": "Sing Brother Sing",
+     "check": true,
+     "catno": "STEREO R70",
+     "job": "6a15376bd1cb"
+    },
+    {
+     "t": 111.1,
+     "kind": "master",
+     "id": "1681007",
+     "artist": "The Statesmen Quartet",
+     "title": "Sing Brother Sing",
+     "check": true,
+     "catno": "",
+     "job": "c3e8c177dacc"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W046",
+    "W047"
+   ],
+   "rows": [
+    {
+     "t": 75.3,
+     "kind": "release",
+     "id": "18989935",
+     "artist": "Don Wyrtzen, Derric Johnson",
+     "title": "Sunday Night Live I",
+     "check": false,
+     "catno": "",
+     "job": "6a15376bd1cb"
+    },
+    {
+     "t": 100.8,
+     "kind": "release",
+     "id": "18989935",
+     "artist": "Don Wyrtzen, Derric Johnson",
+     "title": "Sunday Night Live I",
+     "check": false,
+     "catno": "",
+     "job": "c3e8c177dacc"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W049",
+    "W050"
+   ],
+   "rows": [
+    {
+     "t": 0.5,
+     "kind": "master",
+     "id": "1184881",
+     "artist": "Georg Friedrich H\u00e4ndel",
+     "title": "Cantata: Nel Dolce Dell' Oblio / Sonatas In D Minor & C Major / Trio Sonata In F Major",
+     "check": true,
+     "catno": "5515",
+     "job": "6a15376bd1cb"
+    },
+    {
+     "t": 46.3,
+     "kind": "master",
+     "id": "1184881",
+     "artist": "Georg Friedrich H\u00e4ndel",
+     "title": "Cantata: Nel Dolce Dell' Oblio / Sonatas In D Minor & C Major / Trio Sonata In F Major",
+     "check": true,
+     "catno": "5515",
+     "job": "c3e8c177dacc"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W053",
+    "W054"
+   ],
+   "rows": [
+    {
+     "t": 9.9,
+     "kind": "master",
+     "id": "1205420",
+     "artist": "Aaron Copland",
+     "title": "Appalachian Spring (Ballet Suite) Billy The Kid (Ballet Suite)",
+     "check": false,
+     "catno": "",
+     "job": "b47f6116ca16"
+    },
+    {
+     "t": 3.4,
+     "kind": "master",
+     "id": "1205420",
+     "artist": "Aaron Copland",
+     "title": "Appalachian Spring (Ballet Suite) Billy The Kid (Ballet Suite)",
+     "check": false,
+     "catno": "",
+     "job": "9606567ba7b8"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W057",
+    "W058"
+   ],
+   "rows": [
+    {
+     "t": 28.6,
+     "kind": "master",
+     "id": "1613188",
+     "artist": "Jean-Pierre Rampal And Alexandre Lagoya",
+     "title": "Rampal And Lagoya In Concert",
+     "check": false,
+     "catno": "",
+     "job": "b47f6116ca16"
+    },
+    {
+     "t": 19.2,
+     "kind": "master",
+     "id": "1613188",
+     "artist": "Jean-Pierre Rampal And Alexandre Lagoya",
+     "title": "Rampal And Lagoya In Concert",
+     "check": false,
+     "catno": "",
+     "job": "9606567ba7b8"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W059",
+    "W060"
+   ],
+   "rows": [
+    {
+     "t": 18.3,
+     "kind": "master",
+     "id": "439570",
+     "artist": "The Bobby Freedman Group",
+     "title": "The Big Bossa Nova",
+     "check": true,
+     "catno": "CXS 108",
+     "job": "b47f6116ca16"
+    },
+    {
+     "t": 10.4,
+     "kind": "master",
+     "id": "439570",
+     "artist": "The Bobby Freedman Group",
+     "title": "The Big Bossa Nova",
+     "check": true,
+     "catno": "CS 108",
+     "job": "9606567ba7b8"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W067",
+    "W068"
+   ],
+   "rows": [
+    {
+     "t": 43.0,
+     "kind": "master",
+     "id": "3870469",
+     "artist": "101 Strings",
+     "title": "Soft Lights Warm Mood",
+     "check": true,
+     "catno": "",
+     "job": "5b0aecdcd06a"
+    },
+    {
+     "t": 148.6,
+     "kind": "master",
+     "id": "3870469",
+     "artist": "101 Strings",
+     "title": "Soft Lights Warm Mood",
+     "check": true,
+     "catno": "5",
+     "job": "c3e8c177dacc"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W071",
+    "W167"
+   ],
+   "rows": [
+    {
+     "t": 70.1,
+     "kind": "master",
+     "id": "230640",
+     "artist": "Various",
+     "title": "My Fair Lady",
+     "check": true,
+     "catno": "50993",
+     "job": "4fab9949f075"
+    },
+    {
+     "t": 37.2,
+     "kind": "master",
+     "id": "527348",
+     "artist": "\"My Fair Lady\" Original Broadway Cast",
+     "title": "My Fair Lady",
+     "check": true,
+     "catno": "",
+     "job": "c3e8c177dacc"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W072",
+    "W073"
+   ],
+   "rows": [
+    {
+     "t": 54.7,
+     "kind": "master",
+     "id": "1012715",
+     "artist": "Robert Merrill",
+     "title": "A Tribute To His Metropolitan Opera Anniversary",
+     "check": false,
+     "catno": "",
+     "job": "6a15376bd1cb"
+    },
+    {
+     "t": 78.7,
+     "kind": "master",
+     "id": "1012715",
+     "artist": "Robert Merrill",
+     "title": "A Tribute To His Metropolitan Opera Anniversary",
+     "check": false,
+     "catno": "",
+     "job": "c3e8c177dacc"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W078",
+    "W079"
+   ],
+   "rows": [
+    {
+     "t": 20.7,
+     "kind": "master",
+     "id": "834997",
+     "artist": "Hank Locklin And Danny Davis & The Nashville Brass",
+     "title": "Hank Locklin & Danny Davis & The Nashville Brass",
+     "check": true,
+     "catno": "LSP-4398",
+     "job": "5b0aecdcd06a"
+    },
+    {
+     "t": 135.4,
+     "kind": "master",
+     "id": "834997",
+     "artist": "Hank Locklin And Danny Davis & The Nashville Brass",
+     "title": "Hank Locklin & Danny Davis & The Nashville Brass",
+     "check": true,
+     "catno": "LSP-4319",
+     "job": "c3e8c177dacc"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W085",
+    "W090"
+   ],
+   "rows": [
+    {
+     "t": 17.2,
+     "kind": "master",
+     "id": "288902",
+     "artist": "Julian Bream",
+     "title": "The Woods So Wild",
+     "check": false,
+     "catno": "",
+     "job": "b47f6116ca16"
+    },
+    {
+     "t": 9.3,
+     "kind": "master",
+     "id": "288902",
+     "artist": "Julian Bream",
+     "title": "The Woods So Wild",
+     "check": false,
+     "catno": "",
+     "job": "9606567ba7b8"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W087",
+    "W174"
+   ],
+   "rows": [
+    {
+     "t": 79.9,
+     "kind": "master",
+     "id": "925269",
+     "artist": "The Longines Symphonette",
+     "title": "Down In The Valley",
+     "check": false,
+     "catno": "",
+     "job": "6a15376bd1cb"
+    },
+    {
+     "t": 103.9,
+     "kind": "release",
+     "id": "33539550",
+     "artist": "Unknown Artist",
+     "title": "Down In The Valley",
+     "check": false,
+     "catno": "",
+     "job": "c3e8c177dacc"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W100",
+    "W105"
+   ],
+   "rows": [
+    {
+     "t": 44.2,
+     "kind": "master",
+     "id": "701872",
+     "artist": "Living Strings Plus Two Pianos",
+     "title": "The Most Beautiful Music In The World",
+     "check": false,
+     "catno": "",
+     "job": "4fab9949f075"
+    },
+    {
+     "t": 20.4,
+     "kind": "master",
+     "id": "701872",
+     "artist": "Living Strings Plus Two Pianos",
+     "title": "The Most Beautiful Music In The World",
+     "check": false,
+     "catno": "FLP-3046",
+     "job": "c3e8c177dacc"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W101",
+    "W106"
+   ],
+   "rows": [
+    {
+     "t": 45.8,
+     "kind": "master",
+     "id": "1054171",
+     "artist": "The Eddie Maynard Band",
+     "title": "A Tribute To The Dorseys",
+     "check": false,
+     "catno": "",
+     "job": "4fab9949f075"
+    },
+    {
+     "t": 21.9,
+     "kind": "master",
+     "id": "1054171",
+     "artist": "The Eddie Maynard Band",
+     "title": "A Tribute To The Dorseys",
+     "check": false,
+     "catno": "",
+     "job": "c3e8c177dacc"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W111",
+    "W121"
+   ],
+   "rows": [
+    {
+     "t": 79.1,
+     "kind": "master",
+     "id": "907627",
+     "artist": "Ralph Carmichael And The Young People",
+     "title": "For Pete's Sake!",
+     "check": false,
+     "catno": "",
+     "job": "6a15376bd1cb"
+    },
+    {
+     "t": 102.5,
+     "kind": "master",
+     "id": "907627",
+     "artist": "Ralph Carmichael And The Young People",
+     "title": "For Pete's Sake!",
+     "check": false,
+     "catno": "",
+     "job": "c3e8c177dacc"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W113",
+    "W115"
+   ],
+   "rows": [
+    {
+     "t": 99.8,
+     "kind": "master",
+     "id": "1392159",
+     "artist": "Richard Roberts, Patti Roberts, The World Action Singers With The Ralph Carmichael Orchestra",
+     "title": "Love Is...",
+     "check": false,
+     "catno": "",
+     "job": "6a15376bd1cb"
+    },
+    {
+     "t": 23.3,
+     "kind": "master",
+     "id": "1392159",
+     "artist": "Richard Roberts, Patti Roberts, The World Action Singers With The Ralph Carmichael Orchestra",
+     "title": "Love Is...",
+     "check": false,
+     "catno": "",
+     "job": "9606567ba7b8"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W117",
+    "W157"
+   ],
+   "rows": [
+    {
+     "t": 7.1,
+     "kind": "master",
+     "id": "467093",
+     "artist": "Roger Williams",
+     "title": "Near You",
+     "check": false,
+     "catno": "",
+     "job": "c3e8c177dacc"
+    },
+    {
+     "t": 9.0,
+     "kind": "master",
+     "id": "467093",
+     "artist": "Roger Williams",
+     "title": "Near You",
+     "check": false,
+     "catno": "",
+     "job": "4fab9949f075"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W133",
+    "W134"
+   ],
+   "rows": [
+    {
+     "t": 96.5,
+     "kind": "master",
+     "id": "654529",
+     "artist": "Stradivari Strings",
+     "title": "Stradivari Strings Music of Jerome Kern",
+     "check": true,
+     "catno": "",
+     "job": "6a15376bd1cb"
+    },
+    {
+     "t": 112.1,
+     "kind": "master",
+     "id": "654529",
+     "artist": "Stradivari Strings",
+     "title": "Stradivari Strings Music of Jerome Kern",
+     "check": true,
+     "catno": "",
+     "job": "c3e8c177dacc"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W062",
+    "R007"
+   ],
+   "rows": [
+    {
+     "t": 109.6,
+     "kind": "release",
+     "id": "7481126",
+     "artist": "The Young Folk",
+     "title": "Purpose (A Contemporary Musical For Youth)",
+     "check": false,
+     "catno": "",
+     "job": "c3e8c177dacc"
+    },
+    {
+     "t": 89.3,
+     "kind": "release",
+     "id": "3281009",
+     "artist": "J. Phillip Landgrave",
+     "title": "Purpose",
+     "check": true,
+     "catno": "",
+     "job": "6a15376bd1cb"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W052",
+    "R022"
+   ],
+   "rows": [
+    {
+     "t": 92.1,
+     "kind": "release",
+     "id": "5510715",
+     "artist": "Al Hirt, Boots Randolph, Dana Valery",
+     "title": "Horns Of Plenty",
+     "check": false,
+     "catno": "",
+     "job": "6a15376bd1cb"
+    },
+    {
+     "t": 91.9,
+     "kind": "master",
+     "id": "79241",
+     "artist": "Ringo Starr",
+     "title": "Ringo",
+     "check": true,
+     "catno": "",
+     "job": "6a15376bd1cb"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W104",
+    "R021"
+   ],
+   "rows": [
+    {
+     "t": 85.6,
+     "kind": "master",
+     "id": "252343",
+     "artist": "Paul Anka",
+     "title": "Anka",
+     "check": true,
+     "catno": "",
+     "job": "c3e8c177dacc"
+    },
+    {
+     "t": 67.9,
+     "kind": "master",
+     "id": "252343",
+     "artist": "Paul Anka",
+     "title": "Anka",
+     "check": true,
+     "catno": "",
+     "job": "6a15376bd1cb"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W130",
+    "R023"
+   ],
+   "rows": [
+    {
+     "t": 77.8,
+     "kind": "master",
+     "id": "1572565",
+     "artist": "Orchestra Sinfonica Di Milano, Antonio Fernando",
+     "title": "Familiar Favorites From The World's Greatest Ballets",
+     "check": false,
+     "catno": "",
+     "job": "c3e8c177dacc"
+    },
+    {
+     "t": 53.5,
+     "kind": "master",
+     "id": "1572565",
+     "artist": "Orchestra Sinfonica Di Milano, Antonio Fernando",
+     "title": "Familiar Favorites From The World's Greatest Ballets",
+     "check": true,
+     "catno": "",
+     "job": "6a15376bd1cb"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W143",
+    "R019"
+   ],
+   "rows": [
+    {
+     "t": 58.4,
+     "kind": "master",
+     "id": "632494",
+     "artist": "Burl Ives",
+     "title": "Burl Ives",
+     "check": true,
+     "catno": "",
+     "job": "9606567ba7b8"
+    },
+    {
+     "t": 37.3,
+     "kind": "release",
+     "id": "4307894",
+     "artist": "Burl Ives / Chad Willis And The Beachstones",
+     "title": "Burl Ives Sings",
+     "check": true,
+     "catno": "",
+     "job": "62be91c58cd5"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W150",
+    "R030"
+   ],
+   "rows": [
+    {
+     "t": 115.2,
+     "kind": "master",
+     "id": "279807",
+     "artist": "The Brothers Four",
+     "title": "The Brothers Four",
+     "check": true,
+     "catno": "",
+     "job": "c3e8c177dacc"
+    },
+    {
+     "t": 103.1,
+     "kind": "master",
+     "id": "279807",
+     "artist": "The Brothers Four",
+     "title": "The Brothers Four",
+     "check": true,
+     "catno": "",
+     "job": "6a15376bd1cb"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "W168",
+    "R018"
+   ],
+   "rows": [
+    {
+     "t": 51.9,
+     "kind": "master",
+     "id": "614996",
+     "artist": "Michael Johnson",
+     "title": "Michael Johnson",
+     "check": true,
+     "catno": "",
+     "job": "c3e8c177dacc"
+    },
+    {
+     "t": 6.4,
+     "kind": "master",
+     "id": "306874",
+     "artist": "Michael Johnson",
+     "title": "The Michael Johnson Album",
+     "check": true,
+     "catno": "",
+     "job": "6a15376bd1cb"
+    }
+   ]
+  },
+  {
+   "ids": [
+    "R003",
+    "R005"
+   ],
+   "rows": [
+    {
+     "t": 86.7,
+     "kind": "master",
+     "id": "379506",
+     "artist": "Petra",
+     "title": "Beyond Belief",
+     "check": true,
+     "catno": "",
+     "job": "931245916973"
+    },
+    {
+     "t": 87.9,
+     "kind": "master",
+     "id": "437623",
+     "artist": "Ultra",
+     "title": "Zoll",
+     "check": true,
+     "catno": "",
+     "job": "931245916973"
+    }
+   ]
+  }
+ ]
+}

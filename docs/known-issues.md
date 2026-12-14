@@ -53,3 +53,25 @@ Still open:
   45 on Discogs), so no price. The 45 (release 1527554) has no master to match.
 - Row 02 (Georges Tzipine, Tango, Capitol EBF-182) is not in the local catalog at all.
 - Row 24, Rocking Horse "KD 14-2B": not in the catalog; prefix unverified, key unchanged.
+
+## From pmg's forwarded review notes (2026-12-13), tallied 2026-12-14
+
+Causes across the notes' corrections table and its 12 mismatches (each checked against its
+still; eval/cases/wrong-match/notes-*.toml keeps the mismatches as open cases):
+
+| Cause | Entries | Count | State |
+|---|---|---|---|
+| Catalog number misread by a digit or prefix (SA 21/81, CXS 108/185, LSP-4398/4318, ST-1247/1747, LM-1617/1817, M-157/AK-157, SS-2389/2500) | W021, W059, W060, W078, W079, W088, W140, R006, R025 | 9 | open; the name was right in each. Corrected per row as a catalog-number fix |
+| Text of the box or jacket behind read as the record (a loose disc in front of a box; a back cover in front of a jacket) | W067, W068, W165 | 3 | open |
+| A compilation or cast album credited to one artist when only the title was read | W018, W116, W167 | 3 | already marked unsure (no artist read: confidence 0.5); now listed, marked UNSURE |
+| Catalog number taken from the sleeve behind | W071, W167 | 2 | open |
+| A series or company sleeve named as an album | W006, W169 (W011 Colgems ad sleeve: a check) | 2 | open |
+| An LP named as a two-song single | W170, W181 | 2 | W181 named right by the 12-14 re-run; W170 open. Tried: rejecting masters whose dump formats lack LP in LP crates: on the keys 5 right and 6 wrong such rows (the dump's format list is incomplete), so not kept |
+| A composer read as the artist | W103 | 1 | open |
+| One name stitched from two covers | W003 | 1 | fixed 2026-12-14 (identify/vlm.py stitched) |
+| A generic self-titled pick | W143 | 1 | open (title not on the still) |
+
+Repeats: of the notes' 34 "likely repeat" groups, 23 already show as one record across the
+Dec 11 and Hillcrest visits (same Discogs entry; the two visits count as one store); the 11
+apart are each a wrong name on one side, so merging by looser names would only add wrong
+merges. Kept as eval/cases/repeats/notes-repeats-2026-12-13 (joined_min = 23).

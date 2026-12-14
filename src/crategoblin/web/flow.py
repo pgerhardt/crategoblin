@@ -120,6 +120,18 @@ def visit_name(v: Visit) -> str:
     return "Visit, " + weekday(v.started)
 
 
+def held_near(recs: list[dict]) -> None:
+    """A held record's neighbours in its crate, to find it again: "after X · before Y"."""
+    order = sorted((r for r in recs if r.get("t") is not None), key=lambda r: r["t"])
+    for i, r in enumerate(order):
+        if not r.get("held"):
+            continue
+        prev = order[i - 1].get("title") if i else ""
+        nxt = order[i + 1].get("title") if i + 1 < len(order) else ""
+        r["held_near"] = " · ".join(b for b in (f"after {prev}" if prev else "",
+                                                f"before {nxt}" if nxt else "") if b)
+
+
 class Flow:
     def __init__(self, cfg, store, visits, places, push, pages, job_or_404, worker):
         self.web, self.store, self.visits = cfg["web"], store, visits
@@ -256,7 +268,14 @@ class Flow:
             recs, self.store.reviewed(owner, job.id), verdicts.rkey, job.kind or "lp"))
 
     def rule(self, owner: str, job, recs: list[dict]) -> list[dict]:
-        """The owner's pressing rulings ("It's the original" / "It's the reissue")."""
+        """The owner's pressing rulings (an edition, or Hold), and notes forwarded on a
+        record (marks "note": shown as "Note: ..." on its Review card and sheet)."""
+        notes = self.store.marks(owner, job.id, "note")
+        if notes:
+            for r in recs:
+                n = notes.get(verdicts.rkey(r))
+                if n and n.get("note"):
+                    r["review_note"] = n["note"]
         got = {k: m["value"] for k, m in self.store.marks(owner, job.id, "pressing").items()}
         return upside.rule(recs, got, verdicts.rkey, self.tiers, self.thin_listings) if got else recs
 
@@ -437,7 +456,9 @@ class Flow:
         repeat = any("new_here" in x["r"] for x in rows)
         if only == "new":
             sure = [x for x in sure if x["r"].get("new_here")]
-        return {"sure": sure, "check": check, "new": new, "repeat": repeat}
+        held = sorted((x for x in rows if x["r"].get("held") and x["r"].get("check_pressing")),
+                      key=lambda x: (x["n"], x["r"].get("t") or 0))
+        return {"sure": sure, "check": check, "new": new, "repeat": repeat, "held": held}
 
     def sightings(self, owner: str, crates: list, history: bool = False) -> list[dict]:
         """One row per album per visit over finished crates [(job, visit, crate)], with
@@ -459,6 +480,7 @@ class Flow:
             rated = self.store.ratings(owner, job.id, {
                 verdicts.rkey(r): (r["kind"], str(r["id"])) for r in recs})
             recs = self.fixed(owner, job, verdicts.apply(recs, rated))
+            held_near(recs)
             for r in self.shiny.annotate(most_wanted.annotate(recs, self.mw)):
                 rows.append({"r": r, "job": job, "v": v, "n": c.n, "badge": badge(r)})
         if self.foryou:  # over the whole list at once (what is common, judged across it)

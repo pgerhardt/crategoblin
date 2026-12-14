@@ -1,0 +1,30 @@
+{
+ "job": "5b0aecdcd06a",
+ "entry": {
+  "t": 43.0,
+  "crop": "crop_0031_0043.0s.jpg",
+  "ocr_text": "STEREO | 5 | COMPLETE | LONG PLAY RECORDS | SOFT LIGHTS WARM MOOD | for dining, dreaming or romance | THE WORLD'S LARGEST ORCHESTRA | IN THE SOUND OF MAGNIFIGENCE | Concertos Under The Stars: The World's Great Standards",
+  "vlm_read": {
+   "is_record": true,
+   "artist": "",
+   "title": "SOFT LIGHTS * WARM MOOD",
+   "label": "",
+   "catalog_number": "",
+   "other_text": "5 COMPLETE STEREO LONG PLAY RECORDS for dining, dreaming or romance THE WORLD'S LARGEST ORCHESTRA IN THE SOUND OF MAGNIFICENCE Concerts Under The Stars - The World's Great Standards"
+  },
+  "vlm_candidates": [
+   "101 Strings Soft Lights Warm Mood"
+  ],
+  "artist": "101 Strings",
+  "title": "Soft Lights Warm Mood",
+  "master_id": "3870469",
+  "method": "vlm"
+ },
+ "rows": [
+  {
+   "t": 43.0,
+   "artist": "101 Strings",
+   "title": "Soft Lights Warm Mood"
+  }
+ ]
+}

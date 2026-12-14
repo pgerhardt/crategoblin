@@ -1,0 +1,17 @@
+# box behind read as the record (W067 in the forwarded review notes)
+id = "notes-w067"
+runs = "vlm-gate"
+open = true                          # a known miss: kept to measure a fix by
+job = "5b0aecdcd06a"
+t = 43.0
+record = "a loose Cadence Records disc in front of the Soft Lights Warm Mood box"
+said_then = "101 Strings - Soft Lights Warm Mood (model read: - / SOFT LIGHTS * WARM MOOD)"
+truth = """pmg's forwarded notes (2026-12-13), checked against the still on 2026-12-14; applied
+as Wrong under "pmg notes 2026-12-13"."""
+who = "pmg notes"
+when = "2026-12-14T05:12:50Z"
+ruling = "notes"
+cause = "box behind read as the record"
+
+[expect]
+named_as_picked = false

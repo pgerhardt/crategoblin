@@ -13,11 +13,15 @@
   {% if r.kind == "master" and not r.pressing_ids and not r.fixed_url and not r.check and not r.renamed and not r.check_pressing %}<p class="quiet">Pressing not identified: priced as the album's common copies</p>{% elif r.pressing %}<p class="quiet">{{ r.pressing[:1]|upper }}{{ r.pressing[1:] }}</p>{% endif %}
   {% if r.check %}<p class="sh-unsure">{{ w.to_review }}: {{ w.unsure_match }}{% if r.why %} · {{ r.why|join(", ") }}{% endif %}</p>
   {% elif r.check_pressing %}<p class="sh-unsure">{{ w.to_review }}: which pressing</p>{% endif %}
-  {% if r.check_pressing and not r.check and r.reissue_note %}<p class="quiet">{{ r.value|money }} is the {{ r.reissue_note }} · {{ r.upside_if }}</p>
-  {% elif r.check_pressing and not r.check and r.value_upside %}<p class="quiet">Common pressing · {{ r.value_upside|money }} {{ r.upside_if }}</p>{% endif %}
+  {% if r.review_note %}<p class="sh-note">Note: {{ r.review_note }}</p>{% endif %}
   {% macro mark_btn(name, value, label, cls="") %}<form class="sh-mark" method="post" action="/jobs/{{ job.id }}/mark"><input type="hidden" name="rkey" value="{{ k }}"><input type="hidden" name="name" value="{{ name }}"><input type="hidden" name="value" value="{{ value }}"><button{% if cls %} class="{{ cls }}"{% endif %}>{{ label }}</button></form>{% endmacro %}
-  {% if r.check_pressing and not r.check and not r.renamed %}<div class="sh-pressing" role="group" aria-label="Which pressing">
-    {{ mark_btn("pressing", "up", "It's the " ~ (r.upside_if|upside_name)) }}{{ mark_btn("pressing", "common", "It's the reissue" if r.reissue_note else "It's a common pressing") }}</div>
+  {% if r.check_pressing and not r.check and not r.renamed and r.editions %}
+  <p class="sh-opp">Sought-after pressing possible{% if r.held %} · held to check{% endif %}</p>
+  <table class="sh-eds"><thead><tr><th>Pressing</th><th>Sold-based ({{ r.editions[0].grade }})</th><th>For sale</th><th>Want</th></tr></thead><tbody>
+  {% for e in r.editions %}<tr><td>{{ e.name }}<br><span class="quiet">{{ e.label }} {{ e.catno }}{% if e.country %} · {{ e.country }}{% endif %}</span></td><td>{{ e.sold|money if e.sold is not none else "—" }}</td><td>{% if e.for_sale %}{{ e.for_sale }} from {{ e.ask|money }} asking{% else %}none{% endif %}</td><td>{{ "{:,}".format(e.want or 0) }}</td></tr>{% endfor %}
+  </tbody></table>
+  <div class="sh-pressing" role="group" aria-label="Which pressing"><span class="quiet">Which is yours?</span>
+    {% for val, label in pressing_choices(r) %}{% if not (val == "hold" and r.held) %}{{ mark_btn("pressing", val, label, "ghost" if val == "hold" else "") }}{% endif %}{% endfor %}{% if r.held %}{{ mark_btn("pressing", "", "Unhold", "ghost") }}{% endif %}</div>
   {% elif r.pressing_ruled %}<div class="sh-pressing">{{ mark_btn("pressing", "", "Undo pressing choice", "ghost") }}</div>{% endif %}
 
   <h3>Find it</h3>

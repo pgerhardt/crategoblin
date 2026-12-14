@@ -1,0 +1,31 @@
+{
+ "job": "931245916973",
+ "entry": {
+  "t": 72.9,
+  "crop": "crop_0052_0072.9s.jpg",
+  "ocr_text": "FUL DL DEO | NOW! | Now then, before | H | i there. My name is Richard Simmons | faet Put the book down on the floor and take | off your clothes, You weren't planning on",
+  "vlm_read": {
+   "is_record": true,
+   "artist": "",
+   "title": "FULL DIMENSIONAL STEREO",
+   "label": "",
+   "catalog_number": "",
+   "other_text": "NOW! WARNING!"
+  },
+  "vlm_candidates": [
+   "Del Sharbutt Hallmark Full Dimensional Stereo Demonstration Record",
+   "The Hollywood Bowl Symphony Orchestra, Various Selections From New Full DImensional Sound Stereo Albums"
+  ],
+  "artist": "Del Sharbutt",
+  "title": "Hallmark Full Dimensional Stereo Demonstration Record",
+  "master_id": null,
+  "method": "vlm"
+ },
+ "rows": [
+  {
+   "t": 72.9,
+   "artist": "Del Sharbutt",
+   "title": "Hallmark Full Dimensional Stereo Demonstration Record"
+  }
+ ]
+}

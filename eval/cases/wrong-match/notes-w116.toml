@@ -1,0 +1,17 @@
+# compilation credited to one artist (W116 in the forwarded review notes)
+id = "notes-w116"
+runs = "vlm-gate"
+open = true                          # a known miss: kept to measure a fix by
+job = "c3e8c177dacc"
+t = 66.3
+record = "Various - The Pick Of The Country (RCA Victor, multi-artist)"
+said_then = "Roy Drusky - The Pick Of The Country (model read: - / THE PICK OF THE COUNTRY)"
+truth = """pmg's forwarded notes (2026-12-13), checked against the still on 2026-12-14; applied
+as Wrong under "pmg notes 2026-12-13"."""
+who = "pmg notes"
+when = "2026-12-14T05:12:50Z"
+ruling = "notes"
+cause = "compilation credited to one artist"
+
+[expect]
+named_as_picked = false

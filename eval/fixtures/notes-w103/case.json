@@ -1,0 +1,30 @@
+{
+ "job": "c3e8c177dacc",
+ "entry": {
+  "t": 50.9,
+  "crop": "crop_0050_0050.9s.jpg",
+  "ocr_text": "LONG PLATRECON | TS-WARMM | SA 81 | SHWIN | HITS | STMIKE UP THE BAND | EMBRACEABLE YOU | I GOT RHTTHOM | LZA | OF THEE I SING | other famous hits | PERDIDO | YOU SO TO MY HEAD | JEEPERS CREEPERS | MY HEART BELONGS TO DADDY | AIIT A GIGOLO",
+  "vlm_read": {
+   "is_record": true,
+   "artist": "GEORGE GERSHWIN",
+   "title": "GERSHWIN HITS",
+   "label": "",
+   "catalog_number": "SA 81",
+   "other_text": "STRIKE UP THE BAND\nEMBRACEABLE YOU\nI GOT RHYTHM\nLIZA\nOF THEE I SING\nother famous hits...\nPERDIDO\nYOU GO TO MY HEAD\nJAZZERS CREEPERS\nMY HEART BELONGS TO DADDY\nJUST A GIGGLO"
+  },
+  "vlm_candidates": [
+   "Ted Heath And His Music George Gershwin Hits"
+  ],
+  "artist": "Ted Heath And His Music",
+  "title": "George Gershwin Hits",
+  "master_id": "752943",
+  "method": "vlm"
+ },
+ "rows": [
+  {
+   "t": 50.9,
+   "artist": "Ted Heath And His Music",
+   "title": "George Gershwin Hits"
+  }
+ ]
+}
