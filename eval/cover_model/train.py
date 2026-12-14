@@ -121,11 +121,49 @@ def score(model, root: Path, test: dict) -> dict:
     return out
 
 
+# --strong: harder crate views (more tilt, cover, hands, glare, blur, small, JPEG)
+STRONG = {"tilt": 0.32, "p_occlude": 0.8, "occlude": (0.15, 0.6), "p_hand": 0.4,
+          "p_glare": 0.7, "blur": 11, "small": (0.15, 0.7), "jpeg": (40, 85)}
+
+
+def val_set(scans: list, n: int, seed: int = 1):
+    """n scans held out of training (a fixed draw): 95% are the index, and distorted views
+    of 400 of those plus 100 not in the index are the queries. For choosing when to stop,
+    so the frozen test is scored once, on the chosen model only."""
+    pick = np.random.default_rng(seed).permutation(len(scans))[:n]
+    held = [scans[i] for i in pick]
+    neg = held[:100]
+    index = held[100:]
+    r = np.random.default_rng(7)
+    qs = [(p.stem, distort(cv2.imread(str(p)), r)) for p in index[:400]]
+    qs += [("", distort(cv2.imread(str(p)), r)) for p in neg]
+    return set(pick.tolist()), index, qs
+
+
+def score_val(model, index, qs) -> dict:
+    keys = [p.stem for p in index]
+    iv = embed(model, [cv2.imread(str(p)) for p in index], center=False)
+    qv = embed(model, [m for _, m in qs], center=False)
+    top = (qv @ iv.T).topk(5, dim=1)
+    rows = [{"key": k, "top": [keys[j] for j in top.indices[i].tolist()],
+             "s1": float(top.values[i, 0])} for i, (k, _) in enumerate(qs)]
+    inside = [r for r in rows if r["key"]]
+    false = sorted((r["s1"] for r in rows if not r["key"]), reverse=True)
+    thr = false[1] + 1e-6 if len(false) > 1 else 0.0   # 2 of 100 false (2%)
+    return {"top1": sum(r["top"][0] == r["key"] for r in inside),
+            "top5": sum(r["key"] in r["top"] for r in inside), "n": len(inside),
+            "at_2pct": {"thr": thr,
+                        "right": sum(r["top"][0] == r["key"] and r["s1"] >= thr
+                                     for r in inside),
+                        "wrong": sum(r["top"][0] != r["key"] and r["s1"] >= thr
+                                     for r in inside)}}
+
+
 class Pairs(torch.utils.data.Dataset):
     """(clean, distorted view) of one scan; each worker distorts with its own seed."""
 
-    def __init__(self, scans, order, seed):
-        self.scans, self.order, self.seed = scans, order, seed
+    def __init__(self, scans, order, seed, dcfg=None):
+        self.scans, self.order, self.seed, self.dcfg = scans, order, seed, dcfg
 
     def __len__(self):
         return len(self.order)
@@ -135,7 +173,12 @@ class Pairs(torch.utils.data.Dataset):
         if m is None:
             m = np.zeros((256, 256, 3), np.uint8)
         r = np.random.default_rng((self.seed, int(k)))
-        return tensor(m, False), tensor(distort(m, r), True)
+        return tensor(m, False), tensor(distort(m, r, self.dcfg), True)
+
+
+def _one_thread(_):
+    cv2.setNumThreads(1)
+    torch.set_num_threads(1)
 
 
 def batches(scans, order, a, rng, ep):
@@ -146,12 +189,15 @@ def batches(scans, order, a, rng, ep):
             imgs = [cv2.imread(str(scans[j])) for j in order[i:i + a.batch]]
             imgs = [m for m in imgs if m is not None]
             yield (torch.stack([tensor(m, False) for m in imgs]),
-                   torch.stack([tensor(distort(m, rng), True) for m in imgs]))
+                   torch.stack([tensor(distort(m, rng, STRONG if a.strong else None), True)
+                                for m in imgs]))
         return
     dl = torch.utils.data.DataLoader(
-        Pairs(scans, order, ep), batch_size=a.batch, drop_last=True, num_workers=a.workers,
+        Pairs(scans, order, ep, STRONG if a.strong else None), batch_size=a.batch, drop_last=True, num_workers=a.workers,
         pin_memory=True, persistent_workers=False, prefetch_factor=2,
-        worker_init_fn=lambda _: (cv2.setNumThreads(1), torch.set_num_threads(1)))
+        # spawned, not forked: the parent has used cv2's and CUDA's threads by now
+        # (held-out views), and a forked worker can hang on their locks
+        multiprocessing_context="spawn", worker_init_fn=_one_thread)
     yield from dl
 
 
@@ -171,6 +217,11 @@ def main() -> int:
                     help="DataLoader worker processes preparing batches (0: in the loop; "
                     "measured 2026-12-14: 0 167, 6 461, 12 427 images/s)")
     ap.add_argument("--max-batches", type=int, default=0, help="stop each epoch early (timing)")
+    ap.add_argument("--strong", action="store_true", help="harder crate views (STRONG)")
+    ap.add_argument("--val", type=int, default=0, help="hold out this many scans to choose "
+                    "the stopping point (then the frozen test scores only the chosen one)")
+    ap.add_argument("--val-at", default="", help="batches after which to score the held-out "
+                    "scans, e.g. 40,60,100,150; training stops after the last")
     a = ap.parse_args()
     root = Path(a.root)
     out = root / "data/cover-model/runs" / a.name
@@ -183,7 +234,16 @@ def main() -> int:
     ex = root / "data/cover-model/exclude.txt"
     held = set(ex.read_text().split()) if ex.exists() else set()
     scans = [s for s in scans if s.stem not in held]
-    print(f"{len(scans)} scans ({len(held)} test keys held out)", flush=True)
+    val_at = sorted(int(x) for x in a.val_at.split(",") if x)
+    vbest, vlog = None, []
+    if a.val:
+        vpick, vindex, vqs = val_set(scans, a.val)
+        scans = [s for i, s in enumerate(scans) if i not in vpick]
+        vlog.append({"batches": 0, **score_val(model, vindex, vqs)})
+        print(json.dumps(vlog[-1]), flush=True)
+    print(f"{len(scans)} scans ({len(held)} test keys held out, {a.val} for choosing)",
+          flush=True)
+    step = 0
     rng = np.random.default_rng(0)
     params = [p for p in model.parameters() if p.requires_grad]
     opt = torch.optim.AdamW(params, lr=a.lr, weight_decay=0.05)
@@ -209,6 +269,19 @@ def main() -> int:
             scaler.step(opt)
             scaler.update()
             losses.append(float(loss))
+            step += 1
+            if a.val and step in val_at:
+                v = {"batches": step, "loss": float(np.mean(losses[-20:])),
+                     **score_val(model, vindex, vqs)}
+                vlog.append(v)
+                print(json.dumps(v), flush=True)
+                key = (v["at_2pct"]["right"], v["top5"])
+                if vbest is None or key > vbest[0]:
+                    vbest = (key, step, {k: t.detach().clone() for k, t in
+                                         model.state_dict().items()})
+                model.train()
+            if val_at and step >= val_at[-1]:
+                break
         dt = time.time() - t0
         print(f"epoch {ep + 1}: loss {np.mean(losses):.3f}, {dt:.0f} s, "
               f"{2 * len(scans) / max(dt, 1):.0f} images/s", flush=True)
@@ -218,8 +291,18 @@ def main() -> int:
                                if v.requires_grad}},
                    out / "last.pt")
         log.append({"epoch": ep + 1, "loss": float(np.mean(losses)), "seconds": dt})
+        if val_at and step >= val_at[-1]:
+            break
+    if vbest is not None:  # the frozen test scores the chosen stopping point only
+        model.load_state_dict(vbest[2])
+        print(f"chosen on held-out scans: {vbest[1]} batches", flush=True)
+        torch.save({"head": model.head.state_dict(),
+                    "blocks": {k: v.detach() for k, v in model.named_parameters()
+                               if v.requires_grad}}, out / "chosen.pt")
     wait_idle(root)
     s = score(model, root, test)
+    s.update({"val": vlog, "chosen_batches": vbest[1] if vbest else None,
+              "strong": a.strong})
     s.update({"scans": len(scans), "epochs": a.epochs, "log": log,
               "gpu_gb": torch.cuda.max_memory_allocated() / 1e9})
     (out / "score.json").write_text(json.dumps(s, indent=1))
