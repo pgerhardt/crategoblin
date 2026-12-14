@@ -56,7 +56,8 @@ def replay_client(cfg: dict, cache: Path):
     """A Discogs client that answers only from the case's recorded answers."""
     from crategoblin.price.discogs import Client
 
-    return Client({**cfg.get("discogs", {}), "cache_days": 1e9}, cache, token="")
+    return Client({**cfg.get("discogs", {}), "cache_days": 1e9, "cache_days_for": {}}, cache,
+                  token="")
 
 
 def run_check(cfg: dict, row: dict, client) -> dict:

@@ -408,3 +408,15 @@ def test_a_sibling_masters_main_release_comes_from_the_catalog(tmp_path):
     assert rank._main_release(c, 100, con) == 555 and not fake.urls
     rank._main_release(c, 100, None)
     assert fake.urls and "/masters/100" in fake.urls[0]
+
+
+def test_stats_from_the_release_answer_when_switched_on(tmp_path):
+    fake = Fake({"/releases/5": [200, {"id": 5, "lowest_price": 10.75, "num_for_sale": 31}],
+                 "/releases/6": [200, {"id": 6, "lowest_price": None, "num_for_sale": 0}]})
+    c = discogs.Client({**CFG, "stats_from_release": True}, tmp_path / "c", token="t",
+                       fetch=fake, sleep=lambda s: None)
+    assert c.marketplace_stats(5) == {"lowest_price": {"value": 10.75, "currency": "USD"},
+                                      "num_for_sale": 31, "blocked_from_sale": False}
+    assert rank._money(c.marketplace_stats(6)["lowest_price"]) is None
+    c.release(5)  # the rating's request is the same one, already answered
+    assert len(fake.urls) == 2 and all("/releases/" in u for u in fake.urls)
