@@ -43,8 +43,10 @@ def urllib_fetch(url: str, headers: dict) -> tuple[int, dict, bytes]:
 
 class Client:
     def __init__(self, cfg: dict, cache_dir: Path, token: str | None = None,
-                 fetch: Fetch | None = None, sleep: Callable[[float], None] = time.sleep):
+                 fetch: Fetch | None = None, sleep: Callable[[float], None] = time.sleep,
+                 auth: Callable[[], dict] | None = None):
         self.cfg = cfg
+        self.auth = auth  # a person's OAuth header (price/peruser.py) in place of the token
         self.cache_dir = cache_dir
         self.token = token if token is not None else os.environ.get("DISCOGS_TOKEN", "")
         self.fetch = fetch or urllib_fetch
@@ -92,10 +94,11 @@ class Client:
             if time.time() - d.get("_fetched", 0) < age * 86400:
                 self.cache_hits += 1
                 return self._unwrap(d, path)
-        if not self.token:
+        if not self.token and self.auth is None:
             raise DiscogsError(0, path, "DISCOGS_TOKEN is not set")
         headers = {"User-Agent": USER_AGENT, "Accept": "application/json",
-                   "Authorization": f"Discogs token={self.token}"}
+                   **(self.auth() if self.auth is not None
+                      else {"Authorization": f"Discogs token={self.token}"})}
         for attempt in range(self.cfg["retries"] + 1):
             self._wait()
             status, rh, body = self.fetch(API + path, headers)
