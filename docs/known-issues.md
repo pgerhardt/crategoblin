@@ -75,3 +75,17 @@ Repeats: of the notes' 34 "likely repeat" groups, 23 already show as one record 
 Dec 11 and Hillcrest visits (same Discogs entry; the two visits count as one store); the 11
 apart are each a wrong name on one side, so merging by looser names would only add wrong
 merges. Kept as eval/cases/repeats/notes-repeats-2026-12-13 (joined_min = 23).
+
+## Tried 2026-12-14, not fixed (queue item 2)
+
+- A number read on the record underneath (Tops 45-R298 / AE 354) and box or jacket text
+  behind a loose disc (W067, W068, W165): the model's reading has the box's or the lower
+  label's text in the same fields as a record's, with nothing marking which object it came
+  from; no rule on the reading alone separates them without also dropping real box sets.
+  Needs the crop (a second look at where the text sits), not a gate.
+- An EP matched as the single with the same songs (Coke Time CEP-6144X): the label was
+  read as "Idol Lovers / I'm Walking Behind You / CS-8141X", so neither the number nor the
+  artist leads to the EP; an EP-prefix preference would not have fired.
+- Names from one half of a reading (an artist alone or a title alone): measured on the
+  keys, 16 right and 5 wrong artist-only names where the artist has 2+ albums, so leaving
+  them unnamed would cost more than it saves. Kept as they are.
