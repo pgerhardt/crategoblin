@@ -6,6 +6,7 @@ struct CratesView: View {
     @EnvironmentObject var live: LiveSession
     @EnvironmentObject var uploader: Uploader
     @Environment(\.dismiss) private var dismiss
+    var inSheet = true
 
     var body: some View {
         NavigationStack {
@@ -63,7 +64,7 @@ struct CratesView: View {
                 }
             }
             .navigationTitle("Crates")
-            .toolbar { Button("Done") { dismiss() } }
+            .toolbar { if inSheet { Button("Done") { dismiss() } } }
         }
     }
 

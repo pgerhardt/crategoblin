@@ -9,7 +9,7 @@ struct CrateGoblinApp: App {
 
     var body: some Scene {
         WindowGroup {
-            CaptureView()
+            RootView()
                 .environmentObject(LiveSession.shared)
                 .environmentObject(Settings.shared)
                 .environmentObject(CrateStore.shared)
