@@ -466,6 +466,12 @@ Polka = -0.3
 allowed = ["LP"]           # a 45s mode adds '7"'
 skip = ["Test Pressing"]   # pressings with any of these words are never priced
 
+[suggestions]  # Discogs price suggestions per condition, from sales (price/suggest.py)
+enabled = true             # only for pinned pressings and the two of a Check pressing row
+max_per_row = 3
+cache_days = 7
+retry_minutes = 60         # refused (seller settings not filled): asked again after this
+
 [pressing]  # "Check pressing": a dearer pressing of the album could be the one in the crate
 enabled = true
 min_upside = 15.0      # a pressing asking this much more than the common copy is worth a look

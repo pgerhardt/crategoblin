@@ -43,6 +43,7 @@
     {% if r.sleeve %}<dt>Sleeve</dt><dd>{{ r.sleeve }}</dd>{% endif %}
     {% if r.seen_before %}<dt>Seen here before</dt><dd>{% for s in r.seen_before %}{% if not loop.first %}<br>{% endif %}{{ s.started|weekday }}, {{ s.started|when }} · Crate {{ s.crate }} · {{ s.t|mmss }}{% endfor %}</dd>{% elif r.new_here %}<dt>At this store</dt><dd>New: not seen on an earlier visit</dd>{% endif %}
     {% if r.owned or r.own_this %}<dt>You own this</dt><dd>{{ r.owned or "in your Discogs collection" }}</dd>{% endif %}
+    {% set sug = r|suggest_lines %}{% if sug %}<dt>Discogs suggests</dt><dd>{% for l in sug %}{{ l }}{% if not loop.last %}<br>{% endif %}{% endfor %}<br><span class="quiet">from sales, by condition</span></dd>{% endif %}
     <dt>For sale</dt><dd>{{ "{:,}".format(r.for_sale or 0) }}</dd>
     {% if r.catno %}<dt>Catalog no.</dt><dd>{{ r.catno }}</dd>{% endif %}
     {% if r.corrected %}<dt>Corrected by you</dt><dd>{{ r.corrected }}</dd>{% endif %}
