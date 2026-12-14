@@ -600,6 +600,9 @@ exact_only = true          # number and label find the pressing: the model picks
 sleeve = true              # ask per named 45: loose, plain/company or picture sleeve (97% on 36 hand-checked)
 exact_artist = true        # ... and if the model picks none (a B-side read), one record whose artist fits is it
 exact_artist_ratio = 85    # artist read vs the credit (rapidfuzz token_set_ratio, folded)
+exact_artist_only = true   # ... among those whose artist fits, when other acts share the number (2026-12-14)
+exact_no_artist = true     # no artist read, number + label find one record: it (an EP lists songs)
+catno_side_fit = 85        # label reads disagree on a number, both real: the one whose record fits the title/artist read
 catno_prefixes = ["45", "45EP", "EP", "45RPM", "STEREO", "MONO"]  # format marks read before a catalog number ("45EP SPA-7-12")
 read_during_ocr = true     # the model reads every label while OCR runs (GPU and CPU side by side)
 
