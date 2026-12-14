@@ -138,11 +138,12 @@ def test_failed_job_shows_error_and_restart_requeues(tmp_path):
 def test_stages_follow_config(tmp_path):
     s = stages(tmp_path / "v.mov", tmp_path / "run", {"use_vlm": True, "use_claude": False})
     assert [n for n, _, _ in s] == ["Finding records", "Naming them", "Pricing", "Cover pictures",
-                                    "Keepers", "Cover art"]
+                                    "Keepers", "Cover art", "Stills"]
+    assert s[-1][1][:1] == ["stills"] and s[-1][2].name == "done.json"
     assert s[1][1][-1] == "--vlm" and s[1][2].name == "predictions_vlm.json"
     s = stages(tmp_path / "v.mov", tmp_path / "run", {"use_vlm": False})
     assert [n for n, _, _ in s] == ["Finding records", "Naming them", "Pricing", "Keepers",
-                                    "Cover art"]
+                                    "Cover art", "Stills"]
 
 
 def test_progress_shows_best_so_far_while_running(tmp_path):

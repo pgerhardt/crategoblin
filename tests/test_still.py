@@ -84,3 +84,30 @@ def test_still_route_is_per_owner_and_details_load_it_lazily(tmp_path, monkeypat
     assert c.get(f"/jobs/{job}/still/..%2Fjobs.db").status_code == 404
     app.state.store.update(job, owner="someone@example.com")
     assert c.get(f"/jobs/{job}/still/crop_0001_0001.0s.jpg").status_code == 404
+
+
+def test_cg_stills_makes_every_records_still_once(tmp_path, monkeypatch):
+    import argparse
+
+    from crategoblin import cli
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "predictions.json").write_text(json.dumps(
+        [{"t": 5.0, "t_start": 4.2, "t_end": 9.0, "crop": "a.jpg"},
+         {"t": 7.0, "t_start": 6.5, "t_end": 7.5, "crop": "b.jpg"}]))
+    (run / "ranked.json").write_text(json.dumps([{"crop": "a.jpg"}, {"crop": "b.jpg"},
+                                                 {"crop": "a.jpg"}, {"t": 1}]))
+    video = tmp_path / "v.mov"
+    video.write_bytes(b"x")
+    made = []
+
+    def fake_make(v, r, crop, out, *a, **kw):
+        made.append(crop)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(b"jpg")
+        return out
+
+    monkeypatch.setattr(still, "make", fake_make)
+    assert cli.cmd_stills(argparse.Namespace(run_dir=str(run), video=str(video))) == 0
+    assert sorted(made) == ["a.jpg", "b.jpg"]
+    assert json.loads((run / "stills" / "done.json").read_text()) == {"records": 2, "made": 2}

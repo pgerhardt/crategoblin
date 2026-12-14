@@ -512,6 +512,35 @@ def cmd_details_build(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_stills(args: argparse.Namespace) -> int:
+    """Every record's full-size still, made once when a crate finishes, so viewing the
+    Review page or a sheet never starts a decoder (web/still.py; on-demand stays the
+    fallback). Several at once, inside the box-wide decoder slots."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from crategoblin.web import still
+
+    cfg = config.load()
+    web, vcfg = cfg.get("web") or {}, cfg.get("video") or {}
+    run, video = Path(args.run_dir), Path(args.video)
+    f = run / "ranked.json"
+    rows = json.loads(f.read_text()) if f.exists() else []
+    crops = sorted({r["crop"] for r in rows if r.get("crop")})
+
+    def one(crop: str) -> bool:
+        return still.make(video, run, crop, run / "stills" / crop,
+                          float(web.get("still_window_seconds", 1.0)) / 2,
+                          int(web.get("still_quality", 92)),
+                          pick_width=int(web.get("still_pick_width", 0))) is not None
+
+    with ThreadPoolExecutor(int(vcfg.get("max_ffmpeg", 8))) as ex:
+        made = sum(ex.map(one, crops))
+    (run / "stills").mkdir(parents=True, exist_ok=True)
+    (run / "stills" / "done.json").write_text(json.dumps({"records": len(crops), "made": made}))
+    print(f"stills: {made} of {len(crops)}")
+    return 0
+
+
 def cmd_shiny_build(args: argparse.Namespace) -> int:
     """The Shiny side table from the Discogs releases dump (vinyl only)."""
     from crategoblin.price import shiny
@@ -807,6 +836,11 @@ def main(argv: list[str] | None = None) -> int:
     db_ = sub.add_parser("details-build", help="release details side table from the dump")
     db_.add_argument("--releases", default="")
     db_.set_defaults(fn=cmd_details_build)
+
+    st = sub.add_parser("stills", help="every record's full-size still, made once (after rank)")
+    st.add_argument("run_dir")
+    st.add_argument("--video", required=True)
+    st.set_defaults(fn=cmd_stills)
 
     kp = sub.add_parser("keepers", help="keeper scores for a run's sure records (after rank)")
     kp.add_argument("run_dir")
