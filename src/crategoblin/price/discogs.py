@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -52,10 +53,17 @@ class Client:
         self.cache_hits = 0
         self._last = 0.0
         self._remaining: int | None = None
+        self.local = None  # identify.details.Local: release details from the dump
 
     def _cache_path(self, path: str) -> Path:
         h = hashlib.sha1(path.encode()).hexdigest()[:16]
         return self.cache_dir / f"{path.strip('/').split('/')[0]}_{h}.json"
+
+    def cache_days(self, path: str) -> float:
+        """How long an answer is reused: [discogs.cache_days_for] by request kind (ids
+        written {id}, e.g. "/marketplace/stats/{id}"), else [discogs] cache_days."""
+        kind = re.sub(r"/\d+", "/{id}", path.split("?")[0])
+        return float((self.cfg.get("cache_days_for") or {}).get(kind, self.cfg["cache_days"]))
 
     def _wait(self) -> None:
         """Keep under the limit: a fixed gap between requests, a shorter one while the
@@ -78,7 +86,7 @@ class Client:
         if params:
             path = path + "?" + urllib.parse.urlencode(sorted(params.items()))
         cache = self._cache_path(path)
-        age = self.cfg["cache_days"] if max_age_days is None else max_age_days
+        age = self.cache_days(path) if max_age_days is None else max_age_days
         if cache.exists():
             d = json.loads(cache.read_text())
             if time.time() - d.get("_fetched", 0) < age * 86400:
@@ -126,6 +134,13 @@ class Client:
     def master(self, master_id: int | str) -> dict:
         return self.get(f"/masters/{master_id}")
 
+    def details(self, release_id: int | str) -> dict:
+        """A release's formats, tracks, identifiers and labels: from the dump's side table
+        when it has the release (no request), else the API's full answer. Never market data:
+        use release() for prices, have / want or ratings."""
+        d = self.local.release(release_id) if self.local is not None else None
+        return d if d is not None else self.release(release_id)
+
     def release(self, release_id: int | str) -> dict:
         return self.get(f"/releases/{release_id}")
 
@@ -145,3 +160,9 @@ class Client:
             if page >= d.get("pagination", {}).get("pages", 1):
                 return out
             page += 1
+
+
+def details(client, release_id) -> dict:
+    """client.details() where the client has it (a recorder or a test double may not)."""
+    f = getattr(client, "details", None)
+    return f(release_id) if f is not None else client.release(release_id)
