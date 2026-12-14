@@ -250,8 +250,10 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     assets = {f.name: Markup(f.read_text().replace("</", "<\\/"))
               for f in (HERE / "static").iterdir() if f.suffix in (".css", ".js")}
     pages.env.globals["inline"] = assets.__getitem__
+    from crategoblin.price.suggest import lines as suggest_lines
     from crategoblin.web.words import W
 
+    pages.env.filters["suggest_lines"] = suggest_lines
     pages.env.filters["upside_name"] = lambda w: (  # "original 1974: ..." -> "1974 original"
         upside.words({"upside_if": w}).removeprefix("if ") or "dearer pressing")
     pages.env.globals["w"] = W  # one name per thing (words.W)

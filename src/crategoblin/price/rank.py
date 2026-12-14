@@ -76,6 +76,7 @@ class Priced:
     tells: list[str] = field(default_factory=list)  # how to tell them apart at the bin
     pressing: str = ""                # "pressing identified from catalog number WGM-8113"
     pressing_ids: list[str] = field(default_factory=list)  # the pressings it settled on
+    suggested: dict = field(default_factory=dict)  # Discogs price suggestions by pressing (suggest.py)
     big: bool = False                 # an unsure match priced at or above the Flip line
     # good listen (listen.py): the community rating, not the price
     rating: float | None = None       # Discogs average, 0-5
@@ -429,6 +430,10 @@ def price_run(client: Client, preds: list[dict], cfg: dict, quest_masters: set[s
             partial(_snapshot(out, cfg, con))
         pressing_pass(client, out, cfg, quest_masters, con, log, reader)
     settle(out, cfg, con)
+    if (cfg.get("suggestions") or {}).get("enabled"):
+        from crategoblin.price.suggest import suggest_pass
+
+        suggest_pass(client, out, cfg["suggestions"], log)
     if (cfg.get("good_listen") or {}).get("enabled"):
         from crategoblin.price.listen import listen_pass
 
