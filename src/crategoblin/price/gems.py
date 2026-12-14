@@ -169,8 +169,10 @@ def classify(f: dict, cfg: dict) -> dict[str, str] | None:
     good = r >= float(cfg.get("good", 3.9))
     if f.get("sampled") and good:
         found["sampled"] = f"Sampled ({f.get('sample_src') or 'notes'}) · {stars}"
+    # loved and rare: few have it, or more collectors want it than have it
     if (votes >= int(cfg.get("loved_votes", 8)) and r >= float(cfg.get("loved", 4.3))
-            and have <= int(cfg.get("loved_have", 400))):
+            and (have <= int(cfg.get("loved_have", 400))
+                 or ratio >= float(cfg.get("loved_demand", 1.0)))):
         found["loved_rare"] = f"{stars} · {owned}"
     if f.get("odd") and good and votes >= int(cfg.get("odd_votes", 5)) and \
             have <= int(cfg.get("odd_have", 1500)):
