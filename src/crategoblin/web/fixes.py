@@ -28,6 +28,10 @@ URL_MASTER_ID = re.compile(r"discogs\.com/.*[?&]master_id=(\d{1,10})", re.IGNORE
 # a job's kind -> the catalog formats it names (Fix match lists those first)
 KIND_FMTS = {"45": ('7"',), "lp": ("LP",)}
 # what a record's wrong name brought along, dropped when the owner renames it
+# what the pressing check guessed, dropped once the owner names the pressing
+PRESSING_GUESS = ("tells", "editions", "suggested", "pressing", "upside_id", "upside_if",
+                  "upside_listed", "upside_year", "value_upside", "value_low", "value_high",
+                  "reissue_note", "long_shots", "common_id", "common_ids", "value_own")
 WRONG_NAME = ("gem", "gem_type", "gem_why", "gem_score", "gem_signals", "keeper", "keeper_why",
               "rating", "votes", "good_listen", "for_you", "for_you_why", "art", "shiny",
               "pressing", "pressing_ids", "common_ids", "mw_score", "mw_why", "want", "have",
@@ -300,8 +304,10 @@ class Fixes:
             # the name confirmed and the pressing picked (pmg's ruling on Woman, 5001621)
             e = self.entry(fix["pick"], kind)
             if e:
+                said = ", ".join(str(x) for x in (e.get("label"), e.get("catno"), e.get(
+                    "country"), e.get("year")) if x)
                 return {"artist": rec.get("artist"), "title": rec.get("title"),
-                        "catno": e["catno"], "said": f"pressing {fix['pick']}", "release": e}
+                        "catno": e["catno"], "said": f"the pressing: {said}", "release": e}
         if v == 1 and fix.get("catno_fix"):
             own = str(rec.get("id")) if rec.get("kind") == "release" else ""
             rel = self.by_catno(rec.get("artist") or "", fix["catno_fix"], own)
@@ -380,6 +386,8 @@ class Fixes:
                     r.update(value=None, tier="", flip=False, source="price not looked up yet")
             elif rel:
                 p = self.price(rel["release_id"], fetch=False)
+                for k in PRESSING_GUESS:  # the pressing is known: no other pressing's lines
+                    r.pop(k, None)
                 if renamed:
                     r.update(fixed_release=rel["release_id"],
                              fixed_master=rel.get("master_id") or "")
