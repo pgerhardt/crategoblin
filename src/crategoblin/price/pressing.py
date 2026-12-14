@@ -100,6 +100,29 @@ def candidates(pressings: list[Pressing], common_ids: set[str], cfg: dict) -> li
     return wanted[: int(cfg["candidates"])]
 
 
+def scarce_original(pressings: list[Pressing], cfg: dict) -> tuple[Pressing, Pressing] | None:
+    """(original, reissue) when the album's earliest pressing is scarce next to a reissue
+    pressed `reissue_gap` or more years later that more people own: the original has
+    at most `scarce_have_ratio` of the reissue's owners, or wants at least
+    `scarce_want_ratio` times its owners (and `scarce_min_want` wants). Such an original is a
+    possible upside, never one of the "common" copies the price comes from, however few
+    pressings the album has."""
+    gap = cfg.get("reissue_gap")
+    dated = [q for q in pressings if q.year]
+    if not gap or len(dated) < 2:
+        return None
+    orig = min(dated, key=lambda q: (q.year, q.id))
+    later = [q for q in dated if q.year >= orig.year + int(gap)]
+    if not later:
+        return None
+    re_ = max(later, key=lambda q: (q.have, q.id))
+    few = orig.have <= float(cfg.get("scarce_have_ratio", 0.6)) * re_.have
+    loved = orig.want >= float(cfg.get("scarce_want_ratio", 2.0)) * max(orig.have, 1)
+    if orig.want >= int(cfg.get("scarce_min_want", 25)) and (few or loved):
+        return orig, re_
+    return None
+
+
 def price(client: Client, p: Pressing, trust: dict) -> None:
     try:
         st = client.marketplace_stats(p.id)
@@ -336,6 +359,11 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
     n = int(cfg.get("common_pressings", 3))
     common_ids = set(p.common_ids) or {q.id for q in sorted(
         pressings, key=lambda q: (-q.have, q.id))[:n]}
+    # a scarce original is an upside, not a common copy, even when the album has so few
+    # pressings that the most-owned few are all of them
+    sc = scarce_original(pressings, cfg)
+    if sc:
+        common_ids.discard(sc[0].id)
     cands = candidates(pressings, common_ids, cfg)
     if not cands:
         return pin(client, p, pressings, cfg, trust)
@@ -347,6 +375,18 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
     for q in cands:
         price(client, q, trust)
     up = [q for q in cands if q.trusted and q.ask >= p.value + cfg["min_upside"]]
+    if not up and sc:
+        # the price is a reissue's and the original is scarce, with no trusted asking
+        # price of its own (none or one hopeful copy for sale): still worth a look
+        p = pin(client, p, pressings, cfg, trust)
+        if p.pressing:
+            return p
+        orig, re_ = sc
+        if orig.ask is None and orig.for_sale is None:
+            price(client, orig, trust)
+        if orig.ask is not None and orig.ask < p.value + cfg["min_upside"]:
+            return p  # the original is not dear after all
+        return scarce(client, p, orig, re_, pressings)
     if not up:
         return pin(client, p, pressings, cfg, trust)
     v = Verdict(upside=max(up, key=lambda q: q.ask),
@@ -383,9 +423,35 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
         p.pressing_ids = [str(q.id) for q in v.identified]
         p.tells = tells(client, v)
         return p
+    if sc and v.upside.id == sc[0].id:
+        return scarce(client, p, sc[0], sc[1], pressings)
     p.check_pressing = True
     p.value_upside = v.upside.ask
     p.upside_if = if_words(v, pressings)
     p.value_high = max(p.value_high or 0, v.upside.ask)
+    p.tells = tells(client, v)
+    return p
+
+
+def scarce(client: Client | None, p, orig: Pressing, re_: Pressing,
+           pressings: list[Pressing]) -> object:
+    """Check pressing for a reissue-priced album with a scarce original: the reissue's
+    price stays the value; the original is shown with what is known of its market
+    ("$11 2014 reissue · original 1974: 1 for sale at $200, 143 want")."""
+    v = Verdict(upside=orig, common=re_)
+    if orig.ask is not None and orig.for_sale:
+        market = f"{orig.for_sale} for sale at ${orig.ask:,.0f}"
+    else:
+        market = "none for sale"
+    if client is not None and re_.ask is None and re_.for_sale is None:
+        price(client, re_, {"min_have": 0, "max_listings": 0})
+    p.check_pressing = True
+    p.value_upside = orig.ask if orig.trusted else None
+    p.upside_if = f"original {orig.year}: {market}, {orig.want:,} want"
+    # name the reissue only when the price is its own
+    same = re_.ask is not None and p.value is not None and abs(re_.ask - p.value) < 0.01
+    p.reissue_note = f"{re_.year} reissue" if same else "price of the common copies"
+    if p.value_upside:
+        p.value_high = max(p.value_high or 0, p.value_upside)
     p.tells = tells(client, v)
     return p

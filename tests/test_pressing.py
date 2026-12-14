@@ -131,3 +131,65 @@ def test_a_catalog_number_shared_by_many_repressings_still_settles_it():
         assert not p.check_pressing and p.value == 1.0   # the 309-owner one still priced
     finally:
         del BREAM[-len(many):]
+
+
+# Logos, Firesides And Guitars (master 753633), as recorded 2026-12-14: a private press
+# original and one reissue 40 years later; the album has too few pressings for "the 3
+# most-owned are the common copies" to leave the original out.
+LOGOS = [
+    (7438624, "Audio House", "AHSPL 113L74", "1974", "US", "LP, Album", 35, 143, 200.0, 1),
+    (5514169, "Out-Sider", "OSR025", "2014", "Spain", "LP, Album, Reissue, Remastered",
+     79, 37, 10.75, 32),
+]
+SCARCE = {**CFG, "reissue_gap": 15, "scarce_have_ratio": 0.6, "scarce_want_ratio": 2.0,
+          "scarce_min_want": 25}
+
+
+class FakeLogos(Fake):
+    rows = tuple(LOGOS)
+
+    def master(self, mid):
+        return {"main_release": 7438624, "lowest_price": 10.75, "num_for_sale": 33}
+
+    def get(self, path, params=None):
+        return {"versions": [{"id": v[0], "label": v[1], "catno": v[2], "released": v[3],
+                              "country": v[4], "format": v[5], "major_formats": ["Vinyl"],
+                              "stats": {"community": {"in_collection": v[6],
+                                                      "in_wantlist": v[7]}}}
+                             for v in self.rows]}
+
+    def marketplace_stats(self, rid):
+        v = next(v for v in self.rows if v[0] == int(rid))
+        return {"lowest_price": {"value": v[8]} if v[8] else None, "num_for_sale": v[9]}
+
+    def release(self, rid):
+        return {"formats": [{"name": "Vinyl", "descriptions": ["LP"], "text": ""}]}
+
+
+def logos(fake):
+    p = rank.Priced(91.2, "Logos", "Firesides And Guitars", "master", "753633", conf=1.0)
+    rank.lookup(fake, p, set())
+    return pressing.check(fake, p, SCARCE, TRUST, None, lambda r: r)
+
+
+def test_a_scarce_original_is_an_upside_even_when_the_album_has_two_pressings():
+    p = logos(FakeLogos())
+    assert p.check_pressing and p.value == 10.75            # the reissue's price stays the value
+    assert p.value_upside == 200.0 and p.reissue_note == "2014 reissue"
+    assert p.upside_if == "original 1974: 1 for sale at $200, 143 want"
+    assert p.tells[0].startswith("Original: Audio House AHSPL 113L74, 1974")
+
+
+def test_a_scarce_original_with_nothing_for_sale_still_goes_to_check_pressing():
+    class NoneForSale(FakeLogos):
+        rows = ((*LOGOS[0][:8], None, 0), LOGOS[1])
+    p = logos(NoneForSale())
+    assert p.check_pressing and p.value == 10.75 and p.value_upside is None
+    assert p.upside_if == "original 1974: none for sale, 143 want"
+
+
+def test_a_plentiful_original_is_left_alone():
+    class Plenty(FakeLogos):
+        rows = ((*LOGOS[0][:6], 500, 30, 12.0, 40), LOGOS[1])
+    p = logos(Plenty())
+    assert not p.check_pressing

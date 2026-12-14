@@ -32,7 +32,7 @@ WRONG_NAME = ("gem", "gem_type", "gem_why", "gem_score", "gem_signals", "keeper"
               "rating", "votes", "good_listen", "for_you", "for_you_why", "art", "shiny",
               "pressing", "pressing_ids", "common_ids", "mw_score", "mw_why", "want", "have",
               "for_sale", "price_for_sale", "value_low", "value_high", "value_upside",
-              "upside_if", "check_pressing", "quest", "quest_match", "rough", "thin",
+              "upside_if", "reissue_note", "check_pressing", "quest", "quest_match", "rough", "thin",
               "tier_if_sold", "seen_before", "new_here", "story")
 
 
