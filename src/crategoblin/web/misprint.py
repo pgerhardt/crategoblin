@@ -14,17 +14,34 @@ import sqlite3
 import threading
 from pathlib import Path
 
+from crategoblin.price.discogs import DiscogsError
+
 RELEASE = re.compile(r"/release/(\d+)")
 
 
 class Misprints:
-    def __init__(self, details_db: Path | None, cfg: dict | None = None):
+    def __init__(self, details_db: Path | None, cfg: dict | None = None, cached=None):
         self.cfg = cfg or {}
+        self.cached = cached  # a cache-only Discogs client: answers already fetched, no requests
         self.ruled = {str(x["release"]): str(x["why"]) for x in self.cfg.get("rulings") or []
                       if x.get("release") and x.get("why")}
         self.db = details_db if details_db and Path(details_db).exists() else None
         self._con = None
         self._lock = threading.Lock()
+
+    def _live(self, rid: str) -> str | None:
+        """The same, from the /releases answer already cached (newer than the dump: an
+        edit made since counts, and a later dump cannot take it away)."""
+        if self.cached is None or not rid.isdigit():
+            return None
+        try:
+            d = self.cached.release(rid)
+        except (DiscogsError, KeyError, OSError, ValueError):  # not fetched yet: say nothing
+            return None
+        for f in d.get("formats") or []:
+            if "Misprint" in (f.get("descriptions") or []):
+                return (f.get("text") or "").strip()
+        return None
 
     def _dump(self, rid: str) -> str | None:
         """Discogs' word for a misprint release ('' when it says nothing more), or None."""
@@ -56,7 +73,8 @@ class Misprints:
             if rid in self.ruled:
                 return self.ruled[rid]
         for rid in ids:
-            got = self._dump(rid)
+            got = self._live(rid)
+            got = got if got is not None else self._dump(rid)
             if got is not None:
                 return "Discogs lists this pressing as a misprint" + (f" ({got})" if got else "")
         return ""

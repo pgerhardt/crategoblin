@@ -56,3 +56,19 @@ the $200 ask, and is in its visit's top finds; tapping "Audio House" confirms th
 release with its price and link. A record whose editions all sit in one tier shows one
 price and no prompt. A dear edition with a lone high listing and few wants is not flagged.
 Pressings confirmed by a cover or label read still confirm as today.
+
+## Long shots and fewer calls (2026-12-14)
+
+- A pressing from outside [pressing] home_countries (US), or a Promo / Test Pressing / White
+  Label / Misprint / Acetate copy, is a long shot: it never by itself makes a row
+  "investigate"; it is listed under More ("Long shots"). The video makes it a real candidate
+  by reading its country or a promo mark; label and catalog-number reads still pin through
+  identify. False positive that drove it: Peter & Gordon "Woman" ("$47 or $6" from a UK
+  Columbia promo). Replay: 3 rows left investigate, Logos unchanged.
+- Editions whose wants can never pass the demand test (fewer than demand_min wants and not
+  want_gap_min more than the common copies) are not priced: identical output, about 15% fewer
+  requests.
+- A Right verdict with a picked release pins that pressing (web/fixes.py), dropping the
+  check's guesses.
+- Open, unchanged: the scarce original's own reissue is never priced as its comparison base
+  (only the album's common copies are).

@@ -277,3 +277,11 @@ def test_a_misprint_shows_only_for_a_known_misprint_pressing(tmp_path):
     assert m.why({"kind": "master", "id": "279399",
                   "fixed_url": "https://www.discogs.com/release/5001621"}) == "Credits A. Smith"
     assert m.why({"kind": "release", "id": "25086703", "check": True}) == ""      # unsure
+
+    class Cached:  # a newer /releases answer counts (an edit since the dump)
+        def release(self, rid):
+            if rid != "4661894":
+                raise KeyError(rid)
+            return {"formats": [{"text": "", "descriptions": ["7\"", "Misprint"]}]}
+    m2 = Misprints(db, {}, cached=Cached())
+    assert m2.why({"kind": "release", "id": "4661894"}).startswith("Discogs lists")
