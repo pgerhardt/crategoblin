@@ -304,10 +304,12 @@ def test_fix_match_saves_per_person_and_exports_the_picked_entry(tmp_path):
 
 
 def test_wrong_with_no_name_yet_shows_nothing_of_the_match_as_fact(fm):
-    r = wrongly_named()
+    r = {**wrongly_named(), "tells": ["Dearer: Apple Records EAS-80700, 1976 Japan"],
+         "set": {"discs": 2}, "catnos": ["EAS-80700"]}
     [out] = fm.apply([r], wrong(r), rkey)
     assert out["wrong_only"] and out["value"] is None and out["tier"] == ""
-    for k in ("gem", "keeper", "art", "want", "pressing_ids", "seen_before"):
+    for k in ("gem", "keeper", "art", "want", "pressing_ids", "seen_before", "tells", "set",
+              "catnos"):
         assert k not in out, k
     [again] = fm.apply([r], {}, rkey)                     # no verdict: as the app named it
     assert again["gem"] and again["value"] == 1.0
