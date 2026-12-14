@@ -623,6 +623,26 @@ def cmd_cases(args: argparse.Namespace) -> int:
     return 0 if passed == n else 1
 
 
+def cmd_refresh(args: argparse.Namespace) -> int:
+    """Nightly: refresh the Discogs prices of albums already seen (price/refresh.py); one
+    summary line. Read-only; skipped while the app is busy."""
+    from crategoblin.price import refresh
+    from crategoblin.price.discogs import Client
+
+    cfg = config.load()
+    rcfg = cfg.get("refresh") or {}
+    if not rcfg.get("enabled", False) and not args.force:
+        print("refresh: off ([refresh] enabled = false)")
+        return 0
+    dcfg = cfg["discogs"]
+    client = Client(dcfg, ROOT / dcfg.get("cache_dir", "data/discogs_api"))
+    web = ROOT / "data" / "web"
+    got = refresh.run(client, web / "jobs", web / "jobs.db",
+                      {**rcfg, **({"budget": args.budget} if args.budget else {})})
+    print("refresh: " + " ".join(f"{k}={v}" for k, v in got.items()), flush=True)
+    return 0
+
+
 def cmd_guard(args: argparse.Namespace) -> int:
     """A batch job under the memory guard (crategoblin/guard.py)."""
     from crategoblin import guard
@@ -873,6 +893,10 @@ def main(argv: list[str] | None = None) -> int:
     ca.add_argument("--scoreboard", default=str(ROOT / "eval/scoreboard.md"))
     ca.add_argument("--out", help="export: CSV path (default data/cases/missed-value.csv)")
     ca.set_defaults(fn=cmd_cases)
+    rf = sub.add_parser("refresh", help="nightly: refresh prices of albums already seen")
+    rf.add_argument("--budget", type=int, default=0, help="most requests this run")
+    rf.add_argument("--force", action="store_true", help="run even with [refresh] off")
+    rf.set_defaults(fn=cmd_refresh)
     gd = sub.add_parser("guard", help="run a batch job guarded: memory ceiling, stopped "
                         "when the box runs low, one at a time (cg guard -- cmd ...)")
     gd.add_argument("cmd", nargs=argparse.REMAINDER)

@@ -164,6 +164,12 @@ stats_from_release = true  # a pressing's price and copies for sale from GET /re
 "/masters/{id}/versions" = 30          # pressings and their have / want: drift slowly
 "/marketplace/price_suggestions/{id}" = 7
 
+[refresh]  # nightly price refresh (cg refresh; price/refresh.py), by a user timer at ~3 AM Chicago
+enabled = false     # pmg turns it on with the timer (docs/nightly-refresh.md)
+budget = 600        # most Discogs requests a night (~11 min at 55 a minute)
+days = 60           # albums from crates finished this recently
+ahead_days = 1.0    # refresh an answer this close to going stale
+
 [liquidity]  # placeholder "how fast it sells": community wants across pressings per copy for sale
 adjust_ranking = true  # rank by value x (1 + weight x liquidity); false ranks by value alone
 weight = 0.35          # liquidity runs -1..1 (log10 wants per copy, clipped), so value moves +-35%
