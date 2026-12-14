@@ -44,7 +44,8 @@ W = {
     "foryou": "For you", "gem": "Gem", "deep_cut": "Deep cut",
     # badges and groups
     "b_wantlist": "WANTLIST", "b_demand": "IN DEMAND", "b_flip": "FLIP",
-    "b_shiny": "SHINY?", "b_pressing": "PRESSING",  # alerts also say ESSENTIALS
+    "b_shiny": "SHINY?", "b_pressing": "PRESSING",
+    "b_unsure": "UNSURE", "unsure_match": "unsure match",  # alerts also say ESSENTIALS
     "wantlist": "Wantlist", "on_wantlist": "On your wantlist", "in_demand": "In demand",
     "to_review": "To review", "check_pressing": "Check pressing", "flip": "Flip",
     "shiny": "Shiny",

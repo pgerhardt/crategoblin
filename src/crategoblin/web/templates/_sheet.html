@@ -11,7 +11,8 @@
   </div>
   <p class="sh-money">{{ r|price_long }}{% if r.tier and not r.thin %} · {{ r.tier }}{% endif %}{% if badge %} <span class="badge">{{ badge }}</span>{% endif %}</p>
   {% if r.kind == "master" and not r.pressing_ids and not r.fixed_url and not r.check and not r.renamed and not r.check_pressing %}<p class="quiet">Pressing not identified: priced as the album's common copies</p>{% elif r.pressing %}<p class="quiet">{{ r.pressing[:1]|upper }}{{ r.pressing[1:] }}</p>{% endif %}
-  {% if r.check or r.check_pressing %}<p class="sh-unsure">{{ w.to_review }}: {{ (r.why or ["unsure"])|join(", ") }}</p>{% endif %}
+  {% if r.check %}<p class="sh-unsure">{{ w.to_review }}: {{ w.unsure_match }}{% if r.why %} · {{ r.why|join(", ") }}{% endif %}</p>
+  {% elif r.check_pressing %}<p class="sh-unsure">{{ w.to_review }}: which pressing</p>{% endif %}
   {% if r.check_pressing and not r.check and r.reissue_note %}<p class="quiet">{{ r.value|money }} is the {{ r.reissue_note }} · {{ r.upside_if }}</p>
   {% elif r.check_pressing and not r.check and r.value_upside %}<p class="quiet">Common pressing · {{ r.value_upside|money }} {{ r.upside_if }}</p>{% endif %}
   {% macro mark_btn(name, value, label, cls="") %}<form class="sh-mark" method="post" action="/jobs/{{ job.id }}/mark"><input type="hidden" name="rkey" value="{{ k }}"><input type="hidden" name="name" value="{{ name }}"><input type="hidden" name="value" value="{{ value }}"><button{% if cls %} class="{{ cls }}"{% endif %}>{{ label }}</button></form>{% endmacro %}

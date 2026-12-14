@@ -53,7 +53,10 @@ def why_alert(r: dict, min_tier: str, on: dict[str, bool], keeper_min: float) ->
     apart from a want-list hit whose name was read on the cover (see wanted)."""
     if on.get("quest", True) and wanted(r):
         return W["b_wantlist"]
-    if r.get("check"):
+    if r.get("check"):  # an unsure name: its claimed price still alerts, said unsure
+        if (on.get("gold", True) and not r.get("thin") and not r.get("set_missing")
+                and rank(r.get("tier")) >= rank(min_tier)):
+            return "UNSURE"
         return ""
     if (on.get("pressing", True) and r.get("upside_clears") and r.get("check_pressing")
             and r.get("value_upside")):  # upside.annotate marks it
@@ -91,7 +94,7 @@ def alert_for(recs: list[dict], min_tier: str, crate: str, on: dict[str, bool] |
     title = f"{crate}: {n} find{'s' if n > 1 else ''}"
     if why == "pressing":
         return {"title": title, "body": pressing_words(top)}
-    tag = "" if why == "money" else f" {why}"
+    tag = "" if why == "money" else " (unsure match)" if why == "UNSURE" else f" {why}"
     return {"title": title,
             "body": f"Best: {top.get('title')}, {top.get('artist')}, "
                     f"{money(top.get('value'))}{tag}"}

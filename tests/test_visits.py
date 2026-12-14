@@ -194,7 +194,11 @@ def test_alert_wording():
     msg = alert_for(recs, "gold", "Crate 2, Goodwill")
     assert msg["title"].startswith("Crate 2, Goodwill: ")
     assert alert_for(recs, "mythic", "x") is None or "WANTLIST" in alert_for(recs, "mythic", "x")["body"]
-    assert alert_for([{"tier": "gold", "check": True, "value": 30}], "gold", "x") is None
+    # an unsure name still alerts on its claimed price, said unsure (a miss costs more)
+    msg = alert_for([{"tier": "gold", "check": True, "value": 30, "title": "T", "artist": "A"}],
+                    "gold", "x")
+    assert msg["body"] == "Best: T, A, $30 (unsure match)"
+    assert alert_for([{"tier": "silver", "check": True, "value": 6}], "gold", "x") is None
 
 
 def test_service_worker_and_manifest_are_served(tmp_path):
@@ -369,7 +373,10 @@ def test_a_visit_opens_on_all_its_records_dearest_first(tmp_path, filmed):
         pass
     page = c.get(f"/visits/{vid}").text
     assert "Crate 1 ·" in page and 'id="crates"' in page and 'id="vlist"' in page
-    assert page.index("Love Is") < page.index("To review") < page.index("Four Centuries")
+    # an unsure name sits in the one list, marked unsure (no folded "To review" group)
+    assert "Love Is" in page and "Four Centuries" in page and "To review" not in page
+    four = page[page.rindex("<a ", 0, page.index("Four Centuries")):]
+    assert ">unsure match · <" in four.split("</a>")[0] and ">UNSURE<" in four.split("</a>")[0]
     assert page.count('class="title">Love Is...') == 1      # the same album in two crates: once
     assert 'data-crates=" 1 2 "' in page                    # ... under both crate chips
     assert f"/jobs/{a}/results?open=" in page
