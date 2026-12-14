@@ -1,0 +1,31 @@
+{
+ "job": "c3e8c177dacc",
+ "entry": {
+  "t": 66.3,
+  "crop": "crop_0064_0066.3s.jpg",
+  "ocr_text": "THE PICK  COUNTRY | RCAVICTOR",
+  "vlm_read": {
+   "is_record": true,
+   "artist": "",
+   "title": "THE PICK OF THE COUNTRY",
+   "label": "RCA VICTOR",
+   "catalog_number": "",
+   "other_text": "AMERICAS ALL-TIME FAVORITE COUNTRY RECORDS"
+  },
+  "vlm_candidates": [
+   "Various The Pick Of The Country",
+   "Roy Drusky The Pick Of The Country"
+  ],
+  "artist": "Roy Drusky",
+  "title": "The Pick Of The Country",
+  "master_id": "519851",
+  "method": "vlm"
+ },
+ "rows": [
+  {
+   "t": 66.3,
+   "artist": "Roy Drusky",
+   "title": "The Pick Of The Country"
+  }
+ ]
+}

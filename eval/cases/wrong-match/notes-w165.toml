@@ -1,0 +1,17 @@
+# jacket behind read as the record (W165 in the forwarded review notes)
+id = "notes-w165"
+runs = "vlm-gate"
+open = true                          # a known miss: kept to measure a fix by
+job = "931245916973"
+t = 72.9
+record = "a back cover naming Richard Simmons; Full Dimensional Stereo is the jacket behind"
+said_then = "Del Sharbutt - Hallmark Full Dimensional Stereo Demonstration Record (model read: - / FULL DIMENSIONAL STEREO)"
+truth = """pmg's forwarded notes (2026-12-13), checked against the still on 2026-12-14; applied
+as Wrong under "pmg notes 2026-12-13"."""
+who = "pmg notes"
+when = "2026-12-14T05:12:50Z"
+ruling = "notes"
+cause = "jacket behind read as the record"
+
+[expect]
+named_as_picked = false

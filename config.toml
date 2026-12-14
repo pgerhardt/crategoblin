@@ -492,8 +492,16 @@ scarce_have_ratio = 0.6 # this many years later is owned by more (it has at most
 scarce_want_ratio = 2.0 # reissue's owners, or wants this many times its owners): an upside, never
                         # a common copy; with no trusted asking price still "Check pressing"
 scarce_min_want = 25    # ... and wanted by at least this many collectors
-upside_rank_weight = 0.25      # a Check pressing ranks at its price + this share of the dearer pressing's
-upside_rank_weight_one = 0.1   # ... this share when that price rests on one copy for sale
+# opportunity (docs/pressing-check.md): a sought-after edition is worth a look when its
+# price is backed (sold-based, or asked by several copies: never one listing) and collectors
+# want it
+sold_grade = "VG"      # the condition grade of the sold-based figure (thrift finds)
+sold_gap_min = 15.0    # sold-based gap over the common edition, in dollars ...
+sold_ratio_min = 2.0   # ... and at least this many times its price
+ask_min_listings = 3   # with no sold-based figure, an asking price counts only from this many copies
+demand_min = 10        # wants per copy for sale ...
+want_gap_min = 25      # ... or this many more wants than the common edition
+approx_spread = 0.3    # a price range wider than this share reads "~$x–$y · multiple pressings"
 
 [album]  # price a master over every Discogs master for the same album (median)
 enabled = true

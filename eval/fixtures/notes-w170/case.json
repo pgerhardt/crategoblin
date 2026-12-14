@@ -1,0 +1,30 @@
+{
+ "job": "c3e8c177dacc",
+ "entry": {
+  "t": 12.6,
+  "crop": "crop_0014_0012.6s.jpg",
+  "ocr_text": "ANHOY | MADDOX",
+  "vlm_read": {
+   "is_record": true,
+   "artist": "JOHNNY MADDUX",
+   "title": "WHEN YOU'RE SMILING",
+   "label": "",
+   "catalog_number": "",
+   "other_text": "ELECTRONICALLY RECORDED TO SIMULATE STEREO"
+  },
+  "vlm_candidates": [
+   "Johnny Maddox When You're Smiling / California, Here I Come"
+  ],
+  "artist": "Johnny Maddox",
+  "title": "When You're Smiling / California, Here I Come",
+  "master_id": null,
+  "method": "vlm"
+ },
+ "rows": [
+  {
+   "t": 12.6,
+   "artist": "Johnny Maddox",
+   "title": "When You're Smiling / California, Here I Come"
+  }
+ ]
+}

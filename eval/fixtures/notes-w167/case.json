@@ -1,0 +1,31 @@
+{
+ "job": "c3e8c177dacc",
+ "entry": {
+  "t": 37.2,
+  "crop": "crop_0037_0037.2s.jpg",
+  "ocr_text": "mY | FAIR | LADY",
+  "vlm_read": {
+   "is_record": true,
+   "artist": "",
+   "title": "MY FAIR LADY",
+   "label": "STEREOPHONIC",
+   "catalog_number": "",
+   "other_text": "STORY, WORDS AND MUSIC ALLEN J. LERNER AND FRANK LOESSER"
+  },
+  "vlm_candidates": [
+   "Various My Fair Lady",
+   "\"My Fair Lady\" Original Broadway Cast My Fair Lady"
+  ],
+  "artist": "\"My Fair Lady\" Original Broadway Cast",
+  "title": "My Fair Lady",
+  "master_id": "527348",
+  "method": "vlm"
+ },
+ "rows": [
+  {
+   "t": 37.2,
+   "artist": "\"My Fair Lady\" Original Broadway Cast",
+   "title": "My Fair Lady"
+  }
+ ]
+}

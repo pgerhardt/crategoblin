@@ -77,6 +77,7 @@ class Priced:
     pressing: str = ""                # "pressing identified from catalog number WGM-8113"
     pressing_ids: list[str] = field(default_factory=list)  # the pressings it settled on
     suggested: dict = field(default_factory=dict)  # Discogs price suggestions by pressing (suggest.py)
+    editions: list[dict] = field(default_factory=list)  # a Check pressing's two editions
     big: bool = False                 # an unsure match priced at or above the Flip line
     # good listen (listen.py): the community rating, not the price
     rating: float | None = None       # Discogs average, 0-5
@@ -453,7 +454,8 @@ def pressing_pass(client: Client, out: list[Priced], cfg: dict, quest_masters: s
     from crategoblin.price import pressing
 
     pcfg = {**cfg["pressing"], "common_pressings": (cfg.get("album") or {}).get(
-        "common_pressings", 3), "formats": (cfg.get("album") or {}).get("formats")}
+        "common_pressings", 3), "formats": (cfg.get("album") or {}).get("formats"),
+        "suggestions": cfg.get("suggestions") or {}}
     trust = cfg.get("price_trust") or {"min_have": 0, "max_listings": -1}
     ccfg = cfg.get("confidence") or {}
     sure_at = ccfg.get("flip_min", ccfg.get("min", 0))  # as sure as a FLIP needs

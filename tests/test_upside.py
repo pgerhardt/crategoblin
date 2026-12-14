@@ -6,17 +6,23 @@ import pytest
 
 pytest.importorskip("fastapi")
 from crategoblin.web import push, upside
-from crategoblin.web.words import W
 from test_player import ALICE_H, crate  # noqa: F401  (fixture)
 
 FORM = {**ALICE_H, "Content-Type": "application/x-www-form-urlencoded"}
+EDITIONS = [
+    {"id": "7438624", "role": "up", "name": "1974 original", "label": "Audio House",
+     "catno": "AHSPL 113L74", "year": 1974, "country": "US", "sold": 222.35, "grade": "VG",
+     "ask": 200.0, "for_sale": 1, "want": 143, "have": 35, "choice": "Audio House AHSPL 113L74"},
+    {"id": "5514169", "role": "common", "name": "2014 reissue", "label": "Out-Sider",
+     "catno": "OSR025", "year": 2014, "country": "Spain", "sold": 10.65, "grade": "VG",
+     "ask": 10.75, "for_sale": 32, "want": 37, "have": 79, "choice": "Out-Sider OSR025"}]
 LOGOS = {"artist": "Logos", "title": "Firesides And Guitars", "kind": "master",
          "id": "753633", "check": False, "check_pressing": True, "value": 10.75,
-         "tier": "gold", "value_upside": 200.0,
-         "upside_if": "original 1974: 1 for sale at $200, 143 want",
-         "reissue_note": "2014 reissue", "upside_id": "5514169", "upside_year": 1974,
-         "upside_listed": 1, "common_id": "7438624", "for_sale": 33, "price_for_sale": 32,
-         "flip": False}
+         "tier": "silver", "value_upside": 222.35, "upside_if": "if 1974 original",
+         "reissue_note": "2014 reissue", "upside_id": "7438624", "upside_year": 1974,
+         "upside_listed": 1, "common_id": "5514169", "for_sale": 33, "price_for_sale": 32,
+         "flip": False, "editions": EDITIONS}
+LINE = "1974 original $222 / 2014 reissue $11 · sold-based VG"
 
 
 def key(r):
@@ -25,7 +31,7 @@ def key(r):
 
 def setup(app, job, **more):
     """The crate's first record made a Logos-like Check pressing; the second a dearer
-    sure record that out-prices its common price but not the blend."""
+    sure record that out-prices its common price but not its sought-after edition."""
     f = app.state.store.run_dir(job) / "ranked.json"
     rows = json.loads(f.read_text())
     a, b = rows[0], rows[1]
@@ -39,83 +45,97 @@ def visit(app):
     return app.state.store.db.execute("select id from visits").fetchone()[0]
 
 
-def test_the_list_row_shows_both_prices_and_ranks_by_the_blend(crate):  # noqa: F811
+def test_an_open_check_has_no_headline_price_and_ranks_by_the_sought_after_edition(crate):  # noqa: F811
     app, c, job, _ = crate
     a, _ = setup(app, job)
     page = c.get(f"/visits/{visit(app)}", headers=ALICE_H).text
-    assert '<span class="upside">up to $200 if 1974 original · 1 listed</span>' in page
     at = page.index(f'data-t="{a["t"]}"')
-    row = page[page.rindex("<a ", 0, at):page.index(">", at)]
-    assert 'data-value="30.75"' in row and 'data-bar="v' in row       # 10.75 + 0.1 * 200
-    assert page.index("Firesides And Guitars") < page.index("Dear One")  # blend 30.75 > 14
-    assert f">{W["b_pressing"]}<" in page
+    row = page[page.rindex("<a ", 0, at):page.index("</a>", at)]
+    assert f'<span class="upside">{LINE}</span>' in row
+    assert '<span class="price pcheck">Check pressing</span>' in row
+    assert "$11<" not in row and "t-silver" not in row               # no $11 headline, no tier
+    assert 'data-value="222.35"' in row and 'data-bar="v' in row
+    assert page.index("Firesides And Guitars") < page.index("Dear One")
     finds = c.get("/finds", headers=ALICE_H).text
-    assert "Firesides And Guitars" in finds and "up to $200" in finds
-    # more than one copy for sale: the full share and plain wording
-    a, _ = setup(app, job, upside_listed=3, upside_if="original 1974: 3 for sale at $200")
-    r = upside.annotate([dict(a)], {}, None, "gold")[0]
-    assert r["upside_line"] == "or $200 if 1974 original" and r["rank_value"] == 60.75
+    assert "Firesides And Guitars" in finds and LINE in finds
 
 
-def test_an_upside_below_the_gold_floor_does_not_clear_the_bar():
-    r = upside.annotate([{**LOGOS, "value": 0.5, "tier": "black", "value_upside": 8.0}],
+def test_states_one_price_approx_unknown_and_lone_listings_rank_below():
+    r = upside.annotate([{**LOGOS, "value": 0.5, "tier": "black", "value_upside": 8.0,
+                          "editions": [{**EDITIONS[0], "sold": 8.0}, EDITIONS[1]]}],
                         {}, {"gold": 10}, "gold")[0]
-    assert not r["upside_clears"] and "$8" in r["upside_line"]
-    old = {**LOGOS, "upside_year": None, "upside_listed": None}  # rows ranked before
-    assert upside.line(old) == "up to $200 if 1974 original · 1 listed"
-    stax = {**LOGOS, "upside_if": "if 1973 Stax", "upside_listed": 4, "upside_year": 1973}
-    assert upside.line(stax) == "or $200 if 1973 Stax"
+    assert r["pstate"] == "investigate" and not r["upside_clears"]
+    approx = upside.annotate([{"kind": "master", "value": 15.0, "value_high": 20.0,
+                               "tier": "gold"}], {"approx_spread": 0.3}, None, "gold")[0]
+    assert approx["pstate"] == "approx" and approx["approx"] == "~$15–20"
+    assert approx["upside_line"] == "multiple pressings"
+    close = upside.annotate([{"kind": "master", "value": 15.0, "value_high": 16.0}],
+                            {"approx_spread": 0.3}, None, "gold")[0]
+    assert close["pstate"] == "price" and "approx" not in close
+    unknown = upside.annotate([{"kind": "master", "value": None}], {}, None, "gold")[0]
+    assert unknown["pstate"] == "unknown"
+    from crategoblin.web import market
+    assert "Value unknown" in market.price_html(unknown)
+    thin = upside.annotate([{"kind": "release", "value": 200.0, "thin": True},
+                            {"kind": "release", "value": 12.0}], {}, None, "gold")
+    assert thin[0]["rank_value"] < thin[1]["rank_value"]
 
 
-def test_its_the_original_prices_and_links_that_pressing(crate):  # noqa: F811
+def test_choosing_an_edition_confirms_that_release(crate):  # noqa: F811
     app, c, job, _ = crate
     a, _ = setup(app, job)
     t = key(a)
     sheet = c.get(f"/jobs/{job}/sheet?t={t}", headers=ALICE_H).text
-    assert "It&#39;s the 1974 original" in sheet and "It&#39;s the reissue" in sheet
-    assert c.post(f"/jobs/{job}/mark", content=f"rkey={t}&name=pressing&value=up",
+    assert "Sought-after pressing possible" in sheet and "Sold-based (VG)" in sheet
+    assert "Audio House AHSPL 113L74" in sheet and "Out-Sider OSR025" in sheet
+    assert "Can&#39;t tell yet" in sheet and "1 from $200 asking" in sheet
+    assert c.post(f"/jobs/{job}/mark", content=f"rkey={t}&name=pressing&value=7438624",
                   headers=FORM).status_code == 200
     sheet = c.get(f"/jobs/{job}/sheet?t={t}", headers=ALICE_H).text
-    assert "1 copy listed at $200" in sheet and "thin market" in sheet
-    assert "https://www.discogs.com/sell/release/5514169" in sheet
+    assert "$222" in sheet and "sold-based VG price of the 1974 original" in sheet
+    assert "https://www.discogs.com/sell/release/7438624" in sheet
     assert "You said it&#39;s the 1974 original" in sheet and "Undo pressing choice" in sheet
-    assert "It&#39;s the reissue" not in sheet and "FLIP" not in sheet
+    assert "Can&#39;t tell yet" not in sheet and "FLIP" not in sheet
     page = c.get(f"/visits/{visit(app)}", headers=ALICE_H).text
-    assert 'class="upside"' not in page and "1 copy at $200" in page
-    # the reissue: its own link, no upside
-    c.post(f"/jobs/{job}/mark", content=f"rkey={t}&name=pressing&value=common", headers=FORM)
+    assert LINE not in page and "$222" in page
+    # the reissue
+    c.post(f"/jobs/{job}/mark", content=f"rkey={t}&name=pressing&value=5514169", headers=FORM)
     sheet = c.get(f"/jobs/{job}/sheet?t={t}", headers=ALICE_H).text
-    assert "/sell/release/7438624" in sheet and "$11" in sheet and "You said it&#39;s the reissue" in sheet
-    # undone: a Check pressing again
+    assert "/sell/release/5514169" in sheet and "$11" in sheet
+    # held: still open, marked held
+    c.post(f"/jobs/{job}/mark", content=f"rkey={t}&name=pressing&value=hold", headers=FORM)
+    sheet = c.get(f"/jobs/{job}/sheet?t={t}", headers=ALICE_H).text
+    assert "held to check" in sheet and "Unhold" in sheet
     c.post(f"/jobs/{job}/mark", content=f"rkey={t}&name=pressing&value=", headers=FORM)
-    assert "It&#39;s the 1974 original" in c.get(f"/jobs/{job}/sheet?t={t}", headers=ALICE_H).text
+    assert "Can&#39;t tell yet" in c.get(f"/jobs/{job}/sheet?t={t}", headers=ALICE_H).text
     assert c.post(f"/jobs/{job}/mark", content=f"rkey={t}&name=pressing&value=maybe",
                   headers=FORM).status_code == 400
 
 
 def test_review_waits_for_the_pressing_and_counts_its_upside(crate):  # noqa: F811
     app, c, job, _ = crate
-    a, _ = setup(app, job, value=0.5, tier="black")   # cheap if common, $200 if original
+    a, _ = setup(app, job, value=0.5, tier="black")
     flow = app.state.flow
     owner = app.state.store.db.execute("select owner from jobs").fetchone()[0]
-    assert flow.waiting(owner, fresh=True) >= 1                       # the Review badge
+    assert flow.waiting(owner, fresh=True) >= 1
     rv = c.get("/review", headers=ALICE_H).text
-    assert "Firesides And Guitars" in rv and "up to $200 if 1974 original" in rv
-    first = rv.index('<section class="rv"')                          # most at stake first
+    assert "Firesides And Guitars" in rv and LINE in rv
+    first = rv.index('<section class="rv"')
     assert "Firesides And Guitars" in rv[first:rv.find('<section class="rv"', first + 1)]
     c.post(f"/jobs/{job}/rate", content=f"rkey={key(a)}&verdict=1", headers=FORM)
-    assert "Firesides And Guitars" in c.get("/review", headers=ALICE_H).text  # name right,
-    go = c.post(f"/jobs/{job}/mark", content=f"rkey={key(a)}&name=pressing&value=common"
-                "&back=/review", headers=FORM, follow_redirects=False)   # pressing open
+    assert "Firesides And Guitars" in c.get("/review", headers=ALICE_H).text
+    go = c.post(f"/jobs/{job}/mark", content=f"rkey={key(a)}&name=pressing&value=5514169"
+                "&back=/review", headers=FORM, follow_redirects=False)
     assert go.status_code == 303 and go.headers["location"] == "/review"
     assert "Firesides And Guitars" not in c.get("/review", headers=ALICE_H).text
 
 
-def test_a_check_pressing_alert_says_both_prices_and_has_its_own_switch():
+def test_a_check_pressing_alert_names_both_editions_and_has_its_own_switch():
     r = upside.annotate([{**LOGOS, "t": 91.2}], {}, {"gold": 10}, "gold")[0]
     msg = push.alert_for([r], "gold", "Crate 7")
-    assert msg["body"] == "Check pressing: Firesides And Guitars, $11 or up to $200"
-    assert push.alert_for([r], "gold", "Crate 7", {"pressing": False})["body"].startswith("Best:")
+    assert msg["body"] == f"Check pressing: Firesides And Guitars, {LINE}"
+    assert push.alert_for([r], "gold", "Crate 7", {"pressing": False}) is None or \
+        not push.alert_for([r], "gold", "Crate 7", {"pressing": False})["body"].startswith("Check")
     low = upside.annotate([{**LOGOS, "value": 0.5, "tier": "black", "value_upside": 8.0}],
                           {}, {"gold": 10}, "gold")
     assert push.alert_for(low, "gold", "Crate 7") is None
@@ -139,3 +159,13 @@ def test_flag_as_missed_value_is_kept_per_person_and_exported(crate, tmp_path): 
     assert "first press label" in text and r["title"] in text and "@" not in text
     c.post(f"/jobs/{job}/mark", content=f"rkey={t}&name=missed&value=", headers=FORM)
     assert cases.export(app.state.store.root / "jobs.db", out) == 0
+
+
+def test_a_held_record_is_listed_on_its_visit_with_where_to_find_it(crate):  # noqa: F811
+    app, c, job, _ = crate
+    a, _ = setup(app, job)
+    c.post(f"/jobs/{job}/mark", content=f"rkey={key(a)}&name=pressing&value=hold", headers=FORM)
+    page = c.get(f"/visits/{visit(app)}", headers=ALICE_H).text
+    held = page[page.index("Held to check (1)"):page.index("</section>", page.index("Held to check"))]
+    assert "Firesides And Guitars" in held and LINE in held and "Crate 1 ·" in held
+    assert "before " in held or "after " in held

@@ -254,8 +254,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     from crategoblin.web.words import W
 
     pages.env.filters["suggest_lines"] = suggest_lines
-    pages.env.filters["upside_name"] = lambda w: (  # "original 1974: ..." -> "1974 original"
-        upside.words({"upside_if": w}).removeprefix("if ") or "dearer pressing")
+    pages.env.filters["edition_price"] = upside.edition_price
+    pages.env.globals["pressing_choices"] = upside.choices
     pages.env.globals["w"] = W  # one name per thing (words.W)
     pages.env.globals["nav_home"] = lambda: flow.home  # [web] home: which tab is first
     limit = int(web["max_upload_mb"]) * 1024 * 1024
@@ -540,6 +540,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         # the owner's fixes after the run's extras: a renamed record drops the wrong name's
         recs = market.annotate(flow.rule(request.state.user, job, fixes.apply(
             recs, store.reviewed(request.state.user, job.id), rkey, job.kind or "lp")), thin_n)
+        upside.annotate(recs, flow.pcfg, flow.tiers, flow.min_tier)  # the pressing state
         flow.shiny.annotate(most_wanted.annotate(recs, cfg.get("most_wanted")))
         flow.mark_sets(job, recs)  # one disc of a set: which of its discs the visit showed
         flow.mark_history(job, recs)  # a repeat visit: seen at this store before, or new
@@ -607,17 +608,19 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
 
     @app.post("/jobs/{job_id}/mark")
     async def set_mark(request: Request, job_id: str):
-        """The owner's marks on a record: which pressing it is ("pressing": "up", the
-        dearer pressing, or "common"), or a "missed value" flag with a note (cg cases
+        """The owner's marks on a record: which pressing it is ("pressing": an edition's
+        release id, or "hold" while it can't be told yet), or a "missed value" flag with a note (cg cases
         export); an empty value clears the mark."""
         from urllib.parse import parse_qs
 
         job = job_or_404(job_id, request)
         form = {k: v[0] for k, v in parse_qs((await request.body()).decode()[:2000]).items()}
         name, value = form.get("name", ""), form.get("value", "")
-        ok = {"pressing": ("up", "common", ""), "missed": ("1", "")}
-        if name not in ok or value not in ok[name]:
-            raise HTTPException(400, "pressing: up, common or empty; missed: 1 or empty")
+        ok = {"pressing": ("up", "common", "hold", ""), "missed": ("1", "")}
+        if name not in ok or not (value in ok[name] or (name == "pressing" and value.isdigit()
+                                                        and len(value) <= 12)):
+            raise HTTPException(400, "pressing: an edition's release id, up, common, hold or "
+                                     "empty; missed: 1 or empty")
         f = store.run_dir(job_id) / "ranked.json"
         recs = json.loads(f.read_text()) if f.exists() else []
         r = next((r for r in recs if rkey(r) == form.get("rkey")), None)

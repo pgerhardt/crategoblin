@@ -1,4 +1,6 @@
 """The pressing check, offline: Julian Bream, Plays Bach (master 353424), as recorded."""
+from typing import ClassVar
+
 import pytest
 
 from crategoblin.price import pressing, rank
@@ -44,6 +46,12 @@ class Fake:
         return {"formats": [{"name": "Vinyl", "descriptions": ["LP"],
                              "text": "Red label" if int(rid) == 10146453 else ""}]}
 
+    SOLD: ClassVar[dict] = {10146453: 25.0, 1628538: 3.0}
+
+    def price_suggestions(self, rid):
+        v = self.SOLD.get(int(rid))
+        return {"Very Good (VG)": {"currency": "USD", "value": v}} if v else {}
+
 
 def bream():
     p = rank.Priced(120.3, "Julian Bream", "Plays Bach", "master", "353424", conf=0.7,
@@ -58,12 +66,16 @@ def run(p, reader=None):
 
 def test_unread_copy_goes_to_check_pressing_with_both_prices_and_tells():
     p = run(bream())
-    assert p.check_pressing and p.value == 1.0 and p.value_upside == 19.95
+    # ranks by the original's sold-based price ($25 at VG), not its one $19.95 listing
+    assert p.check_pressing and p.value == 1.0 and p.value_upside == 25.0
     assert p.upside_if == "if 1957 original"
     assert p.tells == ["Original: Westminster XWN 18428, 1957 US, Red label",
                        "Common: Westminster Gold WGM-8113, 1970 US, mono"]
     line = rank.line(1, p)
-    assert "$1 common · $20 if 1957 original" in line
+    assert "$1 common · $25 if 1957 original" in line
+    assert [(e["name"], e["sold"], e["choice"]) for e in p.editions] == [
+        ("1957 original", 25.0, "Westminster XWN 18428"),
+        ("1970 reissue", 3.0, "Westminster Gold WGM-8113")]
 
 
 def test_catalog_number_on_the_still_settles_it_as_the_common_reissue():
@@ -165,6 +177,8 @@ class FakeLogos(Fake):
     def release(self, rid):
         return {"formats": [{"name": "Vinyl", "descriptions": ["LP"], "text": ""}]}
 
+    SOLD: ClassVar[dict] = {7438624: 222.35, 5514169: 10.65}  # Discogs' suggestions at VG, 2026-12-14
+
 
 def logos(fake):
     p = rank.Priced(91.2, "Logos", "Firesides And Guitars", "master", "753633", conf=1.0)
@@ -175,17 +189,19 @@ def logos(fake):
 def test_a_scarce_original_is_an_upside_even_when_the_album_has_two_pressings():
     p = logos(FakeLogos())
     assert p.check_pressing and p.value == 10.75            # the reissue's price stays the value
-    assert p.value_upside == 200.0 and p.reissue_note == "2014 reissue"
-    assert p.upside_if == "original 1974: 1 for sale at $200, 143 want"
+    assert p.value_upside == 222.35 and p.reissue_note == "2014 reissue"   # sold-based
+    assert p.upside_if == "if 1974 original"
     assert p.tells[0].startswith("Original: Audio House AHSPL 113L74, 1974")
+    assert [(e["name"], e["choice"], e["sold"], e["ask"], e["for_sale"]) for e in p.editions] == [
+        ("1974 original", "Audio House AHSPL 113L74", 222.35, 200.0, 1),
+        ("2014 reissue", "Out-Sider OSR025", 10.65, 10.75, 32)]
 
 
 def test_a_scarce_original_with_nothing_for_sale_still_goes_to_check_pressing():
     class NoneForSale(FakeLogos):
         rows = ((*LOGOS[0][:8], None, 0), LOGOS[1])
     p = logos(NoneForSale())
-    assert p.check_pressing and p.value == 10.75 and p.value_upside is None
-    assert p.upside_if == "original 1974: none for sale, 143 want"
+    assert p.check_pressing and p.value == 10.75 and p.value_upside == 222.35
 
 
 def test_a_plentiful_original_is_left_alone():
@@ -193,3 +209,28 @@ def test_a_plentiful_original_is_left_alone():
         rows = ((*LOGOS[0][:6], 500, 30, 12.0, 40), LOGOS[1])
     p = logos(Plenty())
     assert not p.check_pressing
+
+
+def test_one_dear_listing_never_flags_without_sales():
+    """No sold-based figure: an asking price counts only from several copies."""
+    class NoSales(FakeLogos):
+        SOLD: ClassVar[dict] = {}
+    assert not logos(NoSales()).check_pressing          # 1 copy at $200: not enough
+
+    class Several(FakeLogos):
+        SOLD: ClassVar[dict] = {}
+        rows = ((*LOGOS[0][:8], 150.0, 3), LOGOS[1])
+    p = logos(Several())
+    assert p.check_pressing and p.value_upside == 150.0
+
+
+def test_a_dear_edition_with_few_wants_is_not_flagged():
+    class FewWants(FakeLogos):
+        rows = ((*LOGOS[0][:6], 35, 4, 200.0, 1), LOGOS[1])
+    assert not logos(FewWants()).check_pressing
+
+
+def test_editions_in_one_tier_are_not_flagged():
+    class Close(FakeLogos):
+        SOLD: ClassVar[dict] = {7438624: 18.0, 5514169: 10.65}
+    assert not logos(Close()).check_pressing

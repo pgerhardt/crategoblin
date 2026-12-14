@@ -11,9 +11,14 @@ who = "pmg"
 when = "2026-12-14T03:44:39Z"
 ruling = "suspected"                 # suspected | confirmed
 
-[expect]                             # a run must still show the original as the upside
+[expect]                             # pressing unknown, high opportunity (docs/pressing-check.md)
 check_pressing = true
+pstate = "investigate"               # no $11 headline: both editions named
 upside_year = 1974
-value_upside_min = 100
+value_upside_min = 150               # ranks by the 1974 original's sold-based value (VG), not the $200 ask
 clears_value_bar = true
-upside_line_has = "1974 original"
+upside_line_has = "1974 original $222"
+upside_line_has_2 = "2014 reissue $11"
+upside_line_has_3 = "sold-based VG"
+choices_has = "Audio House AHSPL 113L74"
+choices_has_2 = "Out-Sider OSR025"

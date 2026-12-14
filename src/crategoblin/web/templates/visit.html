@@ -37,6 +37,8 @@
 <p class="quiet" id="alerts" hidden></p>
 {% endif %}
 {% if card.rows or live %}<div class="strip" id="crates" data-url="/visits/{{ v.id }}/crates" data-every="{{ poll }}"{% if not card.busy %} data-settled="1"{% endif %}>{% include "_crates.html" %}</div>{% endif %}
+{% if recs and recs.held %}<section class="held"><h2 class="section">Held to check ({{ recs.held|length }})</h2>
+<ul class="held-list">{% for x in recs.held %}<li><a href="/jobs/{{ x.job.id }}/results?open={{ x.r.kind }}-{{ x.r.id }}" data-sheet="/jobs/{{ x.job.id }}/sheet?t={{ "%.1f"|format(x.r.t) }}"><b>{{ x.r.title }}</b> · {{ x.r.artist }}<br><span class="quiet">{{ w.crate }} {{ x.n }} · {{ x.r.t|mmss }}{% if x.r.held_near %} · {{ x.r.held_near }}{% endif %}</span><br>{{ x.r.upside_line }}</a></li>{% endfor %}</ul></section>{% endif %}
 <div id="vlist-box" data-url="/visits/{{ v.id }}/list">{% if recs %}{% with sure=recs.sure, check=recs.check, scope="visit", where="visit" %}{% include "_vlist.html" %}{% endwith %}{% endif %}</div>
 {% if hidden and show %}
 <h2 class="section">{{ w.short_clips }}</h2>

@@ -1,11 +1,14 @@
-"""Check pressing rows in the lists: the common price and the upside, side by side.
+"""The pressing check in the lists (docs/pressing-check.md): opportunity x confidence.
 
-A record the pressing check flagged keeps the common copies' price as its value (and its
-tier colour), but the list shows the dearer pressing too ("or $200 if 1974 original";
-"up to $200 ... · 1 listed" when that price rests on one copy for sale), ranks by a
-blend of the two ([pressing] upside_rank_weight), and clears the Value bar when the
-upside alone would. The owner can settle it on the record ("It's the original" / "It's
-the reissue"): the row then shows that pressing's price and links to it.
+- pressing unknown, high opportunity ("investigate"): no headline price and no tier
+  colour; both editions named with equal weight ("1974 original $222 / 2014 reissue $11
+  sold-based"); ranks by the sought-after edition's sold-based value; clears the Value bar
+  when that would. The owner settles it on the record by the edition's choice ("Audio
+  House AHSPL 113L74"), or holds it ("Can't tell yet").
+- pressing unknown, low opportunity ("approx"): one approximate price when the album's
+  copies range widely ("~$15–$20", "multiple pressings").
+- confirmed: its price, as any record.
+A price resting on one asking listing (a thin market) ranks below backed prices.
 """
 from __future__ import annotations
 
@@ -15,13 +18,14 @@ from crategoblin.price.rank import money, tier
 from crategoblin.web import market
 
 YEAR = re.compile(r"\b(1[89]\d\d|20\d\d)\b")
-LISTED = re.compile(r"(\d+) for sale")
-RULINGS = ("up", "common")  # "It's the original" (the upside pressing), "It's the reissue"
+HOLD = "hold"
+LEGACY = ("up", "common")  # rulings stored before editions: the sought-after / common one
+THIN_RANK = 1e6            # thin rows rank below every backed price
 
 
 def open_check(r: dict) -> bool:
-    """A Check pressing the owner has not settled, with an upside price to show."""
-    return bool(r.get("check_pressing") and not r.get("check") and r.get("value_upside"))
+    """A Check pressing the owner has not settled, on a sure name."""
+    return bool(r.get("check_pressing") and not r.get("check") and r.get("editions"))
 
 
 def year(r: dict) -> int | None:
@@ -31,29 +35,28 @@ def year(r: dict) -> int | None:
     return int(m.group(1)) if m else None
 
 
-def listed(r: dict) -> int | None:
-    if r.get("upside_listed") is not None:
-        return int(r["upside_listed"])
-    m = LISTED.search(r.get("upside_if") or "")
-    return int(m.group(1)) if m else None
-
-
-def words(r: dict) -> str:
-    """'if 1974 original' (a scarce original), else the check's own ('if 1973 Stax')."""
-    w = r.get("upside_if") or ""
-    if w.startswith("original"):
-        y = year(r)
-        return f"if {y} original" if y else "if original"
-    return w
+def edition_price(e: dict) -> str:
+    """'$222' (sold-based) or '$200 asking' or 'no price'."""
+    if e.get("sold") is not None:
+        return money(e["sold"])
+    if e.get("ask") is not None:
+        return f"{money(e['ask'])} asking"
+    return "no price"
 
 
 def line(r: dict) -> str:
-    """The row's second price: 'or $200 if 1974 original', or with one copy for sale
-    'up to $200 if 1974 original · 1 listed'."""
-    up = money(r.get("value_upside"))
-    if listed(r) == 1:
-        return f"up to {up} {words(r)} · 1 listed"
-    return f"or {up} {words(r)}"
+    """'1974 original $222 / 2014 reissue $11 · sold-based VG'."""
+    eds = r.get("editions") or []
+    s = " / ".join(f"{e['name']} {edition_price(e)}" for e in eds)
+    if any(e.get("sold") is not None for e in eds):
+        s += f" · sold-based {eds[0].get('grade') or ''}".rstrip()
+    return s
+
+
+def choices(r: dict) -> list[tuple[str, str]]:
+    """The taps that settle it: (edition id, what to look for), then Hold."""
+    out = [(str(e["id"]), e["choice"]) for e in r.get("editions") or [] if e.get("choice")]
+    return out + [(HOLD, "Can't tell yet")]
 
 
 def floor(tiers: dict | None, min_tier: str) -> float:
@@ -61,55 +64,77 @@ def floor(tiers: dict | None, min_tier: str) -> float:
 
 
 def annotate(recs: list[dict], cfg: dict | None, tiers: dict | None, min_tier: str) -> list[dict]:
-    """Mark each open Check pressing row: `upside_line`, `rank_value` (the common price
-    plus a share of the upside, a smaller share when one copy is for sale) and
-    `upside_clears` (the upside is at or above min_tier's floor). Others rank by value."""
+    """Mark each row's pressing state (`pstate`), `rank_value`, and for an open check
+    `upside_line` and `upside_clears` (the sought-after edition is at or above min_tier's
+    floor). Idempotent."""
     cfg = cfg or {}
-    w, w1 = float(cfg.get("upside_rank_weight", 0.25)), float(cfg.get("upside_rank_weight_one", 0.1))
+    spread = float(cfg.get("approx_spread", 0.3))
     bar = floor(tiers, min_tier)
     for r in recs:
-        r["rank_value"] = r.get("value") or 0
-        if not open_check(r):
+        v = r.get("value")
+        r["rank_value"] = (v or 0) - (THIN_RANK if r.get("thin") else 0)
+        if open_check(r):
+            r["pstate"] = "investigate"
+            up = r.get("value_upside")
+            r["upside_line"] = line(r)
+            r["rank_value"] = float(up or v or 0)
+            r["upside_clears"] = up is not None and float(up) >= bar
+            if r.get("tier"):
+                r["tier_common"], r["tier"] = r["tier"], ""  # no tier colour until known
             continue
-        up = float(r["value_upside"])
-        r["upside_line"] = line(r)
-        r["rank_value"] = (r.get("value") or 0) + (w1 if listed(r) == 1 else w) * up
-        r["upside_clears"] = up >= bar
+        hi = r.get("value_high")
+        if (r.get("kind") == "master" and not r.get("pressing_ids") and not r.get("thin")
+                and v is not None and hi and money(hi) != money(v) and hi > v * (1 + spread)):
+            r["pstate"] = "approx"
+            r["approx"] = f"~{money(v)}–{money(hi).removeprefix('$')}"
+            r["upside_line"] = "multiple pressings"
+        elif v is None and r.get("kind") != "read":
+            r["pstate"] = "unknown"
+        else:
+            r["pstate"] = "confirmed" if r.get("pressing_ids") else "price"
     return recs
+
+
+def _edition(r: dict, got: str) -> dict | None:
+    eds = r.get("editions") or []
+    if got in LEGACY:
+        return next((e for e in eds if e.get("role") == got), None)
+    return next((e for e in eds if str(e.get("id")) == got), None)
 
 
 def rule(recs: list[dict], rulings: dict[str, str], rkey, tiers: dict | None,
          thin_n: int = 1) -> list[dict]:
-    """Apply the owner's pressing rulings ({rkey: 'up' | 'common'}): the record is no
-    longer a check; its price and link are the pressing named. The original's price from
-    `thin_n` or fewer copies for sale reads as a thin market."""
+    """Apply the owner's pressing rulings ({rkey: edition id | 'up' | 'common' | 'hold'}):
+    a chosen edition confirms that release (its price, from sales when there is a
+    sold-based figure, and its link); Hold keeps the check open, marked held."""
     for r in recs:
         got = rulings.get(rkey(r))
-        if got not in RULINGS or not r.get("check_pressing") or r.get("renamed"):
+        if not got or not r.get("check_pressing") or r.get("renamed"):
+            continue
+        if got == HOLD:
+            r["held"] = True
+            continue
+        e = _edition(r, got)
+        if e is None:
             continue
         r["check_pressing"] = False
         r["pressing_ruled"] = got
-        if got == "up":
-            y = year(r)
-            if r.get("value_upside"):
-                r["value"] = float(r["value_upside"])
-                r["tier"] = tier(r["value"], tiers) if tiers else r.get("tier_if_sold") or r.get("tier")
-            n = listed(r)
-            for k in ("thin", "tier_if_sold", "trust"):  # the common price's market
-                r.pop(k, None)
+        r["pressing_ids"] = [str(e["id"])]
+        r["pressing"] = f"you said it's the {e['name']}"
+        for k in ("thin", "tier_if_sold", "trust", "tier_common"):  # the common price's market
+            r.pop(k, None)
+        r["flip"] = False  # never FLIP on a pressing's price alone
+        if e.get("sold") is not None:
+            r["value"] = float(e["sold"])
+            r["source"] = f"sold-based {e.get('grade') or ''} price of the {e['name']} (Discogs suggestion)"
+            r["price_for_sale"] = e.get("for_sale")
+        elif e.get("ask") is not None:
+            r["value"] = float(e["ask"])
+            n = e.get("for_sale")
+            r["source"] = f"lowest asking price of the {e['name']}" + (f" ({n} for sale)" if n is not None else "")
             r["price_for_sale"] = n
             market.annotate([r], thin_n)  # one copy for sale: "1 copy at $200"
-            r["flip"] = False  # never FLIP on a pressing's asking price alone
-            if r.get("upside_id"):
-                r["pressing_ids"] = [str(r["upside_id"])]
-            r["pressing"] = f"you said it's the {y or ''} original".replace("  ", " ")
-            r["source"] = (f"lowest asking price of the {y} original" if y else
-                           "lowest asking price of the dearer pressing") + (
-                               f" ({n} for sale)" if n is not None else "")
-        else:
-            if r.get("common_id"):
-                r["pressing_ids"] = [str(r["common_id"])]
-            r["pressing"] = "you said it's the reissue" if r.get("reissue_note") else \
-                "you said it's a common pressing"
+        if r.get("value") is not None and tiers and not r.get("thin"):
+            r["tier"] = tier(r["value"], tiers)
         r["value_upside"] = None
     return recs

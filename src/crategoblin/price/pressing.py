@@ -41,6 +41,7 @@ class Pressing:
     ask: float | None = None
     for_sale: int | None = None
     trusted: bool = False
+    sold: float | None = None          # Discogs' sold-based suggestion at [pressing] sold_grade
 
 
 @dataclass
@@ -365,6 +366,8 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
     if sc:
         common_ids.discard(sc[0].id)
     cands = candidates(pressings, common_ids, cfg)
+    if sc and sc[0].id not in {q.id for q in cands}:
+        cands.append(sc[0])
     if not cands:
         return pin(client, p, pressings, cfg, trust)
     if p.rough:
@@ -372,26 +375,22 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
         common_ids = set(p.common_ids) or common_ids
     if p.value is None:
         return p
-    for q in cands:
-        price(client, q, trust)
-    up = [q for q in cands if q.trusted and q.ask >= p.value + cfg["min_upside"]]
-    if not up and sc:
-        # the price is a reissue's and the original is scarce, with no trusted asking
-        # price of its own (none or one hopeful copy for sale): still worth a look
-        p = pin(client, p, pressings, cfg, trust)
-        if p.pressing:
-            return p
-        orig, re_ = sc
-        if orig.ask is None and orig.for_sale is None:
-            price(client, orig, trust)
-        if orig.ask is not None and orig.ask < p.value + cfg["min_upside"]:
-            return p  # the original is not dear after all
-        return scarce(client, p, orig, re_, pressings)
-    if not up:
+    common = next((q for q in sorted(pressings, key=lambda q: (-q.have, q.id))
+                   if q.id in common_ids), None)
+    for q in [*cands, *([common] if common else [])]:
+        if q.ask is None and q.for_sale is None:
+            price(client, q, trust)
+        sold(client, q, cfg)
+
+    def against(q: Pressing) -> Pressing | None:
+        return sc[1] if sc and q.id == sc[0].id else common
+
+    high = [q for q in cands if opportunity(q, against(q), p.value, cfg)]
+    if not high:
         return pin(client, p, pressings, cfg, trust)
-    v = Verdict(upside=max(up, key=lambda q: q.ask),
-                common=next((q for q in sorted(pressings, key=lambda q: -q.have)
-                             if q.id in common_ids), None))
+    up = max(high, key=lambda q: (ref(q) or 0, q.want))
+    common = against(up)
+    v = Verdict(upside=up, common=common)
     reads = list(p.reads)
     text = p.text
     found, how = identify(pressings, reads, text, cfg)
@@ -423,15 +422,95 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
         p.pressing_ids = [str(q.id) for q in v.identified]
         p.tells = tells(client, v)
         return p
-    if sc and v.upside.id == sc[0].id:
-        return scarce(client, p, sc[0], sc[1], pressings)
     p.check_pressing = True
-    p.value_upside = v.upside.ask
-    p.upside_if = if_words(v, pressings)
-    mark_upside(p, v.upside, v.common)
-    p.value_high = max(p.value_high or 0, v.upside.ask)
+    p.value_upside = ref(up)  # what it ranks by: the sought-after edition's sold-based value
+    mark_upside(p, up, common)
+    gap = int(cfg.get("reissue_gap") or 15)
+    if common and common.year and up.year and common.year >= up.year + gap:
+        same = common.ask is not None and p.value is not None and abs(common.ask - p.value) < 0.01
+        p.reissue_note = f"{common.year} reissue" if same else "price of the common copies"
+    p.editions = editions(up, common, cfg)
+    p.upside_if = f"if {p.editions[0]['name']}"
     p.tells = tells(client, v)
     return p
+
+
+# ---- opportunity ----------------------------------------------------------------------
+
+def sold(client, q: Pressing, cfg: dict) -> None:
+    """q.sold: Discogs' sold-based price suggestion at the configured grade (None when
+    there is none, or the endpoint refuses)."""
+    from crategoblin.price import suggest
+
+    g = suggest.for_client(client, cfg.get("suggestions") or {}).get(q.id)
+    q.sold = (g or {}).get(cfg.get("sold_grade", "VG"))
+
+
+def ref(q: Pressing) -> float | None:
+    """An edition's price for comparing: sold-based, else its asking price."""
+    return q.sold if q.sold is not None else q.ask
+
+
+def opportunity(up: Pressing, common: Pressing | None, common_value: float | None,
+                cfg: dict) -> bool:
+    """Is `up` worth a look next to the common copies? A price gap backed by sales (or by
+    several asking listings when there is no sold-based figure: never one listing), and
+    collectors wanting it: wants per copy for sale, or more wants than the common
+    edition. Scarcity alone, or one dear listing, is not enough."""
+    base = common.sold if common and common.sold is not None else common_value
+    if up.sold is not None:
+        price_ = up.sold
+    elif up.ask is not None and (up.for_sale or 0) >= int(cfg.get("ask_min_listings", 3)):
+        price_ = up.ask
+    else:
+        return False
+    if base is None or up.want < int(cfg.get("min_want", 5)):
+        return False
+    gap_ok = (price_ - base >= float(cfg.get("sold_gap_min", cfg.get("min_upside", 15)))
+              and price_ >= float(cfg.get("sold_ratio_min", 2.0)) * max(base, 1.0))
+    demand = up.want / max(up.for_sale or 0, 1) >= float(cfg.get("demand_min", 10))
+    want_gap = up.want - (common.want if common else 0) >= int(cfg.get("want_gap_min", 25))
+    return gap_ok and (demand or want_gap)
+
+
+def _name(q: Pressing, other: Pressing | None, up: bool) -> str:
+    """'1974 original', '2014 reissue', else 'year label'."""
+    if q.year and other and other.year:
+        if up and q.year < other.year:
+            return f"{q.year} original"
+        if not up and q.year > other.year:
+            return f"{q.year} reissue"
+    return " ".join(str(x) for x in (q.year, q.label) if x) or "other pressing"
+
+
+def choice(q: Pressing, other: Pressing | None) -> str:
+    """What to look for on the copy, from what differs between the two in the data:
+    label and catalog number, else the catalog number, else year/country/sound; '' when
+    the data shows no difference."""
+    if other is None or _alnum(q.label) != _alnum(other.label):
+        return f"{q.label} {q.catno}".strip()
+    if q.catno and _alnum(q.catno) != _alnum(other.catno):
+        return q.catno
+    mine = [str(q.year or ""), q.country, _sound(q.fmt)]
+    if mine == [str(other.year or ""), other.country, _sound(other.fmt)]:
+        return ""
+    return " ".join(b for b in mine if b)
+
+
+def editions(up: Pressing, common: Pressing | None, cfg: dict) -> list[dict]:
+    """The two editions of a Check pressing row, with equal weight: the sought-after one
+    and the common one (name, label, catalog number, sold-based at the grade, asking,
+    for sale, want, and the choice that confirms it)."""
+    out = []
+    for q, other, role in ((up, common, "up"), (common, up, "common")):
+        if q is None:
+            continue
+        out.append({"id": q.id, "role": role, "name": _name(q, other, role == "up"),
+                    "label": q.label, "catno": q.catno, "year": q.year, "country": q.country,
+                    "sold": q.sold, "grade": cfg.get("sold_grade", "VG"), "ask": q.ask,
+                    "for_sale": q.for_sale, "want": q.want, "have": q.have,
+                    "choice": choice(q, other)})
+    return out
 
 
 def mark_upside(p, up: Pressing, common: Pressing | None) -> None:
@@ -439,28 +518,3 @@ def mark_upside(p, up: Pressing, common: Pressing | None) -> None:
     ruling on the record ("It's the original"), and its link."""
     p.upside_id, p.upside_year, p.upside_listed = up.id, up.year, up.for_sale
     p.common_id = common.id if common else ""
-
-
-def scarce(client: Client | None, p, orig: Pressing, re_: Pressing,
-           pressings: list[Pressing]) -> object:
-    """Check pressing for a reissue-priced album with a scarce original: the reissue's
-    price stays the value; the original is shown with what is known of its market
-    ("$11 2014 reissue · original 1974: 1 for sale at $200, 143 want")."""
-    v = Verdict(upside=orig, common=re_)
-    if orig.ask is not None and orig.for_sale:
-        market = f"{orig.for_sale} for sale at ${orig.ask:,.0f}"
-    else:
-        market = "none for sale"
-    if client is not None and re_.ask is None and re_.for_sale is None:
-        price(client, re_, {"min_have": 0, "max_listings": 0})
-    p.check_pressing = True
-    p.value_upside = orig.ask if orig.trusted else None
-    p.upside_if = f"original {orig.year}: {market}, {orig.want:,} want"
-    mark_upside(p, orig, re_)
-    # name the reissue only when the price is its own
-    same = re_.ask is not None and p.value is not None and abs(re_.ask - p.value) < 0.01
-    p.reissue_note = f"{re_.year} reissue" if same else "price of the common copies"
-    if p.value_upside:
-        p.value_high = max(p.value_high or 0, p.value_upside)
-    p.tells = tells(client, v)
-    return p

@@ -20,7 +20,7 @@ def test_there_is_a_case_of_each_kind():
     assert ALL["logos-firesides-and-guitars"]["ruling"] == "suspected"
 
 
-@pytest.mark.parametrize("cid", sorted(ALL))
+@pytest.mark.parametrize("cid", sorted(c for c in ALL if not ALL[c].get("open")))
 def test_case_passes(cid):
     ok, bad = cases.run(ROOT, CFG, ALL[cid])
     assert ok, bad
@@ -44,3 +44,9 @@ def test_the_stitched_name_case_catches_the_old_gate(monkeypatch):
     monkeypatch.setattr(vlm, "stitched", lambda *a: False)
     ok, bad = cases.run(ROOT, CFG, ALL["john-gary-williams"])
     assert not ok and any("named_as_picked" in b for b in bad)
+
+
+@pytest.mark.parametrize("cid", sorted(c for c in ALL if ALL[c].get("open")))
+def test_open_cases_run(cid):
+    """A known miss (open = true) runs from its fixture; it need not pass yet."""
+    cases.run(ROOT, CFG, ALL[cid])

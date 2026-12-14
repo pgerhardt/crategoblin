@@ -93,6 +93,37 @@ class Suggester:
         return parse(d) or None
 
 
+class _Plain:
+    """for_client's answer for a client with no cache of its own (a test's fake)."""
+
+    def __init__(self, client):
+        self.c = client
+
+    def get(self, rid: str) -> dict[str, float] | None:
+        f = getattr(self.c, "price_suggestions", None)
+        if f is None:
+            return None
+        try:
+            return parse(f(rid)) or None
+        except DiscogsError:
+            return None
+
+
+_BY: dict[int, Suggester] = {}
+
+
+def for_client(client, cfg: dict):
+    """One Suggester per client (its refusal state shared), or a plain reader."""
+    if not isinstance(client, Client):
+        return _Plain(client)
+    if not cfg.get("enabled", True):
+        return _Plain(None)
+    s = _BY.get(id(client))
+    if s is None or s.c is not client:
+        s = _BY[id(client)] = Suggester(client, cfg)
+    return s
+
+
 def suggest_pass(client: Client, out: list, cfg: dict,
                  log: Callable[[str], None] = lambda s: None) -> None:
     """Fill `suggested` ({release id: {grade: usd}}) on the rows that have pressings to

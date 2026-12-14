@@ -1,0 +1,30 @@
+{
+ "job": "c3e8c177dacc",
+ "entry": {
+  "t": 148.6,
+  "crop": "crop_0149_0148.6s.jpg",
+  "ocr_text": "STERE0 | LONG PLAYRECORDS | COMPLETE | SOFTLIGHTSWARMMOOD | for dining, dreaming or romance | Concertos Under The Stars The World's Great Standards | The Ouiet Hanrs Rhapsody Symphony for Lovers",
+  "vlm_read": {
+   "is_record": true,
+   "artist": "",
+   "title": "SOFT LIGHTS - WARM MOOD",
+   "label": "STEREO LONG PLAY RECORDS",
+   "catalog_number": "5",
+   "other_text": "for dining, dreaming or romance\nConcertos Under The Stars - The World's Great Standards\nThe Quiet Hours - Rhapsody - Symphonies for Lovers"
+  },
+  "vlm_candidates": [
+   "101 Strings Soft Lights Warm Mood"
+  ],
+  "artist": "101 Strings",
+  "title": "Soft Lights Warm Mood",
+  "master_id": "3870469",
+  "method": "vlm"
+ },
+ "rows": [
+  {
+   "t": 148.6,
+   "artist": "101 Strings",
+   "title": "Soft Lights Warm Mood"
+  }
+ ]
+}

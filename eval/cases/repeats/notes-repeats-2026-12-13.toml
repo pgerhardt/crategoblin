@@ -1,0 +1,19 @@
+# One physical copy filmed more than once (the Dec 11 videos and the Hillcrest visit of
+# 2026-12-12 at the same store, and twice within one visit).
+id = "notes-repeats-2026-12-13"
+runs = "repeats"                     # how many groups the store history joins as one record
+job = "several"
+t = 0
+said_then = """The groups listed under "Likely repeats" in the forwarded review notes: 26 in
+the waiting queue, 7 overlapping rated records, and the Petra sleeve R003/R005."""
+truth = """pmg's forwarded notes (2026-12-13, eval/review-notes/2026-12-13-queue-notes.md):
+an assistant's write-up from the photos, forwarded by pmg; a tier below pmg's own rulings.
+The notes say to check the physical copies before merging inventory."""
+who = "pmg notes"
+when = "2026-12-14T05:12:50Z"
+ruling = "notes"
+
+[expect]
+groups = 34
+joined_min = 23                      # measured 2026-12-14: 23 joined (same Discogs entry);
+                                     # the 11 apart are each a wrong name on one side
