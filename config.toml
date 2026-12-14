@@ -213,6 +213,7 @@ max_upload_mb = 4000
 poll_seconds = 2           # how often the progress view refreshes
 use_vlm = true             # identify with the local vision model
 use_claude = true          # Claude fallback, under [budget] max_usd_per_video
+stream = true              # straighten covers while prices are fetched (they need only the names)
 thumb_px = 144             # list thumbnail size (square, 3x the 48 px row image)
 find_seconds = 1.5         # "Find it" strip: frames this far before and after a record
 find_width = 360           # ... at this width

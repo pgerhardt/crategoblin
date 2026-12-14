@@ -174,9 +174,10 @@ def thumbnail(img: np.ndarray, q: np.ndarray | None, px: int, cfg: dict) -> np.n
     return cv2.resize(sq, (px, px), interpolation=cv2.INTER_AREA)
 
 
-def make_thumbs(run: Path, ask, px: int, cfg: dict) -> dict:
+def make_thumbs(run: Path, ask, px: int, cfg: dict, crops: list[str] | None = None) -> dict:
     """Straightened thumbnails, covers/<crop>, for every record ranked in a run.
 
+    `crops` defaults to the ranked list's (it may be given before pricing, from the names).
     `ask(crop_path, prompt)` is the local model, asked `cfg["workers"]` crops at a time
     (the server batches them). Returns {crop: "straight" | "plain"}, in list order;
     a crop marked plain gets no file here, so the web app falls back to its plain crop."""
@@ -184,7 +185,6 @@ def make_thumbs(run: Path, ask, px: int, cfg: dict) -> dict:
 
     out = run / "covers"
     out.mkdir(exist_ok=True)
-    ranked = json.loads((run / "ranked.json").read_text())
 
     def one(crop: str) -> str | None:
         src = run / crop
@@ -197,7 +197,9 @@ def make_thumbs(run: Path, ask, px: int, cfg: dict) -> dict:
             cv2.imwrite(str(out / crop), th, [cv2.IMWRITE_JPEG_QUALITY, 82])
         return "plain" if th is None else "straight"
 
-    crops = list(dict.fromkeys(r["crop"] for r in ranked if r.get("crop")))
+    if crops is None:
+        ranked = json.loads((run / "ranked.json").read_text())
+        crops = list(dict.fromkeys(r["crop"] for r in ranked if r.get("crop")))
     with ThreadPoolExecutor(max(1, int(cfg.get("workers", 1)))) as ex:
         got = list(ex.map(one, crops))
     done = {c: g for c, g in zip(crops, got) if g is not None}
