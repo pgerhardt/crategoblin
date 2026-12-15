@@ -6,6 +6,7 @@ from PIL import Image
 
 from crategoblin import config
 from crategoblin.identify import catalog, handwriting
+from crategoblin.price import confidence
 from crategoblin.web import copyfact
 
 
@@ -72,3 +73,21 @@ def test_a_title_only_one_act_made_is_named():
     assert handwriting.only_act("LONG HARD CLIMB", [reddy], ink) is reddy
     assert handwriting.only_act("LONG HARD CLIMB", [reddy, c(2, "Ron Davies")], ink) is None
     assert handwriting.only_act("Greatest Hits", [c(3, "Helen Reddy", "Greatest Hits")], ink) is None
+
+
+def test_a_shops_note_that_names_the_record_takes_nothing_away():
+    """Basement Books, 2026-12-15: the note beside the title repeated it, and the name went."""
+    cfg = config.load(config.DEFAULT_PATH)["confidence"]
+    e = {"artist": "Mike Oldfield", "title": "Tubular Bells", "master_id": "15016", "method": "vlm",
+         "handwriting": "Mike Oldfield", "handwriting_text": '1973 MIKE OLDFIELD "TUBULAR BELLS" VG $6',
+         "vlm_read": {"artist": "Mike Oldfield", "title": "Tubular Bells"}}
+    handwriting.take_back(e)
+    assert e["title"] == "Tubular Bells" and e["note_named"] and "handwriting" not in e
+    conf, why = confidence.confidence(e, 1, cfg)
+    assert conf < cfg["min"] and why == ["name also on the store's note"]   # shown, to check
+    own = {"artist": "Lionel Richie", "title": "Lionel Richie", "method": "vlm",
+           "handwriting": "Lionel Richie"}
+    for text, stays in (("1982 LIONEL RICHIE VG/NM $8", True), ("LIONEL RICHIE", False)):
+        x = {**own, "handwriting_text": text}
+        handwriting.take_back(x)
+        assert bool(x.get("method")) is stays

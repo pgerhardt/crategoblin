@@ -1,0 +1,24 @@
+{
+ "entry": {
+  "t": 49.38,
+  "artist": "Mike Oldfield",
+  "title": "Tubular Bells",
+  "master_id": "15016",
+  "method": "vlm",
+  "handwriting": "Mike Oldfield",
+  "handwriting_text": "1973 MIKE OLDFIELD \"TUBULAR BELLS\" VG (C) $6 YOUR CHANCE TO OWN THIS ICONIC RECORD AT A BARGAIN PRICE!",
+  "ocr_text": "New Arrivals TUBULAR BELLS VG (t) +6 Mike Oldfield MIKE 1973",
+  "vlm_read": {
+   "is_record": true,
+   "artist": "Mike Oldfield",
+   "title": "Tubular Bells"
+  }
+ },
+ "row": {
+  "t": 49.38,
+  "artist": "Mike Oldfield",
+  "title": "Tubular Bells",
+  "kind": "master",
+  "id": "15016"
+ }
+}

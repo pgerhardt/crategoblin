@@ -1,0 +1,18 @@
+# A store's sticky note that repeats the title does not take the name away (2026-12-15)
+id = "tubular-bells-store-note"
+runs = "handwriting"
+
+job = "2e0e0791d23a"                 # Basement Books, crate 7
+t = 49.38
+record = "Mike Oldfield - Tubular Bells (Discogs master 15016), the title and artist also on the store's note"
+said_then = """Not found on Discogs: the name was right, then taken back as "handwriting"."""
+truth = "The cover says Tubular Bells; the note says the same."
+who = "claude"
+when = "2026-12-15T22:20:00Z"
+ruling = "open"
+cause = "handwriting"
+
+[expect]
+named_from_handwriting = true
+copy_fact = ""
+to_check = true

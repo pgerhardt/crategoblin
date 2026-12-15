@@ -159,8 +159,9 @@ def run_handwriting(data: dict) -> dict:
 
     e = dict(data["entry"])
     handwriting.take_back(e)
-    r = copyfact.annotate("", [{**data["row"], "handwriting": e["handwriting"]}], None)[0]
-    return {"named_from_handwriting": bool(e.get("method")), "copy_fact": r.get("copy_fact", "")}
+    r = copyfact.annotate("", [{**data["row"], "handwriting": e.get("handwriting", "")}], None)[0]
+    return {"named_from_handwriting": bool(e.get("method")), "copy_fact": r.get("copy_fact", ""),
+            "to_check": bool(e.get("note_named"))}
 
 
 def check(got: dict, expect: dict) -> list[str]:
