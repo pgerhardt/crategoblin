@@ -21,6 +21,8 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from rapidfuzz import fuzz
+
 from crategoblin.identify import catalog, ocr, vlm
 
 # send(model, request kwargs) -> {"text", "stop_reason", "input_tokens", "output_tokens"}
@@ -269,6 +271,16 @@ def _same_read(a: dict, b: dict) -> bool:
             and vlm._fold(str(a.get("title") or "")) == vlm._fold(str(b.get("title") or "")))
 
 
+def title_seen(entry: dict, c: catalog.Candidate) -> bool:
+    """Whether any telling word of the record's title was read on the cover, by the text
+    reader or the local model."""
+    read = " ".join([str(entry.get("ocr_text") or ""),
+                     *(str(v or "") for v in (entry.get("vlm_read") or {}).values())])
+    words = [w for w in vlm._fold(read).split() if len(w) > 2]
+    title = {w for w in vlm._fold(c.title or "").split() if len(w) > 2 and w not in vlm._FILLER}
+    return not title or any(fuzz.ratio(t, w) >= 80 for t in title for w in words)
+
+
 def try_model(asker: Asker, con: sqlite3.Connection, crop: Path, entry: dict, cfg: dict,
               model: str, lines: list[ocr.Line], escalation: bool = False
               ) -> tuple[catalog.Candidate | None, dict]:
@@ -286,6 +298,12 @@ def try_model(asker: Asker, con: sqlite3.Connection, crop: Path, entry: dict, cf
         i = d.get("choice")
         if isinstance(i, int) and 1 <= i <= len(cands):
             c = cands[i - 1]
+            if cfg.get("one_word_needs_title") and vlm.album_unsaid(
+                    {**d, "other_text": read.get("other_text")}, c):
+                return None, {**d, "rejected": c.text}
+            if cfg.get("unsure_needs_title") and not d.get("confident", True) \
+                    and not title_seen(entry, c):
+                return None, {**d, "rejected": c.text}
             if (vlm.title_fits(d, c, cfg.get("min_title_ratio", 0)) and vlm.artist_fits(
                     d, c, cfg.get("min_artist_ratio", 0), cfg.get("min_artist_name_len", 5))) \
                     or (vlm.readable(read) and vlm.spelled_out(read, c, cfg)):

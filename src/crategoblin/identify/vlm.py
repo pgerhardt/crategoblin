@@ -258,6 +258,14 @@ def candidates_for(con: sqlite3.Connection, d: dict, ocr_cands: list[dict], cfg:
             out.append(c)
         if len(out) >= cfg["verify_candidates"]:
             break
+    if not out and cfg.get("label_as_artist"):
+        for c in found:  # the company's name read as the artist ("BOWMAR")
+            k = catalog.normalize(c.text)
+            if k and k not in seen and company_read(con, d, c):
+                seen.add(k)
+                out.append(c)
+            if len(out) >= cfg["verify_candidates"]:
+                break
     if not out and spelled:  # nothing fits the fields as read: records the cover spells out
         whole = [c for c in found if spelled_out(d, c, cfg)]
         # ... unless another record of the act read also holds every title word read: a
@@ -281,6 +289,16 @@ def candidates_for(con: sqlite3.Connection, d: dict, ocr_cands: list[dict], cfg:
             if len(out) >= cfg["verify_candidates"]:
                 break
     return out
+
+
+def company_read(con, d: dict, c: catalog.Candidate) -> bool:
+    """The title read is the record's whole title, and the artist read is the company that put
+    it out: "BOWMAR" / "Songs of the Presidency" is the Jimmy Joyce Singers on Bowmar."""
+    artist, title = str(d.get("artist") or ""), _fold(str(d.get("title") or ""))
+    words = [w for w in title.split() if w not in _FILLER]
+    return (bool(artist.strip()) and len(words) >= 2
+            and fuzz.ratio(title, _fold(c.title or "")) >= 90
+            and catalog.on_label(con, artist, c, 90))
 
 
 _SIDES: dict[str, object] = {}
@@ -714,10 +732,22 @@ def _one_word(d: dict, c: catalog.Candidate) -> bool:
     return not read & {w for w in _fold(c.title or "").split() if w not in _FILLER}
 
 
+def album_unsaid(d: dict, c: catalog.Candidate) -> bool:
+    """Only a name read, and the pick is "The <name> Album", a word nothing on the cover said:
+    any of the act's records fits as well ("That's That" was named The Michael Johnson Album)."""
+    title = {w for w in _fold(c.title or "").split() if w not in _FILLER}
+    act = set(_fold(c.artist or "").split())
+    if title - act != {"album"}:
+        return False
+    read = set(_fold(" ".join(str(d.get(k) or "") for k in (
+        "artist", "title", "other_text", "label"))).split())
+    return "album" not in read
+
+
 def passes_gates(d: dict, c: catalog.Candidate, cfg: dict) -> bool:
     """Whether a candidate agrees with the title and artist read (see the two checks), or
     is spelled out whole on the cover (spelled_out)."""
-    if cfg.get("one_word_needs_title") and _one_word(d, c):
+    if cfg.get("one_word_needs_title") and (_one_word(d, c) or album_unsaid(d, c)):
         return False
     return (title_fits(d, c, cfg.get("min_title_ratio", 0), cfg.get("split_sides", False))
             and artist_fits(
@@ -809,6 +839,15 @@ def title_fits(d: dict, c: catalog.Candidate, min_ratio: float, sides: bool = Fa
     if max(fuzz.ratio(read, cand), fuzz.token_sort_ratio(read, cand)) >= min_ratio:
         return True
     if len(r) >= 2 and f" {read} " in f" {cand} ":
+        return True
+    # ... or with its "The" left out ("The Bingo Long Traveling All-Stars" in "Music From The
+    # Original Motion Picture Soundtrack Bingo Long Traveling All Stars")
+    if len(r) >= 5 and f" {read.removeprefix('the ')} " in f" {cand} ":
+        return True
+    # five telling words or more, all of them in the record's credit and title: composers read
+    # into the title ("Khachaturian: Masquerade Suite / Tchaikovsky: Francesca da Rimini")
+    tell = r - _FILLER
+    if len(tell) >= 5 and len(tell & k) >= 3 and tell <= set(_fold(c.text).split()):
         return True
     # three words or more read in order, with words skipped between them: a cover's
     # headline drops filler ("More Fabulous Fifties" is "More Songs Of The Fabulous Fifties")

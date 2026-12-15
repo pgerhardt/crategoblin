@@ -444,3 +444,22 @@ def test_greatest_hits_needs_its_artist_on_the_cover():
     assert not vlm.hits_unseen({"ocr_text": "GREATEST HITS"}, ross)  # too little text to judge by
     surrender = catalog.Candidate("master", 2, "Diana Ross", "Surrender", 1971, 0.0)
     assert not vlm.hits_unseen({"ocr_text": text}, surrender)  # a title of its own
+
+
+def test_a_name_alone_is_not_the_album_called_album():
+    mj = catalog.Candidate("master", 1, "Michael Johnson", "The Michael Johnson Album", 1978, 0.0)
+    cfg = {"one_word_needs_title": True, "min_title_ratio": 60, "min_artist_ratio": 60}
+    read = {"artist": "MICHAEL JOHNSON", "title": "", "other_text": ""}
+    assert not vlm.passes_gates(read, mj, cfg)
+    assert vlm.passes_gates({**read, "title": "The Michael Johnson Album"}, mj, cfg)
+    anka = catalog.Candidate("master", 2, "Paul Anka", "Anka", 1974, 0.0)
+    assert vlm.passes_gates({**read, "artist": "Anka"}, anka, cfg)
+
+
+def test_a_title_read_with_its_composers_fits():
+    c = catalog.Candidate("master", 1, "Aram Khachaturian / Pyotr Ilyich Tchaikovsky, Leopold "
+                          "Stokowski", "Masquerade Suite / Francesca Da Rimini, Symphonic "
+                          "Fantasia, Op. 32", 1950, 0.0)
+    read = "Khachaturian: Masquerade Suite / Tchaikovsky: Francesca da Rimini"
+    assert vlm.title_fits({"title": read}, c, 75)
+    assert not vlm.title_fits({"title": read.replace("Francesca", "Romeo")}, c, 75)

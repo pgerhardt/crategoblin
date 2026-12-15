@@ -24,7 +24,13 @@ brackets.
 5. **The label under a 45's centre hole.** IMG_5966.mov at 0:04.8 is the Luis Oliveira EP with Roy
    Hamilton's label showing through the hole. When the app names the one underneath, is that wrong,
    or just a second sighting of it? [open](https://app.crategoblin.com/jobs/c79db5298ef5/still/crop_0005_0004.8s.jpg) [wrong]
-6. **Run your old crates through tonight's version?** New uploads get it. Your existing crates keep
+6. **Who to show when the cover only names the company.** Example: IMG_5926.MOV at 1:21, "The
+   Treasury Of The Golden West", says only "The Longines Symphonette Recording Society". That is the
+   company that sold it; Discogs files it under Ken Carson and the Choraliers. I can name these (also
+   "Songs Of The Presidency", IMG_5962.mov at 0:30, Bowmar on the cover, the Jimmy Joyce Singers on
+   Discogs). Should the app show the Discogs performer?
+   [open](https://app.crategoblin.com/jobs/c3e8c177dacc/still/crop_0079_0081.1s.jpg) [they stay without a name]
+7. **Run your old crates through tonight's version?** New uploads get it. Your existing crates keep
    the names and pictures they have. A re-run would add the records that were missed and use the
    better pictures; everything you ruled on stays exactly as you left it. [not re-run]
 

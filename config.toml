@@ -148,6 +148,7 @@ search_candidates = 20   # catalog hits for the model's reading
 verify_candidates = 5    # distinct records shown to the model to pick from
 check_ocr = true         # also read OCR-named crops; drop the OCR name if the titles disagree
 printed_numbers = true   # still unnamed: a catalog number and a title both printed on the cover
+label_as_artist = false  # nothing fits: the artist read may be the company (off: the keys name the company)
 hits_need_artist = true  # "Greatest Hits" by an act the cover's text never names: not named by it
 one_word_needs_title = true  # one word read, no title: the record's title must be on the cover too
 title_only_label = true  # only a title read: a label read too must be one the record came out on
@@ -179,6 +180,7 @@ max_usd_total = 10.0       # stop once all runs together have spent this (data/c
 ledger = "data/claude_spend.json"
 answer_cache = "data/claude_answers.json"  # shared by all runs: same crop, same answer
 workers = 4               # crops asked side by side (the budget check holds for all of them)
+unsure_needs_title = true  # an answer it is unsure of needs a word of the title on the cover
 
 [claude.effort]
 claude-haiku-5-5 = "low"
