@@ -334,3 +334,32 @@ def test_by_catno_finds_a_common_number_on_the_label_read(tmp_path):
     con.close()
     cat = catalog.Catalog(db, ['7"'])
     assert [c.id for c in catalog.by_catno(cat, "163", "Hit Records", 20, 70)] == [5000]
+
+
+def test_a_sightings_other_frames_vote_on_label_and_number(tmp_path):
+    """The sharpest frame of The Association's single read only "V-747" off the label turns;
+    the other frames read the label and the act: the merged reading carries them, and a
+    label two frames agree on wins over a third frame's misreading."""
+    import sqlite3
+    db = tmp_path / "c.db"
+    con = sqlite3.connect(db)
+    con.executescript(catalog.SCHEMA)
+    con.execute("INSERT INTO releases VALUES (?,?,?,?,?,?,?,?,?)",
+                (1, None, "The Association", "Cherish", "Valiant Records", "V-747", "US", 1966,
+                 '7"'))
+    con.execute("INSERT INTO releases_fts(releases_fts) VALUES ('rebuild')")
+    con.commit()
+    con.close()
+    cat = catalog.Catalog(db, ['7"'])
+    cfg = {"search_candidates": 20, "label_ratio": 70}
+    d = {"is_record": None, "artist": None, "title": None, "label": None,
+         "catalog_number": "V-747"}
+    reads = [{"is_record": True, "artist": "The Association", "title": "Don't Blame It On Me",
+              "label": "Valiant", "catalog_number": "V-747"},
+             {"is_record": True, "artist": "", "title": "", "label": "Valiant Records",
+              "catalog_number": "V-741"}]
+    got = vlm.vote_frames(cat, d, reads, [], cfg)
+    assert got["label"] in ("Valiant", "Valiant Records") and got["artist"] == "The Association"
+    assert got["catalog_number"] == "V-747" and vlm.readable(got)
+    sharp = {**reads[0], "label": "Capitol"}  # one frame's odd label loses to two that agree
+    assert vlm.vote_frames(cat, sharp, reads, [], cfg)["label"] != "Capitol"

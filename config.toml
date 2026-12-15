@@ -601,6 +601,8 @@ allowed = ['7"']           # name and price 7-inch pressings only, with the same
 min_segment_seconds = 0.3  # first look (2026-12-12, IMG_5964/5965): 0.2 cut a single in two
 still_threshold = 14.0     # labels seen through a sleeve hole move more as the stack is flipped
 merge_threshold = 15.0     # ... and the hand turning a label made extra cuts at 12
+alt_frames = 2             # save each sighting's next 2 sharpest frames too (alt_*.jpg)
+alt_gap_seconds = 0.3      # ... at least this far from the best frame and each other
 
 [singles.identify]
 merge_by_catno = true      # neighbours with the same catalog number read off the label are one single
@@ -619,6 +621,7 @@ exact_artist = true        # ... and if the model picks none (a B-side read), on
 exact_artist_ratio = 85    # artist read vs the credit (rapidfuzz token_set_ratio, folded)
 exact_artist_only = true   # ... among those whose artist fits, when other acts share the number (2026-12-14)
 exact_no_artist = true     # no artist read, number + label find one record: it (an EP lists songs)
+alt_frames = 2             # a label not settled by its sharpest frame: read 2 more frames, vote label + number
 catno_side_fit = 85        # label reads disagree on a number, both real: the one whose record fits the title/artist read
 catno_prefixes = ["45", "45EP", "EP", "45RPM", "STEREO", "MONO"]  # format marks read before a catalog number ("45EP SPA-7-12")
 read_during_ocr = true     # the model reads every label while OCR runs (GPU and CPU side by side)
