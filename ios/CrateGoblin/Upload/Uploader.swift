@@ -307,6 +307,7 @@ final class Uploader: NSObject, ObservableObject {
                 // piece (it spaces those wake-ups further and further apart). The box keeps
                 // what arrived if it is cut off.
                 let whole = !active && biggest >= left
+                    && (at.offset == 0 || Self.freeBytes() > left + (1 << 30))  // room to copy
                 let count = whole ? left : min(chunk, left)
                 let piece = at.offset == 0 && count == size
                     ? src : try Self.cut(src, from: at.offset, count: count)
@@ -326,6 +327,12 @@ final class Uploader: NSObject, ObservableObject {
                 inFlight.remove(key)
             }
         }
+    }
+
+    static func freeBytes() -> Int {
+        let v = try? FileManager.default.temporaryDirectory
+            .resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        return Int(v?.volumeAvailableCapacityForImportantUsage ?? 0)
     }
 
     /// Pieces left behind when the app was stopped mid-send.
