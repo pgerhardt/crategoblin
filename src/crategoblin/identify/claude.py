@@ -286,13 +286,14 @@ def try_model(asker: Asker, con: sqlite3.Connection, crop: Path, entry: dict, cf
         i = d.get("choice")
         if isinstance(i, int) and 1 <= i <= len(cands):
             c = cands[i - 1]
-            if vlm.title_fits(d, c, cfg.get("min_title_ratio", 0)) and vlm.artist_fits(
-                    d, c, cfg.get("min_artist_ratio", 0), cfg.get("min_artist_name_len", 5)):
+            if (vlm.title_fits(d, c, cfg.get("min_title_ratio", 0)) and vlm.artist_fits(
+                    d, c, cfg.get("min_artist_ratio", 0), cfg.get("min_artist_name_len", 5))) \
+                    or (vlm.readable(read) and vlm.spelled_out(read, c, cfg)):
                 return c, d
             return None, {**d, "rejected": c.text}
         if attempt or not vlm.readable(d) or (vlm.readable(read) and _same_read(d, read)):
             return None, d
-        cands = vlm.candidates_for(con, d, entry.get("candidates", []), cfg)
+        cands = vlm.candidates_for(con, d, entry.get("candidates", []), cfg, spelled=False)
         if not cands:
             return None, d
     return None, d

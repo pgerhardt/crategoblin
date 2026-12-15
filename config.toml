@@ -81,6 +81,7 @@ khachaturian = ["chatschaturjan", "khatchaturian", "katchaturian"]
 [catalog]
 db_path = "data/discogs/catalog-kinds.db"  # relative to the repo root; built 2026-12-12 with vinyl kinds (catalog.db: the older build, no kinds)
 sides_db = "data/discogs/sides-7in.db"  # every side's title of 7-inch releases (`cg sides-build`): a B-side read finds its single
+artists_db = "data/discogs/artists.db"   # aliases and group members (`cg artists-build`, from the artists dump)
 details_db = "data/discogs/release-details.db"  # formats, tracks, identifiers per vinyl release (`cg details-build`): not asked of the API
 dump_dir = "data/discogs"
 vinyl_formats = ["Vinyl"]             # release formats kept in the releases table
@@ -136,6 +137,9 @@ check_ocr = true         # also read OCR-named crops; drop the OCR name if the t
 min_title_ratio = 85     # a picked record's title must match the title read this well
 min_artist_ratio = 85    # ... and its artist the artist read (compilations exempt) ...
 min_artist_name_len = 5  # ... or share one name this long ("Steve & Eydie" / "Steve Lawrence")
+spelled_share = 0.85      # ... or nearly every word of its credit and title (this share) is in what was read
+spelled_words = 3         # ... counting at least this many distinct words (the cover spells the record out)
+spelled_rival_artist = 90 # ... unless another record of that act (this artist fit) holds every title word read
 min_candidate_score = 30  # ... each explaining at least this much of what it read (0-100)
 series_titles = ["Music Treasures of the World"]  # a series sleeve: read alone (no artist,
                            # no number) it names no disc (pmg's rulings W006, W169)
@@ -224,7 +228,7 @@ no_title = 0.5
 title_fit = 0.3
 no_artist = 0.5
 claude_unsure = 0.5      # Claude unsure of its pick and no title read locally
-artist_fit = 0.45
+artist_fit = 0.3        # artist read differs from the credit (alone: LP keys 12 right, 0 wrong made sure, 2026-12-14; was 0.45)
 artist_unread = 0.4      # OCR pick: artist nowhere in the cover text, same title by another artist
 
 [price_trust]  # a price is low trust when the priced pressing is barely owned and barely listed
@@ -622,7 +626,7 @@ exact_artist = true        # ... and if the model picks none (a B-side read), on
 exact_artist_ratio = 85    # artist read vs the credit (rapidfuzz token_set_ratio, folded)
 exact_artist_only = true   # ... among those whose artist fits, when other acts share the number (2026-12-14)
 exact_no_artist = true     # no artist read, number + label find one record: it (an EP lists songs)
-side_titles = false        # (off: 45s keys +1 right, +1 wrong, 2026-12-14) a label's title is looked up among every side of 7-inch singles ([catalog] sides_db)
+side_titles = false        # last try only, for a single nothing else named; off: 45s keys +1 right, +1 wrong (2026-12-14). A label's title is looked up among every side of 7-inch singles ([catalog] sides_db)
 side_title_fit = 90        # ... the side read vs a track title (rapidfuzz ratio, folded)
 alt_frames = 2             # a label not settled by its sharpest frame: read 2 more frames, vote label + number
 catno_side_fit = 85        # label reads disagree on a number, both real: the one whose record fits the title/artist read
@@ -635,6 +639,9 @@ enabled = true       # Discogs), wrong flat; see docs/overnight-2026-12-13.md se
 [singles.confidence]
 catno_agree = true         # a catalog-number match is sure only if the artist or a song read on the label agrees
 side_title_ocr = true      # an OCR pick is a strong match when the label reads the artist and either side's title
+
+[singles.confidence.penalty]
+artist_fit = 0.45          # a label's other name is often the writer ("Judy Garland" on a Rosemary Clooney single): stays unsure
 
 [singles.two_pass]
 top = 5                    # most singles are under $1: look up in full only those that could reach the top 5 (or Flip)

@@ -393,3 +393,25 @@ def test_a_b_side_label_finds_its_single_by_the_side_table(tmp_path):
     assert [(c.id, c.exact) for c in hits] == [(4267907, True)]
     assert vlm.side_hits(cat, {"artist": "Pat Boone", "title": "Kay's Lament"}, cfg) == []
     assert vlm.side_hits(cat, {"artist": "Kay Starr", "title": "Wheel Of Fortune"}, cfg) == []
+
+
+def test_a_record_spelled_out_on_the_cover_passes_in_other_fields():
+    """The read put the act in the title ("Mort Garson" / "Symphony For Soul The Total
+    Eclipse"); a partial title, another volume or a stitched credit does not pass."""
+    cfg = {"spelled_share": 0.85, "spelled_words": 3}
+    C = catalog.Candidate
+    d = {"artist": "Mort Garson", "title": "Symphony for Soul The Total Eclipse"}
+    assert vlm.spelled_out(d, C("master", 1, "The Total Eclipse", "Symphony For Soul", None, 0), cfg)
+    assert not vlm.passes_gates(
+        d, C("master", 1, "The Total Eclipse", "Symphony For Soul", None, 0),
+        {"min_title_ratio": 85, "min_artist_ratio": 85})
+    assert not vlm.spelled_out(d, C("master", 2, "Eclipse", "Total Eclipse Of The Heart", None, 0),
+                               cfg)
+    d = {"artist": "The Incomparable Mantovani", "title": "Plays The All Time Greatest Hits Vol. 4"}
+    assert not vlm.spelled_out(d, C("master", 3, "Mantovani", "Plays The All Time Greatest Hits "
+                                    "Vol. 1", None, 0), cfg)
+    d = {"artist": "Eddy Arnold", "title": "My World"}
+    assert not vlm.spelled_out(d, C("master", 4, "Eddy Arnold", "The World Of Eddy Arnold", None, 0),
+                               cfg)
+    assert not vlm.spelled_out(d, C("master", 4, "Eddy Arnold", "The World Of Eddy Arnold", None, 0),
+                               {})

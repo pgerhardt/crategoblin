@@ -255,3 +255,18 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-14 17:19 | singles-vote-IMG_5965 | 82 | 85.4 | 0.0 | 0.0 | 84.6 | 0.0 | 45s: 2 more frames per sighting, read when the sharpest does not settle it; vote label + number (vision step only; base on the same readings: 44/3 over the four) |
 | 2026-12-14 17:19 | singles-vote-IMG_5966 | 10 | 100.0 | 36.8 | 10.5 | 90.0 | 0.0 | 45s: 2 more frames per sighting, read when the sharpest does not settle it; vote label + number (vision step only; base on the same readings: 44/3 over the four) |
 | 2026-12-14 17:19 | singles-vote-IMG_5967 | 27 | 100.0 | 15.6 | 0.0 | 85.2 | 7.4 | 45s: 2 more frames per sighting, read when the sharpest does not settle it; vote label + number (vision step only; base on the same readings: 44/3 over the four) |
+| 2026-12-14 19:03 | lp6-spelled-283205C9 | 59 | 96.6 | 5.0 | 0.0 | 83.1 | 1.7 | cover spells the record out: passes the gates when nothing else fits (main: see notes 2026-12-14) |
+| 2026-12-14 19:03 | lp6-spelled-IMG_5922 | 43 | 100.0 | 4.3 | 2.2 | 95.3 | 2.3 | cover spells the record out: passes the gates when nothing else fits (main: see notes 2026-12-14) |
+| 2026-12-14 19:03 | lp6-spelled-IMG_5926 | 140 | 97.9 | 4.8 | 0.7 | 86.3 | 1.4 | cover spells the record out: passes the gates when nothing else fits (main: see notes 2026-12-14) |
+| 2026-12-14 19:03 | lp6-spelled-IMG_5954 | 45 | 95.6 | 6.5 | 0.0 | 93.3 | 0.0 | cover spells the record out: passes the gates when nothing else fits (main: see notes 2026-12-14) |
+| 2026-12-14 19:03 | lp6-spelled-IMG_5955 | 68 | 98.5 | 5.6 | 1.4 | 96.9 | 0.0 | cover spells the record out: passes the gates when nothing else fits (main: see notes 2026-12-14) |
+| 2026-12-14 19:03 | lp6-spelled-IMG_5958 | 66 | 86.4 | 0.0 | 0.0 | 0.0 | 0.0 | cover spells the record out: passes the gates when nothing else fits (main: see notes 2026-12-14) |
+| 2026-12-14 19:03 | lp6-spelled-IMG_5959 | 50 | 96.0 | 0.0 | 0.0 | 0.0 | 0.0 | cover spells the record out: passes the gates when nothing else fits (main: see notes 2026-12-14) |
+| 2026-12-14 19:03 | lp6-spelled-IMG_5960 | 78 | 98.7 | 2.5 | 1.2 | 87.0 | 1.3 | cover spells the record out: passes the gates when nothing else fits (main: see notes 2026-12-14) |
+| 2026-12-14 19:03 | lp6-spelled-IMG_5961 | 53 | 100.0 | 15.9 | 0.0 | 90.2 | 3.9 | cover spells the record out: passes the gates when nothing else fits (main: see notes 2026-12-14) |
+| 2026-12-14 19:03 | lp6-spelled-IMG_5962 | 47 | 100.0 | 14.5 | 0.0 | 82.6 | 4.3 | cover spells the record out: passes the gates when nothing else fits (main: see notes 2026-12-14) |
+| 2026-12-14 19:03 | lp6-spelled-IMG_5964 | 78 | 79.5 | 5.9 | 2.9 | 25.0 | 37.5 | cover spells the record out: passes the gates when nothing else fits (main: see notes 2026-12-14) |
+| 2026-12-14 19:03 | lp6-spelled-IMG_5965 | 82 | 84.1 | 1.4 | 0.0 | 92.3 | 0.0 | cover spells the record out: passes the gates when nothing else fits (main: see notes 2026-12-14) |
+| 2026-12-14 19:03 | lp6-spelled-IMG_5966 | 10 | 100.0 | 36.8 | 10.5 | 90.0 | 0.0 | cover spells the record out: passes the gates when nothing else fits (main: see notes 2026-12-14) |
+| 2026-12-14 19:03 | lp6-spelled-IMG_5967 | 27 | 100.0 | 15.6 | 0.0 | 85.2 | 7.4 | cover spells the record out: passes the gates when nothing else fits (main: see notes 2026-12-14) |
+| 2026-12-14 19:03 | lp6-spelled-IMG_5974 | 26 | 96.2 | 0.0 | 0.0 | 0.0 | 100.0 | cover spells the record out: passes the gates when nothing else fits (main: see notes 2026-12-14) |
