@@ -191,6 +191,12 @@
         .then(function (r) {
           if (!r.ok) throw r;
           note.textContent = "Saved";
+          if (f.classList.contains("sh-buy")) {  // the list behind: greyed until it is next loaded
+            var own = !f.querySelector("[name=undo]");
+            document.querySelectorAll('a.rec[data-sheet="/jobs/' + sh.dataset.job + "/sheet?t=" + sh.dataset.rkey + '"]').forEach(function (a) {
+              a.classList.toggle("bought", own);
+            });
+          }
           window.cgSheetReload(sh.dataset.job, sh.dataset.rkey, false);
         }).catch(function () { note.textContent = "Not saved: no connection? Tap again."; });
       return;
@@ -210,5 +216,7 @@
       }).catch(function () { note.textContent = "Not saved: mark it Wrong first, then try again."; });
   }, true);
 
+  // a link to another record of the page already open: only the hash changes
+  window.addEventListener("hashchange", fromHash);
   fromHash();
 })();

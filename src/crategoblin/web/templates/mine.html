@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "_ui.html" import gear with context %}
+{% block title %}{{ w.mine }} · crategoblin{% endblock %}
+{% block body %}
+<header class="top"><a class="back" href="/finds" aria-label="Back">‹</a><h1>{{ w.mine }}</h1>{{ gear() }}</header>
+{% if not rows %}<p class="quiet">{{ w.mine_empty }}</p>
+{% else %}
+<dl class="mine-sum"><div><dt>{{ w.paid }}</dt><dd>${{ "{:,.2f}".format(sum.paid) }}</dd><dd class="quiet">{{ sum.n }} record{{ "" if sum.n == 1 else "s" }}{% if sum.n_paid < sum.n %}, {{ sum.n - sum.n_paid }} with no price said{% endif %}</dd></div>
+<div><dt>{{ w.worth }}</dt><dd>{{ ("$" ~ "{:,.2f}".format(sum.worth)) if sum.n_worth else "–" }}</dd><dd class="quiet">{{ "all priced" if sum.n_worth == sum.n else (sum.n_worth ~ " of " ~ sum.n ~ " have a price") }}</dd></div></dl>
+<div class="list hits">
+{% for x in rows %}{% if x.r %}{% include "_vrow.html" %}{% else %}<div class="rec"><span class="sum"><span class="th"></span><span class="names"><span class="title">{{ x.b.title or w.unnamed }}</span><span class="artist">{{ x.b.artist or "" }}</span><span class="where"><span class="own">{{ ("Paid " ~ x.b.paid) if x.b.paid else "Price not said" }}, {{ x.b.day }}</span>{% if x.b.store %} · {{ x.b.store }}{% endif %}</span></span><span class="right">{% if x.b.value is not none %}<span class="price">{{ x.b.value|money }}</span>{% else %}<span class="price unknown">Value unknown</span>{% endif %}</span></span></div>{% endif %}{% endfor %}
+</div>
+<p class="quiet">{{ w.worth_note }}</p>{% endif %}
+{% endblock %}

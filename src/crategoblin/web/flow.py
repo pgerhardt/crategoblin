@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 
 from crategoblin.price import art, gems, keeper, sets, shiny
 from crategoblin.price import wanted as most_wanted
-from crategoblin.web import market, place, stores, upside, verdicts
+from crategoblin.web import bought, market, place, stores, upside, verdicts
 from crategoblin.web.push import alert_for, rank, wanted
 from crategoblin.web.visits import Visit
 from crategoblin.web.words import W
@@ -169,6 +169,7 @@ class Flow:
         self._lock = threading.Lock()
         self.stores = stores.Stores(visits, float((cfg.get("places") or {}).get(
             "same_store_m", 150)), locate=self.locate)
+        self.bought = bought.Bought(store, cfg.get("bought"))  # what they took home
         self.masters = stores.Masters(None)  # the app points it at the catalog
         pages.env.filters["when"] = when
         pages.env.filters["want_have"] = lambda w, h: f"{w or 0:,} want · {h or 0:,} have"
@@ -431,6 +432,8 @@ class Flow:
             last = prev[0].visit.id
             gone_rows += stores.gone(now, [s for s in prev if s.visit.id == last],
                                      self.masters)
+        mine = self.bought.all(owner)
+        gone_rows = [s for s in gone_rows if (s.job, verdicts.rkey(s.r)) not in mine]
         gone_rows.sort(key=lambda s: (bool(s.r.get("check")), -(s.r.get("value") or 0)))
         return {"st": st, "cards": [self.visit_card(x) for x in reversed(st.visits)],
                 "gone": gone_rows}
@@ -454,7 +457,7 @@ class Flow:
         if hit and hit[0] == mtime:
             return hit[1]
         try:
-            recs = json.loads(f.read_text())
+            recs = market.own_pressing(json.loads(f.read_text()))
         except (OSError, ValueError):
             return []
         gems.merge(recs, f.parent)
@@ -520,13 +523,15 @@ class Flow:
         return {"sure": sure, "check": check, "new": new, "repeat": repeat, "held": held}
 
     def sightings(self, owner: str, crates: list, history: bool = False,
-                  every: bool = False) -> list[dict]:
+                  every: bool = False, bought: bool | None = False) -> list[dict]:
         """One row per album per visit over finished crates [(job, visit, crate)], with
         the owner's verdicts and fixes, demand, shiny, gems and For you, and what each
         view needs: the bars it clears (`bar`), every crate it was seen in (`crates`),
         the first crate and moment (`n`, `r.t`). Dearest first. every=True: one row per
-        record seen instead (two copies are two places to look)."""
+        record seen instead (two copies are two places to look). bought: False leaves out
+        what they took home (another copy stays), True lists only that, None marks it."""
         rows, earlier = [], {}
+        mine = self.bought.all(owner)
         for job, v, c in crates:
             recs = self.ranked(job)
             if history:
@@ -545,7 +550,12 @@ class Flow:
             if job.status == "done":  # a live crate has no places yet
                 place.annotate(recs, job.id, job.kind)
             for r in self.notable(job, self.shiny.annotate(most_wanted.annotate(recs, self.mw))):
-                rows.append({"r": r, "job": job, "v": v, "n": c.n, "badge": badge(r)})
+                b = mine.get((job.id, verdicts.rkey(r)))
+                if bought is not None and bool(b) != bought:
+                    continue
+                if b:
+                    r["spot"] = None  # it is not there any more
+                rows.append({"r": r, "job": job, "v": v, "n": c.n, "badge": badge(r), "b": b})
         if self.foryou:  # over the whole list at once (what is common, judged across it)
             self.foryou.annotate(owner, [x["r"] for x in rows])
         # an open Check pressing: both prices, ranked by a blend, clears the bar on its upside
@@ -580,6 +590,16 @@ class Flow:
                 x["badge"] = W["b_unsure"]
         return once
 
+    def look_up(self, ids: list[str]) -> None:
+        """Discogs' suggested prices fetched aside (nothing is asked while they are fresh)."""
+        if ids and self.fixes is not None and self.fixes.client is not None:
+            threading.Thread(target=self.fixes.suggested, args=(ids, self.bought.grade, True),
+                             daemon=True, name="cg-suggest").start()
+
+    def store_of(self, v: Visit | None) -> str:
+        """A visit's store, by the name the person gave it or another visit there."""
+        return (v.name or self.stores.of(v).name) if v else ""
+
     def visit_context(self, request, v: Visit, card: dict) -> dict:
         """What the visit screen shows, live or past."""
         who = request.state.user
@@ -589,6 +609,7 @@ class Flow:
                 "repeat": self.repeat(v),
                 "others": [x for x in self.visits.all(who) if x.id != v.id],
                 "same_store": self.stores.links(who).get(v.id, ""),
+                "n_bought": sum(b["visit"] == v.id for b in self.bought.all(who).values()),
                 "recs": self.visit_records(who, v), "for_you_on": self.for_you_on(who),
                 "gem_types": self.gem_types}
 
@@ -1128,13 +1149,14 @@ class Flow:
             return pages.TemplateResponse(request, "finds.html", {
                 "tab": "finds", "sure": rows, "check": [], "scope": "finds",
                 "where": "finds", "for_you_on": self.for_you_on(who),
+                "n_bought": len(self.bought.all(who)),
                 "gem_types": self.gem_types})
 
         @app.get("/search", response_class=HTMLResponse)
         def search(request: Request, q: str = "", tab: str = Query("finds", alias="from")):
             """Where a record is: every record in every crate, by artist, title or number."""
             who, q = request.state.user, q.strip()[:120]
-            rows = self.sightings(who, visits.finished_jobs(who), every=True) if q else []
+            rows = self.sightings(who, visits.finished_jobs(who), every=True, bought=None) if q else []
             rows.sort(key=lambda x: -(x["job"].recorded or x["job"].created or 0))  # equal fits: newest
             if self.fixes is not None:
                 for x in rows:
@@ -1148,6 +1170,53 @@ class Flow:
                 "tab": tab if tab in ("finds", "visits") else "finds", "q": q,
                 "found": found, "songs": songs, "near": near, "where": "finds", "spot_sides": 2,
                 "gem_types": self.gem_types})
+
+        @app.get("/mine", response_class=HTMLResponse)
+        def my_records(request: Request):
+            """Everything bought, latest first: paid, and what it goes for now."""
+            who = request.state.user
+            jobs = {j for j, _ in self.bought.all(who)}
+            seen = {(x["job"].id, verdicts.rkey(x["r"])): x for x in self.sightings(
+                who, [c for c in visits.finished_jobs(who) if c[0].id in jobs],
+                every=True, bought=True)}
+            rows = []
+            for k, b in self.bought.all(who).items():  # its crate gone: as it was when bought
+                x = seen.get(k) or {"b": b, "r": None}
+                w, sug = (bought.worth(x["r"]), None) if x["r"] else (b["value"], None)
+                if w is None and x["r"] and self.fixes is not None:
+                    # no copy of its own to go by: Discogs' suggestion, the lowest counted
+                    ids = bought.pressings(x["r"])
+                    sug = self.fixes.suggested(ids, self.bought.grade)
+                    w = sug[0] if sug else None
+                    self.look_up(ids)
+                rows.append({**x, "worth": w, "sug": sug})
+            return pages.TemplateResponse(request, "mine.html", {
+                "tab": "finds", "rows": rows, "sum": bought.totals(rows), "where": "mine",
+                "gem_types": self.gem_types})
+
+        @app.post("/jobs/{job_id}/bought")
+        async def set_bought(request: Request, job_id: str):
+            """Bought, with the price paid (or none said); undo=1 takes it back."""
+            job, who = self.job_or_404(job_id, request), request.state.user
+            f = await form(request)
+            k = f.get("rkey", "")
+            if f.get("undo"):
+                self.bought.undo(who, job.id, k)
+                print(f"answer: {job.id} {k} bought=cleared saved", flush=True)
+                return JSONResponse({"bought": None})
+            try:
+                price = bought.parse_price(f.get("price", ""), self.bought.most)
+            except ValueError:
+                raise HTTPException(400, "a price like 0.50, or leave it empty") from None
+            r = next((r for r in self.fixed(who, job, self.ranked(job))
+                      if verdicts.rkey(r) == k), None)
+            if r is None:
+                raise HTTPException(404, "no such record")
+            v = self.visit_of(job)
+            self.bought.save(who, job.id, k, price, r, v.id if v else "", self.store_of(v))
+            print(f"answer: {job.id} {k} bought saved", flush=True)
+            self.look_up(bought.pressings(r))
+            return JSONResponse({"bought": self.bought.all(who)[job.id, k]["said"]})
 
         @app.get("/favorites", response_class=HTMLResponse)
         def favorites(request: Request, visit: str = ""):

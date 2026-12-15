@@ -120,6 +120,7 @@ class Fixes:
         # {release id: the songs its label names}, for a release Discogs titles by its series
         self.songs = (cfg.get("fixes") or {}).get("songs") or {}
         cache = root / dcfg.get("cache_dir", "data/discogs_api")
+        self.suggestions = cfg.get("suggestions") or {}
         self.client = client or (Client(dcfg, cache) if dcfg else None)
         # pages draw from the cache only (an empty token never reaches the network)
         self.cached = cached or (Client(dcfg, cache, token="") if dcfg else None)
@@ -445,6 +446,25 @@ class Fixes:
         com = d.get("community") or {}
         return {"value": d.get("lowest_price"), "for_sale": d.get("num_for_sale") or 0,
                 "want": com.get("want") or 0, "have": com.get("have") or 0}
+
+    def suggested(self, ids: list[str], grade: str, fetch: bool = False
+                  ) -> tuple[float, float] | None:
+        """What Discogs suggests a copy in `grade` goes for, lowest and highest over these
+        pressings: from the cache (however old), asked of Discogs (read-only) only when `fetch`."""
+        from crategoblin.price import suggest
+        got = []
+        for i in ids:
+            if fetch and self.client is not None:
+                suggest.for_client(self.client, self.suggestions).get(i)
+            elif self.cached is not None:
+                try:
+                    d = suggest.parse(self.cached.get(
+                        f"/marketplace/price_suggestions/{i}", max_age_days=3650))
+                except (DiscogsError, OSError, ValueError):
+                    continue
+                if d.get(grade) is not None:
+                    got.append(d[grade])
+        return (min(got), max(got)) if got else None
 
     def resolve(self, rec: dict, fix: dict, kind: str = "lp") -> dict | None:
         """What the owner's fix names: {"artist", "title", "catno", "release"?}, or None."""

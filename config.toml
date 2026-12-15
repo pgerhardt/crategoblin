@@ -1019,3 +1019,13 @@ clip_from = "data/videos/IMG_5955.mov"
 clip = "data/smoke/clip-IMG_5955-8s.mov"   # made once by stream copy
 clip_seconds = 8
 max_seconds = 240                # give up (FAIL) after this
+
+[bought]  # records taken home (web/bought.py)
+max_price = 10000          # a price paid above this is a typing slip
+grade = "VG"               # My records: the condition of Discogs' suggested price, when no copy is for sale
+
+# what a store usually asks: fills in "Price paid". store: how its visits' names begin
+[[bought.usual]]
+store = "Hillcrest Hope"
+lp = 1.00
+s45 = 0.50

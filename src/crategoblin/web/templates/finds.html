@@ -4,6 +4,7 @@
 {% block body %}
 <header class="top"><h1>{{ w.finds }}</h1><a class="gear heart" href="/favorites" aria-label="{{ w.favorites }}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/></svg></a>{{ gear() }}</header>
 {{ finder("", "finds") }}
+{% if n_bought %}<p class="mine-link"><a href="/mine">{{ w.mine }} ({{ n_bought }}) ›</a></p>{% endif %}
 {% include "_vlist.html" %}
 {% endblock %}
 {% block scripts %}<script>{{ inline("vlist.js") }}</script>{% endblock %}
