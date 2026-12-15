@@ -213,6 +213,8 @@ def candidates_for(con: sqlite3.Connection, d: dict, ocr_cands: list[dict], cfg:
             exact = [dataclasses.replace(c, exact=True) for c in hits]
         else:
             found += hits
+    if not exact and cfg.get("sides_db"):
+        exact = side_hits(con, d, cfg)
     for q in search_queries(d):
         found += catalog.search(con, q, cfg["search_candidates"], cfg["fts_candidates"],
                                 cfg.get("retitle_ratio", 90))
@@ -239,6 +241,41 @@ def candidates_for(con: sqlite3.Connection, d: dict, ocr_cands: list[dict], cfg:
             seen.add(k)
             out.append(c)
         if len(out) >= cfg["verify_candidates"]:
+            break
+    return out
+
+
+_SIDES: dict[str, object] = {}
+
+
+def side_hits(con, d: dict, cfg: dict) -> list[catalog.Candidate]:
+    """Singles with a side titled as the label read, by the act read ([singles.vlm]
+    side_titles, the 7-inch side table): the catalog files a single under its A-side, so a
+    B-side label ("Kay Starr - Kay's Lament") found nothing. A hit is treated like a number
+    and label match: the pick step, then one_pressing, decide among them."""
+    from crategoblin.identify import sides
+
+    title, artist = str(d.get("title") or "").strip(), str(d.get("artist") or "").strip()
+    if not title or not artist:
+        return []
+    path = cfg["sides_db"]
+    if path not in _SIDES:
+        _SIDES[path] = sides.Sides(Path(path))
+    fit, afit = cfg.get("side_title_fit", 90), cfg.get("exact_artist_ratio", 85)
+    out = []
+    allowed = getattr(con, "allowed", None)
+    for rid, tracks in _SIDES[path].find(title, cfg.get("side_limit", 200)):
+        if not any(fuzz.ratio(_fold(title), _fold(t)) >= fit for t in tracks):
+            continue
+        row = con.execute("SELECT artist, title, year, fmt FROM releases WHERE release_id = ?",
+                          (rid,)).fetchone()
+        if row is None or (allowed is not None and row[3] not in allowed):
+            continue
+        if fuzz.token_set_ratio(_fold(artist), _fold(row[0] or "")) < afit:
+            continue
+        out.append(catalog.Candidate("release", rid, row[0], row[1], row[2], 0.0, 100.0,
+                                     exact=True))
+        if len(out) >= cfg.get("search_candidates", 20):
             break
     return out
 

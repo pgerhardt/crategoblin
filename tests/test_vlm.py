@@ -363,3 +363,33 @@ def test_a_sightings_other_frames_vote_on_label_and_number(tmp_path):
     assert got["catalog_number"] == "V-747" and vlm.readable(got)
     sharp = {**reads[0], "label": "Capitol"}  # one frame's odd label loses to two that agree
     assert vlm.vote_frames(cat, sharp, reads, [], cfg)["label"] != "Capitol"
+
+
+def test_a_b_side_label_finds_its_single_by_the_side_table(tmp_path):
+    """Kay Starr's single is filed as "Foolin' Around"; the label read is the B-side, "Kay's
+    Lament": the 7-inch side table finds it, by that act only."""
+    import sqlite3
+
+    from crategoblin.identify import sides
+    db = tmp_path / "c.db"
+    con = sqlite3.connect(db)
+    con.executescript(catalog.SCHEMA)
+    con.execute("INSERT INTO releases VALUES (?,?,?,?,?,?,?,?,?)",
+                (4267907, None, "Kay Starr", "Foolin' Around", "Capitol Records", "4542", "US",
+                 1961, '7"'))
+    con.execute("INSERT INTO releases_fts(releases_fts) VALUES ('rebuild')")
+    con.commit()
+    con.close()
+    sdb = tmp_path / "s.db"
+    s = sqlite3.connect(sdb)
+    s.executescript(sides.SCHEMA)
+    s.execute("INSERT INTO sides VALUES (?,?)", (4267907, "Foolin' Around / Kay's Lament"))
+    s.execute("INSERT INTO sides_fts(sides_fts) VALUES ('rebuild')")
+    s.commit()
+    s.close()
+    cat = catalog.Catalog(db, ['7"'])
+    cfg = {"sides_db": str(sdb), "side_title_fit": 90, "exact_artist_ratio": 85}
+    hits = vlm.side_hits(cat, {"artist": "Kay Starr", "title": "Kay's Lament"}, cfg)
+    assert [(c.id, c.exact) for c in hits] == [(4267907, True)]
+    assert vlm.side_hits(cat, {"artist": "Pat Boone", "title": "Kay's Lament"}, cfg) == []
+    assert vlm.side_hits(cat, {"artist": "Kay Starr", "title": "Wheel Of Fortune"}, cfg) == []
