@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from markupsafe import Markup, escape
 
+from crategoblin.price.pressing import OTHER, other_price
 from crategoblin.price.rank import money
 
 
@@ -28,6 +29,22 @@ def annotate(recs: list[dict], listings: int = 1) -> list[dict]:
     return recs
 
 
+def own_pressing(recs: list[dict]) -> list[dict]:
+    """Rows priced before pressing.other_price existed: the same correction (in place). The
+    doubt that rested on that price goes with it."""
+    for r in recs:
+        new = other_price(r)
+        if new:
+            r.update(new)
+            r["why"] = [w for w in r.get("why") or [] if "one listing" not in w]
+            r["check"] = bool(r["why"])
+    return recs
+
+
+def none_for_sale(r: dict) -> bool:
+    return r.get("value") is None and str(r.get("source") or "").startswith(OTHER)
+
+
 def short(r: dict) -> str:
     """The list row's price: "$24", or "1 copy at $50" / "2 copies from $40"."""
     if not r.get("thin"):
@@ -42,6 +59,8 @@ def long(r: dict) -> str:
         return "Check pressing"
     if r.get("approx"):
         return f"{r['approx']} · multiple pressings"
+    if none_for_sale(r):
+        return str(r["source"])[:1].upper() + str(r["source"])[1:]
     if r.get("value") is None and r.get("kind") != "read":
         return "Value unknown"
     if r.get("sold_based"):
@@ -68,6 +87,8 @@ def price_html(r: dict) -> Markup:
     if r.get("approx"):
         return Markup(f'<span class="price t-{escape(r.get("tier") or "none")}">'
                       f'{escape(r["approx"])}</span>')
+    if none_for_sale(r):
+        return Markup('<span class="price unknown">None for sale</span>')
     if r.get("value") is None and r.get("kind") != "read":
         return Markup('<span class="price unknown">Value unknown</span>')
     if not r.get("thin"):

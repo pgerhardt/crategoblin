@@ -42,6 +42,13 @@ W = {
     "search": "Search", "search_ph": "Artist, title, song or number",
     "search_hint": "Looks through every record in every crate you filmed.",
     "search_songs": "Has that song",
+    "save": "Save", "undo": "Undo", "bought": "Bought", "price_paid": "Price paid (optional)", "mine": "My records",
+    "paid": "Paid", "worth": "Worth now",
+    "mine_empty": "Nothing yet. Open a record and tap Bought.",
+    "worth_note": "Worth is the lowest Discogs asking price, or a price from sales where you "
+                  "chose the pressing, as last looked up. With no copy to go by it is what "
+                  "Discogs suggests for a copy in very good condition, the lowest counted. Unsure "
+                  "names are left out of the total.",
     "search_near": "Close, but not sure", "spot_front": "In front", "spot_top": "On top",
     "settings": "Settings", "favorites": "Favorites",
     # views (what "best" means) and the Music chips

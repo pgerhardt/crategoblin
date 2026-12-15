@@ -623,7 +623,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     def crate_recs(request: Request, job, f):
         """A crate's records with everything its pages show: the person's verdicts and
         fixes, markets, Music, sets, history, For you, and where each one is in the clip."""
-        recs = json.loads(f.read_text())
+        recs = market.own_pressing(json.loads(f.read_text()))
         rated = store.ratings(request.state.user, job.id,
                               {rkey(r): (r["kind"], str(r["id"])) for r in recs})
         recs = art.merge(keeper.merge(gems.merge(verdicts.apply(recs, rated, rkey), f.parent),
@@ -702,7 +702,10 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             "where": visits.crate_of(job), "badge": badge_of(r),
             "gem_types": flow.gem_types,
             "unknown": flow.unknowns.saved(request.state.user, job.id),
-            "missed": store.marks(request.state.user, job.id, "missed").get(t)})
+            "missed": store.marks(request.state.user, job.id, "missed").get(t),
+            "bought": flow.bought.all(request.state.user).get((job.id, t)),
+            "usual": flow.bought.usual(request.state.user, flow.store_of(flow.visit_of(job)), job.kind),
+            "most": flow.bought.most})
 
     @app.post("/jobs/{job_id}/mark")
     async def set_mark(request: Request, job_id: str):

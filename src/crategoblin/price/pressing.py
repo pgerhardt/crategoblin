@@ -239,7 +239,29 @@ def pin(client: Client, p, pressings: list[Pressing], cfg: dict, trust: dict) ->
         p.source = f"lowest asking price, pressing identified from {how}"
     p.pressing = f"pressing identified from {how}"
     p.pressing_ids = [str(q.id) for q in found]
+    if not asks:
+        vars(p).update(other_price(vars(p)))
     return p
+
+
+OTHER = "none of this pressing for sale"
+
+
+def other_price(r: dict) -> dict:
+    """What to change on a record whose pressing is identified but whose price came from
+    other pressings (none of its own is for sale): no price, and the other's said as what
+    it is. {} when the price is its own. (Faron Young, Capitol F3898: the one $50 copy was
+    the UK pressing.)"""
+    mine = {str(i) for i in r.get("pressing_ids") or []}
+    from_ = {str(i) for i in r.get("common_ids") or []}
+    if (r.get("value") is None or not mine or not from_ or mine & from_
+            or not str(r.get("pressing") or "").startswith("pressing identified")
+            or "most-owned pressing" not in str(r.get("source") or "")):
+        return {}
+    n = r.get("price_for_sale") or 0
+    return {"value": None, "value_low": None, "value_high": None, "tier": "", "flip": False,
+            "price_for_sale": 0, "for_sale": 0,
+            "source": f"{OTHER}; {n} of another pressing from ${r['value']:,.2f}"}
 
 
 # ---- telling them apart ---------------------------------------------------------------
@@ -438,9 +460,11 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
             p.price_for_sale = sum(q.for_sale or 0 for q in asks)
             p.price_want = sum(q.want for q in asks)
             p.value_high = max(q.ask for q in asks)
-        p.source = f"lowest asking price, pressing identified from {how}"
+            p.source = f"lowest asking price, pressing identified from {how}"
         p.pressing = f"pressing identified from {how}"
         p.pressing_ids = [str(q.id) for q in v.identified]
+        if not asks:
+            vars(p).update(other_price(vars(p)))
         p.tells = tells(client, v)
         return p
     p.check_pressing = True

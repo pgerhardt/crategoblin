@@ -621,3 +621,28 @@ form[action^="/unknown/"] button { min-height: 44px; }
 .rv-isit-btns button { min-height: 48px; font-size: 16px; font-weight: 600; border-radius: 10px; margin: 0;
   border: 1px solid var(--line); background: none; color: var(--fg); }
 .rv-isit-btns .rv-yes { background: #1d7a3a; color: #fff; border-color: #1d7a3a; }
+
+/* Bought: the button on a record, and My records */
+.sh-buying summary { list-style: none; display: flex; align-items: center; justify-content: center; min-height: 44px; margin: 10px 0 0;
+  border: 1px solid var(--fg); border-radius: 12px; font-weight: 600; font-size: 15px; cursor: pointer; }
+.sh-buying summary::-webkit-details-marker { display: none; }
+.sh-buying[open] summary { border-color: var(--line); color: var(--muted); }
+.sh-buying form { display: flex; gap: 12px; align-items: flex-end; margin: 10px 0 4px; }
+.sh-buying label { flex: 1; min-width: 0; font-size: 14px; color: var(--muted); }
+.sh-dollar { display: flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--fg); font-size: 16px; }
+.sh-dollar input { flex: 1; min-width: 0; min-height: 44px; font-size: 16px; padding: 0 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--card); color: var(--fg); }
+.sh-buying form button { flex: none; width: auto; margin: 0; min-height: 44px; padding: 0 20px; border-radius: 10px;
+  border: 1px solid var(--fg); background: var(--fg); color: var(--bg); font-weight: 600; font-size: 15px; }
+.sh-bought { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; margin: 6px 0; }
+.sh-bought p { margin: 0; }
+.sh-bought .linkish { width: auto; margin: 0; min-height: 44px; display: inline-flex; align-items: center; }
+.rec.bought .th, .rec.bought .title, .rec.bought .artist, .rec.bought .price { opacity: .5; }
+.rec .own { font-weight: 600; color: var(--fg); }
+.mine-link { margin: 0 0 6px; }
+.mine-link a { display: inline-flex; align-items: center; min-height: 44px; }
+.mine-sum { display: flex; gap: 12px; margin: 0 0 14px; }
+.mine-sum div { flex: 1; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.mine-sum dt { color: var(--muted); font-size: 14px; }
+.mine-sum dd { margin: 0; font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.mine-sum dd.quiet { font-size: 13px; font-weight: 400; }

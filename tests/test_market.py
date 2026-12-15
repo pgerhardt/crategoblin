@@ -60,3 +60,20 @@ def test_settings_page_saves_switches_per_person(tmp_path):
     push = app.state.store  # stored per owner, ready for accounts
     rows = push.db.execute("select owner, name, value from settings order by name").fetchall()
     assert {(n, v) for _, n, v in rows} >= {("gold", "1"), ("keeper", "1"), ("quest", "0")}
+
+
+def test_another_pressings_price_is_not_this_ones():
+    # Faron Young, Capitol F3898: no US copy for sale, one UK copy at $50 (pmg, 2026-12-15)
+    r = {"kind": "master", "value": 50.0, "value_high": 50.0, "tier": "mythic", "flip": False,
+         "source": "lowest asking price, most-owned pressing", "price_for_sale": 1, "check": True,
+         "why": ["price from one listing"], "common_ids": ["13336816"],
+         "pressing_ids": ["2497622", "4026005"],
+         "pressing": "pressing identified from catalog number F3898"}
+    own = {**r, "common_ids": ["2497622"]}
+    unknown = {**r, "pressing": "", "pressing_ids": []}
+    unsure = {**r, "why": ["label mostly unread", "price from one listing"]}
+    market.own_pressing([r, own, unknown, unsure])
+    assert r["value"] is None and r["tier"] == "" and not r["check"] and unsure["check"]
+    assert market.long(r) == "None of this pressing for sale; 1 of another pressing from $50.00"
+    assert "None for sale" in market.price_html(r)
+    assert own["value"] == unknown["value"] == 50.0 and own["check"]
