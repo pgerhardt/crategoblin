@@ -19,9 +19,11 @@ import dataclasses
 import hashlib
 import io
 import json
+import os
 import re
 import sqlite3
 import sys
+import threading
 import time
 import unicodedata
 import urllib.request
@@ -167,10 +169,11 @@ class Client:
     def save(self) -> None:
         """Merge with what other runs saved meanwhile, then replace the file whole."""
         self.cache_path.parent.mkdir(parents=True, exist_ok=True)
-        disk = json.loads(self.cache_path.read_text()) if self.cache_path.exists() else {}
-        tmp = self.cache_path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({**self.cache, **disk}, indent=0))
-        tmp.replace(self.cache_path)
+        with _SAVING:  # two parts of one run may finish together
+            disk = json.loads(self.cache_path.read_text()) if self.cache_path.exists() else {}
+            tmp = self.cache_path.with_suffix(f".{os.getpid()}.tmp")
+            tmp.write_text(json.dumps({**dict(self.cache), **disk}, indent=0))
+            tmp.replace(self.cache_path)
 
 
 def extraction_query(d: dict) -> str:
@@ -488,6 +491,7 @@ def name_crop(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, 
             entry.update({k: v for k, v in named.items() if v is not None})
 
 
+_SAVING = threading.Lock()
 _NUMBER = re.compile(r"\b[A-Z]{0,5}[ /-]?\d{2,6}[A-Z]{0,2}\b")
 
 
