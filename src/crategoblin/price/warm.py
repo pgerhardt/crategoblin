@@ -77,6 +77,11 @@ class Warmer:
         except Exception as e:  # noqa: BLE001 - a first look must never stop the run
             self.log(f"first look skipped: {e}")
 
+    def halt(self) -> None:
+        """Take no more records, without waiting for the one being fetched."""
+        self._stop.set()
+        self._q.put(None)
+
     def stop(self, drain: bool = False) -> None:
         """Stop after the request in flight (or, with drain, once the queue is done);
         what is fetched stays in the cache."""

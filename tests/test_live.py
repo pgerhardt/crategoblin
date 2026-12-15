@@ -341,3 +341,28 @@ def test_each_live_request_leaves_one_journal_line_without_identities(tmp_path, 
     assert any(" 415 " in x and "refused=bad content type" in x for x in lines)
     assert any(" 404 " in x and "refused=" in x for x in lines)
     assert all("@" not in x and "127.0.0.1" not in x and "testclient" not in x for x in lines)
+
+
+def test_names_show_before_their_prices(tmp_path):
+    """A batch named but still being priced: its names are on the phone already, once, and
+    give way to the priced rows."""
+    app, c, namer = make(tmp_path)
+    live = app.state.live
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    namer.names = {0: by_title("Love Is")}
+    still(c, job, 0, 1.0)
+    still(c, job, 1, 9.0)
+    seen = []
+
+    def slow(j, batch):
+        pred = json.loads((batch / "predictions.json").read_text())
+        named = {"artist": "A", "title": "Love Is...", "master_id": "7"}
+        assert c.get(f"/api/live/crates/{job}").json()["records"] == []
+        (batch / "predictions_vlm.json").write_text(json.dumps([{**pred[0], **named}, pred[1]]))
+        seen.extend(c.get(f"/api/live/crates/{job}").json()["records"])
+        return namer(j, batch)
+
+    assert live.step(slow)
+    assert [(r["title"], r["money"], r["find"]) for r in seen] == [("Love Is...", "…", False)]
+    after = c.get(f"/api/live/crates/{job}").json()["records"]
+    assert len(after) == 1 and after[0]["money"] != "…"

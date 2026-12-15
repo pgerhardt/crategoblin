@@ -167,12 +167,17 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
     @app.get("/api/live/crates/{job_id}")
     def crate(request: Request, job_id: str):
         job = crate_job(request, job_id)
+        early = live.named(job.id) if job.status == STATUS else []  # before the ranked list
         recs = market.annotate(flow.ranked(job), flow.thin_listings)
         received, waiting = live.counts(job.id)
         from crategoblin.price.rank import money
         from crategoblin.web.flow import badge, is_find
 
-        rows = []
+        # named, the price still on its way: on top, never a find or an alert yet
+        rows = [{"t": r["t"], "artist": r["artist"], "title": r["title"], "value": None,
+                 "money": "…", "tier": None, "badge": "", "check": True, "find": False,
+                 "thin": False, "thumb": f"/jobs/{job.id}/thumb/{r['crop']}",
+                 "url": f"/jobs/{job.id}/results?open={r['kind']}-{r['id']}"} for r in early]
         for r in recs[: int(lcfg.get("list_max", 60))]:
             rows.append({"t": r.get("t"), "artist": r.get("artist"), "title": r.get("title"),
                          "value": r.get("value"), "money": money(r.get("value")),

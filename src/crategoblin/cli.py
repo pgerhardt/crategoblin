@@ -299,8 +299,8 @@ def cmd_identify(args: argparse.Namespace) -> int:
         for e in preds:
             if e.get("handwriting"):  # nor may the paid model name it from the writing
                 handwriting.take_back(e)
-    if warmer:
-        warmer.stop()
+    if warmer:  # the one in flight is waited for after the names are written
+        warmer.halt()
     if cfg["identify"].get("printed_catno"):
         from crategoblin.identify import printed
 
@@ -356,7 +356,11 @@ def cmd_identify(args: argparse.Namespace) -> int:
     default = ("predictions_claude.json" if use_claude else
                "predictions_vlm.json" if use_vlm else "predictions_ocr.json")
     out = Path(args.out) if args.out else run / default
-    out.write_text(json.dumps(preds, indent=1))
+    tmp = out.with_name(out.name + ".tmp")  # read while it runs (web/live.py: named)
+    tmp.write_text(json.dumps(preds, indent=1))
+    tmp.replace(out)
+    if warmer:
+        warmer.stop()
     by = {m: sum(1 for p in preds if p.get("method") == m) for m in ("ocr", "vlm")}
     print(f"named {sum(by.values())}/{len(preds)} crops (ocr {by['ocr']}, vlm {by['vlm']}) "
           f"in {time.time() - t:.1f}s -> {out}")

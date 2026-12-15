@@ -251,6 +251,34 @@ class Live:
             done = set(self._state(job_id).get("done", []))
         return len(stills), sum(1 for s in stills if s["seq"] not in done)
 
+    def named(self, job_id: str) -> list[dict]:
+        """Records named in batches still being priced, newest first: the phone shows the
+        name at once and the price when it comes. Not in ranked.json, no alerts."""
+        with self._lock:
+            held = set(self._inflight.get(job_id, set()))
+            have = self._ranked(job_id)
+            crops = {s["crop"] for s in self._stills(job_id) if s["seq"] in held}
+        out = []
+        for d in sorted(self.dir(job_id).glob("b[0-9]*"))[-2 * len(self.runners):]:
+            f = next((d / n for n in ("predictions_vlm.json", "predictions_ocr.json")
+                      if (d / n).exists()), None)
+            try:
+                preds = json.loads(f.read_text()) if f else []
+            except (OSError, ValueError):
+                continue
+            for e in preds:
+                kind = "master" if e.get("master_id") else "release"
+                rid = e.get("master_id") or e.get("release_id")
+                if e.get("crop") not in crops or not rid or not e.get("title"):
+                    continue
+                if any((h.get("kind"), str(h.get("id"))) == (kind, str(rid))
+                       and abs((h.get("t") or 0) - (e.get("t") or 0)) <= self.same_seconds
+                       for h in have + out):
+                    continue
+                out.append({"t": e.get("t"), "artist": e.get("artist"), "title": e["title"],
+                            "kind": kind, "id": str(rid), "crop": e["crop"]})
+        return sorted(out, key=lambda r: -(r["t"] or 0))
+
     def failures(self, job_id: str) -> dict:
         """What went wrong naming a crate: failed batch tries, stills given up, the last error."""
         with self._lock:
