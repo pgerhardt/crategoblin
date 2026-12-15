@@ -202,7 +202,9 @@
           : fits[0] === "catno" ? "Same number as yours." : d.catno ? "Yours reads " + d.catno + ": check the number." : fits[0] === "label" ?
             "Same label as yours. No number read." : "Only the name matches. No number read.";
         var yes = card.querySelector(".rv-yes");  // in the thumb bar
-        yes.textContent = fits.length ? "Yes, that\u2019s it" : "Looks right";
+        // the button says what it saves: the box with the name may be below the screen
+        yes.innerHTML = "<span></span><small></small>";
+        yes.firstChild.textContent = "Yes: " + c.title; yes.lastChild.textContent = c.artist;
         yes.dataset.ref = c.ref; yes.dataset.name = c.artist + " - " + c.title;
         img.onload = function () { img.hidden = false; };
         img.src = c.thumb ? "/art/" + c.release_id : "/art/" + c.release_id + "/0";
