@@ -33,7 +33,7 @@
     if (!results.length) {
       var none = document.createElement("li");
       none.className = "quiet fm-none";
-      none.textContent = "Nothing in the catalog for that.";
+      none.textContent = "No word of that is in the catalog.";
       ul.appendChild(none);
     }
     results.forEach(function (c, i) {
@@ -77,10 +77,11 @@
     typed.textContent = "Use \u201c" + q + "\u201d as the name (not linked to Discogs)";
     li2.appendChild(typed); ul.appendChild(li2);
   }
-  function find(at, q) {
-    return fetch("/jobs/" + at.job + "/fixsearch?q=" + encodeURIComponent(q), { credentials: "same-origin" })
+  // `whole`: only entries with every word (for the app's guess); else the closest, with why
+  function find(at, q, whole) {
+    return fetch("/jobs/" + at.job + "/fixsearch?q=" + encodeURIComponent(q) + (whole ? "&whole=1" : ""), { credentials: "same-origin" })
       .then(function (r) { return r.ok ? r.json() : { results: [] }; })
-      .then(function (d) { return d.results || []; });
+      .then(function (d) { var all = d.results || []; all.heads = d.heads; return all; });
   }
   // "Name it" on a record without a name: the app's guess goes in the box and is searched
   // at once. When no entry fits all of it, the closest ones (web/closest.py), in groups
@@ -96,7 +97,7 @@
     var wait = document.createElement("li");
     wait.className = "quiet fm-none"; wait.textContent = "Searching\u2026";
     listOf(form).replaceChildren(wait);
-    find(at, q).then(function (all) {
+    find(at, q, true).then(function (all) {
       if (mine !== form.cgAsk) return;
       if (all.length) { show(form, all, q); return; }
       var d = form.dataset, ask4 = { artist: artist, title: title, catno: d.catno || "", label: d.label || "" };
@@ -148,7 +149,7 @@
     var q = input.value.trim(), mine = form.cgAsk = ++ask;
     timer = setTimeout(function () {
       if (q.length < 2) { show(form, [], ""); return; }
-      find(at, q).then(function (d) { if (mine === form.cgAsk) show(form, d, q); })
+      find(at, q).then(function (d) { if (mine === form.cgAsk) show(form, d, q, d.heads); })
         .catch(function () {});
     }, 200);
   });

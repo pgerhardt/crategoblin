@@ -19,6 +19,7 @@ from rapidfuzz import fuzz
 from crategoblin.price.discogs import Client, DiscogsError
 from crategoblin.price.rank import tier
 from crategoblin.web.closest import NOBODY, Closest
+from crategoblin.web.typed import Typed
 
 WORD = re.compile(r"[0-9a-z]+")
 # Fix match: a Discogs entry named by link or short form ("r123" / "m123" / "[m123]")
@@ -137,9 +138,10 @@ class Fixes:
             cols = {r[1] for r in self.kinds.execute("pragma table_info(releases)")}
             self.has_fmt = "fmt" in cols
         ncfg, sides = cfg.get("name_search") or {}, (cfg.get("catalog") or {}).get("sides_db")
-        self.near, self.ncfg = None, ncfg
+        self.near, self.typed, self.ncfg = None, None, ncfg
         if self.has_fmt and ncfg.get("enabled", False):
             self.near = Closest(self.kinds, self._lock, ncfg, root / sides if sides else None)
+            self.typed = Typed(self.near, ncfg)
 
     def _fts(self, query: str) -> list[tuple]:
         if self.db is None:
@@ -281,6 +283,21 @@ class Fixes:
             else:
                 out.append(self._cand({**rs[0], "master_pick": False, "pick": g}, False))
         return out
+
+    def loose(self, q: str, kind: str = "lp", limit: int = 8) -> tuple[list[dict], dict]:
+        """What the owner typed: (entries, {index: heading}), the closest first, each with why
+        (web/typed.py); empty only when no word of it is in the catalog."""
+        if self.typed is None or parse_ref((q or "").strip()[:200]):
+            return self.search(q, kind, limit), {}
+        out, whole = [], False
+        for ref, _r, why, every in self.typed.find((q or "")[:400], kind, limit):
+            e = self.entry(ref, kind)
+            if e:
+                whole = every if not out else whole
+                out.append({**self._cand(e, ref[0] == "m"), "why": why})
+        if not out:
+            return self.search(q, kind, limit), {}
+        return out, {} if whole else {0: "Closest matches:"}
 
     def closest(self, artist: str, title: str, catno: str = "", label: str = "",
                 kind: str = "lp") -> list[dict]:

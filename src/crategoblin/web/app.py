@@ -878,11 +878,14 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         return JSONResponse({"verdict": verdict})
 
     @app.get("/jobs/{job_id}/fixsearch")
-    def fix_search(request: Request, job_id: str, q: str = ""):
+    def fix_search(request: Request, job_id: str, q: str = "", whole: int = 0):
         """Fix match: Discogs entries for what the owner typed, from the local catalog
-        only (no network), the job's format first; a cover picture where one is kept."""
+        only (no network), the job's format first; a cover picture where one is kept.
+        `whole`: only entries with every word (the app's own guess, tried before /closest)."""
         job = job_or_404(job_id, request)
-        return listed(fixes.search(q, job.kind or "lp"))
+        kind = job.kind or "lp"
+        out, heads = (fixes.search(q, kind), {}) if whole else fixes.loose(q, kind)
+        return listed(out, heads)
 
     @app.get("/jobs/{job_id}/closest")
     def fix_closest(request: Request, job_id: str, artist: str = "", title: str = "",
@@ -895,8 +898,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             drawn(g["results"])
         return JSONResponse({"groups": groups}, headers={"Cache-Control": "no-store"})
 
-    def listed(out: list[dict]):
-        return JSONResponse({"results": drawn(out)}, headers={"Cache-Control": "no-store"})
+    def listed(out: list[dict], heads: dict | None = None):
+        return JSONResponse({"results": drawn(out), "heads": heads or {}}, headers={"Cache-Control": "no-store"})
 
     def drawn(out: list[dict]) -> list[dict]:
         for c in out:
