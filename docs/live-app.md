@@ -18,6 +18,14 @@ Measured basis (docs/overnight-2026-12-13.md, section 5): a 1024 px still names 
 | Settings | `[live]` in config.toml; the segmenter's numbers come from `[video]` via `/api/live/hello` |
 | iPhone app (SwiftUI, iOS 17+) | ios/CrateGoblin.xcodeproj, ios/CrateGoblin/ |
 | Segmenter parity check (Swift vs Python) | ios/SegmenterCheck (`swift test`), tests/fixtures/segmenter_parity.json |
+| Review count for the app's badge | `GET /api/review/waiting`, src/crategoblin/web/flow.py |
+
+### GET /api/review/waiting
+
+`{"waiting": 69, "unnamed": 61}`: how many cards wait in this person's Review (the number on the
+web Review tab), and how many of those have no name yet. Sign-in as for `/api/live/*`. Meant to be
+polled every 30 seconds and when the app comes to the front: it is counted again only after an
+answer or a change to the crates, or once a minute.
 
 ## How a crate flows
 

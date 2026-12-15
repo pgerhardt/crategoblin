@@ -27,7 +27,7 @@
   function badge(d) {  // the Review tab's count
     document.querySelectorAll('a[data-tab="review"] .badge').forEach(function (b) {
       var n = Math.max(0, (parseInt(b.textContent, 10) || 0) + d);
-      if (n) b.textContent = n; else b.remove();
+      b.textContent = n; b.hidden = !n;  // kept, for Undo
     });
   }
   function progress(d) {

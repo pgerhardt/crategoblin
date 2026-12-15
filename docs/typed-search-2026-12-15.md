@@ -46,7 +46,7 @@ the end.
 
 `web/beside.py` finds the entry photo of the same side by matching print and warps the still
 onto it, so both stand upright at the same size. It then reads the codes off both and says where
-they sit. Decca ED 2001 (IMG_5964, 0:09): release 11941887 agrees on 456 print points and has the
-codes where the still has them; 8939276 agrees on 309 and has them the other way round. It marks
+they sit. Decca ED 2001 (IMG_5964, 0:09): release 11941887 agrees on 347 print points and has the
+codes where the still has them; 8939276 agrees on 310 and has them the other way round. It marks
 the entry that fits and never picks one. Below [name_search] same_side points it shows the
 entry's first photo and the still as it is.

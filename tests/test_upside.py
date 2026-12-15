@@ -124,6 +124,7 @@ def test_review_waits_for_the_pressing_and_counts_its_upside(crate):  # noqa: F8
     flow = app.state.flow
     owner = app.state.store.db.execute("select owner from jobs").fetchone()[0]
     assert flow.waiting(owner, fresh=True) >= 1
+    before = flow.waiting(owner, fresh=True)
     rv = c.get("/review", headers=ALICE_H).text
     assert "Firesides And Guitars" in rv and LINE in rv
     first = rv.index('<section class="rv"')
@@ -142,7 +143,7 @@ def test_review_waits_for_the_pressing_and_counts_its_upside(crate):  # noqa: F8
                 "&back=/review", headers=FORM, follow_redirects=False)
     assert go.status_code == 303 and go.headers["location"] == "/review"
     assert "Firesides And Guitars" not in c.get("/review", headers=ALICE_H).text
-    assert flow.waiting(owner, fresh=True) == 0
+    assert flow.waiting(owner, fresh=True) == before - 1
 
 
 def test_a_check_pressing_alert_names_both_editions_and_has_its_own_switch():

@@ -237,10 +237,10 @@ class Flow:
         again only after an answer or a change to the crates, or once a minute."""
         with self.store._lock:
             now_is = tuple(self.store.db.execute(
-                "select (select count(*) || '/' || coalesce(max(at), 0) from ratings where owner = ?1),"
-                " (select count(*) || '/' || coalesce(max(at), 0) from marks where owner = ?1),"
+                "select (select count(*) || '/' || coalesce(max(at), 0) from ratings where owner = ?),"
+                " (select count(*) || '/' || coalesce(max(at), 0) from marks where owner = ?),"
                 " (select count(*) || '/' || coalesce(max(finished), 0) from jobs where "
-                "owner = ?1 and deleted_at is null and status = 'done')", (owner,)).fetchone())
+                "owner = ? and deleted_at is null and status = 'done')", (owner,) * 3).fetchone())
         hit = self._waiting.get(owner)
         if hit and not fresh and hit[1] == now_is and time.time() - hit[0] < 60:
             return hit[2]

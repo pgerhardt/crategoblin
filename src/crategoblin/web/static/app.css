@@ -265,10 +265,11 @@ html:has(.rv-top) { scroll-padding-top: 66px; }  /* clear of it */
    place for them is reached; with "What is it?" open they stay where they are */
 @media (max-width: 600px) {
   .rv { touch-action: pan-y pinch-zoom; }
-  .rv-btns { position: sticky; bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 1; background: var(--bg);
+  .rv > .rv-btns { position: sticky; bottom: calc(61px + env(safe-area-inset-bottom)); z-index: 1; background: var(--bg);
     margin: 12px -16px 0; padding: 8px 16px; }
-  .rv:has(.rv-wrong:not([hidden])) .rv-btns { position: static; }
-  .rv-toast { bottom: calc(148px + env(safe-area-inset-bottom)); }
+  .rv:has(.rv-wrong:not([hidden])) > .rv-btns { position: static; }
+  .rv :is(a, button, input, summary) { scroll-margin-bottom: 84px; }  /* scrolls clear of them */
+  body .rv-toast { bottom: calc(142px + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .rv-from-r { animation: rv-r .18s ease-out; } .rv-from-l { animation: rv-l .18s ease-out; }
@@ -280,7 +281,7 @@ html:has(.rv-top) { scroll-padding-top: 66px; }  /* clear of it */
 .rv-blank .rv-btns [data-v="-1"][aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 .rv-btns [data-v="2"][aria-pressed="true"] { background: #8a6d00; color: #fff; border-color: #8a6d00; }
 .rv-fix { display: flex; gap: 8px; margin-top: 10px; }
-.rv-fix[hidden] { display: none; }
+.rv-fix[hidden], .tabs .badge[hidden] { display: none; }
 .rv-fix { position: relative; }
 .rv-fix .rv-clear { position: absolute; right: 0; top: 0; width: 44px; height: 44px; border: 0; background: none;
   color: var(--muted); font-size: 24px; line-height: 1; }
