@@ -306,6 +306,10 @@ def cmd_identify(args: argparse.Namespace) -> int:
 
         moved = printed.settle(con, preds, cfg["identify"], ocr._load_cache(run / ocr.CACHE_NAME))
         print(f"printed numbers and titles moved {moved} names", flush=True)
+    if cfg["identify"].get("label_number_picks"):
+        from crategoblin.identify import printed
+
+        print(f"label numbers moved {printed.settle_singles(con, preds)} singles", flush=True)
     if cfg["identify"].get("printed_box"):
         from crategoblin.identify import printed
 

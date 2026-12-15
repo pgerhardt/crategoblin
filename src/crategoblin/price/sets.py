@@ -237,6 +237,19 @@ def annotate(rows: list[tuple[str, str, str, dict]]) -> None:
                               + (", not this disc alone." if r["set_missing"] else "."))
 
 
+def owned(rows: list[tuple[str, str, str, dict]]) -> list[str]:
+    """For each of a person's own records: "Set complete: you have both discs" when every disc
+    of its set is among them, from whatever visits, else "". An LP set in one sleeve is never
+    called complete: its discs cannot be seen."""
+    mine = [(k, w, j, dict(r)) for k, w, j, r in rows]
+    annotate(mine)
+    out = []
+    for *_, r in mine:
+        n = int(r["set_badge"].split()[-1]) if r.get("set_state") == "complete" else 0
+        out.append(f"Set complete: you have {'both' if n == 2 else f'all {n}'} discs" if n else "")
+    return out
+
+
 def _state(r: dict, disc: int, n: int, got: set[int]) -> None:
     """The set words of one disc: "Disc 2 of 2 · set complete: both discs seen in this
     visit." or "Disc 2 of 3 · set incomplete. Missing: disc 1, disc 3." The box or folder is

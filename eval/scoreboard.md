@@ -375,3 +375,4 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-15 04:52 | acts23-IMG_5966 | 10 | 100.0 | 20.0 | 13.3 | 90.0 | 0.0 | same print joins two views of a 45, label number in the paid step (fresh stills) |
 | 2026-12-15 04:52 | acts23-IMG_5967 | 27 | 100.0 | 3.6 | 0.0 | 92.6 | 0.0 | same print joins two views of a 45, label number in the paid step (fresh stills) |
 | 2026-12-15 04:52 | acts23-IMG_5974 | 26 | 96.2 | 7.4 | 0.0 | 0.0 | 100.0 | same print joins two views of a 45, label number in the paid step (fresh stills) |
+| 2026-12-15 12:06 | label-number-picks-IMG_5964 | 76 | 69.7 | 3.6 | 1.8 | 66.7 | 0.0 | 45s: the number on the label picks among singles of one act and song |

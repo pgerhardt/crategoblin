@@ -1190,6 +1190,10 @@ class Flow:
                     w = sug[0] if sug else None
                     self.look_up(ids)
                 rows.append({**x, "worth": w, "sug": sug})
+            have = [x for x in rows if x["r"]]
+            for x, line in zip(have, sets.owned([
+                    (x["job"].kind or "", "", x["job"].id, x["r"]) for x in have]), strict=True):
+                x["set"] = line
             return pages.TemplateResponse(request, "mine.html", {
                 "tab": "finds", "rows": rows, "sum": bought.totals(rows), "where": "mine",
                 "gem_types": self.gem_types})

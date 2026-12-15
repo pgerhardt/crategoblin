@@ -128,3 +128,17 @@ def test_suggestions_are_asked_for_only_when_fetching(tmp_path):
     assert fx.suggested(["11"], "VG") is None and asked == []
     fx.suggested(["11", "12"], "VG", fetch=True)
     assert asked == ["11", "12"]
+
+
+def test_my_records_says_so_when_every_disc_of_a_set_is_there(tmp_path):
+    app, c, job, recs = crate(tmp_path)
+    f = app.state.flow
+    two = [r for r in recs if not r["check"] and r.get("title")][:2]
+    said = dict(zip([r["t"] for r in two], ("2-182 | (F3-182)", "1-182 | (F4-182)"), strict=True))
+    load = f._load
+    f._load = lambda j: [{**r, "set": {}, "text": said.get(r["t"], "")} for r in load(j)]
+    app.state.store.update(job, kind="45")
+    for n, r in enumerate(two):
+        c.post(f"/jobs/{job}/bought", data={"rkey": f"{r['t']:.1f}"}, headers=ALICE)
+        page = c.get("/mine", headers=ALICE).text
+        assert page.count("Set complete: you have both discs") == 2 * n

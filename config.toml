@@ -940,6 +940,7 @@ enabled = false            # 4 stacks: no record missed this way (only a languag
 
 [singles.identify]
 printed_company = true     # named by title alone, and neither company nor number agrees: no name
+label_number_picks = true   # several records of one act and song: the one with the number on the label (2026-12-15)
 printed_box = true         # a disc whose label prints the name of the label's own box set
 handwriting = false       # not measured on labels
 printed_catno = false      # a label also prints its album's number ("from the LP SP-3412")
