@@ -182,6 +182,8 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
                          "url": f"/jobs/{job.id}/results?open={r.get('kind')}-{r.get('id')}"})
         return {"id": job.id, "status": job.status, "received": received, "waiting": waiting,
                 "ended": live.ended(job.id), "records": rows,
+                # failed naming batches (each is retried) and stills given up: never silent
+                "failed": live.failures(job.id),
                 "video": {"received": job.received if job.rerun == "upload" or
                           store.video(job).exists() else 0, "size": job.size},
                 "url": f"/jobs/{job.id}/results"}

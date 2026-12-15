@@ -251,6 +251,14 @@ class Live:
             done = set(self._state(job_id).get("done", []))
         return len(stills), sum(1 for s in stills if s["seq"] not in done)
 
+    def failures(self, job_id: str) -> dict:
+        """What went wrong naming a crate: failed batch tries, stills given up, the last error."""
+        with self._lock:
+            st = self._state(job_id)
+        errors = st.get("errors", [])
+        return {"batches": len(errors), "stills": int(st.get("failed", 0)),
+                "last": errors[-1] if errors else ""}
+
     # ---- the background thread ---------------------------------------------------------
 
     def jobs(self) -> list[Job]:
@@ -332,7 +340,12 @@ class Live:
         except Exception as e:  # noqa: BLE001 - one bad batch never stops the crate
             with self._lock:
                 self._failed(job, todo, n, e)
-            print(f"live {job.id} batch b{n:04d} failed: {e}", flush=True)
+                tried = len(self._state(job.id).get("errors", []))
+            # loud in the journal (ERROR, with the count so far) and on the crate's chip
+            print(f"ERROR live {job.id} batch b{n:04d} failed ({tried} so far): {e}",
+                  flush=True)
+            self.store.update(job.id, detail=f"{tried} batch{'es' if tried > 1 else ''} failed"
+                              " - retrying")
             return
         self._named(job, todo, n, got, t0, bdir)
 
@@ -364,7 +377,9 @@ class Live:
                  "first_arrived": min(s.get("at", t0) for s in todo), "named_at": time.time()})
             self._save_state(job.id, st)
         waiting = self.counts(job.id)[1]
-        self.store.update(job.id, detail=f"{len(recs)} records, {waiting} waiting")
+        lost = self.failures(job.id)["stills"]
+        self.store.update(job.id, detail=f"{len(recs)} records, {waiting} waiting"
+                          + (f", {lost} pictures could not be read" if lost else ""))
         print(f"live {job.id} b{n:04d}: {len(todo)} stills in {time.time() - t0:.1f}s, "
               f"{len(added)} new records", flush=True)
         if added and self.on_find:

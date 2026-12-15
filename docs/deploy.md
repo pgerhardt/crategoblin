@@ -116,8 +116,18 @@ src.backup(dst)
 PY
 git fetch origin main && git merge --ff-only FETCH_HEAD
 .venv/bin/ruff check . && .venv/bin/pytest -q
+scripts/smoke.sh            # end to end on a throwaway copy; do not restart if it fails
 systemctl --user restart crategoblin-web
 ```
+
+`scripts/smoke.sh` (scripts/smoke.py, `[smoke]` in config.toml) starts a throwaway copy of
+the app on 127.0.0.1:8799 with its own data dir and the real naming workers (local vision
+model, no Claude, no Access, no push). It sends 10 phone stills through `/api/live`, one of
+them a Check pressing record, then runs an 8-second clip through the whole video pipeline.
+It fails if any live batch failed (`failed` in `/api/live/crates/{id}`), the crate did not
+finish, or a video stage failed or logged a traceback. About 40 s; it waits its turn on GPU 1
+(`cg guard`). Added 2026-12-14 after a live-only crash (price suggestions in the resident
+worker) passed every unit test.
 
 Then the checks above: 403 on 127.0.0.1:8790 without a token, the public address
 redirects to Access, and the Tailscale listener answers. `site.toml`, `.env`,
