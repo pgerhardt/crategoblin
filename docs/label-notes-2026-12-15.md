@@ -24,8 +24,8 @@ sticker says is often a person's name: it is not kept there, and never shown as 
 - Missed: faint pencil or pen (IMG_5965 1:02, IMG_5967 0:26 and 0:40), pen across yellow
   print (IMG_5964 0:03).
 - Stamps: none in these crates, so nothing is known about them. Both looks must say "stamp".
-- About 1.1 s a label, two at a time. `cg onlabel RUN...` does finished crates; new ones wait
-  for `[singles.vlm] on_label`, off until the store trip of this day is over.
+- About 1.1 s a label, two at a time. `cg onlabel RUN...` does finished crates; new ones get
+  it while they are named (`[singles.vlm] on_label`, on since the store trip of this day ended).
 
 ## Found on the way
 
