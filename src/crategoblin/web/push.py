@@ -15,6 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from crategoblin.web.store import Store
+from crategoblin.web.variants import NOTABLE
 from crategoblin.web.words import W
 
 TIERS = ["black", "bronze", "silver", "gold", "platinum", "legendary", "mythic"]
@@ -32,7 +33,7 @@ KINDS = [("gold", W["a_gold"], True),
          ("quest", W["a_wantlist"], True),
          ("pressing", W["a_pressing"] + " (a dearer pressing at that tier or up)", True),
          ("wanted", W["a_demand"] + " (many want it, few have it)", False),
-         ("shiny", W["a_shiny"] + " (a pressing collectors look for exists)", False),
+         *((k, W[f"a_{k}"] + " (on the record itself)", False) for k in NOTABLE),
          ("keeper", W["a_essentials"] + " (worth owning for the music)", False)]
 DEFAULTS = {k: on for k, _, on in KINDS}
 Send = Callable[[dict, str], int]  # (subscription, payload json) -> HTTP status
@@ -66,8 +67,9 @@ def why_alert(r: dict, min_tier: str, on: dict[str, bool], keeper_min: float) ->
         return "FLIP" if r.get("flip") else "money"
     if on.get("wanted") and r.get("mw_hot") and not r.get("check_pressing"):
         return W["b_demand"]
-    if on.get("shiny") and r.get("shiny") and not r.get("check_pressing"):
-        return "SHINY?"
+    for v in r.get("variants") or []:  # on this very record; "possible" never alerts
+        if v["state"] == "flag" and on.get(v["kind"]):
+            return v["label"].upper()
     if on.get("keeper") and (r.get("keeper") or 0) >= keeper_min:
         return W["essentials"].upper()
     return ""
@@ -182,6 +184,19 @@ class Push:
                     self.db.execute("insert or replace into settings (owner, name, value, at) "
                                     "values (?, ?, ?, ?)", (owner, n, "1" if v else "0",
                                                             time.time()))
+            self.db.commit()
+
+    def pref(self, owner: str, name: str, default: str = "") -> str:
+        """One other setting of this person's (Settings > Pressings)."""
+        with self._lock:
+            row = self.db.execute("select value from settings where owner = ? and name = ?",
+                                  (owner, name)).fetchone()
+        return row[0] if row else default
+
+    def set_pref(self, owner: str, name: str, value: str) -> None:
+        with self._lock:
+            self.db.execute("insert or replace into settings (owner, name, value, at) "
+                            "values (?, ?, ?, ?)", (owner, name, value, time.time()))
             self.db.commit()
 
     def count(self, owner: str) -> int:

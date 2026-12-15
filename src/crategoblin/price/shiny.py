@@ -109,12 +109,15 @@ def _match(text: str, names: Iterable[str]) -> str | None:
 
 
 def hints(con: sqlite3.Connection, master_id, cfg: dict, limit: int = 3,
-          first_year: int | None = None) -> list[str]:
+          first_year: int | None = None, by: str = "master_id") -> list[str]:
     """What to look for, for an album with a Shiny pressing: ["RL (Robert Ludwig) in the
-    runout: Columbia KCS 9914, 1969", ...]; empty when it has none."""
+    runout: Columbia KCS 9914, 1969", ...]; empty when it has none. by="release_id": the
+    same for one pressing."""
+    if by not in ("master_id", "release_id"):
+        raise ValueError(by)
     try:
         rows = con.execute("SELECT kind, detail, label, catno, year FROM shiny "
-                           "WHERE master_id = ? ORDER BY year", (int(master_id),)).fetchall()
+                           f"WHERE {by} = ? ORDER BY year", (int(master_id),)).fetchall()
     except (sqlite3.Error, TypeError, ValueError):
         return []
     cutters = cfg.get("cutters") or {}      # credit name -> what the runout shows
@@ -183,6 +186,17 @@ class Shiny:
             h = hints(self._con, master_id, self.cfg, first_year=self._first_year(master_id))
             self._memo[key] = h
             return h
+
+    def of_releases(self, ids: list[str]) -> str:
+        """What makes this copy Shiny, when every pressing it can be is one; else ''."""
+        if not self.cfg.get("enabled", True) or not ids or not self.db.exists():
+            return ""
+        with self._lock:
+            if self._con is None:
+                self._con = sqlite3.connect(f"file:{self.db}?mode=ro", uri=True,
+                                            check_same_thread=False)
+            got = [hints(self._con, i, self.cfg, limit=1, by="release_id") for i in ids]
+        return got[0][0] if all(got) else ""
 
     def _first_year(self, master_id) -> int | None:
         if not self.catalog or not self.catalog.exists():

@@ -25,7 +25,7 @@
     {% if r.for_you_why %}<dt>For you</dt><dd>{{ r.for_you_why }}</dd>{% endif %}
     {% if r.want is number %}<dt>Wanted / owned on Discogs</dt><dd>{{ "{:,}".format(r.want) }} / {{ "{:,}".format(r.have or 0) }}</dd>{% endif %}
     {% if r.for_sale is number %}<dt>For sale</dt><dd>{{ "{:,}".format(r.for_sale) }}</dd>{% endif %}
-    {% if r.catno %}<dt>Catalog no.</dt><dd>{{ r.catno }}</dd>{% endif %}
+    {% if r.catno %}<dt>Catalog no.</dt><dd>{{ r.catno }}</dd>{% elif r.catno_read %}<dt>Number read</dt><dd>{{ r.catno_read }} · {{ w.number_read }}</dd>{% endif %}
     {% if r.corrected %}<dt>Corrected by you</dt><dd>{{ r.corrected }}{% if r.corrected_was.catno and r.corrected_was.catno != r.catno %} · app read {{ r.corrected_was.catno }}{% endif %}{% if r.corrected_was.title and r.corrected_was.title != r.title %} · app said {{ r.corrected_was.artist }} – {{ r.corrected_was.title }}{% endif %}</dd>{% endif %}
     <dt>Price</dt><dd>{% if r.thin %}{{ r|price_long }} · {% endif %}{{ r.source or "no price" }}{% if r.value_high and (r.value_high|money) != (r.value|money) %} · {{ r.value|money }} to {{ r.value_high|money }} depending on pressing{% endif %}{% if r.trust == 'low' %} · low trust{% endif %}</dd>
     {% if r.tells %}<dt>Pressing</dt><dd>{% for t in r.tells %}{{ t }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% if r.pressing %}<br>{{ r.pressing }}{% endif %}</dd>{% elif r.pressing %}<dt>Pressing</dt><dd>{{ r.pressing }}</dd>{% endif %}

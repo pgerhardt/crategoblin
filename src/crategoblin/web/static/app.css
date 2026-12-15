@@ -340,7 +340,7 @@ body.playing main { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
   min-height: 36px; padding: 0 4px; }
 .seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); font-weight: 600; }
 .seg button[hidden] { display: none; }
-.seg:has(button[data-by="order"]:not([hidden])) button { font-size: 13px; }
+.seg:has(button[data-by="order"]:not([hidden])) button, .seg:has(button[data-by="variants"]:not([hidden])) button { font-size: 13px; }
 .viewbar .play-list { flex: none; width: 40px; height: 36px; padding: 0; justify-content: center; }
 .mchips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px 8px; padding: 0 16px; scrollbar-width: none; }
 .mchips::-webkit-scrollbar { display: none; }
@@ -349,7 +349,7 @@ body.playing main { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
 /* one hint and one badge per row: the current view's */
 .vlist .rec .h, .vlist .rec .b { display: none; }
 .vlist[data-hint="demand"] .h-demand, .vlist[data-hint="music"] .h-music, .vlist[data-hint="top"] .h-top,
-.vlist[data-hint="foryou"] .h-foryou, .vlist[data-hint="gem"] .h-gem { display: inline; }
+.vlist[data-hint="variants"] .h-variants, .vlist[data-hint="foryou"] .h-foryou, .vlist[data-hint="gem"] .h-gem { display: inline; }
 .vlist[data-badge="value"] .b-value, .vlist[data-badge="demand"] .b-demand,
 .vlist[data-badge="music"] .b-music, .vlist[data-badge="gem"] .b-gem { display: inline-block; }
 .badge.gem { color: var(--gem, #2bb3a3); border-color: var(--gem, #2bb3a3); }
@@ -496,3 +496,9 @@ input[type=checkbox], input[type=radio] { width: 24px; height: 24px; }
 .sub-head .only-new { min-height: 32px; padding: 6px 0; }
 form[action^="/unknown/"] button { min-height: 44px; }
 .quiet-link { display: inline-block; padding: 12px 0; }
+/* titles are never cut to one line (pmg, 2026-12-15); the record's sheet shows them whole */
+.crate-best .artist, .player .pl-title, .player .pl-artist, .fm-text strong, .fm-text .quiet {
+  white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.sh-name, .sh-name span { overflow-wrap: anywhere; }
+.settings .pick { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; }
+.settings .pick select { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); }

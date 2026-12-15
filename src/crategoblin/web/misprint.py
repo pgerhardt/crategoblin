@@ -60,6 +60,22 @@ class Misprints:
                 return (f.get("text") or "").strip()
         return None
 
+    def formats(self, rid: str) -> str:
+        """A release's format words, "LP, Album, Promo": the cached answer, else the dump."""
+        d = None
+        if self.cached is not None and rid.isdigit():
+            try:
+                d = self.cached.release(rid).get("formats")
+            except (DiscogsError, KeyError, OSError, ValueError):
+                d = None
+        if d is None and self.db is not None and rid.isdigit():
+            self._dump(rid)  # opens the table
+            with self._lock:
+                row = self._con.execute("select formats from details where release_id = ?",
+                                        (int(rid),)).fetchone()
+            d = json.loads(row[0] or "[]") if row else None
+        return ", ".join(w for f in d or [] for w in f.get("descriptions") or [])
+
     def why(self, r: dict) -> str:
         if r.get("check") or r.get("wrong_only"):
             return ""

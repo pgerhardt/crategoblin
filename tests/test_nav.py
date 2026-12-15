@@ -39,7 +39,8 @@ def test_the_new_names_reach_badges_and_alert_settings(crate):  # noqa: F811
                   "Essentials"):
         assert label in page, label
     assert "To review" in page and "Check these" not in page
-    assert [k for k, _, _ in push.KINDS] == ["gold", "quest", "pressing", "wanted", "shiny", "keeper"]
+    assert [k for k, _, _ in push.KINDS] == ["gold", "quest", "pressing", "wanted", "shiny", "misprint",
+                                            "promo", "keeper"]
 
 
 def test_no_old_names_left_in_templates():

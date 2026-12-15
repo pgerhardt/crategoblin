@@ -527,6 +527,28 @@ min_releases = 420         # the star's vinyl releases in the catalog; the write
 artists_path = "data/discogs/artists.db"        # who is who (aliases), from the dump
 catalog_path = "data/discogs/catalog-kinds.db"  # every kind of vinyl, to count releases
 
+[variants]  # notable pressings (price/variants.py, web/variants.py; docs/notable-pressings.md)
+enabled = true
+# Settings > Home country: what "foreign" is measured from (Discogs' country names)
+countries = ["US", "Canada", "UK", "Ireland", "Australia", "New Zealand", "Germany", "France",
+             "Italy", "Spain", "Netherlands", "Sweden", "Japan", "Mexico", "Brazil"]
+
+[variants.also]  # other names Discogs uses for a home country's pressings
+US = ["USA & Canada", "North America (inc Mexico)"]
+Canada = ["USA & Canada", "North America (inc Mexico)"]
+UK = ["UK & Europe", "UK & Ireland"]
+Ireland = ["UK & Ireland"]
+
+[variants.kinds]  # Discogs format words -> the kind of copy
+promo = ["Promo", "White Label", "Test Pressing"]
+misprint = ["Misprint"]
+acetate = ["Acetate"]
+
+[[variants.ruled_out]]  # pressings the video or the owner ruled out for one copy
+job = "62be91c58cd5"    # IMG_5955 at 0:13, The In Crowd: the US Cadet cover shows
+t = 13.1
+releases = ["1670877"]  # Chess CRL 4511, UK
+
 [misprints]  # a pressing printed wrong (web/misprint.py): shown when the pressing is known
 enabled = true
 
@@ -539,8 +561,7 @@ when = "2026-12-14T22:02:22Z"
 [[copy_facts.rulings]]  # one copy in one crate (web/copyfact.py): a quiet line on its sheet
 job = "4fab9949f075"   # IMG_5961 at 1:22, The Diamonds
 t = 81.9
-label = "Loose disc"   # "Sleeve mismatch" if pmg says it came out of that jacket: the film
-                       # shows it lying loose in front of it (1:17.8), never coming out
+label = "Loose disc"   # pmg, 2026-12-15T05:13:13Z: "loose disc" (not "Sleeve mismatch")
 text = "filmed lying in front of Tennessee Ernie Ford, Nearer The Cross (Capitol ST-1005); its own sleeve is not seen"
 who = "pmg"
 when = "2026-12-15T04:36:29Z"
@@ -564,6 +585,40 @@ job = "931245916973"   # IMG_5962, frame 55.6: the disc's own label
 t = 51.4
 label = "Seen in the video"
 text = "the label reads Pisces, Aquarius, Capricorn & Jones Ltd, Colgems, stereo; More Of The Monkees is an advert on the inner sleeve"
+
+# pmg, 2026-12-15T05:10:10Z: the printed cover names the record ("i would default to whats
+# actually on the album cover"); the writing may still say what is inside
+[[copy_facts.rulings]]
+job = "b47f6116ca16"   # IMG_5954, Helen Reddy, Long Hard Climb
+t = 15.9
+label = "Check inside"
+text = "handwriting says Conway Twitty / Loretta Lynn"
+who = "pmg"
+when = "2026-12-15T05:10:10Z"
+
+[[copy_facts.rulings]]
+job = "9606567ba7b8"   # IMG_5922, Helen Reddy, Long Hard Climb
+t = 8.5
+label = "Check inside"
+text = "handwriting says Conway Twitty / Loretta Lynn"
+who = "pmg"
+when = "2026-12-15T05:10:10Z"
+
+[[copy_facts.rulings]]
+job = "c3bc65a92ad0"   # IMG_5922, the second upload, Helen Reddy, Long Hard Climb
+t = 8.5
+label = "Check inside"
+text = "handwriting says Conway Twitty / Loretta Lynn"
+who = "pmg"
+when = "2026-12-15T05:10:10Z"
+
+[[copy_facts.rulings]]
+job = "c79db5298ef5"   # IMG_5966, Luis Oliveira: green Capitol label, 4.8 to 7.5
+t = 7.5
+label = "Still to verify"
+text = "matched on the label's 2-567 (Part 2; side shown F5-567, Primavera / Bambalelê); the exact EP release is not checked yet"
+who = "pmg"
+when = "2026-12-15T05:19:23Z"
 
 [keeper.styles]  # Discogs genres and styles: the best and the worst found count
 Rockabilly = 1.2

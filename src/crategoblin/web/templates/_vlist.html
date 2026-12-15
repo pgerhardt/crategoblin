@@ -4,7 +4,7 @@
 <div class="vlist" id="vlist" data-scope="{{ scope }}" data-foryou="{{ 1 if for_you_on else 0 }}">
 <div class="viewbar">
 <nav class="seg views" aria-label="Best by">
-  <button type="button" data-by="value">{{ w.value }}</button><button type="button" data-by="demand">{{ w.demand }}</button><button type="button" data-by="music">{{ w.music }}</button>{% if scope == "visit" %}<button type="button" data-by="order" hidden>{{ w.order }}</button>{% endif %}
+  <button type="button" data-by="value">{{ w.value }}</button><button type="button" data-by="demand">{{ w.demand }}</button><button type="button" data-by="music">{{ w.music }}</button><button type="button" data-by="variants" hidden>{{ w.variants }}</button>{% if scope == "visit" %}<button type="button" data-by="order" hidden>{{ w.order }}</button>{% endif %}
 </nav>
 <button type="button" class="play-list" data-play-list="#vlist .rows" aria-label="{{ w.play }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg></button>
 </div>

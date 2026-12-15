@@ -580,9 +580,9 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         recs = market.annotate(flow.rule(request.state.user, job, fixes.apply(
             recs, store.reviewed(request.state.user, job.id), rkey, job.kind or "lp")), thin_n)
         upside.annotate(recs, flow.pcfg, flow.tiers, flow.min_tier)  # the pressing state
-        flow.misprints.annotate(recs)  # a misprint pressing, when the pressing is known
         copyfact.annotate(job.id, recs, cfg.get("copy_facts"))  # "Loose disc: ..."
         flow.shiny.annotate(most_wanted.annotate(recs, cfg.get("most_wanted")))
+        flow.notable(job, recs)  # Shiny, Misprint, Promo: on this copy, or possible
         flow.mark_sets(job, recs)  # one disc of a set: which of its discs the visit showed
         flow.mark_history(job, recs)  # a repeat visit: seen at this store before, or new
         if flow.foryou:  # For you: the person's own taste (owned records marked)
