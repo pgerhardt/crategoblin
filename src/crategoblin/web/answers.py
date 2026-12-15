@@ -19,7 +19,7 @@ def check(flow, owner: str) -> tuple[int, list[str], list[str]]:
         recs = {verdicts.rkey(x["r"]): x["r"] for x in _rows(flow, owner, job, v, c)}
         here = {verdicts.rkey(r): (r.get("kind"), str(r.get("id"))) for r in rows}
         gone = {k for k, m in flow.store.marks(owner, job.id, "row").items()
-                if m["value"] in ("repeat", "none")}
+                if m["value"] in verdicts.ROW_GONE}
         marks = {k: m["value"] for k, m in flow.store.marks(owner, job.id, "pressing").items()}
         where = f"{job.name} {job.id}"
         n += len(marks)

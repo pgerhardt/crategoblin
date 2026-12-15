@@ -318,9 +318,9 @@ class Flow:
                         r["review_note_old"] = s.stat().st_mtime > float(n.get("at") or 0)
                     except (OSError, ValueError):
                         r["review_note_old"] = False
-        # "Same record as the one before" / "Not a record": counted once, or not at all
+        # "Same as before" / "Same as after": counted once; "Discard" / "Not a record": not at all
         gone = {k: m["value"] for k, m in self.store.marks(owner, job.id, "row").items()
-                if m["value"] in ("repeat", "none")}
+                if m["value"] in verdicts.ROW_GONE}
         if gone and drop:
             recs = [r for r in recs if verdicts.rkey(r) not in gone]
         for r in recs:
@@ -994,10 +994,11 @@ class Flow:
             # money at stake first: the price if the name is right, dearest first
 
             def wanted(c):
+                ruled = bool(c["r"].get("row_ruled"))
                 if show == "held":
-                    return bool(c["r"].get("held"))
+                    return bool(c["r"].get("held")) and not ruled
                 if show == "done":
-                    return bool(c["verdict"]) and not c["r"].get("held")
+                    return ruled or bool(c["verdict"]) and not c["r"].get("held")
                 return show == "all" or self.waits(c) and (show != "unnamed" or not named(c))
 
             def named(c):
