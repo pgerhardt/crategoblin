@@ -353,6 +353,30 @@ class Fixes:
                             "results": by})
         return out
 
+    def best(self, artist: str, title: str, catno: str = "", label: str = "",
+             kind: str = "lp") -> dict | None:
+        """"Is it this?": the one entry that fits the app's guess best (what "Name it" would
+        list first), with what read off the record agrees with it: {"fits": [...]} out of
+        "catno" and "label". None when nothing comes close."""
+        artist, title = artist.strip()[:200], title.strip()[:200]
+        if not title:
+            return None
+        got = self.search(" - ".join(x for x in (artist, title) if x), kind, 8)
+        if not got:
+            near = self.closest(artist, title, catno, label, kind)
+            got = near[0]["results"] if near and self.near is not None else []
+        if not got:
+            return None
+        c = got[0]
+        rows = [c]
+        if c["master"]:  # the album's pressings: any of them may carry the number or label
+            rows = self._rows("releases r where r.master_id = ?", (int(c["ref"][1:]),), 2000)
+        num = [r for r in rows if catno and len(key(catno)) >= 3 and same_catno(r["catno"], catno)]
+        co = [r for r in num or rows if label and same_artist(r["label"], label, 80)]
+        shown = next(iter(co if num else num or co), None) or (num or [c])[0]
+        return {**c, "label": re.sub(r"\s*\(\d+\)", "", shown["label"]), "catno": shown["catno"],
+                "fits": [k for k, x in (("catno", num), ("label", co)) if x]}
+
     @staticmethod
     def _cand(e: dict, master: bool) -> dict:
         return {"ref": e["pick"], "master": master, "artist": re.sub(r"\s*\(\d+\)", "",
