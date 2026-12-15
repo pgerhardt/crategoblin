@@ -504,10 +504,13 @@ def try_model(asker: Asker, con: sqlite3.Connection, crop: Path, entry: dict, cf
         d = answer(asker.ask(crop, model, prompt_for(cands, cfg), escalation))
         if not d or d.get("is_record") is False:
             return None, d
-        if vlm.read_upside_down(d, lines, cfg.get("max_upside_down_conf", 1.01)):
-            return None, {**d, "confident": True, "upside_down": True}
         i = d.get("choice")
-        if isinstance(i, int) and 1 <= i <= len(cands):
+        picked = isinstance(i, int) and 1 <= i <= len(cands)
+        # a 45's label has text at every angle: no flipped sleeve when its number finds the pick
+        by_number = cfg.get("upside_down_exact") and picked and cands[i - 1].exact
+        if not by_number and vlm.read_upside_down(d, lines, cfg.get("max_upside_down_conf", 1.01)):
+            return None, {**d, "confident": True, "upside_down": True}
+        if picked:
             c = cands[i - 1]
             if cfg.get("unsure_needs_title") and not d.get("confident", True):
                 c = fuller_credit(c, cands, entry)

@@ -263,3 +263,28 @@ def test_a_sure_pick_stands_when_the_print_bears_it_out():
     d = {"artist": "Unknown Artist", "title": "Tuxedo Junction", "confident": True}
     assert claude.printed_pick(db, d, {"vlm_read": {"catalog_number": "R 2050"}}, tux)
     assert not claude.printed_pick(db, d, {"vlm_read": {"catalog_number": "R 2051"}}, tux)
+
+
+def test_a_label_number_outweighs_text_printed_the_other_way_round(con, run, monkeypatch):
+    """The sampler's title runs upside down on its own label; its number finds the record."""
+    sampler = catalog.Candidate("master", 5, "Various", "Perfect For Dancing Sampler", 1955, 0.0,
+                                exact=True)
+    monkeypatch.setattr(claude, "_cands", lambda *a: [sampler])
+    monkeypatch.setattr(claude, "answer", lambda r: {
+        "artist": "Various", "title": "Perfect For Dancing Sampler", "choice": 1,
+        "confident": True})
+
+    class Asked:
+        def ask(self, *a):
+            return None
+
+    lines = [{"text": "PERFECT FOR DANCING SAMPLER", "upside_down": 0.99}]
+
+    def pick(**cfg):
+        return claude.try_model(Asked(), con, run / "crop_0001.jpg", entry(),
+                                {**CFG, "max_upside_down_conf": 0.95, **cfg}, "m", lines)[0]
+
+    assert pick() is None  # an LP: the sleeve flipped forward was read
+    assert pick(upside_down_exact=True) is sampler
+    sampler = catalog.Candidate("master", 5, "Various", "Perfect For Dancing Sampler", 1955, 0.0)
+    assert pick(upside_down_exact=True) is None  # no number: the guard stands
