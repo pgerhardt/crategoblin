@@ -934,6 +934,9 @@ def artist_fits(d: dict, c: catalog.Candidate, min_ratio: float, min_name_len: i
     # first names only ("Steve & Eydie") is the exception: there the name is the act.
     shared = [w for w in rw if any(fuzz.ratio(w, a) >= 85 for a in aw)]
     first_names_only = all(w in GIVEN_NAMES or w in _JOINERS for w in aw)
+    if shared and all(w in _GROUP_WORDS or w in _FILLER for w in shared) \
+            and fuzz.ratio(read, artist) < 85:
+        return False  # only "Orchestra" in common ("Tango Orchestra" / "Les Baxter & His Orchestra")
     if shared and all(w in GIVEN_NAMES for w in shared) and not first_names_only:
         # ... unless the whole name reads alike, a surname misread ("JOHNNY MADDUX")
         return fuzz.ratio(read, artist) >= min_ratio

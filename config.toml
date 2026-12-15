@@ -181,6 +181,7 @@ ledger = "data/claude_spend.json"
 answer_cache = "data/claude_answers.json"  # shared by all runs: same crop, same answer
 workers = 4               # crops asked side by side (the budget check holds for all of them)
 unsure_needs_title = true  # an answer it is unsure of needs a word of the title on the cover
+unsure_rivals = true       # ... and no other record of the act with the words that were read
 
 [claude.effort]
 claude-haiku-5-5 = "low"
@@ -766,6 +767,9 @@ alt_gap_seconds = 0.3      # ... at least this far from the best frame and each 
 handwriting = false       # not measured on labels
 printed_catno = false      # a label also prints its album's number ("from the LP SP-3412")
 merge_by_catno = true      # neighbours with the same catalog number read off the label are one single
+
+[singles.claude]
+unsure_rivals = false  # a label names one side of two: part of the filed title is normal
 
 [singles.vlm]
 printed_numbers = false  # a label's number is read by catno_first

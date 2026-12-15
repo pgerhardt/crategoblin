@@ -135,3 +135,14 @@ def test_an_unsure_answer_needs_a_word_of_its_title_on_the_cover():
     e = {"ocr_text": "RA", "vlm_read": {"artist": "ULTRA", "title": ""}}
     assert not claude.title_seen(e, elo)
     assert claude.title_seen({**e, "ocr_text": "RA | OF THE BLUE"}, elo)
+
+
+def test_part_of_a_title_two_albums_share_names_neither(monkeypatch):
+    def c(i, title):
+        return catalog.Candidate("master", i, "Eddy Arnold", title, None, 0.0)
+    albums = [c(1, "The Wonderful World Of Eddy Arnold"), c(2, "My World"), c(3, "Cattle Call")]
+    monkeypatch.setattr(catalog, "search", lambda *a, **k: albums)
+    e = {"ocr_text": "EDDY ARNOLD", "vlm_read": {"artist": "EDDY ARNOLD", "title": "WORLD"}}
+    assert claude.rival_title(None, e, albums[0], {})
+    assert not claude.rival_title(None, {"ocr_text": "WONDERFUL WORLD"}, albums[0], {})
+    assert not claude.rival_title(None, {"ocr_text": "CATTLE"}, albums[2], {})

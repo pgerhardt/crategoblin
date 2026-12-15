@@ -271,14 +271,39 @@ def _same_read(a: dict, b: dict) -> bool:
             and vlm._fold(str(a.get("title") or "")) == vlm._fold(str(b.get("title") or "")))
 
 
-def title_seen(entry: dict, c: catalog.Candidate) -> bool:
-    """Whether any telling word of the record's title was read on the cover, by the text
-    reader or the local model."""
+def _title_words(title: str | None) -> set[str]:
+    return {w for w in vlm._fold(title or "").split() if len(w) > 2 and w not in vlm._FILLER}
+
+
+def _seen(entry: dict, title: set[str]) -> set[str]:
+    """The words of a title that were read on the cover, by the text reader or the local model."""
     read = " ".join([str(entry.get("ocr_text") or ""),
                      *(str(v or "") for v in (entry.get("vlm_read") or {}).values())])
     words = [w for w in vlm._fold(read).split() if len(w) > 2]
-    title = {w for w in vlm._fold(c.title or "").split() if len(w) > 2 and w not in vlm._FILLER}
-    return not title or any(fuzz.ratio(t, w) >= 80 for t in title for w in words)
+    return {t for t in title if any(fuzz.ratio(t, w) >= 80 for w in words)}
+
+
+def title_seen(entry: dict, c: catalog.Candidate) -> bool:
+    """Whether any telling word of the record's title was read on the cover."""
+    title = _title_words(c.title)
+    return not title or bool(_seen(entry, title))
+
+
+def rival_title(con, entry: dict, c: catalog.Candidate, cfg: dict) -> bool:
+    """Part of the title was read, and another record of the same act has that part too:
+    "WORLD" on an Eddy Arnold sleeve is My World as well as The Wonderful World Of."""
+    act = set(vlm._fold(c.artist or "").split())
+    title = _title_words(c.title) - act
+    seen = _seen(entry, title)
+    if not seen or seen == title:
+        return False
+    for r in catalog.search(con, f"{c.artist} {' '.join(sorted(seen))}",
+                            cfg.get("search_candidates", 20), cfg.get("fts_candidates", 300)):
+        words = _title_words(r.title) - act
+        if ((r.kind, r.id) != (c.kind, c.id) and seen <= words and not title <= words
+                and fuzz.token_set_ratio(vlm._fold(r.artist or ""), vlm._fold(c.artist or "")) >= 90):
+            return True
+    return False
 
 
 def try_model(asker: Asker, con: sqlite3.Connection, crop: Path, entry: dict, cfg: dict,
@@ -302,7 +327,8 @@ def try_model(asker: Asker, con: sqlite3.Connection, crop: Path, entry: dict, cf
                     {**d, "other_text": read.get("other_text")}, c):
                 return None, {**d, "rejected": c.text}
             if cfg.get("unsure_needs_title") and not d.get("confident", True) \
-                    and not title_seen(entry, c):
+                    and (not title_seen(entry, c) or (
+                        cfg.get("unsure_rivals") and rival_title(con, entry, c, cfg))):
                 return None, {**d, "rejected": c.text}
             if (vlm.title_fits(d, c, cfg.get("min_title_ratio", 0)) and vlm.artist_fits(
                     d, c, cfg.get("min_artist_ratio", 0), cfg.get("min_artist_name_len", 5))) \
