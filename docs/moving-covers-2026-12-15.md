@@ -32,9 +32,36 @@ otherwise the row says "seen, not named" with what it may say. The paid model is
 | old rows or marks changed | 0 | 0 |
 
 None of the added rows gets a Discogs name yet: they are listed as seen, with their still. A run of
-IMG_5926 from the video itself gave the same list plus the two rows, at $0. It adds 1 to 12 s of
-local model time per video.
+IMG_5926 from the video itself gave the same list plus the two rows, at $0.
 
 **Limits.** The rules were set on these same videos, so a new one may bring a repeat or two. Off
 for 45s: no single was missed this way. A cover that flashes by inside a longer look at another one
 is still not seen, nor is one whose title cannot be read (IMG_5926 0:16.8, a Columbia inner sleeve).
+
+## Shorter flashes (same day, second round)
+
+IMG_5926 1:57.4: an Andy Williams LP is in view for about 0.3 s between The Ames Brothers and The
+Imperials. Stretches from 0.1 s are now looked at too (`min_gap_seconds`). One more fix was needed:
+the model called it "the same record" as the empty crate after it, so an unnamed view that shows an
+empty crate no longer counts as a listed record.
+
+| | fresh stills | older stills |
+|---|---|---|
+| frames looked at | 748 | 743 |
+| rows added (first round included) | 4 | 7 |
+| real missed records | 4 | 7 |
+| junk or repeats | 0 | 0 |
+| old rows or marks changed | 0 | 0 |
+
+The older stills also get back Peter Duchin, In The Duchin Manner (IMG_5926 0:36.2) and Sonny
+James, True Love's A Blessing (IMG_5922 0:27.5), both with their Discogs entry; the fresh stills had
+them.
+
+Tried and dropped: not believing "the same record" when the title read shares no word with the
+record next to it. It added 9 junk or repeat rows and no record.
+
+**Time.** The first version of these notes said 1 to 12 s per video; that was measured with the
+answers already stored and is wrong. Without stored answers, on 4 videos: 47 to 124 s as first
+written for the short flashes, 29 to 76 s now that the title is read first (for most frames that one question
+settles it). The reading runs while the paid step waits for the network, which hides part of it.
+Colour signatures cannot replace it: a limit that skips a third of the frames loses two records.

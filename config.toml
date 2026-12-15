@@ -36,7 +36,7 @@ workers = 8
 [moving]  # a cover moved all the time it is in view has no still moment and so no picture: look at
           # the sharpest frames between the cuts too (identify/moving.py, docs/moving-covers-2026-12-15.md)
 enabled = true
-min_gap_seconds = 0.35     # stretches without a cut at least this long ...
+min_gap_seconds = 0.1      # stretches without a cut at least this long (one LP was in view for 0.3 s) ...
 per_gap = 5                # ... at most this many frames of each
 apart_seconds = 0.25       # ... this far from each other
 min_sharpness = 0.5        # ... this sharp, next to the usual picture of the video
