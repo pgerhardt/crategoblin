@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from crategoblin.identify import added
+from crategoblin.identify import added, onlabel
 from crategoblin.price import art, gems, keeper
 from crategoblin.price import wanted as most_wanted
 from crategoblin.web import copyfact, market, review, upside, verdicts
@@ -632,6 +632,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         recs = market.annotate(flow.rule(request.state.user, job, fixes.apply(
             recs, store.reviewed(request.state.user, job.id), rkey, job.kind or "lp")), thin_n)
         upside.annotate(recs, flow.pcfg, flow.tiers, flow.min_tier)  # the pressing state
+        onlabel.annotate(f.parent, recs)  # "On the label: sticker"
         copyfact.annotate(job.id, recs, copyfact.load(cfg, root), job.carried)  # "Loose disc: ..."
         flow.shiny.annotate(most_wanted.annotate(recs, cfg.get("most_wanted")))
         flow.notable(job, recs)  # Shiny, Misprint, Promo: on this copy, or possible
@@ -1002,10 +1003,11 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             kept.write_text(json.dumps(got))
         return JSONResponse(json.loads(kept.read_text()))
 
+    @app.get("/jobs/{job_id}/onlabel/{name}")
     @app.get("/jobs/{job_id}/beside/{name}")
-    def beside_picture(request: Request, job_id: str, name: str):
+    def made_picture(request: Request, job_id: str, name: str):
         job_or_404(job_id, request)
-        f = store.run_dir(job_id) / "beside" / name
+        f = store.run_dir(job_id) / request.url.path.split("/")[-2] / name
         if not SAFE_NAME.fullmatch(name) or f.suffix != ".jpg" or not f.exists():
             raise HTTPException(404)
         return FileResponse(f, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})

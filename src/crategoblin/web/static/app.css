@@ -432,6 +432,9 @@ body.sheet-open { overflow: hidden; }
 .sh-unsure { color: #b06a00; margin: 4px 0; }
 .sh h3 { margin: 16px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .sh h3 + p { margin: 0 0 4px; }
+.sh-onlabel { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.sh-onlabel img { width: 72px; height: 72px; object-fit: cover; border-radius: 6px; flex: none; }
+.sh-onlabel p { margin: 0; }
 .sh .around { display: flex; gap: 6px; overflow-x: auto; margin: 6px 0; }
 .sh .around img { width: 120px; height: 90px; object-fit: cover; border-radius: 6px; flex: none; background: var(--card); }
 .sh-story p:not(.src) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
