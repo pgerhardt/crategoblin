@@ -366,7 +366,7 @@ same_seconds = 4.0         # the same album named again this close in time is th
 close_minutes = 30         # a crate with no still this long is over (the app closed mid-crate)
 retries = 2                # a batch that fails is tried this many more times, then skipped
 list_max = 60              # records the app's crate view gets
-video_chunk_mb = 16        # the full video is sent in pieces this big (Cloudflare caps 100 MB)
+video_chunk_mb = 4         # the full video is sent in pieces this big (16 never got through in a store, 2026-12-15)
 
 [places]  # which store is here, for naming a visit (OpenStreetMap, free, no key)
 provider = "osm"           # "osm" (sends the phone's location to overpass-api.de) or "none"
