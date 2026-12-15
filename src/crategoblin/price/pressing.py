@@ -429,6 +429,11 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
         sold(client, q, cfg)
 
     high = [q for q in maybe if opportunity(q, against(q), p.value, cfg)]
+    rare = [q for q in high if (c := against(q)) and rare_variant(
+        q.have, c.have, q.year, c.year, cfg)]
+    if rare:
+        p.long_shots = [*(p.long_shots or []), *(shot(q.__dict__, q.country) for q in rare)]
+        high = [q for q in high if q not in rare]
     if not high:
         return pin(client, p, pressings, cfg, trust)
     up = max(high, key=lambda q: (ref(q) or 0, q.want))
@@ -540,11 +545,63 @@ _PROMO = ("promo", "promotional", "not for sale", "audition", "dj copy", "test p
           "white label", "demonstration")
 
 
+def country_seen(country: str, text: str) -> bool:
+    """The text read off the record says it was made in `country`. England and the like need
+    "made in" or "printed in": US labels of British acts say "Recorded in England"."""
+    low = (text or "").lower()
+    if not country:
+        return False
+    if country == "UK":
+        return bool(re.search(r"\b(made|printed|manufactured|pressed) (and \w+ )?in (the )?"
+                              r"(england|great britain|gt\.? britain|u\.?k\b)", low))
+    return any(re.search(rf"\b{re.escape(w)}\b", low)
+               for w in (country.lower(), *_SAYS.get(country, ())))
+
+
+def rare_variant(have: int | None, common_have: int | None, year: int | None,
+                 common_year: int | None, cfg: dict) -> bool:
+    """A pressing so much scarcer than the common copy ([pressing] rare_share of its owners:
+    brown vinyl, a half-speed master, an audiophile disc) that the copy in the bin is hardly
+    ever it: a long shot, not a reason to head the list (Captain Fantastic, 2026-12-15). Not
+    an original next to a much later reissue: the label tells those apart."""
+    if have is None or not common_have:
+        return False
+    if year and common_year and common_year >= year + int(cfg.get("reissue_gap") or 15):
+        return False
+    return have < float(cfg.get("rare_share", 0)) * common_have
+
+
+def shot(e: dict, country: str, note: str = "") -> str:
+    """A long shot on one line: which pressing, its price, what to look for."""
+    from crategoblin.price.rank import money
+
+    s = " ".join(str(x) for x in (e.get("year"), e.get("label"), country, e.get("catno")) if x)
+    if e.get("sold") is not None:
+        s += f": {money(e['sold'])} sold-based"
+    elif e.get("ask") is not None:
+        s += f": {money(e['ask'])} asking"
+    return s + (f" ({note})" if note else "")
+
+
+def told_apart(eds: list[dict]) -> bool:
+    """Give two editions of one name what differs between them (catalog number, country);
+    False when the data shows no difference, so nobody could say which it is."""
+    if len(eds) < 2 or eds[0]["name"] != eds[1]["name"]:
+        return True
+    a, b = eds[0], eds[1]
+    for k in ("catno", "country"):
+        if a.get(k) and b.get(k) and _alnum(a[k]) != _alnum(b[k]):
+            for e in (a, b):
+                e["name"] = f"{e['name']} {e[k]}"
+            return True
+    return False
+
+
 def long_shot_seen(q: Pressing, text: str, reads: list[dict]) -> bool:
     """The video gives a long shot a reason: its catalog number or label read with it (the
     identify step settles those), its country or a promo mark in the text read."""
     low = " ".join([text or "", *(str(v) for r in reads for v in r.values())]).lower()
-    if q.country and any(w in low for w in (q.country.lower(), *_SAYS.get(q.country, ()))):
+    if country_seen(q.country, low):
         return True
     return bool(special(q, {"long_shot_formats": ["Promo", "Test Pressing", "White Label"]})
                 ) and any(w in low for w in _PROMO)
@@ -597,6 +654,7 @@ def editions(up: Pressing, common: Pressing | None, cfg: dict) -> list[dict]:
                     "sold": q.sold, "grade": cfg.get("sold_grade", "VG"), "ask": q.ask,
                     "for_sale": q.for_sale, "want": q.want, "have": q.have,
                     "choice": choice(q, other)})
+    told_apart(out)
     return out
 
 

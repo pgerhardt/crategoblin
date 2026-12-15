@@ -116,7 +116,7 @@ W = {
     "crate": "Crate", "best_so_far": "Best so far", "lps": "LPs", "s45": "45s",
     "new": "new", "below_bar": "Below the bar", "more": "More",
     "rename": "Rename", "same_store": "Same store as…", "short_clips": "Short clips",
-    "end_visit": "End visit", "delete_visit": "Delete visit", "name_crate": "Name this crate",
+    "end_visit": "End visit", "visit_ended": "{name}: visit ended", "delete_visit": "Delete visit", "name_crate": "Name this crate",
     "rerun": "Re-run", "rerun_45": "Re-run as 45s", "rerun_lp": "Re-run as LPs",
     "refresh_prices": "Refresh prices", "delete_crate": "Delete this crate",
     "crate_page_old": "Crate page (old)", "play": "Play", "empty": "Nothing here yet.",

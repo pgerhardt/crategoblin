@@ -342,6 +342,10 @@ body.playing main { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
 
 /* ---- the visit screen and Finds (nav step 2) ------------------------------------- */
 .visit-top { position: relative; }
+.visit-top .ghost { white-space: nowrap; min-height: 44px; }
+.ended { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px;
+  padding: 2px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
+.ended .linkish { min-height: 44px; min-width: 44px; font-weight: 600; }
 .menu { position: relative; }
 .menu > summary { list-style: none; cursor: pointer; font-size: 22px; line-height: 1; padding: 6px 8px;
   color: var(--muted); border-radius: 8px; }

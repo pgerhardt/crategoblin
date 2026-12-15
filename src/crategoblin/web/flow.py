@@ -147,7 +147,8 @@ class Flow:
         from crategoblin.web.misprint import Misprints
         self.misprints = Misprints(None, cfg.get("misprints") or {})  # the app gives the dump
         from crategoblin.web import variants
-        self.vcfg = cfg.get("variants") or {}
+        self.vcfg = {**{k: v for k, v in (cfg.get("pressing") or {}).items()
+                        if k in ("rare_share", "reissue_gap")}, **(cfg.get("variants") or {})}
         self.variant_runs = variants.Runs()  # run/variants.json of each crate
         self.foryou = None  # web/foryou.ForYou, set by the app
         self.keys_dir: Path | None = None  # eval/truth, set by the app
@@ -644,10 +645,14 @@ class Flow:
     # ---- events -----------------------------------------------------------------------
 
     def filed(self, job, vid: str) -> None:
-        """A new upload goes into the visit it was sent from, else the open one."""
+        """A new upload goes into the visit it was sent from; when that one is over, into
+        the open one, and with none open still into its own (the phone had not heard)."""
         v = self.visits.get(vid) if vid else None
-        if not v or v.owner != job.owner or v.ended:
-            v = self.visits.open(job.owner, self.hours)
+        if v and (v.owner != job.owner or time.time() - (v.ended or time.time())
+                  > self.hours * 3600):
+            v = None
+        if not v or v.ended:
+            v = self.visits.open(job.owner, self.hours) or v
         if v:
             self.visits.add(job.id, v.id)
 
@@ -768,7 +773,7 @@ class Flow:
 
         @app.get("/", response_class=HTMLResponse)
         def home(request: Request):
-            return all_visits(request) if self.home == "visits" else dig(request)
+            return all_visits(request, request.query_params.get("ended", "")) if self.home == "visits" else dig(request)
 
         @app.get("/dig", response_class=HTMLResponse)
         def dig(request: Request):
@@ -799,7 +804,12 @@ class Flow:
         @app.post("/visits/{vid}/end")
         def end(request: Request, vid: str):
             visits.end(mine(request, vid).id)
-            return RedirectResponse(f"/visits/{vid}", 303)
+            return RedirectResponse(f"/visits?ended={vid}", 303)
+
+        @app.post("/visits/{vid}/reopen")
+        def reopen(request: Request, vid: str):
+            visits.reopen(mine(request, vid).id)
+            return RedirectResponse(self.dig_url, 303)
 
         @app.post("/visits/{vid}/name")
         async def rename(request: Request, vid: str):
@@ -816,7 +826,7 @@ class Flow:
             return RedirectResponse(back_to(f.get("back", ""), f"/jobs/{job.id}/results"), 303)
 
         @app.get("/visits", response_class=HTMLResponse)
-        def all_visits(request: Request):
+        def all_visits(request: Request, ended: str = ""):
             cards = []
             for v in visits.all(request.state.user):
                 card = {**self.visit_card(v), "check": self.to_review(request.state.user, v)}
@@ -825,7 +835,9 @@ class Flow:
                 cards.append(card)
             live = visits.open(request.state.user, self.hours)
             return pages.TemplateResponse(request, "visits.html", {
-                "tab": "visits", "cards": cards, "live": live,
+                "tab": "visits", "live": live,
+                "cards": cards,
+                "ended": next((c for c in cards if c["v"].id == ended and c["v"].ended), None),
                 "n_deleted": len(visits.deleted(request.state.user))})
 
         @app.get("/visits/deleted", response_class=HTMLResponse)
@@ -839,6 +851,9 @@ class Flow:
         @app.get("/visits/{vid}", response_class=HTMLResponse)
         def one_visit(request: Request, vid: str, view: str = "", sort: str = ""):
             v = mine(request, vid)
+            live = visits.open(request.state.user, self.hours)
+            if live and live.id == v.id:  # under way: the one page with its record button
+                return RedirectResponse(self.dig_url, 303)
             if view or sort:  # the old chips and sort links: the same list, a view of it
                 q = dict(request.query_params)
                 q.pop("view", None)

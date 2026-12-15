@@ -139,6 +139,56 @@ def test_visit_numbers_crates_by_filming_and_hides_short_clips(tmp_path, filmed)
     assert "Start visit" in c.get("/").text
 
 
+def test_ending_a_visit_goes_to_the_list_and_leaves_no_record_controls(tmp_path, filmed):
+    app, c, _ = make(tmp_path)
+    c.post("/visits", data={"name": "Basement Books"})
+    vid = re.search(r'/visits/([0-9a-f]{12})/end', c.get("/").text)[1]
+    upload(c, video(1), visit=vid)
+    while app.state.worker.run_one():
+        pass
+    page = c.get("/").text
+    assert f'action="/visits/{vid}/end"' in page and 'id="file"' in page
+    assert 'class="back" href="/visits" data-up="visits"' in page   # never to an older self
+    assert ">Save</button>" not in page                             # a change saves itself
+    r = c.get(f"/visits/{vid}", follow_redirects=False)             # one page for the live one
+    assert r.status_code == 303 and r.headers["location"] == "/"
+    r = c.post(f"/visits/{vid}/end", follow_redirects=False)
+    assert r.headers["location"] == f"/visits?ended={vid}"
+    page = c.get(r.headers["location"]).text
+    assert "Basement Books: visit ended" in page and "live now" not in page
+    assert "visit ended" not in c.get("/visits").text
+    over = c.get(f"/visits/{vid}").text
+    for gone in ('id="file"', "best-so-far", "/end", "RECORD"):
+        assert gone not in over, gone
+    assert 'data-up="visits"' in over
+    store = app.state.store
+    when = lambda: store.db.execute("select ended from visits where id = ?", (vid,)).fetchone()[0]
+    first = when()
+    c.post(f"/visits/{vid}/end")
+    assert when() == first                                          # ended once
+    c.post(f"/visits/{vid}/reopen")
+    assert when() is None and 'id="file"' in c.get("/").text
+    c.post(f"/visits/{vid}/end")
+    c.post("/visits", data={"name": "Goodwill"})                    # a new visit elsewhere
+    c.post(f"/visits/{vid}/reopen")
+    assert when() and "Goodwill" in c.get("/").text                 # it stays the live one
+
+
+def test_a_crate_filmed_for_a_visit_ended_meanwhile_is_kept_with_it(tmp_path, filmed):
+    """The phone app may not have heard that the web page ended the visit."""
+    app, c, _ = make(tmp_path)
+    c.post("/visits", data={"name": "Basement Books"})
+    vid = re.search(r'/visits/([0-9a-f]{12})/end', c.get("/").text)[1]
+    c.post(f"/visits/{vid}/end")
+    upload(c, video(2), visit=vid)
+    assert "1 crate" in c.get("/visits").text and "Start visit" in c.get("/").text
+    c.post("/visits", data={"name": "Goodwill"})
+    new = re.search(r'/visits/([0-9a-f]{12})/end', c.get("/").text)[1]
+    job = upload(c, video(3), visit=vid)                            # another is open: there
+    at = app.state.store.db.execute("select visit from crates where job = ?", (job,)).fetchone()
+    assert at[0] == new
+
+
 def test_loose_videos_get_a_visit_per_day_and_finds_list_them(tmp_path, filmed):
     app, c, _ = make(tmp_path)
     filmed[1] = (1_765_500_000.0, 60.0)

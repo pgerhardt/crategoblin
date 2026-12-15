@@ -907,6 +907,9 @@ sold_ratio_min = 2.0   # ... and at least this many times its price
 ask_min_listings = 3   # with no sold-based figure, an asking price counts only from this many copies
 demand_min = 10        # wants per copy for sale ...
 want_gap_min = 25      # ... or this many more wants than the common edition
+rare_share = 0.1       # owned by fewer than this share of the common copy's owners (brown vinyl, half-speed
+                       # masters): a long shot on the sheet, not Check pressing. 1,761 rows, 2026-12-15:
+                       # the seven at 1-9% are such variants; originals next to reissues start at 23%
 approx_spread = 0.3    # a price range wider than this share reads "~$x–$y · multiple pressings"
 home_countries = ["US"]  # the bins' country: a pressing from elsewhere, or a promo, test pressing,
                         # acetate or misprint, is a long shot (listed under More), never the
