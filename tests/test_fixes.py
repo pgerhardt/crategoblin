@@ -341,3 +341,16 @@ def test_a_number_typed_for_a_record_discogs_lacks():
         return re.search(r"\(([^)]*\d[^)]*)\)\s*$", t)
     assert typed(note("Tango (Capitol EBF-182)")) == "EBF-182"
     assert typed(note("Tango (side 3)")) == "" and typed(None) == ""
+
+
+def test_is_it_this_takes_the_entry_that_carries_the_number_read(fixes, monkeypatch):
+    b = fixes.best("Ricky Nelson", "Something Else", "XW007", "United Artists", "45")
+    assert b["catno"] == "XW007" and b["fits"] == ["catno", "label"]
+    assert fixes.best("Ricky Nelson", "Something Else", "", "", "45")["fits"] == []
+    assert fixes.best("Nobody", "zzqx", "", "", "45") is None and fixes.best("X", "", "1320", "") is None
+    # the name alone leads to another entry: the one with the number is taken, if its name fits
+    other, stranger = fixes.entry("r5120430", "45"), fixes.entry("r9999999", "45")
+    both = [{**fixes._cand(e, False), "why": ""} for e in (stranger, other)]
+    monkeypatch.setattr(fixes, "loose", lambda *a, **k: (both, {}))
+    assert fixes.best("Ricky Nelson", "Something Else", "XW077", "", "45")["catno"] == "XW077"
+    assert fixes.best("Ricky Nelson", "Something Else", "1320", "", "45")["catno"] == "XW007"

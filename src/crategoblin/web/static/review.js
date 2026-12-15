@@ -178,6 +178,56 @@
       say("Not saved: no connection? Tap again.");
     });
   });
+  // "Is it this?": the closest entry to the app's guess, looked up as its card comes near.
+  // Yes names the record at once (Undo takes it back); Skip saves nothing.
+  function isit(card) {
+    var box = card.querySelector(".rv-isit"), form = card.querySelector(".rv-fix");
+    if (!box || box.dataset.asked) return;
+    box.dataset.asked = "1";
+    var d = form.dataset;
+    fetch("/jobs/" + card.dataset.job + "/isit?" + new URLSearchParams({ artist: d.artist || "", title: d.title || "",
+      catno: d.catno || "", label: d.label || "" }), { credentials: "same-origin" })
+      .then(function (r) { if (!r.ok) throw r; return r.json(); }).then(function (c) {
+        if (!c.ref || card.dataset.v !== "0" || !card.querySelector(".rv-wrong").hidden) return;
+        var fits = c.fits || [], no = box.querySelector(".rv-isit-no"), img = box.querySelector("img");
+        box.querySelector("b").textContent = c.artist + " \u2013 " + c.title;
+        [["label", c.label], ["catno", c.catno]].forEach(function (x) {
+          if (!x[1]) return;
+          var e = document.createElement(fits.indexOf(x[0]) >= 0 ? "mark" : "span");
+          e.textContent = x[1];
+          if (no.childNodes.length) no.appendChild(document.createTextNode(" \u00b7 "));
+          no.appendChild(e);
+        });
+        box.querySelector(".rv-isit-why").textContent = fits.length === 2 ? "Same label and number as yours."
+          : fits[0] === "catno" ? "Same number as yours." : d.catno ? "Yours reads " + d.catno + ": check the number." : fits[0] === "label" ?
+            "Same label as yours. No number read." : "Only the name matches. No number read.";
+        var yes = box.querySelector(".rv-yes");
+        yes.textContent = fits.length ? "Yes, that\u2019s it" : "Looks right";
+        yes.dataset.ref = c.ref; yes.dataset.name = c.artist + " - " + c.title;
+        img.onload = function () { img.hidden = false; };
+        img.src = c.thumb ? "/art/" + c.release_id : "/art/" + c.release_id + "/0";
+        var name = card.querySelector('.rv-btns [data-v="-1"]');
+        name.dataset.was = name.textContent; name.textContent = "No, search";
+        box.hidden = false;
+      }).catch(function () { delete box.dataset.asked; });  // asked again when it is next near
+  }
+  if (window.IntersectionObserver) {
+    var near = new IntersectionObserver(function (all) {
+      all.forEach(function (x) { if (x.isIntersecting) isit(x.target); });
+    }, { rootMargin: "600px 0px" });
+    document.querySelectorAll(".rv-blank").forEach(function (c) { if (c.querySelector(".rv-isit")) near.observe(c); });
+  }
+  list.addEventListener("click", function (e) {
+    var b = e.target.closest(".rv-yes, .rv-skip");
+    if (!b) return;
+    var card = b.closest(".rv");
+    if (b.classList.contains("rv-skip")) return go(card, 1);
+    b.disabled = true;
+    rate(card, -1, b.dataset.name, b.dataset.ref).then(function () {
+      b.disabled = false;
+      leave(card, "Named " + b.dataset.name.replace(" - ", " \u2013 ") + ".", function () { return rate(card, 0); });
+    }).catch(function () { b.disabled = false; say("Not saved: no connection? Tap it again."); });
+  });
   // swipe left or right: the next or the previous card. It never answers one: a tap that
   // ends a swipe is dropped
   function go(card, way) {

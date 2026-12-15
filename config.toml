@@ -779,6 +779,9 @@ label_ratio = 80
 same_number = 25     # the catalog number read off the label is this entry's
 near_number = 12     # ... or one character off
 same_format = 4      # LP for an LP crate, 7-inch for 45s
+isit_title = 75      # "Is it this?" is asked only when the title is this close (or the number is the same) ...
+isit_artist = 80     # ... and the artist this close,
+isit_title_alone = 90  # or the title this close and the label the same
 # typed text (web/typed.py): no word is required, rarer words count for more
 known_word = 300     # a word in more releases than this is taken as spelled right
 spellings = 4        # ... else this many likelier words one letter away are tried too

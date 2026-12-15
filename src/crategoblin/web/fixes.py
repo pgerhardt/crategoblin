@@ -14,7 +14,7 @@ import sqlite3
 import threading
 from pathlib import Path
 
-from rapidfuzz import fuzz
+from rapidfuzz import fuzz, utils
 
 from crategoblin.price.discogs import Client, DiscogsError
 from crategoblin.price.rank import tier
@@ -367,7 +367,31 @@ class Fixes:
             got = near[0]["results"] if near and self.near is not None else []
         if not got:
             return None
-        c = got[0]
+        first = self._fits(got[0], catno, label)
+        if "catno" not in first["fits"] and sum(x.isdigit() for x in catno) >= 3:
+            # the number read is on another entry of that name (Sam's Song on the EP ED 2001,
+            # not the single): the entry that carries it is the better guess
+            for c in self.loose(" ".join(x for x in (artist, title, catno) if x), kind)[0][:5]:
+                c = self._fits(c, catno, label)
+                if "catno" in c["fits"] and self._named_alike(c, artist, title):
+                    return c
+        return first if "catno" in first["fits"] or self._close(first, artist, title) else None
+
+    def _close(self, c: dict, artist: str, title: str) -> bool:
+        """Near enough to ask "Is it this?" about on its name: the title, and the artist too
+        (or, when another artist is named, the whole title and the label)."""
+        cut = {"isit_title": 75, "isit_artist": 80, "isit_title_alone": 90, **{k: v for k, v in self.ncfg.items() if k.startswith("isit_")}}
+        t = max(fuzz.token_sort_ratio(title, x, processor=utils.default_process)
+                for x in (c["title"], *c["title"].split(" / ")))
+        loose = re.compile(r"(various|unknown)\b", re.IGNORECASE)
+        who = (not artist or loose.match(artist) or loose.match(c["artist"])
+               or fuzz.token_set_ratio(artist, c["artist"], processor=utils.default_process)
+               >= cut["isit_artist"])
+        return bool(t >= cut["isit_title"] and who
+                    or t >= cut["isit_title_alone"] and "label" in c["fits"])
+
+    def _fits(self, c: dict, catno: str, label: str) -> dict:
+        """`c` with what it shares with the label and number read off the record."""
         rows = [c]
         if c["master"]:  # the album's pressings: any of them may carry the number or label
             rows = self._rows("releases r where r.master_id = ?", (int(c["ref"][1:]),), 2000)
@@ -376,6 +400,12 @@ class Fixes:
         shown = next(iter(co if num else num or co), None) or (num or [c])[0]
         return {**c, "label": re.sub(r"\s*\(\d+\)", "", shown["label"]), "catno": shown["catno"],
                 "fits": [k for k, x in (("catno", num), ("label", co)) if x]}
+
+    @staticmethod
+    def _named_alike(c: dict, artist: str, title: str) -> bool:
+        """A number alone is on many records: the artist or the title must agree too."""
+        return any(x and same_artist(c[y], x, 80) for x, y in (
+            (artist, "artist"), (title, "title"), (artist, "title")))
 
     @staticmethod
     def _cand(e: dict, master: bool) -> dict:

@@ -934,6 +934,15 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             drawn(g["results"])
         return JSONResponse({"groups": groups}, headers={"Cache-Control": "no-store"})
 
+    @app.get("/jobs/{job_id}/isit")
+    def fix_isit(request: Request, job_id: str, artist: str = "", title: str = "",
+                 catno: str = "", label: str = ""):
+        """"Is it this?": the one entry closest to the app's guess, and which of the label
+        and the number read off the record it shares. {} when nothing comes close."""
+        job = job_or_404(job_id, request)
+        b = fixes.best(artist, title, catno[:60], label[:120], job.kind or "lp")
+        return JSONResponse(drawn([b])[0] if b else {}, headers={"Cache-Control": "no-store"})
+
     @app.get("/jobs/{job_id}/alike")
     def fix_alike(request: Request, job_id: str, refs: str = ""):
         """Results that read the same: what differs, from Discogs (read-only)."""
