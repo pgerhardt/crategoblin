@@ -1,0 +1,18 @@
+# A star on an obscure record: a significance gem, not a value one.
+id = "i-got-rhythm-happenings"
+job = "2de3c73951fb"                 # IMG_5967
+t = 33.4
+job_kind = "45"
+record = "The Happenings - I Got Rhythm (Discogs release 2174551)"
+said_then = "a sure name, no hidden-star gem"
+truth = """Asked whether this hidden credit should get the gem mark, pmg: "Probably but I have no
+clue who those people are except for John denver". So: a gem, and its reason says who the star is.
+Discogs release 2174551, B side "You're In A Bad Way": written by Margo, Margo, Medress & Siegel (The Tokens)."""
+who = "pmg"
+when = "2026-12-15T03:52:55Z"
+ruling = "confirmed"
+
+[expect]                             # a gem at any price, from the owner's ruling ([[gems.rulings]])
+gem = true
+gem_signal = "hidden_talent"
+gem_why_has = "The Tokens"
