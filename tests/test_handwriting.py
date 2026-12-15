@@ -1,0 +1,65 @@
+"""Marker writing on a cover never names the record; an act it names is "Check inside"."""
+import json
+import sqlite3
+
+from PIL import Image
+
+from crategoblin import config
+from crategoblin.identify import catalog, handwriting
+from crategoblin.web import copyfact
+
+
+def make(tmp_path):
+    con = sqlite3.connect(tmp_path / "c.db")
+    con.executescript(catalog.SCHEMA)
+    rows = [(i, "Conway Twitty & Loretta Lynn", f"Duets {i}", 1973) for i in range(1, 5)]
+    rows += [(9, "Helen Reddy", "Long Hard Climb", 1973)]
+    con.executemany("INSERT INTO masters (master_id, artist, title, year, fmts) "
+                    "VALUES (?,?,?,?,'LP')", rows)
+    con.execute("INSERT INTO masters_fts(masters_fts) VALUES ('rebuild')")
+    con.commit()
+    con.close()
+    for n in ("a.jpg", "b.jpg", "c.jpg"):
+        Image.new("RGB", (60, 60), (ord(n[0]), 9, 9)).save(tmp_path / n)
+    return catalog.Catalog(tmp_path / "c.db", ["LP"])
+
+
+def test_handwriting_takes_back_the_name_and_tries_the_printed_title(tmp_path):
+    con = make(tmp_path)
+    said = iter([])
+
+    def transport(messages, _cfg):
+        prompt = messages[0]["content"][1]["text"]
+        if prompt == handwriting.PROMPT:
+            return next(said)
+        return '{"choice": 1}'
+    said = iter(['{"handwriting": true, "text": "Conway Twitty & Loretta Lynn"}',
+                 '{"handwriting": true, "text": "Happy Birthday Jack"}',
+                 '{"handwriting": false, "text": "Conway Twitty Loretta Lynn"}',
+                 '{"handwriting": true, "text": "Conway Twitty Loretta Lynn"}'])  # looked closer
+    cfg = {**config.load(config.DEFAULT_PATH)["vlm"], "workers": 0.5, "answer_cache": ""}
+    wrong = {"artist": "Conway Twitty & Loretta Lynn", "title": "Duets 1", "master_id": "1",
+             "method": "vlm"}
+    es = [{"t": 8.5, "crop": "a.jpg", **wrong,
+           "vlm_read": {"is_record": True, "artist": "Loretta Lynn", "title": "Long Hard Climb"}},
+          {"t": 9.0, "crop": "b.jpg", **wrong}, {"t": 9.9, "crop": "c.jpg", **wrong}]
+    assert handwriting.mark(tmp_path, con, es, cfg, 4, transport) == 1
+    a, b, c = es
+    assert (a["artist"], a["title"]) == ("Helen Reddy", "Long Hard Climb")
+    assert a["handwriting"] == "Conway Twitty & Loretta Lynn" and a["handwriting_named"]
+    assert b["title"] == c["title"] == "Duets 1" and "handwriting" not in {**b, **c}
+    got = copyfact.annotate("j", json.loads(json.dumps(es)), None)
+    assert got[0]["copy_fact"] == ("Check inside: handwriting says Conway Twitty & Loretta Lynn")
+    assert "copy_fact" not in got[1]
+
+
+def test_the_printed_name_stands_when_the_covers_own_text_gave_it(tmp_path):
+    e = {"artist": "Hank Thompson", "title": "X", "method": "ocr", "handwriting": "Hank Thompson"}
+    handwriting.take_back(e)
+    assert e["method"] == "ocr"
+    script = {"artist": "Hank Thompson", "title": "The Best Of Hank Thompson", "method": "vlm",
+              "handwriting": "Hank Thompson", "handwriting_text": "HANK THOMPSON",
+              "vlm_read": {"title": "The Best of Hank Thompson"}}
+    handwriting.take_back(script)  # printed script the model calls handwriting
+    assert script["method"] == "vlm"
+    assert "copy_fact" not in copyfact.annotate("j", [e], None)[0]

@@ -21,3 +21,7 @@ Nothing here is built. An idea moves out of this file when pmg asks for it.
   (master 1197536) as the 10-inch LP H-182, the 78 rpm album CC-147, a 7-inch box F-550, the
   UK LC 6629, and one disc of the box, F551. So the edition is new to Discogs, not the album:
   the achievement has to say which of the two it means.
+
+- **Star** (pmg, 2026-12-15): a famous person openly credited on somebody else's record. Not a
+  Hidden star, which needs another name or no credit (docs/hidden-stars.md). Candidates to rule
+  on: docs/star-candidates.md. No badge until pmg has ruled.

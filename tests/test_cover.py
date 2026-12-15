@@ -78,3 +78,31 @@ def test_make_thumbs_straightens_good_corners_and_leaves_the_rest_plain(tmp_path
     assert th.shape == (48, 48, 3) and abs(int(th[24, 4][2]) - 200) < 30   # cover to the edge
     assert not (tmp_path / "covers" / "crop_b.jpg").exists()
     assert json.loads((tmp_path / "covers" / "index.json").read_text()) == done
+
+
+def test_a_record_is_pictured_by_its_view_with_the_larger_cover(tmp_path):
+    """The crop the list uses shows the record before fallen over this one's lower half; a
+    glimpse a moment earlier shows it whole (283205C9 0:28, Helen Reddy behind Allan Sherman)."""
+    import json
+
+    for n in ("own.jpg", "whole.jpg", "same.jpg", "alone.jpg"):
+        cv2.imwrite(str(tmp_path / n), np.full((1600, 900, 3), 90, np.uint8))
+    (tmp_path / "predictions.json").write_text(json.dumps(
+        [{"t": 28.0, "crop": "own.jpg"}, {"t": 27.4, "crop": "whole.jpg", "glimpse": True},
+         {"t": 40.0, "crop": "alone.jpg"}, {"t": 41.0, "crop": "same.jpg"}]))
+    (tmp_path / "predictions_vlm.json").write_text(json.dumps(
+        [{"t": 28.0, "crop": "own.jpg", "title": "A", "glimpse_crops": ["whole.jpg"]},
+         {"t": 41.0, "crop": "alone.jpg", "title": "B", "merged_t": [41.0]}]))
+    box = {"own.jpg": (500, 700), "whole.jpg": (300, 800), "same.jpg": (300, 620),
+           "alone.jpg": (300, 600)}
+
+    def ask(crop, prompt):
+        a, b = box[crop.name]
+        return json.dumps({"corners": [[100, a], [900, a], [900, b], [100, b]]})
+
+    cfg = {"min_area": 0.1, "pick_gain": 1.25}
+    got = cover.pick_pictures(tmp_path, ask, cfg, ["own.jpg", "alone.jpg"])
+    assert got == {"own.jpg": "whole.jpg"}  # the other's second view is hardly larger
+    assert cover.picture_of(tmp_path, "own.jpg") == "whole.jpg"
+    assert cover.picture_of(tmp_path, "alone.jpg") == "alone.jpg"
+    assert cover.pick_pictures(tmp_path, ask, {**cfg, "pick_gain": 0}, ["own.jpg"]) == {}

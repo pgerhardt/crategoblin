@@ -151,6 +151,18 @@ def run_gate(cfg: dict, data: dict) -> dict:
     return {"named_as_picked": named, "rows": " | ".join(rows)}
 
 
+def run_handwriting(data: dict) -> dict:
+    """Marker writing on a cover (identify/handwriting.py): a name that came from it is taken
+    back, and the record's own name carries the "Check inside" line."""
+    from crategoblin.identify import handwriting
+    from crategoblin.web import copyfact
+
+    e = dict(data["entry"])
+    handwriting.take_back(e)
+    r = copyfact.annotate("", [{**data["row"], "handwriting": e["handwriting"]}], None)[0]
+    return {"named_from_handwriting": bool(e.get("method")), "copy_fact": r.get("copy_fact", "")}
+
+
 def check(got: dict, expect: dict) -> list[str]:
     """What fails of `expect` ({field: value}; "<field>_min" a floor, "<field>_has" text it
     must contain), [] when all holds."""
@@ -197,6 +209,8 @@ def run(root: Path, cfg: dict, case: dict) -> tuple[bool, list[str]]:
         got = {"misprint": Misprints(None, cfg.get("misprints") or {}).why(row)}
     elif case.get("runs") == "vlm-gate":
         got = run_gate(cfg, data)
+    elif case.get("runs") == "handwriting":
+        got = run_handwriting(data)
     elif case.get("runs") == "repeats":
         got = run_repeats(data)
     elif case["kind"] == "wrong-match" or case.get("runs") == "fix":

@@ -302,7 +302,32 @@ def match_lines(con: sqlite3.Connection, lines: list[Line], cfg: dict,
     if best is not None and cfg.get("name_only_to_vlm", True) and name_only(best):
         best = runner = None  # names alone ("RICHARD ROBERTS / PATTI ROBERTS") fit any of
         # the artist's albums titled with their names; the vision model reads the title
+    if best is not None and cfg.get("artist_seen_ratio") and not artist_seen(
+            good, best, cfg["artist_seen_ratio"]):
+        best = runner = None  # a title many records share, and no word of this one's artist
     return Match(query, cands, best, runner)
+
+
+_ACT_WORDS = {"the", "and", "his", "her", "their", "orchestra", "singers", "chorus", "band",
+              "quartet", "trio", "choir", "group", "ensemble", "unknown", "artist", "with"}
+
+
+def artist_seen(lines: list[Line], c: catalog.Candidate, min_ratio: float = 75) -> bool:
+    """Whether some word of the record's artist is on the cover beside the title's own words:
+    "SINGS / THE OLD TIME GOSPEL" is no evidence for The Full Gospel Singers. True when the
+    artist has no telling word (Various)."""
+    title = set(_tokens(_plain(c.title)))
+    names = [w for w in _tokens(_plain(c.artist)) if len(w) >= 3 and w not in _ACT_WORDS]
+    rest = [w for w in names if w not in title]
+    if not rest or _norm(c.artist or "").startswith("various"):
+        return True
+    words = [w for w in _tokens(_plain(" ".join(ln["text"] for ln in lines))) if len(w) >= 3]
+    joined = "".join(words)
+    return any(w in joined or any(fuzz.ratio(w, x) >= min_ratio for x in words) for w in rest)
+
+
+def _plain(s: str | None) -> str:
+    return catalog.normalize(s or "")
 
 
 def name_only(c: catalog.Candidate) -> bool:
@@ -344,10 +369,17 @@ def _load_cache(path: Path) -> dict:
 
 def ocr_crops(run_dir: Path, preds: list[dict], ocr: OcrFn | None = None,
               use_cuda: bool = True, log: Callable[[str], None] = print, workers: int = 1,
-              max_side: int = 0) -> dict[str, list[Line]]:
+              max_side: int = 0, fill_hole: bool = False) -> dict[str, list[Line]]:
     """OCR lines for every crop in a run, from RUN_DIR/ocr_cache.json where already done.
     With workers > 1 (and no `ocr` given), covers are read side by side, one engine per
     thread; each cover's lines are the same as when read alone."""
+    def frame(crop: str) -> Path:
+        if fill_hole:  # 45s: not what shows through the centre hole (labelcrop.filled)
+            from crategoblin.identify import labelcrop
+
+            return labelcrop.filled(run_dir / crop)
+        return run_dir / crop
+
     cache_path = run_dir / CACHE_NAME
     cache = _load_cache(cache_path)
     todo = [p["crop"] for p in preds if p.get("crop") and p["crop"] not in cache]
@@ -361,7 +393,7 @@ def ocr_crops(run_dir: Path, preds: list[dict], ocr: OcrFn | None = None,
         def read(crop: str) -> list[Line]:
             if not hasattr(local, "engine"):
                 local.engine = rapidocr_engine(use_cuda, max_side=max_side)
-            return local.engine(run_dir / crop)
+            return local.engine(frame(crop))
 
         with ThreadPoolExecutor(workers) as ex:
             results = ex.map(read, todo)
@@ -371,7 +403,7 @@ def ocr_crops(run_dir: Path, preds: list[dict], ocr: OcrFn | None = None,
             for crop in todo:
                 if ocr is None:
                     ocr = rapidocr_engine(use_cuda, max_side=max_side)
-                yield ocr(run_dir / crop)
+                yield ocr(frame(crop))
         results = lazy()
     for n, (crop, got) in enumerate(zip(todo, results), 1):
         cache[crop] = got
@@ -395,7 +427,8 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict,
     log = log or (lambda s: print(s, file=sys.stderr, flush=True))
     preds = json.loads((run_dir / "predictions.json").read_text())
     raw = ocr_crops(run_dir, preds, ocr, cfg.get("use_cuda", True), log,
-                    cfg.get("ocr_workers", 1), int(cfg.get("ocr_max_side", 0)))
+                    cfg.get("ocr_workers", 1), int(cfg.get("ocr_max_side", 0)),
+                    cfg.get("fill_hole", False))
     lines_by_crop = clean_lines(raw, cfg, {p["crop"]: p["t"] for p in preds if p.get("crop")})
     splitter = WordSplitter.from_catalog(con) if cfg.get("split_words") else None
     if hasattr(con, "prefetch"):  # run this step's catalog searches side by side first

@@ -4,6 +4,17 @@ A famous artist behind another name on someone else's record. pmg, 2026-12-15 03
 proposed hits: "Probably but I have no clue who those people are except for John denver". So the
 hits are gems, and every one says who the star is.
 
+## Star or Hidden star (pmg, 2026-12-15)
+
+- **Star**: a famous person openly credited, under their own name, on somebody else's record
+  (Kenny Burrell playing on a Maria Muldaur album).
+- **Hidden star** (Star garnet): a pseudonym, an alias, a real name nobody knows, or no credit at
+  all (McCartney as "A. Smith"; Floyd Cramer's piano marked "Uncredited").
+
+Not either: a label's staff producer, or a member on their own band's record. The records marked
+below stay Hidden stars. The candidates for both, for pmg to rule on one by one, are in
+docs/star-candidates.md; no rule shows either by itself.
+
 ## Marked ([[gems.rulings]], cases in eval/cases/gem)
 
 | Record | Credit, checked on the most-owned pressing |

@@ -1,4 +1,4 @@
-from crategoblin.identify import ocr
+from crategoblin.identify import catalog, ocr
 
 
 def test_sticker_track_is_not_the_album_title():
@@ -23,3 +23,18 @@ def test_name_only_titles():
     assert ocr.name_only(c("Tempo", "Tempo"))
     assert not ocr.name_only(c("Richard Roberts, Patti Roberts", "Love Is..."))
     assert not ocr.name_only(c("Lenny Dee", "Lenny Dee In Hollywood"))
+
+
+def test_a_text_match_needs_a_word_of_the_artist():
+    def line(t):
+        return {"text": t, "conf": 0.9, "height": 40.0}
+
+    def seen(lines, artist, title):
+        c = catalog.Candidate("master", 1, artist, title, 1970, 0.0)
+        return ocr.artist_seen([line(t) for t in lines], c)
+    # IMG_5962 1:02 is Robbie Hiner; the catalog's only "The Old Time Gospel" is by others
+    assert not seen(["SINGS", "THE OLD TIME GOSPEL"], "The Full Gospel Singers",
+                    "The Old Time Gospel")
+    assert seen(["iving", "rass", "A TASTE OF HONEY"], "Living Brass", "A Taste Of Honey")
+    assert seen(["400YEARS", "Allrio Diaz"], "Alirio Díaz", "400 Years Of The Classical Guitar")
+    assert seen(["DISCO DYNAMITE"], "Various", "Disco Dynamite")

@@ -1,0 +1,20 @@
+# Marker writing on a cover never names the record (pmg, 2026-12-15)
+id = "helen-reddy-handwriting"
+runs = "handwriting"
+
+job = "9606567ba7b8"                 # IMG_5922; the same sleeve is IMG_5954 at 0:15
+t = 8.5
+record = "Helen Reddy - Long Hard Climb (Discogs master 272011), CONWAY TWITTY LORETTA LYNN in marker"
+said_then = """The local model read the artist as "Conway Twitty & Loretta Lynn", and the paid model
+read their "Lead Me On": both from the marker, not the cover. The fixture's entry is that reading
+taken as a name."""
+truth = """pmg: "i would default to whats actually on the album cover"; the writing may still say what
+is inside."""
+who = "pmg"
+when = "2026-12-15T05:10:10Z"
+ruling = "confirmed"
+cause = "handwriting"
+
+[expect]
+named_from_handwriting = false
+copy_fact_has = "Check inside: handwriting says Conway Twitty & Loretta Lynn"

@@ -128,3 +128,10 @@ def test_shared_cache_gives_the_same_answer_in_a_new_run_folder(con, run, tmp_pa
     Image.new("RGB", (64, 64), "black").save(other / "crop_0001.jpg")
     with pytest.raises(IndexError):
         claude.identify_run(other, con, cfg, [entry()], 2.0, Replay(), log=lambda s: None)
+
+
+def test_an_unsure_answer_needs_a_word_of_its_title_on_the_cover():
+    elo = catalog.Candidate("master", 1, "Electric Light Orchestra", "Out Of The Blue", 1977, 0.0)
+    e = {"ocr_text": "RA", "vlm_read": {"artist": "ULTRA", "title": ""}}
+    assert not claude.title_seen(e, elo)
+    assert claude.title_seen({**e, "ocr_text": "RA | OF THE BLUE"}, elo)

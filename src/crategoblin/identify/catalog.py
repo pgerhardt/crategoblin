@@ -415,6 +415,46 @@ _LABEL_FILLER = {"records", "record", "recording", "recordings", "inc", "company
                  "corp", "corporation", "ltd", "music", "label"}
 
 
+def _label_words(label: str) -> str:
+    return " ".join(w for w in normalize(label).split() if w not in _LABEL_FILLER)
+
+
+def same_label(read: str | None, label: str | None, ratio: float = 70) -> bool:
+    a, b = _label_words(read or ""), _label_words(label or "")
+    return bool(a and b) and fuzz.token_set_ratio(a, b) >= ratio
+
+
+def same_number(read: str | None, catno: str | None) -> bool:
+    a = _plain_catno(str(read or ""))
+    return len(a) >= 4 and a == _plain_catno(catno or "")
+
+
+def on_label(con, label: str, c: Candidate, ratio: float = 60) -> bool:
+    """Whether some pressing of the record is on the label read."""
+    read, key = _label_words(label), "master_id" if c.kind == "master" else "release_id"
+    return bool(read) and any(
+        fuzz.token_set_ratio(read, _label_words(r[0] or "")) >= ratio for r in con.execute(
+            f"SELECT DISTINCT label FROM releases WHERE {key} = ?", (int(c.id),)))
+
+
+def other_label(con, label: str, c: Candidate, ratio: float = 60) -> bool:
+    """Whether the label read off a cover says it is not this record: the words read are a
+    label in the catalog ("RCA Victor", not "Stereophonic"), and no pressing of the record
+    is on it. False whenever that cannot be told."""
+    read = _label_words(label)
+    if not read:
+        return False
+    key = "master_id" if c.kind == "master" else "release_id"
+    on = [r[0] for r in con.execute(f"SELECT DISTINCT label FROM releases WHERE {key} = ?",
+                                    (int(c.id),)) if r[0]]
+    if not on or any(fuzz.token_set_ratio(read, _label_words(x)) >= ratio for x in on):
+        return False
+    known = con.execute("SELECT r.label FROM releases_fts JOIN releases r ON r.release_id = "
+                        "releases_fts.rowid WHERE releases_fts MATCH ? LIMIT 50",
+                        (f'label : "{read}"',)).fetchall()
+    return any(_label_words(x) == read for (x,) in known)
+
+
 def by_catno(con, catno: str, label: str = "", limit: int = 10,
              label_ratio: float = 70, prefixes: Iterable[str] = ()) -> list[Candidate]:
     """Pressings whose catalog number is the one read off a label (45s mode reads it first:

@@ -25,6 +25,7 @@ class Segment:
     t_end: float
     t_best: float      # sharpest frame in the segment
     sharpness: float
+    glimpse: bool = False  # still, but shorter than a record is normally looked at
 
 
 def cover_band(img: np.ndarray) -> np.ndarray:
@@ -61,12 +62,15 @@ def analyse(frames: Iterable[tuple[float, np.ndarray]],
 def segments(
     ts: np.ndarray, sigs: np.ndarray, sharp: np.ndarray,
     still_threshold: float = 8.0, merge_threshold: float = 14.0, min_seconds: float = 0.3,
-    best_frame_trim: float = 0.0,
+    best_frame_trim: float = 0.0, glimpse_seconds: float = 0.0,
 ) -> list[Segment]:
     """still_threshold: max mean signature change between frames of the same cover.
     merge_threshold: max mean signature difference between two runs of the same cover.
     best_frame_trim: share of the segment at each end not considered for the best frame
-    (frames near a flip can already show part of the next cover)."""
+    (frames near a flip can already show part of the next cover).
+    glimpse_seconds: also return still runs shorter than min_seconds but at least this long,
+    marked `glimpse` (0: none). A record flipped past in a moment shows whole only there:
+    by the time the picture settles the one before has fallen back over it."""
     if len(ts) < 2:
         return []
     step = float(ts[1] - ts[0])
@@ -97,11 +101,12 @@ def segments(
 
     out = []
     for run in merged:
-        if (len(run)) * step < min_seconds:
+        glimpse = len(run) * step < min_seconds
+        if glimpse and not (glimpse_seconds and len(run) * step >= glimpse_seconds):
             continue
         k = int(len(run) * best_frame_trim)
         middle = run[k:len(run) - k] or run
         best = max(middle, key=lambda i: sharp[i])
         out.append(Segment(float(ts[run[0]]), float(ts[run[-1]]) + step, float(ts[best]),
-                           float(sharp[best])))
+                           float(sharp[best]), glimpse))
     return out

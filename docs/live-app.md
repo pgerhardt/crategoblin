@@ -66,6 +66,12 @@ Measured basis (docs/overnight-2026-12-13.md, section 5): a 1024 px still names 
 
 ## Not done yet / known limits
 
+- **"Looks like you've already uploaded this"** (web app, 2026-12-15) is not in this app. It sends
+  stills, not a file, so it would need: the video's fingerprint computed on the phone (as
+  static/capture.js does), a `GET /lookup` before sending, the question with Yes / No, and
+  `POST /jobs/{id}/again` with `transfer=1` or `0` and the visit. The server side is the same call
+  the web app uses; the live API's token must be accepted on those two routes.
+
 - Not field-tested on a phone yet; first check: covers spotted vs the full-video run of
   the same crate, and still-to-alert seconds (live/state.json has per-batch timing).
 - The phone's Apple Vision text is stored with each still but not used by the box yet.

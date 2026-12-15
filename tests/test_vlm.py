@@ -391,6 +391,10 @@ def test_a_b_side_label_finds_its_single_by_the_side_table(tmp_path):
     cfg = {"sides_db": str(sdb), "side_title_fit": 90, "exact_artist_ratio": 85}
     hits = vlm.side_hits(cat, {"artist": "Kay Starr", "title": "Kay's Lament"}, cfg)
     assert [(c.id, c.exact) for c in hits] == [(4267907, True)]
+    lament = {"artist": "Kay Starr", "title": "Kay's Lament"}
+    assert vlm.side_hits(cat, {**lament, "label": "CAPITOL", "catalog_number": "1"}, cfg)
+    assert vlm.side_hits(cat, {**lament, "label": "Rca", "catalog_number": "4542"}, cfg)
+    assert vlm.side_hits(cat, {**lament, "label": "Rama", "catalog_number": "RR-220"}, cfg) == []
     assert vlm.side_hits(cat, {"artist": "Pat Boone", "title": "Kay's Lament"}, cfg) == []
     assert vlm.side_hits(cat, {"artist": "Kay Starr", "title": "Wheel Of Fortune"}, cfg) == []
 
@@ -415,3 +419,68 @@ def test_a_record_spelled_out_on_the_cover_passes_in_other_fields():
                                cfg)
     assert not vlm.spelled_out(d, C("master", 4, "Eddy Arnold", "The World Of Eddy Arnold", None, 0),
                                {})
+
+
+def test_one_word_and_no_title_names_nothing():
+    """"ULTRA" read off the back of a Petra LP was named Ultra, "Zoll" (IMG_5962 1:27)."""
+    cfg = {"one_word_needs_title": True}
+
+    def c(artist, title):
+        return catalog.Candidate("master", 1, artist, title, 1990, 0.0)
+    read = {"artist": "ULTRA", "title": "", "other_text": ""}
+    assert not vlm.passes_gates(read, c("Ultra", "Zoll"), cfg)
+    assert vlm.passes_gates({**read, "artist": "Anka"}, c("Paul Anka", "Anka"), cfg)
+    dukes = c("The Dukes Of Dixieland", "The Dukes Of Dixieland")
+    assert not vlm.passes_gates({**read, "artist": "DUKES OF HELLAND"}, dukes, cfg)
+    assert vlm.passes_gates({**read, "artist": "Dukes of Dixieland"}, dukes, cfg)
+    assert vlm.passes_gates({**read, "artist": "Mom Dads"}, c("The Mom And Dads", "Meet"), cfg)
+
+
+def test_greatest_hits_needs_its_artist_on_the_cover():
+    ross = catalog.Candidate("master", 1, "Diana Ross", "Diana Ross' Greatest Hits / 2", 1976, 0.0)
+    text = "YOU DON | BRING ME | FLOWERS | (A DUET WITH NEIL DIAMOND) | ALL | GREATEST HIT"
+    assert vlm.hits_unseen({"ocr_text": text}, ross)
+    assert not vlm.hits_unseen({"ocr_text": text + " | DIANAROSS"}, ross)  # run together
+    assert not vlm.hits_unseen({"ocr_text": "GREATEST HITS"}, ross)  # too little text to judge by
+    surrender = catalog.Candidate("master", 2, "Diana Ross", "Surrender", 1971, 0.0)
+    assert not vlm.hits_unseen({"ocr_text": text}, surrender)  # a title of its own
+
+
+def test_a_name_alone_is_not_the_album_called_album():
+    mj = catalog.Candidate("master", 1, "Michael Johnson", "The Michael Johnson Album", 1978, 0.0)
+    cfg = {"one_word_needs_title": True, "min_title_ratio": 60, "min_artist_ratio": 60}
+    read = {"artist": "MICHAEL JOHNSON", "title": "", "other_text": ""}
+    assert not vlm.passes_gates(read, mj, cfg)
+    assert vlm.passes_gates({**read, "title": "The Michael Johnson Album"}, mj, cfg)
+    el = catalog.Candidate("master", 1, "Michael Johnson", "El álbum de Michael Johnson", 1978, 0.0)
+    assert vlm.album_unsaid(read, el)
+    anka = catalog.Candidate("master", 2, "Paul Anka", "Anka", 1974, 0.0)
+    assert vlm.passes_gates({**read, "artist": "Anka"}, anka, cfg)
+
+
+def test_a_title_read_with_its_composers_fits():
+    c = catalog.Candidate("master", 1, "Aram Khachaturian / Pyotr Ilyich Tchaikovsky, Leopold "
+                          "Stokowski", "Masquerade Suite / Francesca Da Rimini, Symphonic "
+                          "Fantasia, Op. 32", 1950, 0.0)
+    read = "Khachaturian: Masquerade Suite / Tchaikovsky: Francesca da Rimini"
+    assert vlm.title_fits({"title": read}, c, 75)
+    assert not vlm.title_fits({"title": read.replace("Francesca", "Romeo")}, c, 75)
+
+
+def test_part_of_a_name_names_nothing():
+    cfg = {"one_word_needs_title": True, "min_title_ratio": 60, "min_artist_ratio": 60}
+    read = {"artist": "EL JOHNSON", "title": "", "other_text": ""}
+
+    def c(artist, title):
+        return catalog.Candidate("master", 1, artist, title, None, 0.0)
+    assert not vlm.passes_gates(read, c("Brothers Johnson", "Buscando El Numero 1"), cfg)
+    assert vlm.passes_gates({**read, "artist": "BURL IVES"}, c("Burl Ives", "Burl Ives Live"), cfg)
+    assert vlm.passes_gates({**read, "artist": "Mr. Music Mantovani"},
+                            c("Mantovani", "Mr. Music..."), cfg)
+
+
+def test_one_album_under_two_titles_keeps_the_closest():
+    def c(i, title):
+        return catalog.Candidate("master", i, "Karl Scheit", title, 1967, 0.0)
+    cands = [c(543303, "Concertos For Guitar"), c(9, "Guitar"), c(543303, "Music For Guitar")]
+    assert [vlm.same_album(cands, i) for i in range(3)] == [0, 1, 0]

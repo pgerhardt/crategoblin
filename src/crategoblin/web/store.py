@@ -52,7 +52,8 @@ ADDED = {"recorded": "real", "seconds": "real", "owner": "text not null default 
          "rerun": "text not null default ''",        # '', 'full' or 'prices' while redoing
          "same_as": "text not null default ''",      # a repeat upload: the job it repeats
          "kind": "text not null default 'lp'",       # 'lp', or '45' for a stack of singles
-         "deleted_at": "real"}                        # set: deleted by its owner (kept on disk)
+         "deleted_at": "real",  # set: deleted by its owner (kept on disk)
+         "carried": "text not null default ''"}    # sent again: the job whose verdicts it took over
 
 
 @dataclass
@@ -77,6 +78,10 @@ class Job:
     same_as: str = ""
     kind: str = "lp"                 # "lp", or "45": a stack of 7-inch singles
     deleted_at: float | None = None  # deleted by its owner: hidden everywhere, kept on disk
+    carried: str = ""                # sent again: the job whose verdicts it took over
+
+
+EARLIER = "from the earlier upload"  # the origin of a verdict carried to a second upload
 
 
 def fingerprint(path: Path, size: int, mb: float) -> str:
@@ -194,7 +199,10 @@ class Store:
         with self._lock:
             row = self.db.execute(
                 f"select * from jobs where owner = ? and {where} and id != ? and same_as = ''"
-                " and deleted_at is null and status in ('done', 'queued', 'running') order by created desc limit 1",
+                " and deleted_at is null and status in ('done', 'queued', 'running') order by "
+                # sent more than once: the one this person ruled on most, else the latest
+                "(select count(*) from ratings where job = jobs.id and stale = 0) desc, "
+                "created desc limit 1",
                 (owner, *args, not_id)).fetchone()
         return Job(*row) if row else None
 
@@ -302,6 +310,25 @@ class Store:
                             (job_id, name, size, time.time(), owner, kind))
             self.db.commit()
         return self.get(job_id)
+
+    def carry(self, first: Job, again: Job) -> int:
+        """Copy the owner's verdicts, fixes and marks on `first` to `again`, the same video
+        sent a second time, when they said yes to that. Verdicts keep their moment and say
+        where they came from (origin EARLIER). Returns how many verdicts were copied."""
+        with self._lock:
+            cols = [r[1] for r in self.db.execute("pragma table_info(ratings)")]
+            put = [c for c in cols if c not in ("job", "origin")]
+            n = self.db.execute(
+                f"insert or ignore into ratings (job, origin, {', '.join(put)}) "
+                f"select ?, ?, {', '.join(put)} from ratings where owner = ? and job = ? "
+                "and stale = 0", (again.id, EARLIER, first.owner, first.id)).rowcount
+            self.db.execute(
+                "insert or ignore into marks select owner, ?, rkey, name, value, note, kind, id, "
+                "artist, title, at from marks where owner = ? and job = ?",
+                (again.id, first.owner, first.id))
+            self.db.execute("update jobs set carried = ? where id = ?", (first.id, again.id))
+            self.db.commit()
+        return n
 
     def get(self, job_id: str) -> Job | None:
         with self._lock:
