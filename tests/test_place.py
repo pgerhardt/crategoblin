@@ -90,3 +90,15 @@ def test_a_record_filmed_twice_lists_the_newest_filming_first(tmp_path, filmed):
     q = next(r["title"] for r in recs if r.get("title"))
     page = c.get("/search", params={"q": q}).text
     assert 0 < page.index(f"/jobs/{new}/sheet") < page.index(f"/jobs/{old}/sheet")
+
+
+def test_a_song_finds_the_record_it_is_on():
+    rows = [{"r": RECS[0], "songs": ["Blue Moon", "Moon River"]},
+            {"r": RECS[1], "songs": ["River of Blue", "Moonlight"]}, {"r": RECS[3]}]
+    for q, song in (("moon river", "Moon River"), ("moon rivr", "Moon River"),
+                    ("logos blue moon", "Blue Moon")):
+        got = place.by_song(rows, q)
+        assert [x["r"]["t"] for x in got] == [9.0] and got[0]["song"] == song, q
+    assert place.by_song(rows, "logos") == []          # its own name is not a song
+    assert place.by_song(rows, "the") == [] and place.by_song(rows, "blue river road") == []
+    assert place.by_song(rows, "moon river", skip=[rows[0]]) == []
