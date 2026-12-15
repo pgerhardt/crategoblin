@@ -55,7 +55,7 @@ struct CaptureView: View {
             VStack(alignment: .leading, spacing: 2) {
                 if let v = live.visit {
                     Text(v.name).font(.headline).lineLimit(1)
-                    Text("\(v.crates) crate\(v.crates == 1 ? "" : "s") · \(live.finds.count) finds")
+                    Text("\(v.crates) crate\(v.crates == 1 ? "" : "s") · \(max(v.finds ?? 0, live.finds.count)) finds")
                         .font(.caption).foregroundStyle(.white.opacity(0.7))
                 } else {
                     Button { storeName = ""; askName = true } label: {
@@ -73,7 +73,7 @@ struct CaptureView: View {
             Button { showCrates = true } label: {
                 Label("Crates", systemImage: "square.stack.3d.up").labelStyle(.titleAndIcon)
             }
-            .buttonStyle(.bordered).tint(.yellow)
+            .buttonStyle(.borderedProminent).tint(.yellow).foregroundStyle(.black)
             Button { showSettings = true } label: { Image(systemName: "gearshape.fill") }
                 .buttonStyle(.bordered).tint(.white)
         }

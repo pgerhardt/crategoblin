@@ -29,6 +29,7 @@ struct VisitInfo: Decodable, Equatable {
     let named: Bool
     let started: Double
     let crates: Int
+    let finds: Int?   // the visit's finds as the Visits page counts them (newer boxes)
 }
 
 struct CrateCreated: Decodable {
