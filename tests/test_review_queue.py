@@ -268,3 +268,20 @@ def test_the_sheet_calls_a_star_a_star(tmp_path):
     os.utime(run / "ranked.json", (time.time() + 5,) * 2)
     app.state.flow.gem_types = {"star": {"key": "star", "name": "Star"}}
     assert "Star: Barry Gibb produced it" in c.get(f"/jobs/{job}/sheet?t=5.0", headers=ALICE).text
+
+
+def test_pressing_questions_come_last_and_a_repeat_is_one_tap(tmp_path):
+    app, c, job, recs = crate(tmp_path)
+    f = app.state.store.run_dir(job) / "ranked.json"
+    base = {**recs[0], "trust": "high", "price_for_sale": 12, "why": []}
+    up = {"editions": [{"id": "1", "name": "original", "role": "up", "value": 90.0, "year": 1970},
+                       {"id": "2", "name": "reissue", "role": "common", "value": 5.0, "year": 1980}],
+          "check_pressing": True, "value_upside": 90.0, "upside_id": "1", "upside_year": 1970}
+    f.write_text(json.dumps([{**base, "t": 5.0, "check": False, "value": 5.0, **up},
+                             {**base, "t": 7.0, "id": "77", "check": True, "value": 3.0}]))
+    os.utime(f, (time.time() + 5,) * 2)
+    page = c.get("/review", headers=ALICE).text
+    assert cards(page) == [(job, "7.0"), (job, "5.0")]     # $90 at stake, yet asked last
+    direct = page.split('class="rv-btns')[0]               # before any Wrong
+    assert '<button type="button" class="rv-as" data-row="repeat">Same record as' in direct
+    assert 'data-n="2"' in page                            # the badge counts from this number

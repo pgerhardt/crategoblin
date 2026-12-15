@@ -1068,7 +1068,8 @@ class Flow:
             if show == "unnamed":  # a guess to say yes to first; else crate and video order
                 cards.sort(key=lambda c: not c.get("guess"))
             elif show != "all":
-                cards.sort(key=lambda c: -self.stake(c))
+                # names first; "which pressing?" is the slower question, asked at the end
+                cards.sort(key=lambda c: (upside.open_check(c["r"]), -self.stake(c)))
             return pages.TemplateResponse(request, "review.html", {
                 "tab": "review", "only": "", "at": "", "queue": True, "show": show,
                 "visit": v, "heading": visit_name(v) if v else "", "n_all": n_all,
