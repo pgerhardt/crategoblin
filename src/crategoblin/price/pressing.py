@@ -380,6 +380,15 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
     pressings = vinyl(versions, cfg.get("formats"))
     if len(pressings) < 2:
         return p
+    if any(x["note"] == "Sealed" and x["sure"] for x in p.store_notes):
+        cfg = {**cfg, "sold_grade": cfg.get("sealed_grade", cfg.get("sold_grade", "VG"))}
+    mine, says = noted(pressings, p.store_notes, cfg)
+    if mine:
+        if p.rough:
+            p = refine(p)
+        v = Verdict(upside=None, common=None)
+        v.identified, v.how = mine, f"the store's note ({says})"
+        return settled(client, p, v, trust)
     n = int(cfg.get("common_pressings", 3))
     common_ids = set(p.common_ids) or {q.id for q in sorted(
         pressings, key=lambda q: (-q.have, q.id))[:n]}
@@ -450,23 +459,7 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
         # a catalog number can be shared by several pressings (repressings, other
         # countries): price the most-owned of them
         v.identified, v.how = sorted(found, key=lambda q: (-q.have, q.id))[:cap], how
-        for q in v.identified:
-            if q.ask is None:
-                price(client, q, trust)
-        asks = [q for q in v.identified if q.ask is not None]
-        if asks:
-            cheap = min(asks, key=lambda q: q.ask)
-            p.value, p.price_have = cheap.ask, sum(q.have for q in asks)
-            p.price_for_sale = sum(q.for_sale or 0 for q in asks)
-            p.price_want = sum(q.want for q in asks)
-            p.value_high = max(q.ask for q in asks)
-            p.source = f"lowest asking price, pressing identified from {how}"
-        p.pressing = f"pressing identified from {how}"
-        p.pressing_ids = [str(q.id) for q in v.identified]
-        if not asks:
-            vars(p).update(other_price(vars(p)))
-        p.tells = tells(client, v)
-        return p
+        return settled(client, p, v, trust)
     p.check_pressing = True
     p.value_upside = ref(up)  # what it ranks by: the sought-after edition's sold-based value
     mark_upside(p, up, common)
@@ -478,6 +471,49 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
     p.upside_if = f"if {p.editions[0]['name']}"
     p.tells = tells(client, v)
     return p
+
+
+def settled(client: Client, p, v: Verdict, trust: dict):
+    """The record priced as the pressings it was identified as (v.identified)."""
+    for q in v.identified:
+        if q.ask is None:
+            price(client, q, trust)
+    asks = [q for q in v.identified if q.ask is not None]
+    if asks:
+        cheap = min(asks, key=lambda q: q.ask)
+        p.value, p.price_have = cheap.ask, sum(q.have for q in asks)
+        p.price_for_sale = sum(q.for_sale or 0 for q in asks)
+        p.price_want = sum(q.want for q in asks)
+        p.value_high = max(q.ask for q in asks)
+        p.source = f"lowest asking price, pressing identified from {v.how}"
+    p.pressing = f"pressing identified from {v.how}"
+    p.pressing_ids = [str(q.id) for q in v.identified]
+    if not asks:
+        vars(p).update(other_price(vars(p)))
+    p.tells = tells(client, v)
+    return p
+
+
+def noted(pressings: list[Pressing], notes: list[dict], cfg: dict) -> tuple[list[Pressing], str]:
+    """The pressings a shop's sure note points to (identify/storenote.py): "UK import" the
+    UK ones, "Promo" the promos; none when the album has no such pressing."""
+    left, says = pressings, []
+    for x in notes:
+        if not x["sure"]:
+            continue
+        if x.get("country"):
+            hit = [q for q in left if x["country"] in (q.country or "")]
+        elif x["note"] == "Promo":
+            hit = [q for q in left if special(q, {"long_shot_formats": ["Promo", "White Label"]})]
+        else:
+            continue
+        if not hit:
+            return [], ""
+        left, says = hit, [*says, x["note"]]
+    if not says:
+        return [], ""
+    return (sorted(left, key=lambda q: (-q.have, q.id))[:int(cfg.get("identified_max", 4))],
+            ", ".join(says))
 
 
 # ---- opportunity ----------------------------------------------------------------------

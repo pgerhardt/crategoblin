@@ -1,0 +1,101 @@
+"""A shop's stickers and sticky notes: the price, and notes such as Sealed or UK import."""
+import json
+
+import pytest
+
+from crategoblin.identify import storenote as sn
+from crategoblin.price import pressing, rank
+from crategoblin.web.flow import is_find
+
+FLIP = {"hourly_rate": 30.0, "minutes_per_record": 30, "fee_rate": 0.13, "default_shelf_price": 1.0}
+
+
+def ln(text, x=0.6, y=0.5, conf=0.95, look=0):
+    return {"text": text, "conf": conf, "look": look, "box": [x, y, x + 0.1, y + 0.02]}
+
+
+@pytest.mark.parametrize("texts, price", [
+    (["$12"], 12), (["VG+/NM-$8"], 8), (["$7.99"], 7.99), (["$12", "$12"], 12),
+    (["$12", "$7"], None),          # the record behind shows its note too
+    (["12"], None), (["h$"], None), (["1982"], None), (["$160"], None)])
+def test_one_price_with_its_dollar_sign(texts, price):
+    assert sn.price_of([ln(t) for t in texts], {}) == price
+
+
+def test_a_high_price_needs_two_looks_and_a_blurred_one_is_left():
+    assert sn.price_of([ln("$160"), ln("$160", look=1)], {}) == 160
+    assert sn.price_of([ln("$12", conf=0.5)], {}) is None
+    assert sn.unread([ln("VG+/NM-$")]) and not sn.unread([ln("GREATEST HITS")])
+
+
+def test_notes_are_sure_beside_a_price_or_grade_only():
+    got = sn.notes_of([ln("1982 PROMO COPY", y=0.45), ln("$8")], {})
+    assert got == [{"note": "Promo", "sure": True}]
+    assert sn.notes_of([ln("FOR PROMOTIONAL USE", y=0.2), ln("$8", y=0.7)], {}) == [
+        {"note": "Promo", "sure": False}]
+    assert sn.notes_of([ln("STILL SEALED")], {}) == [{"note": "Sealed", "sure": True}]
+    assert not sn.notes_of([ln("GERMAN DANCES"), ln("$8")], {})
+
+
+def test_an_import_note_names_its_country_over_two_lines():
+    german = sn.notes_of([ln("GERMAN", y=0.5), ln("IMPORT", y=0.525), ln("VG+/NM-", y=0.55)], {})
+    assert german == [{"note": "Import, Germany", "sure": True, "country": "Germany"}]
+    for text in ("UK IMPORT", "UKIMPORT", "UK PRESSING"):
+        assert sn.notes_of([ln(text), ln("$10")], {})[0]["country"] == "UK"
+
+
+def test_a_records_pictures_are_settled_together():
+    uk = {"note": "UK import", "sure": True, "country": "UK"}
+    found = {"crop_0001_0002.2s.jpg": {"price": 10, "notes": [{**uk, "sure": False}]},
+             "crop_0002_0003.0s.jpg": {"price": None, "notes": [uk]},
+             "crop_0003_0009.0s.jpg": {"price": 6, "notes": [{"note": "Sealed", "sure": True}]}}
+    e = {"t": 2.2, "merged_t": [3.0], "crop": "crop_0001_0002.2s.jpg"}
+    sn.stamp([e], found)
+    r = sn.settle(e["store"], list(e["store"]))
+    assert r == {"store_price": 10, "store_notes": [uk], "store_unread": False}
+    assert sn.line(r) == "UK import" and sn.money(10.0) == "$10" and sn.money(7.99) == "$7.99"
+    assert sn.settle(found, list(found))["store_price"] is None            # $10 and $6
+    last = ["crop_0003_0009.0s.jpg"]
+    assert not sn.settle(found, last, "Signed, Sealed & Delivered")["store_notes"]
+
+
+def test_the_shops_price_is_the_shelf_price():
+    def flip(store):
+        p = rank.Priced(1.0, "A", "B", "release", "1", value=25.0)
+        p.store_price, p.conf = store, 1.0
+        rank.finalize([p], {"flip": FLIP, "tiers": {"gold": 10}, "confidence": {"min": 0.5},
+                            "liquidity": {"cap": 1.0, "fast_min_want": 1, "fast_at": 1,
+                                          "slow_at": -1, "weight": 0, "adjust_ranking": False}})
+        return p.flip
+    assert flip(None) and flip(5.0) and not flip(12.0)
+
+
+def test_a_record_dearer_in_the_shop_than_online_is_no_money_find():
+    r = {"tier": "gold", "value": 11.0}
+    assert is_find(r, "gold") and is_find({**r, "store_price": 8}, "gold")
+    assert not is_find({**r, "store_price": 12}, "gold")
+    assert is_find({**r, "store_price": 12, "quest": True}, "gold")        # wanted all the same
+    assert is_find({**r, "store_price": 12, "check_pressing": True}, "gold")
+
+
+def test_notes_narrow_the_pressings():
+    def q(i, country, fmt="LP, Album", have=1):
+        return pressing.Pressing(id=str(i), year=1975, country=country, label="", catno="",
+                                 fmt=fmt, have=have, want=0)
+    all_ = [q(1, "US", have=900), q(2, "UK", have=50), q(3, "UK & Europe"), q(4, "US", "LP, Promo")]
+    uk = {"note": "UK import", "sure": True, "country": "UK"}
+    promo = {"note": "Promo", "sure": True}
+    assert [p.id for p in pressing.noted(all_, [uk], {})[0]] == ["2", "3"]
+    assert pressing.noted(all_, [promo], {}) == ([all_[3]], "Promo")
+    assert pressing.noted(all_, [{**uk, "sure": False}], {}) == ([], "")
+    assert pressing.noted(all_, [{**uk, "country": "Japan"}], {}) == ([], "")
+
+
+def test_the_run_keeps_its_notes_apart_from_the_names(tmp_path):
+    np, cv2 = pytest.importorskip("numpy"), pytest.importorskip("cv2")
+    crop = "crop_0001_0002.2s.jpg"
+    cv2.imwrite(str(tmp_path / crop), np.zeros((200, 100, 3), np.uint8))
+    read = lambda f: [{"text": "$12", "conf": 0.9, "box": [0.5, 0.5, 0.6, 0.6]}]
+    sn.read_run(tmp_path, [crop, "gone.jpg"], read, {})
+    assert json.loads((tmp_path / sn.FILE).read_text()) == {crop: {"price": 12.0, "notes": []}}
+    assert sn.load(tmp_path / "nowhere") == {}

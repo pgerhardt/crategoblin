@@ -19,7 +19,7 @@
     {%- if r.variants %}<span class="h h-variants">{{ r.variants|map(attribute="label")|join(", ") }} · </span>{% endif %}
     {%- if r.check %}<span class="unsure">{{ w.unsure_match if r.title else w.seen_unnamed }} · </span>{% endif %}
     {%- if where == "mine" and x.b.store %}{{ x.b.store }}{% elif where == "mine" %}{{ x.v|vname }}{% elif where == "finds" %}{{ x.v|vname }} · {% endif %}{% if where != "mine" %}{{ w.crate }} {{ x.n }}{% endif %}{% if where not in ("finds", "mine") %} · {{ r.t|mmss }}{% endif %}</span></span>
-  <span class="right">{{ r|price }}{% if x.sug %}<span class="upside">suggested {{ x.sug[0]|money }}{% if x.sug[1]|money != x.sug[0]|money %} to {{ x.sug[1]|money }}{% endif %}</span>{% endif %}{% if r.pressing_name %}<span class="upside">{{ r.pressing_name }} ✓</span>{% elif r.upside_line %}<span class="upside">{{ r.upside_line }}</span>{% endif %}
+  <span class="right">{{ r|price }}{% if r.store_price and not x.b %}<span class="upside">{{ w.store }} {{ r.store_price|store_money }}</span>{% endif %}{% if x.sug %}<span class="upside">suggested {{ x.sug[0]|money }}{% if x.sug[1]|money != x.sug[0]|money %} to {{ x.sug[1]|money }}{% endif %}</span>{% endif %}{% if r.pressing_name %}<span class="upside">{{ r.pressing_name }} ✓</span>{% elif r.upside_line %}<span class="upside">{{ r.upside_line }}</span>{% endif %}
     {%- if x.b %}{% elif r.check %}<span class="badge unsure">{{ w.b_unsure }}</span>{% else %}
     {%- if x.badge %}<span class="badge b b-value{% if r.set_badge and x.badge == r.set_badge %} set{% endif %}">{{ x.badge }}</span>{% endif %}
     {%- if r.quest %}<span class="badge b b-demand quest">{{ w.b_wantlist }}</span>{% elif r.mw_hot %}<span class="badge b b-demand">{{ w.b_demand }}</span>{% endif %}

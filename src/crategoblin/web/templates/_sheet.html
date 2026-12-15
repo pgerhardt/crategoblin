@@ -16,6 +16,7 @@
   {% if (r.crop or "").startswith("crop_added_") %}<p class="quiet">{{ w.added if added_by == "pmg" else w.added_build }}</p>{% endif %}
   {% if r.set_line %}<p class="quiet">{{ r.set_line }}{% for s in r.set_sides or [] %}{{ " This one shows side " if loop.first else ", " }}{{ s }}{% if loop.last %}.{% endif %}{% endfor %}{% for x in r.set_rows or [] %} <a class="quiet-link" href="/r/{{ x.job }}/{{ x.open }}?t={{ x.t }}">Seen: {{ x.sides if x.sides != "nothing read" else "another disc" }} · {{ x.where }} · {{ x.t|mmss }} ›</a>{% endfor %}</p>{% endif %}
   {% if r.copy_fact %}<p class="quiet">{{ r.copy_fact }}</p>{% endif %}
+  {% if r.store_price or r.store_notes or r.store_unread %}<p class="quiet">{% if r.store_price %}{{ w.store }}: {{ r.store_price|store_money }}{% if r.value is number and not r.check %}, online from {{ r.value|money }}{% endif %}{% elif r.store_notes %}{{ w.store }}{% else %}{{ w.store_unread }}{% endif %}{% if r.store_notes %}{{ " · " if r.store_price else ": " }}{{ r|store_line }}{% endif %}</p>{% endif %}
   {% if r.on_label %}<div class="sh-onlabel"><img src="/jobs/{{ job.id }}/onlabel/{{ r.on_label.pic }}" alt="" loading="lazy"><p class="quiet">{{ w.on_label }}: {{ r.on_label.line }}</p></div>{% endif %}
   {% if r.check %}<p class="sh-unsure">{{ w.to_review }}: {{ w.unsure_match }}{% if r.why %} · {{ r.why|join(", ") }}{% endif %}</p>
   {% elif r.check_pressing %}<p class="sh-unsure">{{ w.to_review }}: which pressing</p>{% endif %}

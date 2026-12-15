@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from crategoblin.identify import added, onlabel
+from crategoblin.identify import added, onlabel, storenote
 from crategoblin.price import art, gems, keeper
 from crategoblin.price import wanted as most_wanted
 from crategoblin.web import copyfact, market, place, review, upside, verdicts
@@ -244,6 +244,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     pages.env.filters["day"] = day
     pages.env.filters["price"] = market.price_html
     pages.env.filters["price_long"] = market.long
+    pages.env.filters["store_money"] = storenote.money
+    pages.env.filters["store_line"] = storenote.line
     pages.env.filters["headline"] = upside.headline_html
     thin_n = int((cfg.get("price_trust") or {}).get("thin_listings", 1))
     # the stylesheet and scripts go inside each page: one request per page, and nothing
