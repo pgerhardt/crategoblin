@@ -3,6 +3,20 @@
 <a class="gear" href="/settings" aria-label="{{ w.settings }}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></a>
 {%- endmacro %}
 
+{# The search box over the person's own records, on Finds, Visits and its results. #}
+{% macro finder(q="", tab="finds") -%}
+<form class="finder" action="/search" method="get" role="search"><input type="search" name="q" value="{{ q }}" maxlength="120" placeholder="{{ w.search_ph }}" aria-label="{{ w.search_ph }}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><input type="hidden" name="from" value="{{ tab }}"><button>{{ w.search }}</button></form>
+{%- endmacro %}
+
+{# Where a record sits (web.place): the crate's front record, its number, its neighbours. #}
+{% macro spot(s, sides=1) -%}
+<span class="spot">{% if s.pic %}<img class="spot-front" src="/jobs/{{ s.job }}/front/{{ s.pic }}" alt="{{ w.spot_top if s.stack else w.spot_front }}: {{ s.first }}. Tap to enlarge" loading="lazy" width="54" height="72" role="button" tabindex="0" data-front="/jobs/{{ s.job }}/front/{{ s.pic }}?big=1" data-front-name="{{ w.spot_top if s.stack else w.spot_front }}: {{ s.first }}">{% endif %}
+<span class="spot-text"><span><b>{{ s.n }} of {{ s.of }}</b> {{ s.from }}{% if s.far %}, {{ s.far }}{% endif %}</span>
+<span>{{ w.spot_top if s.stack else w.spot_front }}: {{ s.first if s.n > 1 else "this one" }}</span>
+{% if s.before %}<span>Before: {{ s.before[-sides:]|join(" · then ") }}</span>{% endif %}
+{% if s.after %}<span>After: {{ s.after[:sides]|join(" · then ") }}</span>{% endif %}</span></span>
+{%- endmacro %}
+
 {# A record's still with the frame stepper (static/step.js): earlier / later shots. #}
 {% macro stepper(job, crop, src, alt="Frame") %}{% set sr = step_range(job, crop) %}
 <figure class="stepper"{% if sr %} data-job="{{ job.id }}" data-crop="{{ crop }}" data-t="{{ sr.t }}" data-lo="{{ sr.lo }}" data-hi="{{ sr.hi }}" data-step="{{ sr.step }}"{% endif %}>

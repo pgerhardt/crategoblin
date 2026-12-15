@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_ui.html" import spot with context %}
 {% macro row(r, job, open_id, rated) -%}
 <details class="rec" id="{{ r.kind }}-{{ r.id }}"{% if open_id == r.kind ~ "-" ~ r.id %} open{% endif %}{% if not r.check and r.kind != "read" and r.artist and r.title %} data-play="/jobs/{{ job.id }}/preview?t={{ "%.1f"|format(r.t) }}" data-t="{{ r.t }}" data-open="/jobs/{{ job.id }}/results?open={{ r.kind }}-{{ r.id }}#{{ r.kind }}-{{ r.id }}"{% endif %}>
   <summary>
@@ -13,6 +14,7 @@
   {% if r.art %}<div class="pair"><figure><img data-src="/art/{{ r.art }}" alt=""><figcaption>Catalog</figcaption></figure>{% if r.crop %}<a class="still" href="/jobs/{{ job.id }}/still/{{ r.crop }}?v=2" target="_blank"><img data-src="/jobs/{{ job.id }}/still/{{ r.crop }}?v=2" alt=""></a>{% endif %}</div>
   {% elif r.crop %}<a class="still" href="/jobs/{{ job.id }}/still/{{ r.crop }}?v=2" target="_blank"><img data-src="/jobs/{{ job.id }}/still/{{ r.crop }}?v=2" alt=""></a>{% endif %}
   {% if r.find_ms %}<div class="around" aria-label="Around it in the clip">{% for ms in r.find_ms %}<img data-src="/jobs/{{ job.id }}/frame/{{ ms }}" alt="" width="120">{% endfor %}</div>{% endif %}
+  {% if r.spot %}{{ spot(r.spot, 2) }}{% endif %}
   {% if r.prev_rec or r.next_rec %}<p class="nbrs">Next to it: {% if r.prev_rec %}<a href="#{{ r.prev_rec.kind }}-{{ r.prev_rec.id }}">‹ {{ r.prev_rec.title or "unnamed" }}</a>{% endif %}{% if r.prev_rec and r.next_rec %} · {% endif %}{% if r.next_rec %}<a href="#{{ r.next_rec.kind }}-{{ r.next_rec.id }}">{{ r.next_rec.title or "unnamed" }} ›</a>{% endif %}</p>{% endif %}
   <dl class="more">
     <dt>In the video</dt><dd>{{ r.t|mmss }}{% set where_in = r.t|in_crate(job.seconds) %}{% if where_in %} · {{ where_in }}{% endif %}</dd>

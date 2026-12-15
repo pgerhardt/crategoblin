@@ -586,3 +586,24 @@ form[action^="/unknown/"] button { min-height: 44px; }
 .sh-name, .sh-name span { overflow-wrap: anywhere; }
 .settings .pick { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; }
 .settings .pick select { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); }
+
+/* search over the person's own records, and where each one sits (web.place) */
+.finder { display: flex; gap: 8px; margin: 0 0 14px; }
+.finder input[type=search] { flex: 1; min-width: 0; font-size: 16px; padding: 0 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--card); color: var(--fg); -webkit-appearance: none; appearance: none; }
+.finder button { flex: none; border: 1px solid var(--fg); border-radius: 10px; background: var(--fg); color: var(--bg); min-height: 44px; padding: 0 16px; width: auto; margin: 0; }
+.spot { display: flex; gap: 10px; align-items: flex-start; padding: 0 0 12px; font-size: 13px;
+  color: var(--muted); line-height: 1.35; }
+.spot-front { width: 54px; height: 72px; object-fit: cover; border-radius: 6px; flex: none; cursor: zoom-in;
+  background: var(--line); }
+.spot-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.spot-text b { color: var(--fg); }
+.front-big { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,.92); color: #fff; display: flex;
+  flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  padding: calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px); cursor: zoom-out; }
+.front-big img { max-width: 100%; max-height: calc(100% - 110px); object-fit: contain; border-radius: 8px; }
+.front-big p { margin: 0; text-align: center; font-size: 15px; }
+.front-close { align-self: flex-end; width: 44px; min-height: 44px; padding: 0; margin: 0; background: none;
+  border: 0; color: #fff; font-size: 22px; }
+.hits .h, .hits .b { display: none; }
+.hits .b-value { display: inline-block; }
