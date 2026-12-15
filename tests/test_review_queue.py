@@ -238,3 +238,15 @@ def test_a_record_marked_wrong_drops_the_old_price_and_goes_by_the_owners_name(t
     assert "$" not in got and "Georges - Tango<span>The app said: The Moon" in got
     near = card("6.0", "all")
     assert "Georges - Tango" in near and "The Moon" not in near
+
+
+def test_the_sheet_calls_a_star_a_star(tmp_path):
+    app, c, job, recs = crate(tmp_path)
+    run = app.state.store.run_dir(job)
+    r = {**recs[0], "t": 5.0, "check": False}
+    (run / "ranked.json").write_text(json.dumps([r]))
+    (run / "gems.json").write_text(json.dumps({f"{r['kind']}-{r['id']}": {
+        "gem": True, "gem_type": "star", "gem_why": "Barry Gibb produced it", "gem_who": []}}))
+    os.utime(run / "ranked.json", (time.time() + 5,) * 2)
+    app.state.flow.gem_types = {"star": {"key": "star", "name": "Star"}}
+    assert "Star: Barry Gibb produced it" in c.get(f"/jobs/{job}/sheet?t=5.0", headers=ALICE).text

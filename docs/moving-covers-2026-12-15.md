@@ -78,3 +78,11 @@ local catalog at once. On the 56 waiting rows with a reading: 25 have an entry t
 25 only one with a similar title, 6 only the artist; the last two kinds stand under their own
 headings. Opening the box saves nothing (before, the tap itself stored "wrong" and the card was
 gone on the next load); a match or one of the four choices does.
+
+## The LPs that flashed by, added to the existing crates (pmg: "all defaults", 2026-12-15 16:35Z)
+
+Six rows, "Not named yet", each with its own still, looked at by eye: IMG_5922 0:27.5 (Sonny James) and
+0:28.3 (Roger Williams); IMG_5926 0:36.2 (Peter Duchin), 0:50.1 (Spanish Guitar Music), 1:45.4 (Mantovani)
+and 1:57.6 (Andy Williams). Every copy of the two videos has them (five crates). No older row changed.
+Backup and `undo.py`: `data/flashby-backup-20261215-*/`. To take out the 94 rows of this morning as
+well, run this undo first: the older one leaves a file alone that has changed since.

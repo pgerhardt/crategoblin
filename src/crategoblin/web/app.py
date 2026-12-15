@@ -697,6 +697,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             "r": r, "job": job, "k": t, "v": rated.get(t, 0), "fix": fix,
             "added_by": added.who(f.parent, t),
             "where": visits.crate_of(job), "badge": badge_of(r),
+            "gem_types": flow.gem_types,
             "unknown": flow.unknowns.saved(request.state.user, job.id),
             "missed": store.marks(request.state.user, job.id, "missed").get(t)})
 
