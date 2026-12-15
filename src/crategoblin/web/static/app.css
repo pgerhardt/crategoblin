@@ -252,10 +252,19 @@ button { font: inherit; }
   border: 1px solid var(--line); background: var(--card); color: var(--fg); }
 .rv-btns [data-v="1"][aria-pressed="true"] { background: #1d7a3a; color: #fff; border-color: #1d7a3a; }
 .rv-btns [data-v="-1"][aria-pressed="true"] { background: #b3261e; color: #fff; border-color: #b3261e; }
+.rv-blank .rv-btns [data-v="-1"][aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 .rv-btns [data-v="2"][aria-pressed="true"] { background: #8a6d00; color: #fff; border-color: #8a6d00; }
 .rv-fix { display: flex; gap: 8px; margin-top: 10px; }
 .rv-fix[hidden] { display: none; }
-.rv-fix input { flex: 1; min-width: 0; min-height: 44px; font-size: 16px; padding: 0 10px; }
+.rv-fix { position: relative; }
+.rv-fix .rv-clear { position: absolute; right: 0; top: 0; width: 44px; height: 44px; border: 0; background: none;
+  color: var(--muted); font-size: 24px; line-height: 1; }
+.rv-fix input:placeholder-shown + .rv-clear { display: none; }
+.rv-guess { margin: 8px 0 0; }
+.rv-guess:not([hidden]) + .rv-fix input { border-style: dashed; font-style: italic; }
+.rv-wrong { scroll-margin-top: 84px; }
+.fm-head { padding: 10px 4px 2px; }
+.rv-fix input { flex: 1; min-width: 0; min-height: 44px; font-size: 16px; padding: 0 44px 0 10px; }
 .rv-saved { min-height: 1em; margin: 6px 0 0; font-size: 13px; }
 .price.thin { font-weight: 500; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .settings { display: grid; gap: 4px; margin: 6px 0 14px; }

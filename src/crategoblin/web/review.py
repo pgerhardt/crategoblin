@@ -105,6 +105,16 @@ def sightings(run: Path) -> dict[tuple[str, str], list[dict]]:
     return out
 
 
+def guess(r: dict) -> dict:
+    """What the app read off a record it could not name ("may say: Artist – Title"), to fill
+    in under "Name it": {"artist", "title"}, or {}."""
+    if r.get("artist") or r.get("title"):
+        return {}
+    said = next((w[9:] for w in r.get("why") or [] if w.startswith("may say: ")), "").strip()
+    artist, dash, title = said.partition(" – ")
+    return {"artist": artist if dash else "", "title": title if dash else artist} if said else {}
+
+
 def cards(job, run: Path, recs: list[dict], done: dict[str, dict],
           crate: list[dict] | None = None) -> list[dict]:
     """One card per record: what to show and the verdict already given (if any); with the
@@ -133,7 +143,7 @@ def cards(job, run: Path, recs: list[dict], done: dict[str, dict],
             "changed": bool(d) and not same,  # a re-run named this moment differently
             "seen": [s for s in seen.get((r.get("kind"), str(r.get("id"))), [])] if len(
                 seen.get((r.get("kind"), str(r.get("id"))), [])) > 1 else [],
-            "prev": _before(order, r),
+            "prev": _before(order, r), "guess": guess(r),
         })
     return out
 

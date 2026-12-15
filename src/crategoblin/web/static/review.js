@@ -101,17 +101,31 @@
       return;
     }
     if (b.dataset.act) {  // a choice under "What is it?" (Wrong is already saved)
-      var act = b.dataset.act, done;
+      var act = b.dataset.act, done, blank = card.classList.contains("rv-blank");
       if (act === "dunno") done = rate(card, -1, "", "");
       else if (act === "unknown") done = post("/jobs/" + card.dataset.job + "/unknown", "t=" + encodeURIComponent(card.dataset.rkey));
       else done = mark(card, "row", act);
+      // no name yet: opening "Name it" saved nothing, so the choice itself takes it off the list
+      if (blank && act !== "dunno") done = done.then(function () { return rate(card, -1, "", ""); });
       b.disabled = true;
       done.then(function () {
         b.disabled = false;
         leave(card, SAID[act], function () {
-          return act === "repeat" || act === "none" ? mark(card, "row", "") : Promise.resolve();
+          var back = act === "repeat" || act === "none" ? mark(card, "row", "") : Promise.resolve();
+          return blank ? back.then(function () { return rate(card, 0); }) : back;
         });
       }).catch(function () { b.disabled = false; say("Not saved: no connection? Tap it again."); });
+      return;
+    }
+    if (b.dataset.v === "-1" && card.classList.contains("rv-blank") && card.dataset.v !== "-1") {
+      // "Name it" only opens the box: nothing is saved until a match or a choice is tapped
+      var box = card.querySelector(".rv-wrong"), open = box.hidden;
+      box.hidden = !open;
+      b.setAttribute("aria-pressed", String(open));
+      if (!open) return;
+      var form = card.querySelector(".rv-fix");
+      if (!window.cgFixGuess(form)) form.querySelector("[name=correction]").focus({ preventScroll: true });
+      box.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
     var was = Number(card.dataset.v);
@@ -120,8 +134,7 @@
     rate(card, v, "", "").then(function () {
       if (v === 1 || v === 2) leave(card, SAID[String(v)], function () { return rate(card, 0); });
       else if (v === -1) {
-        say(card.classList.contains("rv-blank") ? "Type what it is, or pick a choice under it."
-          : "Marked wrong. Tell us what it is if you know.");
+        say("Marked wrong. Tell us what it is if you know.");
         card.querySelector(".rv-fix [name=correction]").focus({ preventScroll: true });
       } else say("Cleared.");
     }).catch(function () {

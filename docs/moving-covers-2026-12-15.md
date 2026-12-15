@@ -72,3 +72,9 @@ Colour signatures cannot replace it: a limit that skips a third of the frames lo
 second copies of the same videos. No older row, verdict or mark changed. Backup and `undo.py`:
 `data/unnamed-backup-20261215-064805/`. Review has a "Not named yet" list (`/review?show=unnamed`),
 in crate and video order, with the whole still first.
+
+"Name it" on such a card fills in what the app read off the cover ("may say: ...") and searches the
+local catalog at once. On the 56 waiting rows with a reading: 25 have an entry that fits all of it,
+25 only one with a similar title, 6 only the artist; the last two kinds stand under their own
+headings. Opening the box saves nothing (before, the tap itself stored "wrong" and the card was
+gone on the next load); a match or one of the four choices does.
