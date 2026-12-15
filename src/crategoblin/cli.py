@@ -256,6 +256,11 @@ def cmd_identify(args: argparse.Namespace) -> int:
             from crategoblin.identify import sleeve
 
             print(f"sleeve: {sleeve.mark(run, preds, vcfg)} answered", flush=True)
+        if vcfg.get("on_label"):  # 45s: a sticker, writing or stamp on the label
+            from crategoblin.identify import onlabel
+
+            print(f"on the label: {onlabel.mark(run, preds, vcfg)} with something added",
+                  flush=True)
         if cfg["identify"].get("handwriting"):  # marker writing never names the record
             from crategoblin.identify import handwriting
 
@@ -537,6 +542,21 @@ def cmd_variants(args: argparse.Namespace) -> int:
         n = sum(bool(v.get("options")) for v in got.values())
         print(f"variants: {len(got)} albums, {n} with a notable pressing "
               f"({client.requests} Discogs requests)", flush=True)
+    return 0
+
+
+def cmd_onlabel(args: argparse.Namespace) -> int:
+    """Stickers, writing and stamps on the labels of finished 45s runs: run/onlabel.json.
+    Nothing else in the run is written."""
+    from crategoblin.identify import onlabel
+
+    vcfg = {**config.for_kind(config.load(), "45")["vlm"], "workers": args.workers}
+    if vcfg.get("answer_cache"):
+        vcfg["answer_cache"] = str(ROOT / vcfg["answer_cache"])
+    for d in args.run_dirs:
+        run = Path(d)
+        rows = json.loads((run / "ranked.json").read_text())
+        print(f"{run}: {onlabel.mark(run, rows, vcfg)} of {len(rows)}", flush=True)
     return 0
 
 
@@ -1076,6 +1096,10 @@ def main(argv: list[str] | None = None) -> int:
     kp = sub.add_parser("keepers", help="keeper scores for a run's sure records (after rank)")
     kp.add_argument("run_dir")
     kp.set_defaults(fn=cmd_keepers)
+    ol = sub.add_parser("onlabel", help="stickers and writing on the labels of finished 45s runs")
+    ol.add_argument("run_dirs", nargs="+")
+    ol.add_argument("--workers", type=int, default=2)
+    ol.set_defaults(func=cmd_onlabel)
     va = sub.add_parser("variants", help="foreign, promo and misprint pressings of finished runs")
     va.add_argument("run_dirs", nargs="+")
     va.set_defaults(fn=cmd_variants)

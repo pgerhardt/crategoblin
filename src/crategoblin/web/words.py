@@ -65,6 +65,7 @@ W = {
     "rv_guess": "The app's guess, read off the cover. Not saved: pick a match or change it.",
     "rv_clear": "Clear the text",
     "rv_not_this": "Not this record",
+    "on_label": "On the label",
     "rv_app_said": "The app said:",
     "rv_marked_wrong": "Marked wrong. Tell us what it is if you know.",
     "rv_what": "What is it?",

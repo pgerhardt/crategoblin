@@ -959,6 +959,7 @@ catno_label_exact = true   # catalog number and label both match: the pick step 
 label_catno = true         # also read the catalog number off the label cut out of the frame (labelcrop)
 upside_down_exact = true   # a label's text runs at every angle: no "flipped cover" guard when number and label find the pressing
 exact_only = true          # number and label find the pressing: the model picks among those only
+on_label = false           # (on after the 2026-12-15 store trip) a sticker, writing or stamp on the label: a quiet line on the sheet (identify/onlabel.py, docs/label-notes-2026-12-15.md)
 sleeve = true              # ask per named 45: loose, plain/company or picture sleeve (97% on 36 hand-checked)
 exact_artist = true        # ... and if the model picks none (a B-side read), one record whose artist fits is it
 exact_artist_ratio = 85    # artist read vs the credit (rapidfuzz token_set_ratio, folded)
