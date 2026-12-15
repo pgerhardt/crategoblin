@@ -302,6 +302,23 @@ class Fixes:
             return self.search(q, kind, limit), {}
         return out, {} if whole else {0: "Closest matches:"}
 
+    def tracks(self, kind: str, rid: str, job_kind: str = "lp") -> list[str]:
+        """The songs on a record, from what is already kept of Discogs (never the network):
+        the release's, or the album's main pressing's."""
+        k = ("tracks", kind, str(rid))
+        if k not in self._memo:
+            got: list[str] = []
+            if self.cached is not None and kind in ("master", "release"):
+                e = self.entry("m" + str(rid), job_kind) if kind == "master" else None
+                i = e["release_id"] if e else rid if kind == "release" else ""
+                try:
+                    d = self.cached.release(str(i)) if i else {}
+                except (DiscogsError, OSError, ValueError):
+                    return []  # asked again next time
+                got = [t["title"] for t in d.get("tracklist") or [] if t.get("title")]
+            self._memo[k] = got
+        return self._memo[k]
+
     def release(self, rid: str) -> dict:
         """A release's data from Discogs (read-only, cached); {} when it cannot be had."""
         with self._net:

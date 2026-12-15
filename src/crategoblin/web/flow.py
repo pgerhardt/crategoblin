@@ -1136,10 +1136,17 @@ class Flow:
             who, q = request.state.user, q.strip()[:120]
             rows = self.sightings(who, visits.finished_jobs(who), every=True) if q else []
             rows.sort(key=lambda x: -(x["job"].recorded or x["job"].created or 0))  # equal fits: newest
+            if self.fixes is not None:
+                for x in rows:
+                    r = x["r"]
+                    x["songs"] = self.fixes.tracks(r.get("kind") or "", str(r.get("id") or ""),
+                                                   x["job"].kind or "lp")
             found, near = place.search(rows, q)
+            songs = place.by_song(rows, q, skip=found)
+            near = [x for x in near if not any(x is y for y in songs)]
             return pages.TemplateResponse(request, "search.html", {
                 "tab": tab if tab in ("finds", "visits") else "finds", "q": q,
-                "found": found, "near": near, "where": "finds", "spot_sides": 2,
+                "found": found, "songs": songs, "near": near, "where": "finds", "spot_sides": 2,
                 "gem_types": self.gem_types})
 
         @app.get("/favorites", response_class=HTMLResponse)

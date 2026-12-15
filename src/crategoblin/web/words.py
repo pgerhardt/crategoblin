@@ -39,8 +39,9 @@ W = {
     "dig": "Dig", "finds": "Finds", "review": "Review", "visits": "Visits",
     "record_crate": "Record a crate", "start_visit": "Start a visit", "live_now": "live now",
     # finding a record again (web.place)
-    "search": "Search", "search_ph": "Artist, title or number",
+    "search": "Search", "search_ph": "Artist, title, song or number",
     "search_hint": "Looks through every record in every crate you filmed.",
+    "search_songs": "Has that song",
     "search_near": "Close, but not sure", "spot_front": "In front", "spot_top": "On top",
     "settings": "Settings", "favorites": "Favorites",
     # views (what "best" means) and the Music chips

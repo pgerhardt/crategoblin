@@ -127,3 +127,32 @@ def search(rows: list[dict], q: str, enough: float = 0.55, most: int = 60) -> tu
     sure = [x for s, x in got if s >= min(0.9, best - 0.1)]
     near = [x for s, x in got if s < min(0.9, best - 0.1)]
     return sure[:most], near[:12]
+
+
+def by_song(rows: list[dict], q: str, skip: list[dict] = (), enough: float = 0.85,
+            most: int = 20) -> list[dict]:
+    """The rows with a song on them ("songs": titles) that fits what was typed; words of the
+    record's own name may be typed along with it. Each gets `song`, the one that fits."""
+    typed = [w for w in dict.fromkeys(words(q)) if w not in SMALL][:12]
+    if not typed:
+        return []
+    left = [x for x in rows if x.get("songs") and not any(x is y for y in skip)]
+    sets = [[(s, set(words(s))) for s in x["songs"]] for x in left]
+    every = set().union(*(w for row in sets for _, w in row)) if sets else set()
+    like = {w: {v for v in every if v == w or len(w) > 3 and (
+        v.startswith(w) or fuzz.ratio(w, v) >= 80)} for w in typed}
+    got = []
+    for x, row in zip(left, sets, strict=True):
+        name = set(words(f"{x['r'].get('artist') or ''} {x['r'].get('title') or ''}"))
+        best = (0.0, 0.0, "")
+        for s, have in row:
+            on = [bool(like[w] & have) for w in typed]
+            fit = sum(a or w in name for a, w in zip(on, typed, strict=True)) / len(typed)
+            if any(a and w not in name for a, w in zip(on, typed, strict=True)):
+                best = max(best, (fit, fuzz.ratio(" ".join(typed), plain(s)), s))
+        if best[0] >= enough:
+            got.append((best, x))
+    got.sort(key=lambda g: (-g[0][0], -g[0][1]))
+    for best, x in got[:most]:
+        x["song"] = best[2]
+    return [x for _, x in got[:most]]

@@ -11,7 +11,9 @@ nothing on a shelf. Two things were added.
 - **Search** (`/search`, box on Finds and Visits): every row of every finished crate, not
   Discogs. No word is required; accents, a letter wrong, run-together names ("bopalena") and
   numbers with or without hyphens are forgiven. Unnamed rows are found by what the app thinks
-  they may be and by the words it read. Two copies are two results. Names marked wrong are not
+  they may be and by the words it read. Songs on a record find it too (`place.by_song`, from the
+  Discogs data already kept: 1,060 of 1,063 named rows have their songs), in their own group.
+  Two copies are two results. Names marked wrong are not
   searched.
 
 `/jobs/<id>/front/<crop>` is the whole frame, small (`[web] front_px`) or large (`front_big_px`):

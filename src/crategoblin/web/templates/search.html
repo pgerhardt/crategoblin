@@ -5,10 +5,11 @@
 <header class="top"><a class="back" href="/{{ tab }}" aria-label="Back">‹</a><h1>{{ w.search }}</h1>{{ gear() }}</header>
 {{ finder(q, tab) }}
 {% if not q %}<p class="quiet">{{ w.search_hint }}</p>
-{% elif not found and not near %}<p class="quiet">Nothing like “{{ q }}” in your crates. Try fewer words, or the catalog number.</p>
+{% elif not found and not near and not songs %}<p class="quiet">Nothing like “{{ q }}” in your crates. Try fewer words, or the catalog number.</p>
 {% else %}
 <div class="list hits">
 {% for x in found %}{% include "_vrow.html" %}{% endfor %}
+{% if songs %}<h2 class="section divider">{{ w.search_songs }}</h2>{% for x in songs %}{% include "_vrow.html" %}{% endfor %}{% endif %}
 {% if near %}<h2 class="section divider">{{ w.search_near }}</h2>{% for x in near %}{% include "_vrow.html" %}{% endfor %}{% endif %}
 </div>{% endif %}
 {% endblock %}
