@@ -237,6 +237,11 @@ def cmd_identify(args: argparse.Namespace) -> int:
             least = cfg["identify"].get("handwriting_min_records", 20)
             print(f"handwriting: {handwriting.mark(run, con, preds, vcfg, least)} covers",
                   flush=True)
+        if cfg["identify"].get("printed_company"):
+            from crategoblin.identify import printed
+
+            print(f"{printed.drop_other_company(con, preds)} singles not on the company read",
+                  flush=True)
     use_claude = getattr(args, "claude", False) or cfg["claude"]["enabled"]
     if use_claude:
         from crategoblin.identify import claude

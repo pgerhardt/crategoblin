@@ -771,6 +771,7 @@ alt_frames = 2             # save each sighting's next 2 sharpest frames too (al
 alt_gap_seconds = 0.3      # ... at least this far from the best frame and each other
 
 [singles.identify]
+printed_company = true     # named by title alone, and neither company nor number agrees: no name
 printed_box = true         # a disc whose label prints the name of the label's own box set
 handwriting = false       # not measured on labels
 printed_catno = false      # a label also prints its album's number ("from the LP SP-3412")
