@@ -680,6 +680,17 @@ label_ratio = 80
 same_number = 25     # the catalog number read off the label is this entry's
 near_number = 12     # ... or one character off
 same_format = 4      # LP for an LP crate, 7-inch for 45s
+# typed text (web/typed.py): no word is required, rarer words count for more
+known_word = 300     # a word in more releases than this is taken as spelled right
+spellings = 4        # ... else this many likelier words one letter away are tried too
+pair_words = 6       # the rarest words, looked up two and three at a time
+rare_word = 2000     # a word in no more releases than this is looked up alone too
+at_least = 0.35      # list entries down to this share of the best one's score
+number_bonus = 1.0   # a whole catalog number in the text
+whole_title = 0.3    # a title or song typed whole
+format_bonus = 0.08  # the crate's own format
+home = "US"          # all else equal, pressings from here first
+home_bonus = 0.03
 
 [fixes.songs]  # releases Discogs titles by a series: the title the label gives instead
 1817683 = "Jack And The Beanstalk / Turkey In The Straw"  # Cricket C-82, "Storytime Favorites In Song"
