@@ -80,3 +80,12 @@ def test_a_glimpse_of_a_cover_filed_twice_adds_no_row():
          "master_id": "1", "method": "ocr", "score": 95, "glimpse": True}
     assert len(merge.add_glimpses([dict(row)], [dict(g)], variants=True)) == 1
     assert len(merge.add_glimpses([dict(row)], [dict(g)])) == 2
+
+
+def test_the_act_printed_on_the_cover_counts_too():
+    def row(t, artist, title, i):
+        return {"t": t, "artist": artist, "title": title, "master_id": i, "method": "ocr",
+                "ocr_text": "GAITE PARISIENNE | BOSTON POPS ORCHESTRA"}
+    a = row(47.0, "Offenbach / Boston Pops Orchestra", "Gaîté Parisienne / Les Patineurs", "1")
+    b = row(47.9, "Offenbach", "Gaîté Parisienne", "2")
+    assert merge.better_named(a, b) is a

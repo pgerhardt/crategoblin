@@ -296,6 +296,7 @@ def nobody_credited(c: catalog.Candidate, *reads: dict) -> bool:
     if vlm._fold(c.artist or "") not in vlm._COMPILATION:
         return False
     label = [w for r in reads for w in vlm._fold(str(r.get("label") or "")).split()]
+    label += vlm._fold(c.title or "").split()  # "My Fair Lady" read as the act is the title
     for r in reads:
         act = vlm._fold(str(r.get("artist") or ""))
         if not act or act in vlm._COMPILATION or "no artist" in act:

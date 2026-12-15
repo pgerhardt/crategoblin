@@ -128,18 +128,19 @@ def carries_number(con, entry: dict, reads: tuple[dict, ...]) -> bool:
 
 def better_named(a: dict, b: dict, con=None) -> dict:
     """Of two such neighbours, the one with a pressing that carries the number read (XW077 on
-    "Young World"), else the one whose title the two covers' texts bear out: the larger share of
-    its words read, then the more of them. A tie keeps the first."""
+    "Young World"), else the one whose title and act the two covers' texts bear out: the more of
+    their words read, less half of those that were not. A tie keeps the first."""
     na, nb = carries_number(con, a, (a, b)), carries_number(con, b, (a, b))
     if na != nb:
         return a if na else b
     read = _words(" ".join(str(v or "") for e in (a, b) for v in (
         e.get("ocr_text"), *(e.get("vlm_read") or {}).values())))
 
-    def fit(e: dict) -> tuple[float, int]:
-        title = _words(e.get("title"))
-        seen = sum(any(fuzz.ratio(t, w) >= 80 for w in read) for t in title)
-        return (seen / len(title), seen) if title else (0.0, 0)
+    def fit(e: dict) -> float:
+        said = _words(e.get("title")) | _words(e.get("artist"))
+        seen = sum(any(fuzz.ratio(t, w) >= 80 for w in read) for t in said)
+        return seen - 0.5 * (len(said) - seen)
+
     return b if fit(b) > fit(a) else a
 
 
