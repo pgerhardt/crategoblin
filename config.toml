@@ -364,6 +364,8 @@ batch_max = 6              # stills named together at most (more waiting: the ne
 workers = 3                # batches named side by side (one resident process each; 1: median 39 s, 3: 8 s)
 same_seconds = 4.0         # the same album named again this close in time is the same cover
 close_minutes = 30         # a crate with no still this long is over (the app closed mid-crate)
+auto_redo = false          # the full video runs by itself when it arrives. Off since 2026-12-15: rows change
+                           # under someone reviewing; the video is kept, and Re-run on the crate uses it
 retries = 2                # a batch that fails is tried this many more times, then skipped
 list_max = 60              # records the app's crate view gets
 video_chunk_mb = 16        # the full video is sent in pieces this big (Cloudflare caps 100 MB)
