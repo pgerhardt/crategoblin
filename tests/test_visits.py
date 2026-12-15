@@ -171,6 +171,8 @@ def test_ending_a_visit_goes_to_the_list_and_leaves_no_record_controls(tmp_path,
     c.post("/visits", data={"name": "Goodwill"})                    # a new visit elsewhere
     c.post(f"/visits/{vid}/reopen")
     assert when() and "Goodwill" in c.get("/").text                 # it stays the live one
+    new = re.search(r'/visits/([0-9a-f]{12})/end', c.get("/").text)[1]
+    assert "Goodwill: visit ended" in c.post(f"/visits/{new}/end").text  # nothing recorded in it
 
 
 def test_a_crate_filmed_for_a_visit_ended_meanwhile_is_kept_with_it(tmp_path, filmed):

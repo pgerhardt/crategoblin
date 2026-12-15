@@ -837,10 +837,11 @@ class Flow:
                     self.name_soon(v, card["rows"][0]["job"])
                 cards.append(card)
             live = visits.open(request.state.user, self.hours)
+            over = visits.get(ended) if ended else None  # just ended, maybe with no crate in it
             return pages.TemplateResponse(request, "visits.html", {
                 "tab": "visits", "live": live,
                 "cards": cards,
-                "ended": next((c for c in cards if c["v"].id == ended and c["v"].ended), None),
+                "ended": over if over and over.owner == request.state.user and over.ended else None,
                 "n_deleted": len(visits.deleted(request.state.user))})
 
         @app.get("/visits/deleted", response_class=HTMLResponse)
