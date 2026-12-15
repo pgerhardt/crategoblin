@@ -30,16 +30,17 @@ def drive(tmp_path, steps, said="Joe E. Parks – Songs from the Southland", ful
     """The log of every request and what the card showed, after running `steps` on it."""
     app, c, job, recs = crate(tmp_path)
     f = app.state.store.run_dir(job) / "ranked.json"
-    f.write_text(json.dumps([{**recs[0], "t": 7.0, "artist": "", "title": "", "kind": "read",
-                              "id": "t70", "check": True, "value": None, "tier": "",
-                              "why": ["seen, not named", f"may say: {said}"]}]))
+    f.write_text(json.dumps([{**recs[0], "t": t, "artist": "", "title": "", "kind": "read",
+                              "id": f"t{t * 10:g}", "check": True, "value": None, "tier": "",
+                              "why": ["seen, not named", f"may say: {said}"]} for t in (7.0, 9.0)]))
     os.utime(f, (time.time() + 5,) * 2)
     html = c.get("/review?show=unnamed", headers=ALICE).text
     stub = """<script>var calls=[], FULL=@@;
-window.fetch=function(u,o){var b=(o&&o.body)||""; if(/fixsearch|rate|mark|unknown/.test(u)) calls.push(u.replace(/.*\\//,"")+" "+b);
+window.fetch=function(u,o){var b=(o&&o.body)||""; if(/fixsearch|closest|rate|mark|unknown/.test(u)) calls.push(u.replace(/.*\\//,"")+" "+b);
  var q=decodeURIComponent((u.split("q=")[1]||"")), hit={ref:"m5",master:true,artist:"Joe E. Parks",title:"Hit for "+q,fmt:"LP"};
  var r=(/ - /.test(q)&&!FULL)||!q?[]:[hit];
- return Promise.resolve({ok:true,status:200,json:function(){return Promise.resolve({results:r})}})};</script>""".replace("@@", "true" if full else "false")
+ var g=[{head:"Nothing fits the whole guess. The closest:",results:[hit]},{head:"Others with a title like it:",results:[hit]}];
+ return Promise.resolve({ok:true,status:200,json:function(){return Promise.resolve(/closest/.test(u)?{groups:g}:{results:r})}})};</script>""".replace("@@", "true" if full else "false")
     html = html.replace("<head>", "<head>" + stub, 1).replace("</body>", """<pre id=o></pre><script>
 var $=function(s){return document.querySelector(s)}, nameIt=$('.rv-btns [data-v="-1"]');
 function log(){ calls.push("BOX "+$("[name=correction]").value+"|guess="+!$(".rv-guess").hidden+"|open="+!$(".rv-wrong").hidden
@@ -87,8 +88,10 @@ def test_clear_empties_the_guess_and_closing_saves_nothing(tmp_path):
 @needs_browser
 def test_a_partial_fit_is_called_one(tmp_path):
     log = drive(tmp_path, ["nameIt.click()", "log()"], full=False)
-    assert "items=2|heads=Nothing fits the whole guess. With a title like it:;By the artist only:" in log[-1]
+    assert "items=2|heads=Nothing fits the whole guess. The closest:;Others with a title like it:" in log[-1]
     assert saved(log) == []
+    asked = next(x for x in log if x.startswith("closest?"))
+    assert "artist=Joe+E.+Parks" in asked and "title=Songs+from" in asked
 
 
 @needs_browser
@@ -98,3 +101,12 @@ def test_the_plain_choices_still_take_it_off_the_list(tmp_path, act, first):
     log = drive(tmp_path, ["nameIt.click()", f"$('[data-act={act}]').click()", "log()"])
     got = saved(log)
     assert got[0].startswith(first) and "verdict=-1" in got[-1] and "left=true" in log[-1]
+
+
+@needs_browser
+def test_two_boxes_opened_at_once_each_show_their_own_matches(tmp_path):
+    log = drive(tmp_path, [("document.querySelectorAll('.rv-btns [data-v=\"-1\"]').forEach(function(b){b.click()});"
+                           "calls.push('WAIT '+document.querySelectorAll('.fm-none').length)"),
+                           ("calls.push('EACH '+[].map.call(document.querySelectorAll('.rv'),function(r){"
+                           "return r.querySelectorAll('.fm-item:not(.fm-typed)').length}).join())")], full=False)
+    assert "WAIT 2" in log and log[-1] == "EACH 2,2" and saved(log) == []

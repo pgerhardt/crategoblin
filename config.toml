@@ -667,6 +667,20 @@ text = "handwriting says Conway Twitty / Loretta Lynn"
 who = "pmg"
 when = "2026-12-15T05:10:10Z"
 
+[name_search]  # "Name it": entries close to the app's guess when none fits all of it (web/closest.py)
+enabled = true
+closest = 4          # how many of the closest are listed
+like = 3             # and how many others with a title like it
+title_weight = 0.6   # the score: how well the title fits ...
+artist_weight = 0.3  # ... and the artist (or the label, when that was read as the artist)
+part_weight = 0.97   # one side or part of the title fits
+inside_weight = 0.9  # the guess's words are all in a longer title
+song_score = 92      # a 45 with this song on it counts as this good a title
+label_ratio = 80
+same_number = 25     # the catalog number read off the label is this entry's
+near_number = 12     # ... or one character off
+same_format = 4      # LP for an LP crate, 7-inch for 45s
+
 [fixes.songs]  # releases Discogs titles by a series: the title the label gives instead
 1817683 = "Jack And The Beanstalk / Turkey In The Straw"  # Cricket C-82, "Storytime Favorites In Song"
 

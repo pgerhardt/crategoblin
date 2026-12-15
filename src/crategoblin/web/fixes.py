@@ -18,6 +18,7 @@ from rapidfuzz import fuzz
 
 from crategoblin.price.discogs import Client, DiscogsError
 from crategoblin.price.rank import tier
+from crategoblin.web.closest import NOBODY, Closest
 
 WORD = re.compile(r"[0-9a-z]+")
 # Fix match: a Discogs entry named by link or short form ("r123" / "m123" / "[m123]")
@@ -135,6 +136,10 @@ class Fixes:
         if self.kinds is not None:
             cols = {r[1] for r in self.kinds.execute("pragma table_info(releases)")}
             self.has_fmt = "fmt" in cols
+        ncfg, sides = cfg.get("name_search") or {}, (cfg.get("catalog") or {}).get("sides_db")
+        self.near, self.ncfg = None, ncfg
+        if self.has_fmt and ncfg.get("enabled", False):
+            self.near = Closest(self.kinds, self._lock, ncfg, root / sides if sides else None)
 
     def _fts(self, query: str) -> list[tuple]:
         if self.db is None:
@@ -275,6 +280,33 @@ class Fixes:
                     out.append(self._cand(e, True))
             else:
                 out.append(self._cand({**rs[0], "master_pick": False, "pick": g}, False))
+        return out
+
+    def closest(self, artist: str, title: str, catno: str = "", label: str = "",
+                kind: str = "lp") -> list[dict]:
+        """For the app's guess, when no entry fits all of it: [{"head", "results"}], the
+        closest entries, then others with a title like it; by the artist when there are none."""
+        artist, title = artist.strip()[:200], title.strip()[:200]
+        near = []
+        if self.near is not None and title:
+            for ref, _r, why in self.near.find(artist, title, catno[:60], label[:100], kind,
+                                               int(self.ncfg.get("closest", 4))):
+                e = self.entry(ref, kind)
+                if e:
+                    near.append({**self._cand(e, ref[0] == "m"), "why": why})
+        have = {c["ref"] for c in near}
+        like = [c for c in self.search(title, kind)[:int(self.ncfg.get("like", 3))]
+                if c["ref"] not in have] if title else []
+        none = "Nothing fits the whole guess. "
+        out = [{"head": none + "The closest:", "results": near}] if near else []
+        if like:
+            out.append({"head": "Others with a title like it:" if near
+                        else none + "With a title like it:", "results": like})
+        if not near and artist and not NOBODY.match(artist):
+            by = self.search(artist, kind)[:int(self.ncfg.get("like", 3))]
+            if by:
+                out.append({"head": "By the artist only:" if out else none + "By the artist only:",
+                            "results": by})
         return out
 
     @staticmethod
