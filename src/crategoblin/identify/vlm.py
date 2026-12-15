@@ -824,6 +824,12 @@ def readable(d: dict) -> bool:
 _EDITION = re.compile(r"\b(?:vol|volume|part|pt|ii|iii|iv|two|three|[1-9])\b")
 
 
+def edition_differs(read: str | None, title: str | None) -> bool:
+    """One title carries a volume or number that the other does not."""
+    a, b = (sorted(_EDITION.findall(_fold(t or "").replace("volume", "vol"))) for t in (read, title))
+    return a != b
+
+
 def title_fits(d: dict, c: catalog.Candidate, min_ratio: float, sides: bool = False) -> bool:
     """A pick must agree with the title the model read, if it read one. Small models pick
     another album by the same artist when the right one is not listed, so this is strict:

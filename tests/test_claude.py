@@ -146,3 +146,20 @@ def test_part_of_a_title_two_albums_share_names_neither(monkeypatch):
     assert claude.rival_title(None, e, albums[0], {})
     assert not claude.rival_title(None, {"ocr_text": "WONDERFUL WORLD"}, albums[0], {})
     assert not claude.rival_title(None, {"ocr_text": "CATTLE"}, albums[2], {})
+
+
+def test_a_sure_reading_that_spells_out_one_record_names_it(monkeypatch):
+    def c(i, artist, title):
+        return catalog.Candidate("master", i, artist, title, None, 0.0)
+    band = "Stanley Polaski And His Orchestra"
+    rows = [c(1, band, "Beer And Pretzel Polkas"), c(2, band, "Polkas"),
+            c(3, band, "Polkas Vol. 2")]
+    monkeypatch.setattr(catalog, "search", lambda *a, **k: rows)
+    e = {"ocr_text": "BEER AND PRETZEL POLKAS"}
+    d = {"artist": band, "title": "Polka Party: Beer and Pretzel Polkas", "confident": True}
+    assert claude.spelled_record(None, d, e, {}) is rows[0]
+    assert claude.spelled_record(None, {**d, "confident": False}, e, {}) is None
+    assert claude.spelled_record(None, d, {"ocr_text": "HAWAII"}, {}) is None
+    rows[:] = [c(1, "Tchaikovsky, Artur Rodzinski", "Symphony No. 6 Pathetique")]
+    d = {"artist": "Tchaikovsky", "title": "Symphony No. 6 Pathetique", "confident": True}
+    assert claude.spelled_record(None, d, {"ocr_text": "SYMPHONY PATHETIQUE"}, {}) is None

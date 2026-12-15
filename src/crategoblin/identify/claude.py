@@ -13,6 +13,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import sqlite3
 import sys
 import threading
@@ -306,6 +307,54 @@ def rival_title(con, entry: dict, c: catalog.Candidate, cfg: dict) -> bool:
     return False
 
 
+_WORK = re.compile(r"\b(?:symphon\w*|concert[oi]s?|sonatas?|op|opus|suite|overtures?)\b")
+
+
+def _symphonic(title: str | None) -> bool:
+    """A composer's work, which many orchestras recorded: the players must be read too."""
+    return bool(_WORK.search(vlm._fold(title or "")))
+
+
+def spelled_record(con, d: dict, entry: dict, cfg: dict) -> catalog.Candidate | None:
+    """The one record whose whole title and act a confident reading spells out, although the
+    model picked nothing from its list ("Polka Party: Beer and Pretzel Polkas"; it wants the
+    list's entry to be worded as the cover is). At least half of the title's telling words must
+    also have been read by the text reader or the local model, and no other act or album of the
+    catalog may fit as well."""
+    if d.get("confident") is not True:
+        return None
+    said, act = _title_words(d.get("title")), _title_words(d.get("artist"))
+    if not said or not act:
+        return None
+    fits: dict[str, catalog.Candidate] = {}
+    for q in (f"{d.get('artist')} {d.get('title')}", str(d.get("title"))):
+        for c in catalog.search(con, q, cfg.get("search_candidates", 20),
+                                cfg.get("fts_candidates", 300)):
+            who = _title_words(c.artist)
+            title = _title_words(c.title) - act - who
+            if not title or not who or not title <= said or not (act <= who or who <= act):
+                continue
+            extra = said - title - act - who
+            if vlm.edition_differs(d.get("title"), c.title) or (
+                    extra and len(title) < 3):  # "Polkas" is not "Beer And Pretzel Polkas"
+                continue
+            if 2 * len(_seen(entry, title)) < len(title):
+                continue
+            fits.setdefault(f"{c.kind}{c.id}", c)
+    # two acts fit (a composer's symphony by several orchestras): it is neither for certain
+    if len({frozenset(_title_words(c.artist)) for c in fits.values()}) != 1:
+        return None
+    who = _title_words(next(iter(fits.values())).artist)
+    if len(who - act) > 2 * len(act) or (who - act and _symphonic(d.get("title"))):
+        return None
+    most = max(len(_title_words(c.title)) for c in fits.values())
+    best = [c for c in fits.values() if len(_title_words(c.title)) == most]
+    masters = [c for c in best if c.kind == "master"]
+    if len(masters) == 1:
+        return masters[0]
+    return best[0] if len(best) == 1 else None
+
+
 def try_model(asker: Asker, con: sqlite3.Connection, crop: Path, entry: dict, cfg: dict,
               model: str, lines: list[ocr.Line], escalation: bool = False
               ) -> tuple[catalog.Candidate | None, dict]:
@@ -367,6 +416,9 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
             c, d = try_model(asker, con, crop, e, cfg, second, lines.get(e["crop"], []),
                              escalation=True)
             used = second
+        if c is None and cfg.get("spelled_record") and d and not d.get("rejected") \
+                and not d.get("upside_down"):
+            c = spelled_record(con, d, e, cfg)
         e["claude_read"] = {k: d.get(k) for k in ("artist", "title", "choice",
                                                   "confident", "rejected")} if d else None
         if c is not None:

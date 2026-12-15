@@ -183,6 +183,7 @@ answer_cache = "data/claude_answers.json"  # shared by all runs: same crop, same
 workers = 4               # crops asked side by side (the budget check holds for all of them)
 unsure_needs_title = true  # an answer it is unsure of needs a word of the title on the cover
 unsure_rivals = true       # ... and no other record of the act with the words that were read
+spelled_record = true      # a sure reading that picked nothing: the one record it spells out
 
 [claude.effort]
 claude-haiku-5-5 = "low"
