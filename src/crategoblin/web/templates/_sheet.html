@@ -12,7 +12,7 @@
   </div>
   <p class="sh-money">{{ r|price_long }}{% if r.tier and not r.thin %} · {{ r.tier }}{% endif %}{% if badge %} <span class="badge">{{ badge }}</span>{% endif %}</p>
   {% if r.kind == "master" and not r.pressing_ids and not r.fixed_url and not r.check and not r.renamed and not r.check_pressing %}<p class="quiet">Pressing not identified: priced as the album's common copies</p>{% elif r.pressing_name %}<p class="sh-settled">✓ Confirmed by you: {{ r.pressing_name }}{% if r.pressing_choice %} ({{ r.pressing_choice }}){% endif %}</p>{% elif r.pressing %}<p class="quiet">{{ r.pressing[:1]|upper }}{{ r.pressing[1:] }}</p>{% endif %}
-  {% if r.misprint %}<p class="quiet">{{ w.misprint }}: {{ r.misprint }}</p>{% endif %}
+  {% for v in r.variants or [] %}<p class="quiet">{{ v.label }}: {{ v.why }}</p>{% endfor %}
   {% if (r.crop or "").startswith("crop_added_") %}<p class="quiet">{{ w.added }}</p>{% endif %}
   {% if r.copy_fact %}<p class="quiet">{{ r.copy_fact }}</p>{% endif %}
   {% if r.check %}<p class="sh-unsure">{{ w.to_review }}: {{ w.unsure_match }}{% if r.why %} · {{ r.why|join(", ") }}{% endif %}</p>
@@ -48,14 +48,13 @@
   <dl class="more">
     {% if r.tells %}<dt>Pressing</dt><dd>{% for t in r.tells %}{{ t }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% if r.pressing %}<br>{{ r.pressing }}{% endif %}</dd>{% elif r.pressing %}<dt>Pressing</dt><dd>{{ r.pressing }}</dd>{% endif %}
     {% if r.long_shots %}<dt>Long shots</dt><dd>{% for h in r.long_shots %}{{ h }}{% if not loop.last %}<br>{% endif %}{% endfor %}<br><span class="quiet">dearer pressings unlikely in a bin here</span></dd>{% endif %}
-    {% if r.shiny %}<dt>{{ w.b_shiny }}</dt><dd>A pressing collectors look for exists; check yours:{% for h in r.shiny %}<br>{{ h }}{% endfor %}</dd>{% endif %}
     {% if r.set_line %}<dt>Set</dt><dd>{{ r.set_line }}{% if r.set_sides %}<br>This one: {% for s in r.set_sides %}side {{ s }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</dd>{% endif %}
     {% if r.sleeve %}<dt>Sleeve</dt><dd>{{ r.sleeve }}</dd>{% endif %}
     {% if r.seen_before %}<dt>Seen here before</dt><dd>{% for s in r.seen_before %}{% if not loop.first %}<br>{% endif %}{{ s.started|weekday }}, {{ s.started|when }} · Crate {{ s.crate }} · {{ s.t|mmss }}{% endfor %}</dd>{% elif r.new_here %}<dt>At this store</dt><dd>New: not seen on an earlier visit</dd>{% endif %}
     {% if r.owned or r.own_this %}<dt>You own this</dt><dd>{{ r.owned or "in your Discogs collection" }}</dd>{% endif %}
     {% set sug = r|suggest_lines %}{% if sug %}<dt>Discogs suggests</dt><dd>{% for l in sug %}{{ l }}{% if not loop.last %}<br>{% endif %}{% endfor %}<br><span class="quiet">from sales, by condition</span></dd>{% endif %}
     <dt>For sale</dt><dd>{{ "{:,}".format(r.for_sale or 0) }}</dd>
-    {% if r.catno %}<dt>Catalog no.</dt><dd>{{ r.catno }}</dd>{% endif %}
+    {% if r.catno %}<dt>Catalog no.</dt><dd>{{ r.catno }}</dd>{% elif r.catno_read %}<dt>Number read</dt><dd>{{ r.catno_read }} · {{ w.number_read }}</dd>{% endif %}
     {% if r.corrected %}<dt>Corrected by you</dt><dd>{{ r.corrected }}</dd>{% endif %}
     <dt>Price</dt><dd>{{ r.source or "no price" }}{% if r.value_high and (r.value_high|money) != (r.value|money) %} · {{ r.value|money }} to {{ r.value_high|money }} depending on pressing{% endif %}{% if r.trust == 'low' %} · low trust{% endif %}</dd>
     <dt>Match</dt><dd>{{ "%.2f"|format(r.conf or 0) }}{% if r.why %} · {{ r.why|join(", ") }}{% endif %}</dd>

@@ -29,12 +29,15 @@ def test_a_thin_market_sets_off_no_money_alert_but_a_want_list_hit_still_does():
 
 def test_alert_kinds_follow_the_owners_switches():
     sure = {"title": "A", "artist": "B", "value": 3.0, "tier": "bronze", "check": False}
-    hot, shiny, keep = {**sure, "mw_hot": True}, {**sure, "shiny": ["x"]}, {**sure, "keeper": 3.4}
+    hot, shiny, keep = {**sure, "mw_hot": True}, {**sure, "variants": [
+        {"kind": "shiny", "state": "flag", "label": "Shiny"}]}, {**sure, "keeper": 3.4}
     for r in (hot, shiny, keep):   # off by default
         assert alert_for([r], "gold", "Crate 1") is None
     on = {"wanted": True, "shiny": True, "keeper": True}
     assert "IN DEMAND" in alert_for([hot], "gold", "Crate 1", on)["body"]
-    assert "SHINY?" in alert_for([shiny], "gold", "Crate 1", on)["body"]
+    assert "SHINY" in alert_for([shiny], "gold", "Crate 1", on)["body"]
+    maybe = {**sure, "variants": [{"kind": "promo", "state": "possible", "label": "Possible Promo"}]}
+    assert alert_for([maybe], "gold", "Crate 1", {"promo": True}) is None  # only on the record
     assert "ESSENTIALS" in alert_for([keep], "gold", "Crate 1", on, keeper_min=3.0)["body"]
     assert alert_for([{**keep, "keeper": 2.9}], "gold", "Crate 1", on, keeper_min=3.0) is None
     assert alert_for([{**hot, "check": True}], "gold", "Crate 1", on) is None  # check these

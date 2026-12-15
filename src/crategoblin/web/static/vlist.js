@@ -41,6 +41,9 @@
     if (st.by === "demand") return { key: function (e) { return num(e, "mw"); }, hint: "demand", badge: "demand",
       groups: [["quest", function (e) { return e.dataset.quest === "1"; }],
                ["hot", function (e) { return e.dataset.hot === "1" && e.dataset.quest !== "1"; }]] };
+    // Shiny, Misprint, Promo: on the record first, then possible ones; nothing else
+    if (st.by === "variants") return { key: function (e) { return num(e, "variant") * 1e6 + num(e, "value"); },
+      only: function (e) { return num(e, "variant") > 0; }, hint: "variants", badge: "value" };
     if (st.by === "music") { var m = music(); m.badge = m.badge || "music"; return m; }
     return { key: function (e) { return (e.dataset.thin === "1" ? -1e6 : 0) + num(e, "value"); },
              bar: function (e) { return bar(e, "v"); }, badge: "value" };
@@ -56,6 +59,8 @@
     });
     var ob = box.querySelector('button[data-by="order"]');
     if (ob) ob.hidden = !st.crate;
+    var vb = box.querySelector('button[data-by="variants"]');  // hidden when it would be empty
+    if (vb) vb.hidden = st.by !== "variants" && !all.some(function (e) { return num(e, "variant") > 0; });
     var mc = box.querySelector(".mchips");
     mc.hidden = st.by !== "music";
     Array.prototype.forEach.call(mc.querySelectorAll("button"), function (b) {

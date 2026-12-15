@@ -26,7 +26,7 @@ from crategoblin.web.words import W
 HERE = Path(__file__).parent
 # share of the bar each stage fills (the rest of the time is mostly these)
 STAGES = {"Finding records": (0, 30), "Naming them": (30, 70), "Pricing": (70, 95),
-          "Cover pictures": (95, 97), "Keepers": (97, 98),
+          "Cover pictures": (95, 97), "Keepers": (97, 98), "Notable pressings": (98, 98),
           "Cover art": (98, 99), "Stills": (99, 100)}
 OF = re.compile(r"(\d+) of (\d+)")
 FILTERS = {"flip": W["flip"], "pressing": W["check_pressing"], "quest": W["wantlist"],
@@ -146,6 +146,9 @@ class Flow:
         self.unknowns = None  # web/unknown.Unknowns, set by the app
         from crategoblin.web.misprint import Misprints
         self.misprints = Misprints(None, cfg.get("misprints") or {})  # the app gives the dump
+        from crategoblin.web import variants
+        self.vcfg = cfg.get("variants") or {}
+        self.variant_runs = variants.Runs()  # run/variants.json of each crate
         self.foryou = None  # web/foryou.ForYou, set by the app
         self.keys_dir: Path | None = None  # eval/truth, set by the app
         self.story_dir: Path | None = None  # data/stories, set by the app
@@ -278,6 +281,28 @@ class Flow:
         return self.rule(owner, job, self.fixes.apply(
             recs, self.store.reviewed(owner, job.id), verdicts.rkey, job.kind or "lp"))
 
+    def home_country(self, owner: str) -> str:
+        """The person's home country, in Discogs' words: what "foreign" is measured from."""
+        return self.push.pref(owner, "home_country", (self.pcfg.get("home_countries") or ["US"])[0])
+
+    def foreign(self, owner: str, job, recs: list[dict],
+                answers: dict[str, str] | None = None) -> list[dict]:
+        """Check pressing as this person set it: foreign pressings flagged, or long shots."""
+        from crategoblin.web import variants
+
+        data = self.variant_runs.of(self.store.run_dir(job.id))
+        return variants.foreign(
+            variants.numbers(recs, data, verdicts.rkey), data, verdicts.rkey,
+            self.push.pref(owner, "foreign", "1") == "1", self.home_country(owner), self.vcfg,
+            answers, job.id)
+
+    def notable(self, job, recs: list[dict]) -> list[dict]:
+        """Shiny, Misprint and Promo on each record: on this copy, or possible."""
+        from crategoblin.web import variants
+
+        return variants.Notable(self.misprints, self.shiny, self.vcfg).annotate(
+            recs, self.variant_runs.of(self.store.run_dir(job.id)), verdicts.rkey)
+
     def rule(self, owner: str, job, recs: list[dict], drop: bool = True) -> list[dict]:
         """The owner's pressing rulings (an edition, or Hold), and notes forwarded on a
         record (marks "note": shown as "Note: ..." on its Review card and sheet)."""
@@ -308,6 +333,7 @@ class Flow:
                     r.get("kind"), str(r.get("id"))):
                 r["held"] = r["held_name"] = True
         got = {k: m["value"] for k, m in self.store.marks(owner, job.id, "pressing").items()}
+        recs = self.foreign(owner, job, recs, got)
         return upside.rule(recs, got, verdicts.rkey, self.tiers, self.thin_listings) if got else recs
 
     def ranked(self, job) -> list[dict]:
@@ -510,7 +536,7 @@ class Flow:
                 verdicts.rkey(r): (r["kind"], str(r["id"])) for r in recs})
             recs = self.fixed(owner, job, verdicts.apply(recs, rated))
             held_near(recs)
-            for r in self.shiny.annotate(most_wanted.annotate(recs, self.mw)):
+            for r in self.notable(job, self.shiny.annotate(most_wanted.annotate(recs, self.mw))):
                 rows.append({"r": r, "job": job, "v": v, "n": c.n, "badge": badge(r)})
         if self.foryou:  # over the whole list at once (what is common, judged across it)
             self.foryou.annotate(owner, [x["r"] for x in rows])
@@ -636,6 +662,7 @@ class Flow:
                 recs = [r for r in recs if self.find_key(job, r) not in sent]
                 self.push.claim([self.find_key(job, r) for r in recs])
                 key = f"{job.id}:full:{int(job.finished or time.time())}"
+            self.notable(job, self.foreign(job.owner, job, recs))
             upside.annotate(recs, self.pcfg, self.tiers, self.min_tier)
             msg = alert_for(recs, self.min_tier, name, self.push.settings(job.owner),
                             self.keeper_alert)
@@ -664,6 +691,7 @@ class Flow:
         crate = f"Crate {where[1].n}" if where else "Live crate"
         recs = market.annotate([dict(r) for r in added], self.thin_listings)
         self.shiny.annotate(most_wanted.annotate(recs, self.mw))
+        self.notable(job, self.foreign(job.owner, job, recs))
         upside.annotate(recs, self.pcfg, self.tiers, self.min_tier)
         for r in self.mark_sets(job, recs):
             why = why_alert(r, self.min_tier, on, self.keeper_alert)
@@ -868,15 +896,27 @@ class Flow:
                 "discogs": request.query_params.get("discogs", ""),
                 "usage": self.accounts.usage(request.state.user),
                 "unknown_n": len(self.unknowns.of(request.state.user)),
-                "tab": "dig", "saved": bool(saved), "phones": self.push.count(request.state.user),
+                "tab": "dig", "saved": saved, "phones": self.push.count(request.state.user),
                 "kinds": [(k, label.format(tier=self.min_tier.capitalize()), on[k])
-                          for k, label, _ in KINDS]})
+                          for k, label, _ in KINDS],
+                "foreign": self.push.pref(request.state.user, "foreign", "1") == "1",
+                "home": self.home_country(request.state.user),
+                "countries": self.vcfg.get("countries") or ["US"]})
 
         @app.post("/settings")
         async def save_settings(request: Request):
             from crategoblin.web.push import KINDS
 
             f = await form(request)
+            if f.get("what") == "pressings":
+                country = f.get("home_country", "")
+                if country not in (self.vcfg.get("countries") or ["US"]):
+                    raise HTTPException(400, "not a country in the list")
+                self.push.set_pref(request.state.user, "foreign",
+                                   "1" if f.get("foreign") == "1" else "0")
+                self.push.set_pref(request.state.user, "home_country", country)
+                self._waiting.pop(request.state.user, None)  # the Review badge counts again
+                return RedirectResponse("/settings?saved=pressings", 303)
             self.push.set(request.state.user, {k: f.get(k) == "1" for k, _, _ in KINDS})
             return RedirectResponse("/settings?saved=1", 303)
 

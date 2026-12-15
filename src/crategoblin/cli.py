@@ -423,6 +423,40 @@ def cmd_covers(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_variants(args: argparse.Namespace) -> int:
+    """Notable pressings of a run's sure albums (price/variants.py): run/variants.json. One
+    or more finished runs; Discogs answers come from the cache where it has them."""
+    import sqlite3
+
+    from crategoblin.identify.claude import load_env
+    from crategoblin.price import discogs, variants
+
+    load_env(ROOT / ".env")
+    cfg = config.load()
+    vcfg = cfg.get("variants") or {}
+    client = discogs.Client(cfg["discogs"], ROOT / cfg["discogs"]["cache_dir"])
+    pcfg = {**cfg["pressing"], "common_pressings": cfg["album"].get("common_pressings", 3),
+            "formats": cfg.get("formats") or {}, "suggestions": cfg.get("suggestions") or {}}
+    db = ROOT / (cfg.get("catalog") or {}).get("details_db", "data/discogs/release-details.db")
+    details = sqlite3.connect(f"file:{db}?mode=ro", uri=True) if db.exists() else None
+    for d in args.run_dirs:
+        run = Path(d)
+        pred = next((run / n for n in ("predictions_claude.json", "predictions_vlm.json",
+                                       "predictions_ocr.json") if (run / n).exists()), None)
+        got = variants.run(
+            client, json.loads((run / "ranked.json").read_text()),
+            json.loads(pred.read_text()) if pred else [], pcfg,
+            cfg.get("price_trust") or {"min_have": 0, "max_listings": -1},
+            vcfg.get("kinds") or {}, details) if vcfg.get("enabled", True) else {}
+        tmp = run / (variants.FILE + ".tmp")
+        tmp.write_text(json.dumps(got))
+        tmp.replace(run / variants.FILE)
+        n = sum(bool(v.get("options")) for v in got.values())
+        print(f"variants: {len(got)} albums, {n} with a notable pressing "
+              f"({client.requests} Discogs requests)", flush=True)
+    return 0
+
+
 def cmd_keepers(args: argparse.Namespace) -> int:
     """Keeper scores (and Good listen ratings) for a run's sure records, after pricing:
     run/keepers.json. Reads the Discogs release of each (cached, read-only)."""
@@ -955,6 +989,9 @@ def main(argv: list[str] | None = None) -> int:
     kp = sub.add_parser("keepers", help="keeper scores for a run's sure records (after rank)")
     kp.add_argument("run_dir")
     kp.set_defaults(fn=cmd_keepers)
+    va = sub.add_parser("variants", help="foreign, promo and misprint pressings of finished runs")
+    va.add_argument("run_dirs", nargs="+")
+    va.set_defaults(fn=cmd_variants)
     gp = sub.add_parser("gems", help="gems for finished runs, from cached data only")
     gp.add_argument("run_dirs", nargs="+")
     gp.set_defaults(fn=cmd_gems)

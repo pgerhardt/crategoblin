@@ -18,6 +18,7 @@ RULES: list[tuple[re.Pattern, str]] = [
 START = {"Finding records": "Finding records…", "Naming them": "Naming…",
          "Pricing": "Getting prices…",
          "Cover pictures": "Straightening covers…", "Keepers": "Picking keepers…",
+         "Notable pressings": "Checking rare pressings…",
          "Cover art": "Getting cover art…", "Stills": "Saving stills…"}
 
 
@@ -49,7 +50,15 @@ W = {
     "wantlist": "Wantlist", "on_wantlist": "On your wantlist", "in_demand": "In demand",
     "to_review": "To review", "check_pressing": "Check pressing", "flip": "Flip",
     "shiny": "Shiny",
-    "misprint": "Misprint",
+    "misprint": "Misprint", "promo": "Promo",
+    "possible": "Possible", "variants": "Variants",
+    "look_promo": "a white label, or “promotional copy” or “not for sale” on the label or cover",
+    "look_misprint": "what is printed wrong on the label or cover",
+    "foreign_on": "Flag valuable foreign pressings",
+    "foreign_help": "A pressing from another country can raise Check pressing when it is worth "
+                    "much more than the one from home. Off: it is listed under More instead.",
+    "home_country": "Home country",
+    "number_read": "not one Discogs lists for this album",
     "added": "Added by you: the app missed this one",
     "rv_marked_wrong": "Marked wrong. Tell us what it is if you know.",
     "rv_what": "What is it?",
@@ -95,6 +104,7 @@ W = {
     "rv_note_old": "(written about an earlier picture of this record)",
     # alert settings
     "a_gold": "{tier} and up", "a_wantlist": "Wantlist matches", "a_demand": "In demand",
-    "a_shiny": "Shiny pressings", "a_essentials": "Essentials",
+    "a_shiny": "Shiny pressings", "a_misprint": "Misprints", "a_promo": "Promos",
+    "a_essentials": "Essentials",
     "a_pressing": "Check pressing",
 }
