@@ -62,6 +62,13 @@ brackets.
    the video shows three: Ray Price "Talk To Your Heart" (0:20.7), "The Best Of The Statler
    Brothers" (0:22.0) and Connie Francis "Jealous Heart" (0:23.0). May I put in all three?
    [open](https://app.crategoblin.com/jobs/76355a802969/results) [left as one line; not scored]
+14. **Two more records to add to the correct answers**, and with them two fixes to switch on. Lerner &
+   Loewe, "Brigadoon - An Original Cast Recording", RCA Victor (IMG_5958 at 0:44.8) and "Perfect For
+   Dancing Sampler", RCA Victor SPA-7-12 (IMG_5965 at 1:32.7). Cover and label agree. The fixes that name
+   them changed no other record to a wrong one on 15 videos, but your lists do not score these two
+   yet, so the score did not move and I left the fixes off. May I add both and switch the fixes on?
+   [open IMG_5958](https://app.crategoblin.com/jobs/f2b4b4fb6033/results) ·
+   [open IMG_5965](https://app.crategoblin.com/jobs/703b2e1a54d0/results) [not added, fixes off]
 
 **Answered by pmg, 2026-12-15 (04:32Z, 04:33Z), and applied:**
 

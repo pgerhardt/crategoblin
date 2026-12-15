@@ -191,6 +191,8 @@ def same_record(truth: Truth, pred: dict, threshold: float = 85) -> bool | None:
     if pid and truth.master_id:
         return pid == truth.master_id
     rid = str(pred.get("release_id") or "").strip()
+    if rid and rid == truth.release_id:
+        return True  # the very release, also when only the key says which master it is on
     if rid and truth.release_id and not (pid or truth.master_id):
         return rid == truth.release_id
     t_artist, t_title = _norm(truth.artist), _norm(truth.title)

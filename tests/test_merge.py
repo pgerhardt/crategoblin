@@ -102,3 +102,22 @@ def test_an_unnamed_view_that_reads_as_its_neighbour_is_folded():
                   view("", "Honey (Open That Door)"),
                   view("Ricky Skaggs", "Honey (Open That Door)", t=40.0)):
         assert len(merge.absorb_read([dict(skaggs), other])) == 2
+
+
+def test_a_45_seen_again_under_the_hand_is_one_row():
+    label = "DECCA | CLARINET POLKA | HOLZAUCTION SCHOTTISCHE | Karl Echtner"
+    disc = {"t": 66.4, "artist": "Adolph", "title": "Dance Night", "master_id": 1, "ocr_text": label}
+    hand = {"t": 67.1, "artist": None, "title": None, "ocr_text": "CLARINET POLKA | HOLZAUCTION | Karl"}
+    other = {"t": 68.2, "artist": None, "title": None, "ocr_text": "MOONLIGHT GAMBLER | DECCA"}
+
+    def fold(rows, alone=True):
+        return merge.absorb_print([dict(r) for r in rows], 3.0, 3, 0.4, alone)
+
+    got = fold([disc, hand, other])
+    assert [g["t"] for g in got] == [66.4, 68.2] and got[0]["absorbed_t"] == [67.1]
+    assert fold([hand, {**disc, "t": 67.9}])[0]["title"] == "Dance Night"  # the named view stays
+    assert len(fold([disc, {**hand, "master_id": 2, "title": "Polkas"}])) == 2  # two names
+    assert len(fold([disc, {**hand, "t": 70.0}])) == 2  # too far apart
+    assert len(fold([disc, hand], alone=False)) == 2  # in a crate: print alone is not enough
+    read = {"vlm_read": {"artist": "Adolph", "title": "Dance Night"}}
+    assert len(fold([{**disc, **read}, {**hand, **read}], alone=False)) == 1

@@ -263,3 +263,56 @@ def test_a_sure_pick_stands_when_the_print_bears_it_out():
     d = {"artist": "Unknown Artist", "title": "Tuxedo Junction", "confident": True}
     assert claude.printed_pick(db, d, {"vlm_read": {"catalog_number": "R 2050"}}, tux)
     assert not claude.printed_pick(db, d, {"vlm_read": {"catalog_number": "R 2051"}}, tux)
+
+
+def test_the_paid_step_searches_with_the_number_on_the_label(monkeypatch):
+    """Coke Time (CEP-6144X): the first reading said CS-8141X, the label's close-up the number."""
+    asked = []
+    monkeypatch.setattr(claude.vlm, "candidates_for",
+                        lambda con, d, ocr, cfg, **k: asked.append(d["catalog_number"]) or [])
+    read = {"artist": "Eddie Fisher", "title": "I'm Walking Behind You",
+            "catalog_number": "CS-8141X", "catalog_number_label": "CEP-6144X"}
+    claude._cands(None, read, {}, {"label_number": True})
+    claude._cands(None, read, {}, {})
+    claude._cands(None, {**read, "catalog_number_label": None}, {}, {"label_number": True})
+    assert asked == ["CEP-6144X", "CS-8141X", "CS-8141X"]
+    assert read["catalog_number"] == "CS-8141X"
+
+
+def test_an_unsure_name_that_contradicts_the_label_number_is_asked_again(monkeypatch):
+    """CEP-6144X is on two Eddie Fisher EPs: the Coca-Cola one and the Planters one."""
+    def single(i, title):
+        return catalog.Candidate("release", i, "Eddie Fisher", title, 1953, 0.0)
+
+    monkeypatch.setattr(claude.catalog, "by_catno", lambda con, n, limit=50: [
+        single(1, "Coke Time"), single(2, "Coke Time"), single(3, "Planters Peanut Time")])
+
+    class Says:
+        stopped, prompts = False, []
+
+        def __init__(self, choice, confident):
+            self.reply = {"stop_reason": "end_turn", "text": json.dumps(
+                {"choice": choice, "confident": confident})}
+
+        def ask(self, crop, model, prompt):
+            self.prompts.append(prompt)
+            return self.reply
+
+    polka = single(9, "Just Another Polka")
+    e = {"ocr_text": "Drink | CEP-5144X | EDDIE FISHER",
+         "vlm_read": {"catalog_number": "CS-8141X", "catalog_number_label": "CEP-6144X"}}
+
+    def ask(says, entry=e, unsure=polka):
+        got = claude.by_label_number(says, None, Path("x.jpg"), entry, "m", unsure)
+        return got and got.title
+
+    assert claude.by_label_number(Says(1, True), None, Path("x.jpg"), e, "m", polka).id == 1
+    assert ask(Says(1, True)) == "Coke Time"
+    assert "CEP-6144X" in Says.prompts[0] and "2. Eddie Fisher - Planters" in Says.prompts[0]
+    assert ask(Says(1, False)) is None and ask(Says(0, True)) is None
+    asked = len(Says.prompts)
+    short = {**e, "vlm_read": {"catalog_number": "C-32A"}}
+    assert ask(Says(1, True), short) == "Just Another Polka"
+    assert ask(Says(1, True), unsure=single(2, "Coke Time")) == "Coke Time"
+    assert ask(Says(1, True), {**e, "ocr_text": "PERRY COMO"}) == "Just Another Polka"
+    assert len(Says.prompts) == asked

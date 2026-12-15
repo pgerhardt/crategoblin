@@ -843,10 +843,20 @@ def _clear_read(e: dict, cfg: dict) -> tuple[str, str, str] | None:
         if not (cfg.get("flipped") and c and len(up) >= min_len
                 and fuzz.partial_ratio(_squash(artist), up) >= ratio):
             return None
-    if not (d.get("artist") or d.get("title")) or c and not (
-            _agree(str(d.get("artist") or ""), artist, ratio)
-            and _agree(str(d.get("title") or ""), title, ratio)):
+    if not (d.get("artist") or d.get("title")) or c and not _agree(
+            str(d.get("title") or ""), title, ratio):
         return None
+    if c and not _agree(str(d.get("artist") or ""), artist, ratio):
+        # the two spell the act differently: the one the print bears out, if either
+        if not cfg.get("printed_artist") or e.get("vlm_upside_down"):
+            return None
+        text = _squash(e.get("ocr_text") or "")
+        artist = next((a for a in (artist, str(d.get("artist") or "").strip())
+                       if len(_squash(a)) >= min_len and _squash(a) != _squash(title)
+                       and len(text) >= min_len
+                       and fuzz.partial_ratio(_squash(a), text) >= 95), "")
+        if not artist:
+            return None
     # OCR leaves out lines it reads upside down; for a record standing upside down they
     # are its own
     text = _squash((e.get("ocr_all") if e.get("vlm_upside_down") else None)

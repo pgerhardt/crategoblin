@@ -109,3 +109,14 @@ def test_a_flipped_cover_counts_only_as_the_reading_of_the_cover_standing():
                claude=("Mac Davis", "I Believe In Music"), vlm_upside_down=True,
                ocr_upright="Joy is like the Rain", ocr_all="Mac Davis I Believe In Music")
     assert _clear_read(mac, cfg) is None and by_title([mac], con, cfg) == 0
+
+
+def test_two_spellings_of_the_act_the_printed_one_counts():
+    e = {"t": 13.7, "crop": "a.jpg", "ocr_text": "CELEDONIO | ROMERO | The Poet of the Guitar",
+         "vlm_read": {"artist": "CELESTINO ROMERO", "title": "The Poet of the Guitar"},
+         "claude_read": {"artist": "Celedonio Romero", "title": "The Poet of the Guitar"}}
+    on = {**CFG, "printed_artist": True}
+    assert read_rows([e], [], CFG) == []
+    assert [(r.artist, r.title) for r in read_rows([e], [], on)] == [
+        ("Celedonio Romero", "The Poet of the Guitar")]
+    assert read_rows([{**e, "ocr_text": "The Poet of the Guitar | stereo"}], [], on) == []

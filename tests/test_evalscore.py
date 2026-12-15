@@ -158,3 +158,12 @@ def test_transliterated_composers_and_elided_articles_match():
     various = ev.Truth(0, 1, "Various", "25 Favorites")
     assert not ev.same_record(various, {"t": 0.5, "artist": "Unknown Artist",
                                         "title": "25 Favorites"})
+
+
+def test_the_very_release_is_right_also_when_only_the_key_names_its_master():
+    truth = Truth(19.0, 20.1, "Toni Waiman", "Jack And The Beanstalk", master_id="1720290",
+                  release_id="1817683", single=True)
+    pred = {"artist": "Ralph Lowe / Kenneth Jay", "title": "Storytime Favorites In Song",
+            "release_id": "1817683"}
+    assert same_record(truth, pred) is True
+    assert same_record(truth, {**pred, "release_id": "1"}) is False

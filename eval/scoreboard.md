@@ -360,3 +360,18 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-15 03:36 | acts21-IMG_5966 | 10 | 100.0 | 33.3 | 11.1 | 90.0 | 0.0 | third set of name fixes, look-alike and sliding sleeves cut apart (fresh stills) |
 | 2026-12-15 03:36 | acts21-IMG_5967 | 27 | 100.0 | 6.9 | 0.0 | 92.6 | 0.0 | third set of name fixes, look-alike and sliding sleeves cut apart (fresh stills) |
 | 2026-12-15 03:36 | acts21-IMG_5974 | 26 | 96.2 | 7.4 | 0.0 | 0.0 | 100.0 | third set of name fixes, look-alike and sliding sleeves cut apart (fresh stills) |
+| 2026-12-15 04:52 | acts23-283205C9 | 59 | 98.3 | 3.3 | 0.0 | 84.7 | 0.0 | same print joins two views of a 45, label number in the paid step (fresh stills) |
+| 2026-12-15 04:52 | acts23-IMG_5922 | 43 | 100.0 | 6.4 | 2.1 | 95.3 | 0.0 | same print joins two views of a 45, label number in the paid step (fresh stills) |
+| 2026-12-15 04:52 | acts23-IMG_5926 | 140 | 97.9 | 4.2 | 0.7 | 89.2 | 0.0 | same print joins two views of a 45, label number in the paid step (fresh stills) |
+| 2026-12-15 04:52 | acts23-IMG_5954 | 45 | 97.8 | 4.3 | 0.0 | 95.6 | 0.0 | same print joins two views of a 45, label number in the paid step (fresh stills) |
+| 2026-12-15 04:52 | acts23-IMG_5955 | 68 | 100.0 | 4.2 | 1.4 | 98.5 | 0.0 | same print joins two views of a 45, label number in the paid step (fresh stills) |
+| 2026-12-15 04:52 | acts23-IMG_5958 | 66 | 84.8 | 0.0 | 0.0 | 0.0 | 0.0 | same print joins two views of a 45, label number in the paid step (fresh stills) |
+| 2026-12-15 04:52 | acts23-IMG_5959 | 50 | 88.0 | 0.0 | 0.0 | 0.0 | 0.0 | same print joins two views of a 45, label number in the paid step (fresh stills) |
+| 2026-12-15 04:52 | acts23-IMG_5960 | 78 | 100.0 | 1.2 | 1.2 | 90.9 | 0.0 | same print joins two views of a 45, label number in the paid step (fresh stills) |
+| 2026-12-15 04:52 | acts23-IMG_5961 | 53 | 100.0 | 15.9 | 0.0 | 92.2 | 2.0 | same print joins two views of a 45, label number in the paid step (fresh stills) |
+| 2026-12-15 04:52 | acts23-IMG_5962 | 47 | 100.0 | 14.5 | 0.0 | 87.0 | 2.2 | same print joins two views of a 45, label number in the paid step (fresh stills) |
+| 2026-12-15 04:52 | acts23-IMG_5964 | 78 | 67.9 | 3.6 | 1.8 | 50.0 | 0.0 | same print joins two views of a 45, label number in the paid step (fresh stills) |
+| 2026-12-15 04:52 | acts23-IMG_5965 | 82 | 74.4 | 0.0 | 0.0 | 100.0 | 0.0 | same print joins two views of a 45, label number in the paid step (fresh stills) |
+| 2026-12-15 04:52 | acts23-IMG_5966 | 10 | 100.0 | 20.0 | 13.3 | 90.0 | 0.0 | same print joins two views of a 45, label number in the paid step (fresh stills) |
+| 2026-12-15 04:52 | acts23-IMG_5967 | 27 | 100.0 | 3.6 | 0.0 | 92.6 | 0.0 | same print joins two views of a 45, label number in the paid step (fresh stills) |
+| 2026-12-15 04:52 | acts23-IMG_5974 | 26 | 96.2 | 7.4 | 0.0 | 0.0 | 100.0 | same print joins two views of a 45, label number in the paid step (fresh stills) |

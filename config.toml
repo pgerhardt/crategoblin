@@ -39,6 +39,8 @@ min_ratio = 85            # its title must show in the crop's OCR text this well
 min_len = 5               # (names of this many letters at least)
 artist_shown = true       # ... and its artist (Claude and the local model both read "Frank
                           # Sinatra" off a Capitol sampler that never names him)
+printed_artist = true     # ... when the two agree on the title but spell the artist differently, the
+                          # spelling printed letter for letter counts ("Celedonio", not "Celestino", Romero)
 
 [budget]
 max_usd_per_video = 2.0
@@ -133,6 +135,9 @@ merge_duplicates = true  # after naming, fold neighbouring crops that name the s
 merge_max_gap_seconds = 3.0
 merge_variants = true    # ... also two catalog entries of one cover: same act, one title inside the other
 merge_absorb_read = true # ... and an unnamed view whose own reading gives the act and title next to it
+merge_print_words = 3    # two views of one print, at most one named, are one row: this many words read on
+merge_print_share = 0.5  # ... both that few other views have, and this share of the words of the shorter
+merge_print_alone = false # ... in a crate the sleeves around it match too: the same act and title as well
 glimpse_min_score = 85   # a record seen only for a moment ([video] glimpse_seconds) is listed when OCR
 glimpse_min_artist = 85  # ... names it this surely, or the artist the local model read is its artist
 merge_absorb_unnamed = false # ... and unnamed crops between two views of the same record
@@ -780,12 +785,15 @@ printed_company = true     # named by title alone, and neither company nor numbe
 printed_box = true         # a disc whose label prints the name of the label's own box set
 handwriting = false       # not measured on labels
 printed_catno = false      # a label also prints its album's number ("from the LP SP-3412")
+merge_print_alone = true   # one disc at a time, from above: the same print is the same disc
+merge_print_share = 0.4    # the label under the hole and the hand change some of the words
 merge_by_catno = true      # neighbours with the same catalog number read off the label are one single
 
 [singles.claude]
 spelled_label = true
 same_wording = false   # not measured on labels
 printed_pick = false
+label_number = true    # search with the number the label close-ups agreed on, not the first reading's
 unsure_rivals = false  # a label names one side of two: part of the filed title is normal
 
 [singles.vlm]
@@ -812,6 +820,7 @@ read_during_ocr = true     # the model reads every label while OCR runs (GPU and
 
 [singles.read_rows]  # 45s keys IMG_5966/5967 (2026-12-13): +1 right (a children's single not on
 enabled = true       # Discogs), wrong flat; see docs/overnight-2026-12-13.md section 17
+printed_artist = false # a song's title and a name off the label are not the record's ("The Moon Was Yellow")
 
 [singles.confidence]
 catno_agree = true         # a catalog-number match is sure only if the artist or a song read on the label agrees
