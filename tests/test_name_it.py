@@ -27,7 +27,7 @@ def test_the_guess_is_split_and_only_for_rows_without_a_name():
 
 
 def drive(tmp_path, steps, said="Joe E. Parks – Songs from the Southland", full=True,
-          at=(7.0, 9.0)):
+          at=(7.0, 9.0), n=1, size="800,600"):
     """The log of every request and what the card showed, after running `steps` on it."""
     app, c, job, recs = crate(tmp_path)
     f = app.state.store.run_dir(job) / "ranked.json"
@@ -39,9 +39,10 @@ def drive(tmp_path, steps, said="Joe E. Parks – Songs from the Southland", ful
     stub = """<script>var calls=[], FULL=@@;
 window.fetch=function(u,o){var b=(o&&o.body)||""; if(/fixsearch|closest|rate|mark|unknown/.test(u)) calls.push(u.replace(/.*\\//,"")+" "+b);
  var q=decodeURIComponent((u.split("q=")[1]||"")), hit={ref:"m5",master:true,artist:"Joe E. Parks",title:"Hit for "+q,fmt:"LP"};
- var r=(/ - /.test(q)&&!FULL)||!q?[]:[hit];
+ if(/alike/.test(u)) return Promise.resolve({ok:false});
+ var r=(/ - /.test(q)&&!FULL)||!q?[]:Array.from({length:NN},function(_,i){return Object.assign({},hit,{ref:"m"+(5+i)})});
  var g=[{head:"Nothing fits the whole guess. The closest:",results:[hit]},{head:"Others with a title like it:",results:[hit]}];
- return Promise.resolve({ok:true,status:200,json:function(){return Promise.resolve(/closest/.test(u)?{groups:g}:{results:r})}})};</script>""".replace("@@", "true" if full else "false")
+ return Promise.resolve({ok:true,status:200,json:function(){return Promise.resolve(/closest/.test(u)?{groups:g}:{results:r})}})};</script>""".replace("@@", "true" if full else "false").replace("NN", str(n))
     html = html.replace("<head>", "<head>" + stub, 1).replace("</body>", """<pre id=o></pre><script>
 var $=function(s){return document.querySelector(s)}, nameIt=$('.rv-btns [data-v="-1"]');
 function log(){ calls.push("BOX "+$("[name=correction]").value+"|guess="+!$(".rv-guess").hidden+"|open="+!$(".rv-wrong").hidden
@@ -53,6 +54,7 @@ var steps=[@@], i=0; (function go(){ if(i<steps.length){ steps[i++](); setTimeou
     page.write_text(html)
     out = subprocess.run([CHROME, "--headless", "--no-sandbox", "--disable-gpu",
                           f"--user-data-dir={tmp_path / 'c'}", "--virtual-time-budget=8000",
+                          f"--window-size={size}",
                           "--dump-dom", page.as_uri()],
                          capture_output=True, text=True, timeout=60, check=False).stdout
     log = re.search(r'<pre id="o">(.*?)</pre>', out, re.DOTALL).group(1).replace("&amp;", "&")
@@ -143,3 +145,19 @@ def test_one_tap_takes_a_card_off_and_undo_brings_it_back(tmp_path, row, button)
     assert [x for x in log if x.startswith("LEFT")] == ["LEFT true", "LEFT false"]
     says = [x for x in log if x.startswith("NEAR")]
     assert says[0] != "NEAR Not named yet" and says[1] == "NEAR Not named yet"
+
+
+@needs_browser
+@pytest.mark.parametrize("size", ["500,800", "1280,720"])
+def test_the_confirm_button_is_under_the_tapped_row_and_never_covered(tmp_path, size):
+    """pmg, 2026-12-15: "it seems like the first result is it but i cant click it": the button
+    opened below the list, behind the tab bar."""
+    look = ("var u=$('.fm-use'), r=u.getBoundingClientRect(), x=document.elementFromPoint("
+            "r.left+r.width/2, r.bottom-2); calls.push('SEE '+(x===u)+' '+(u.closest('li')==="
+            "$('.fm-list').querySelectorAll('li')[%d])+' '+$('.fm-list').querySelectorAll('li.on').length)")
+    steps = ["nameIt.click()"]
+    for i in (0, 7, 3):
+        steps += [f"document.querySelectorAll('.fm-item')[{i}].click()", look % i]
+    log = drive(tmp_path, [*steps, "$('.fm-use').click()", "log()"], n=8, size=size)
+    assert [x for x in log if x.startswith("SEE")] == ["SEE true true 1"] * 3
+    assert len(saved(log)) == 1 and "pick=m8" in saved(log)[0] and log[-1].endswith("left=true")

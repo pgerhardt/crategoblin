@@ -20,4 +20,19 @@ catalog number in the text lists the pressings that carry it first. Each result 
 
 Nothing the old search listed is lost. Middle time 0.05 s, 19 in 20 under 0.14 s, worst 0.29 s.
 
-Not covered: songs on LPs (the song table holds 7-inch releases only), matrix numbers.
+## Second pass, same day
+
+A number no longer beats everything ("s-102 crosby" listed eight unrelated S-102s): it counts in
+full only when other typed words fit too. Matrix and run-out numbers are looked up in
+release-details.db among releases with a typed word, also on other pressings of the album. What
+the app read off the card (its OCR text) orders the list but adds no result by itself to a name.
+
+The table above did not go down on any row (label and number: 42 first, 43 listed). New rows:
+artist word and number 42 first / 43 listed of 43; artist word and matrix 14 / 14 of 17; one title
+word and the label 14 / 27 of 45 (a word such as "Hits" with "RCA Victor" fits hundreds).
+
+Entries with the same name get a block with what differs (web/alike.py, from Discogs, cached) and
+their pictures (data/art/entries). The confirm box sits under the tapped row with label, number,
+country, year, matrix and the release link.
+
+Not covered: songs on LPs (the song table holds 7-inch releases only).
