@@ -49,6 +49,11 @@ brackets.
    (Discogs master 634290), but Discogs credits it to "Unknown Artist" and the correct answer says
    "Various", so it counts as wrong. May I accept both?
    [open](https://app.crategoblin.com/jobs/4fab9949f075/results) [counts as wrong]
+11. **A draft answer that the label contradicts.** IMG_5964.mov at 1:05 is on the list as the
+   single "Little Brown Jug / A String Of Pearls". The label reads Decca Extended Play 45, ED 2124,
+   Vol. 1 (Side 2), "The Glenn Miller Story", by the Universal-International Orchestra. May I
+   change the answer to that EP?
+   [open](https://app.crategoblin.com/jobs/31bcd4a504b1/results) [left as it is; not scored]
 
 **Answered by pmg, 2026-12-15 (04:32Z, 04:33Z), and applied:**
 

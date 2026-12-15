@@ -775,7 +775,7 @@ merge_by_catno = true      # neighbours with the same catalog number read off th
 unsure_rivals = false  # a label names one side of two: part of the filed title is normal
 
 [singles.vlm]
-printed_numbers = false  # a label's number is read by catno_first
+printed_numbers = true    # still unnamed: a number and a title on the label (ED 2124: The Glenn Miller Story EP)
 prompt = "label"           # read the centre label: artist, A-side title, label, catalog number
 catno_first = true         # look the catalog number up first (catalog.by_catno), then artist + title
 label_ratio = 70           # a catalog-number hit on another label than the one read is left out
