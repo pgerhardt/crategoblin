@@ -19,12 +19,12 @@ def test_an_unsure_name_is_listed_marked_and_never_a_gem(crate):  # noqa: F811
              pressing_ids=["5514169"], suggested={"5514169": {"NM": 20.1, "VG+": 15.38}})
     f.write_text(json.dumps(rows))
     finds = c.get("/finds", headers=ALICE_H).text
-    at = finds.index("Odd Match")
+    at = finds.index('<span class="title">Odd Match')
     row = finds[finds.rindex("<a ", 0, at):finds.index("</a>", at)]
     assert "unsure match" in row and ">UNSURE<" in row and 'data-gem="-9"' in row
     assert "◆" not in row and 'data-bar="v' in row             # above the bar on its price
-    assert finds.index("Odd Match") < finds.index("Sure Thing")
-    top = finds[finds.rindex("<a ", 0, finds.index("Sure Thing")):]
+    assert finds.index('<span class="title">Odd Match') < finds.index('<span class="title">Sure Thing')
+    top = finds[finds.rindex("<a ", 0, finds.index('<span class="title">Sure Thing')):]
     assert 't"' in top.split("data-bar=")[1][:8]                # 4.6 clears Top rated
     sheet = c.get(f"/jobs/{job}/sheet?t={float(a['t']):.1f}", headers=ALICE_H).text
     assert "To review: unsure match" in sheet

@@ -2,7 +2,7 @@
     Decision first: cover and names; price, tier, badge; why unsure; Find it; Demand;
     Music; why it's interesting; Listen; the rest under More. Bottom bar: Right / Wrong /
     Hold, the same stored verdicts as Review (1, -1, 2). -#}
-{% from "_ui.html" import stepper with context %}
+{% from "_ui.html" import stepper, spot with context %}
 {% set crate = ("Crate " ~ where[1].n) if where else (job|title) %}
 <div class="sh" data-job="{{ job.id }}" data-rkey="{{ k }}" data-v="{{ v }}">
   <div class="sh-head">
@@ -31,10 +31,11 @@
   {% elif r.pressing_ruled %}<div class="sh-pressing">{{ mark_btn("pressing", "", "Undo pressing choice", "ghost") }}</div>{% endif %}
 
   <h3>Find it</h3>
-  <p>{{ crate }} · {{ r.t|mmss }}{% set where_in = r.t|in_crate(job.seconds) %}{% if where_in %} · {{ where_in }}{% endif %}</p>
+  <p>{{ crate }} · {{ r.t|mmss }}{% set where_in = "" if r.spot else r.t|in_crate(job.seconds) %}{% if where_in %} · {{ where_in }}{% endif %}</p>
+  {% if r.spot %}{{ spot(r.spot, 2) }}{% endif %}
   {% if r.crop %}{{ stepper(job, r.crop, "/jobs/" ~ job.id ~ "/still/" ~ r.crop ~ "?v=2") }}{% endif %}
   {% if r.find_ms %}<div class="around" aria-label="Around it in the clip">{% for ms in r.find_ms %}<img src="/jobs/{{ job.id }}/frame/{{ ms }}" alt="" width="120" loading="lazy">{% endfor %}</div>{% endif %}
-  {% if r.prev_rec or r.next_rec %}<p class="quiet">Next to it: {% if r.prev_rec %}‹ {{ r.prev_rec.title or "unnamed" }}{% endif %}{% if r.prev_rec and r.next_rec %} · {% endif %}{% if r.next_rec %}{{ r.next_rec.title or "unnamed" }} ›{% endif %}</p>{% endif %}
+  {% if not r.spot and (r.prev_rec or r.next_rec) %}<p class="quiet">Next to it: {% if r.prev_rec %}‹ {{ r.prev_rec.title or "unnamed" }}{% endif %}{% if r.prev_rec and r.next_rec %} · {% endif %}{% if r.next_rec %}{{ r.next_rec.title or "unnamed" }} ›{% endif %}</p>{% endif %}
 
   {% if r.want is number %}<h3>{{ w.demand }}</h3>
   <p>{{ "{:,}".format(r.want or 0) }} want · {{ "{:,}".format(r.have or 0) }} have{% if r.quest %} · {{ w.b_wantlist }}: {{ r.quest_match or "album on your wantlist" }}{% elif r.mw_hot %} · {{ w.b_demand }}{% endif %}</p>{% endif %}

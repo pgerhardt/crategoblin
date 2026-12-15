@@ -13,12 +13,12 @@ import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
 from crategoblin.price import art, gems, keeper, sets, shiny
 from crategoblin.price import wanted as most_wanted
-from crategoblin.web import market, stores, upside, verdicts
+from crategoblin.web import market, place, stores, upside, verdicts
 from crategoblin.web.push import alert_for, rank, wanted
 from crategoblin.web.visits import Visit
 from crategoblin.web.words import W
@@ -519,11 +519,13 @@ class Flow:
                       key=lambda x: (x["n"], x["r"].get("t") or 0))
         return {"sure": sure, "check": check, "new": new, "repeat": repeat, "held": held}
 
-    def sightings(self, owner: str, crates: list, history: bool = False) -> list[dict]:
+    def sightings(self, owner: str, crates: list, history: bool = False,
+                  every: bool = False) -> list[dict]:
         """One row per album per visit over finished crates [(job, visit, crate)], with
         the owner's verdicts and fixes, demand, shiny, gems and For you, and what each
         view needs: the bars it clears (`bar`), every crate it was seen in (`crates`),
-        the first crate and moment (`n`, `r.t`). Dearest first."""
+        the first crate and moment (`n`, `r.t`). Dearest first. every=True: one row per
+        record seen instead (two copies are two places to look)."""
         rows, earlier = [], {}
         for job, v, c in crates:
             recs = self.ranked(job)
@@ -540,6 +542,8 @@ class Flow:
                 verdicts.rkey(r): (r["kind"], str(r["id"])) for r in recs})
             recs = self.fixed(owner, job, verdicts.apply(recs, rated))
             held_near(recs)
+            if job.status == "done":  # a live crate has no places yet
+                place.annotate(recs, job.id, job.kind)
             for r in self.notable(job, self.shiny.annotate(most_wanted.annotate(recs, self.mw))):
                 rows.append({"r": r, "job": job, "v": v, "n": c.n, "badge": badge(r)})
         if self.foryou:  # over the whole list at once (what is common, judged across it)
@@ -551,8 +555,8 @@ class Flow:
         by, once = {}, []
         for x in rows:  # an album seen in two crates (or twice in one) is listed once
             k = (x["v"].id, x["r"].get("kind"), x["r"].get("id"))
-            if k[1] == "read":  # its id is only its moment: two crates can have the same
-                k += (x["job"].id,)
+            if every or k[1] == "read":  # its id is only its moment: two crates can have the same
+                k += (x["job"].id, x["r"].get("t"))
             if k in by:
                 by[k]["crates"].add(x["n"])
                 continue
@@ -1122,6 +1126,17 @@ class Flow:
             return pages.TemplateResponse(request, "finds.html", {
                 "tab": "finds", "sure": rows, "check": [], "scope": "finds",
                 "where": "finds", "for_you_on": self.for_you_on(who),
+                "gem_types": self.gem_types})
+
+        @app.get("/search", response_class=HTMLResponse)
+        def search(request: Request, q: str = "", tab: str = Query("finds", alias="from")):
+            """Where a record is: every record in every crate, by artist, title or number."""
+            who, q = request.state.user, q.strip()[:120]
+            rows = self.sightings(who, visits.finished_jobs(who), every=True) if q else []
+            found, near = place.search(rows, q)
+            return pages.TemplateResponse(request, "search.html", {
+                "tab": tab if tab in ("finds", "visits") else "finds", "q": q,
+                "found": found, "near": near, "where": "finds", "spot_sides": 2,
                 "gem_types": self.gem_types})
 
         @app.get("/favorites", response_class=HTMLResponse)

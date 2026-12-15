@@ -232,7 +232,7 @@ def test_short_clips_sent_before_the_rule_are_hidden_too(tmp_path, filmed):
     assert "1 crate " in page or "1 crate ·" in page
     vid = app.state.store.db.execute("select id from visits").fetchone()[0]
     assert "Short clips (1)" in c.get(f"/visits/{vid}").text
-    assert c.get("/finds").text.count("Love Is...") == 1
+    assert c.get("/finds").text.count('<span class="title">Love Is...') == 1
 
 
 def test_old_repeat_uploads_are_one_crate(tmp_path, filmed):
@@ -380,7 +380,7 @@ def test_a_visit_opens_on_all_its_records_dearest_first(tmp_path, filmed):
     assert "Crate 1 ·" in page and 'id="crates"' in page and 'id="vlist"' in page
     # an unsure name sits in the one list, marked unsure (no folded "To review" group)
     assert "Love Is" in page and "Four Centuries" in page and "To review" not in page
-    four = page[page.rindex("<a ", 0, page.index("Four Centuries")):]
+    four = page[page.rindex("<a ", 0, page.index('<span class="title">Four Centuries')):]
     assert ">unsure match · <" in four.split("</a>")[0] and ">UNSURE<" in four.split("</a>")[0]
     assert page.count('class="title">Love Is...') == 1      # the same album in two crates: once
     assert 'data-crates=" 1 2 "' in page                    # ... under both crate chips
