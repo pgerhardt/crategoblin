@@ -243,6 +243,11 @@ def cmd_identify(args: argparse.Namespace) -> int:
         print(f"claude cost: ${meter.spent:.4f}", flush=True)
     if warmer:
         warmer.stop()
+    if cfg["identify"].get("printed_catno"):
+        from crategoblin.identify import printed
+
+        print(f"printed numbers moved {printed.settle(con, preds, cfg['identify'])} names",
+              flush=True)
     if cfg["identify"].get("merge_duplicates"):
         from crategoblin.identify import merge
 

@@ -68,6 +68,10 @@ def artist_unread(e: dict, artist: str, title: str, cfg: dict) -> str:
     own -= set(_plain(title).split())
     if not own:
         return ""
+    name = _plain(artist).split()
+    if 2 <= len(name) <= 3 and len(name[-1]) >= 4 and not set(name) & (FILLER | _GROUP) \
+            and name[-1] in _plain(title).split() and name[-1] in text:
+        return ""  # the title names its singer: June Christy, "The Misty Miss Christy"
     near = float(cfg.get("artist_seen_fit", 80))
     if any(w in text or (len(w) >= 5 and fuzz.partial_ratio(w, text) >= near) for w in own):
         return ""
