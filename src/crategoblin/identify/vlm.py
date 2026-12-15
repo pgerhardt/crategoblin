@@ -213,8 +213,10 @@ def candidates_for(con: sqlite3.Connection, d: dict, ocr_cands: list[dict], cfg:
             exact = [dataclasses.replace(c, exact=True) for c in hits]
         else:
             found += hits
-    if not exact and cfg.get("sides_db"):
+    if d.get("_sides"):  # the last try, nothing else named it: only the side table's singles
         exact = side_hits(con, d, cfg)
+        if not exact:
+            return []
     for q in search_queries(d):
         found += catalog.search(con, q, cfg["search_candidates"], cfg["fts_candidates"],
                                 cfg.get("retitle_ratio", 90))
@@ -397,6 +399,17 @@ def name_crop(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, 
             entry.pop("vlm_upside_down", None)
             entry.pop("vlm_rejected", None)
             settle(client, con, crop, entry, merged, cfg, lines)
+            d = merged
+    if cfg.get("sides_db") and not (entry.get("master_id") or entry.get("release_id")):
+        # still unnamed: the title read may be the B-side of a single filed under its A-side
+        # ([singles.vlm] side_titles); never used to rename or re-press a named single
+        named = {k: entry.get(k) for k in ("vlm_upside_down", "vlm_rejected")}
+        entry.pop("vlm_upside_down", None)
+        settle(client, con, crop, entry, {**d, "_sides": True}, cfg, lines)
+        if entry.get("master_id") or entry.get("release_id"):
+            entry["vlm_side_title"] = True
+        else:
+            entry.update({k: v for k, v in named.items() if v is not None})
 
 
 def vote_frames(con, d: dict, reads: list[dict], turns: list[dict], cfg: dict) -> dict:
