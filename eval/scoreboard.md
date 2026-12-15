@@ -300,3 +300,18 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-14 20:30 | own8-IMG_5966 | 10 | 100.0 | 36.8 | 10.5 | 90.0 | 0.0 | own title beats a title filed under another album; cut-off or ambiguous numbers not used |
 | 2026-12-14 20:30 | own8-IMG_5967 | 27 | 100.0 | 15.6 | 0.0 | 85.2 | 7.4 | own title beats a title filed under another album; cut-off or ambiguous numbers not used |
 | 2026-12-14 20:30 | own8-IMG_5974 | 26 | 96.2 | 0.0 | 0.0 | 0.0 | 100.0 | own title beats a title filed under another album; cut-off or ambiguous numbers not used |
+| 2026-12-15 00:52 | night19-283205C9-C4E9-4468-8DDC-AF2A35B9F1DC | 59 | 98.3 | 7.9 | 0.0 | 81.4 | 0.0 | two records in view, best still, handwriting, name guards, 45s B-side lookup (live main, whole run) |
+| 2026-12-15 00:52 | night19-IMG_5922 | 43 | 100.0 | 8.3 | 2.1 | 93.0 | 0.0 | two records in view, best still, handwriting, name guards, 45s B-side lookup (live main, whole run) |
+| 2026-12-15 00:54 | night19-IMG_5926 | 140 | 97.9 | 4.8 | 0.7 | 89.2 | 0.7 | two records in view, best still, handwriting, name guards, 45s B-side lookup (live main, whole run) |
+| 2026-12-15 00:57 | night19-IMG_5954 | 45 | 95.6 | 4.4 | 0.0 | 88.9 | 0.0 | two records in view, best still, handwriting, name guards, 45s B-side lookup (live main, whole run) |
+| 2026-12-15 00:58 | night19-IMG_5955 | 68 | 100.0 | 5.5 | 1.4 | 98.5 | 0.0 | two records in view, best still, handwriting, name guards, 45s B-side lookup (live main, whole run) |
+| 2026-12-15 00:59 | night19-IMG_5958 | 66 | 86.4 | 0.0 | 0.0 | 0.0 | 0.0 | two records in view, best still, handwriting, name guards, 45s B-side lookup (live main, whole run) |
+| 2026-12-15 01:03 | night19-IMG_5959 | 50 | 92.0 | 0.0 | 0.0 | 0.0 | 0.0 | two records in view, best still, handwriting, name guards, 45s B-side lookup (live main, whole run) |
+| 2026-12-15 01:05 | night19-IMG_5960 | 78 | 98.7 | 2.5 | 1.2 | 89.6 | 0.0 | two records in view, best still, handwriting, name guards, 45s B-side lookup (live main, whole run) |
+| 2026-12-15 01:10 | night19-IMG_5961 | 53 | 100.0 | 15.9 | 0.0 | 92.2 | 2.0 | two records in view, best still, handwriting, name guards, 45s B-side lookup (live main, whole run) |
+| 2026-12-15 01:12 | night19-IMG_5962 | 47 | 100.0 | 14.5 | 0.0 | 87.0 | 2.2 | two records in view, best still, handwriting, name guards, 45s B-side lookup (live main, whole run) |
+| 2026-12-15 01:16 | night19-IMG_5964 | 78 | 76.9 | 7.5 | 3.0 | 25.0 | 25.0 | two records in view, best still, handwriting, name guards, 45s B-side lookup (live main, whole run) |
+| 2026-12-15 01:19 | night19-IMG_5965 | 82 | 84.1 | 1.4 | 0.0 | 100.0 | 0.0 | two records in view, best still, handwriting, name guards, 45s B-side lookup (live main, whole run) |
+| 2026-12-15 01:19 | night19-IMG_5966 | 10 | 100.0 | 36.8 | 10.5 | 90.0 | 0.0 | two records in view, best still, handwriting, name guards, 45s B-side lookup (live main, whole run) |
+| 2026-12-15 01:21 | night19-IMG_5967 | 27 | 100.0 | 15.6 | 0.0 | 85.2 | 7.4 | two records in view, best still, handwriting, name guards, 45s B-side lookup (live main, whole run) |
+| 2026-12-15 01:22 | night19-IMG_5974 | 26 | 96.2 | 0.0 | 0.0 | 0.0 | 100.0 | two records in view, best still, handwriting, name guards, 45s B-side lookup (live main, whole run) |
