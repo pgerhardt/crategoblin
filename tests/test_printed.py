@@ -112,3 +112,44 @@ def test_the_genius_of_jankowski_is_not_more_genius_of_jankowski(con):
         e = {**jankowski(), "artist": "Horst Jankowski Featuring Die Jankowski Singers",
              "title": "The Genius Of Jankowski", "master_id": "5", "ocr_text": text}
         assert printed.settle(con, [e], CFG) == 1 and e["master_id"] == "4"
+
+
+DRUM = {"artist": "Rodgers & Hammerstein", "title": "Flower Drum Song", "year": None,
+        "master_id": "70", "ocr_text": "JOSEPH FIELDS | COLUMBIA | FLOWER DRUM SONG | "
+        "MASTERWORKS | RICHARD RODGERS | OSCAR HAMMERSTEIN 2nd"}
+
+
+def drums(con, *more):
+    """One title, three albums: a budget studio version, the film and the 1958 stage cast."""
+    rh = "Rodgers & Hammerstein"
+    for m, artist, label in ((70, rh, "Design Records"), (71, rh, "Decca"),
+                             (72, rh + " In Association With Joseph Fields",
+                              "Columbia Masterworks"), *more):
+        con.execute("INSERT INTO masters VALUES (?,?,'Flower Drum Song',1958)", (m, artist))
+        con.execute("INSERT INTO masters_fts (rowid, artist, title) VALUES (?,?,"
+                    "'Flower Drum Song')", (m, artist))
+        con.execute("INSERT INTO releases VALUES (?,?,?,'Flower Drum Song',?,'X 1','US',NULL)",
+                    (m * 10, m, artist, label))
+
+
+def test_the_label_on_the_cover_picks_between_albums_of_one_title(con):
+    drums(con)
+    e = named(**DRUM)
+    assert printed.settle(con, [e], {**CFG, "printed_label": True}) == 1
+    assert e["master_id"] == "72" and "label_overruled" in e
+    off = named(**DRUM)
+    assert printed.settle(con, [off], CFG) == 0 and off["master_id"] == "70"
+
+
+@pytest.mark.parametrize("text", [
+    "FLOWER DRUM SONG | COLUMBIA",                            # half a label's name
+    "FLOWER DRUM SONG | DESIGN | COLUMBIA | MASTERWORKS",     # its own label is there too
+    "FLOWER DRUM SONG", ""])
+def test_a_label_that_settles_nothing_moves_nothing(con, text):
+    drums(con)
+    assert printed.labelled(con, named(**{**DRUM, "ocr_text": text})) is None
+
+
+def test_two_albums_on_the_label_settle_nothing(con):
+    drums(con, (73, "Rodgers & Hammerstein", "Columbia Masterworks"))
+    assert printed.labelled(con, named(**DRUM)) is None

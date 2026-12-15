@@ -50,9 +50,13 @@ def _squash(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", vlm._fold(s))
 
 
+def _label_words(label: str) -> list[str]:
+    return [w for w in re.findall(r"[a-z0-9]+", vlm._fold(label))
+            if w not in _GENERIC and not w.isdigit()]
+
+
 def _on_label(label: str, text: str) -> bool:
-    words = [w for w in re.findall(r"[a-z0-9]+", vlm._fold(label))
-             if w not in _GENERIC and not w.isdigit()]
+    words = _label_words(label)
     return bool(words) and all(w in text for w in words)
 
 
@@ -151,6 +155,38 @@ def numbered(con, entry: dict, title_ratio: float, lines: list[dict] | None = No
     return {"artist": row[0], "title": row[1], "year": row[2], f"{kind}_id": str(id_)}
 
 
+def labelled(con, entry: dict) -> dict | None:
+    """The one other album of the very same title and artist that came out on the label the
+    cover names, when the album named never did: the 1958 stage cast of "Flower Drum Song" says
+    COLUMBIA MASTERWORKS; the Design Records studio version of it was never on Columbia. Only
+    labels of two words or more count: a lone "Columbia" or "Design" turns up in any text."""
+    if not entry.get("master_id"):
+        return None
+    own, text = int(entry["master_id"]), _squash(entry.get("ocr_text") or "")
+    title = vlm._fold(entry.get("title") or "")
+    if not title or not text:
+        return None
+
+    def on_cover(master: int, words: int) -> bool:
+        return any(_on_label(lab or "", text) and len(_label_words(lab or "")) >= words
+                   for (lab,) in con.execute(
+                       "SELECT DISTINCT label FROM releases WHERE master_id = ?", (master,)))
+
+    if on_cover(own, 1):
+        return None
+    rows = con.execute(
+        "SELECT m.master_id, m.artist, m.title, m.year FROM masters_fts JOIN masters m ON "
+        "m.master_id = masters_fts.rowid WHERE masters_fts MATCH ? LIMIT 500",
+        (f'title : "{title}"',)).fetchall()
+    artist = vlm._fold(entry.get("artist") or "")
+    hits = [r for r in rows if r[0] != own and vlm._fold(r[2] or "") == title and r[1]
+            and fuzz.token_set_ratio(artist, vlm._fold(r[1])) >= 90 and on_cover(r[0], 2)]
+    if len(hits) != 1:
+        return None
+    r = hits[0]
+    return {"artist": r[1], "title": r[2], "year": r[3], "master_id": str(r[0])}
+
+
 def settle(con, entries: list[dict], cfg: dict, lines: dict[str, list] | None = None) -> int:
     """Move each entry to the record its printed number names, else to the album whose own
     title it shows; how many moved. `lines`: each crop's OCR lines, for where they are."""
@@ -164,6 +200,8 @@ def settle(con, entries: list[dict], cfg: dict, lines: dict[str, list] | None = 
         why = "catno_overruled"
         if not new:
             new, why = own_title(con, e), "title_overruled"
+        if not new and cfg.get("printed_label"):
+            new, why = labelled(con, e), "label_overruled"
         if new:
             e[why] = f"{e.get('artist')} - {e.get('title')}"
             e.pop("master_id", None)

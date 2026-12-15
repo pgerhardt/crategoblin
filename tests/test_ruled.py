@@ -105,3 +105,16 @@ def test_a_re_run_in_the_app_keeps_the_match_and_the_verdict(tmp_path, what):
     c.get(f"/jobs/{job}/results")
     assert store.db.execute("select rkey, verdict, stale from ratings order by t").fetchall() == [
         ("1.0", 1, 0), ("5.0", -1, 0)]
+
+
+def test_the_next_record_stays_when_its_frames_touch_a_ruled_one(tmp_path):
+    """Segovia at 0:20.1 of IMG_5922 begins where the ruled Rampal and Lagoya ends."""
+    kept = {"t": 19.2, "t_start": 19.0, "t_end": 20.1, "crop": "a.jpg", "method": "vlm",
+            "artist": "Rampal", "title": "In Concert", "master_id": "1"}
+    after = {"t": 20.4, "t_start": 20.1, "t_end": 20.6, "crop": "b.jpg", "method": "vlm",
+             "artist": "Segovia", "title": "My Favourite Works", "master_id": "2"}
+    recut = {"t": 19.5, "t_start": 19.1, "t_end": 20.0, "crop": "c.jpg", "method": "ocr",
+             "artist": "X", "title": "Renamed", "master_id": "3"}
+    old, new = a_run(tmp_path / "run", [kept]), a_run(tmp_path / "run.next", [recut, after])
+    assert ruled.save(old, new, {"19.2"}) == 1
+    assert [e["master_id"] for e in ruled.restore(new, [recut, after])] == ["1", "2"]
