@@ -330,3 +330,18 @@ One line per scored run. Targets: found >= 90, duplicates <= 20, not a record <=
 | 2026-12-15 01:55 | acts20-IMG_5966 | 10 | 100.0 | 36.8 | 10.5 | 90.0 | 0.0 | title past a marker, spelled-out records, one LP filed twice is one row, box sets, unsure-answer guards (fresh stills) |
 | 2026-12-15 01:55 | acts20-IMG_5967 | 27 | 100.0 | 10.0 | 0.0 | 92.6 | 3.7 | title past a marker, spelled-out records, one LP filed twice is one row, box sets, unsure-answer guards (fresh stills) |
 | 2026-12-15 01:55 | acts20-IMG_5974 | 26 | 96.2 | 0.0 | 0.0 | 0.0 | 100.0 | title past a marker, spelled-out records, one LP filed twice is one row, box sets, unsure-answer guards (fresh stills) |
+| 2026-12-15 02:21 | acts20-final-283205C9-C4E9-4468-8DDC-AF2A35B9F1DC | 59 | 98.3 | 4.9 | 0.0 | 83.1 | 0.0 | acts20 as shipped: plus the act's name when joining, unnamed views folded into their neighbour (fresh stills) |
+| 2026-12-15 02:21 | acts20-final-IMG_5922 | 43 | 100.0 | 6.4 | 2.1 | 95.3 | 0.0 | acts20 as shipped: plus the act's name when joining, unnamed views folded into their neighbour (fresh stills) |
+| 2026-12-15 02:21 | acts20-final-IMG_5926 | 140 | 97.9 | 3.5 | 0.7 | 89.2 | 0.0 | acts20 as shipped: plus the act's name when joining, unnamed views folded into their neighbour (fresh stills) |
+| 2026-12-15 02:21 | acts20-final-IMG_5954 | 45 | 95.6 | 4.4 | 0.0 | 93.3 | 0.0 | acts20 as shipped: plus the act's name when joining, unnamed views folded into their neighbour (fresh stills) |
+| 2026-12-15 02:21 | acts20-final-IMG_5955 | 68 | 100.0 | 4.2 | 1.4 | 98.5 | 0.0 | acts20 as shipped: plus the act's name when joining, unnamed views folded into their neighbour (fresh stills) |
+| 2026-12-15 02:21 | acts20-final-IMG_5958 | 66 | 84.8 | 0.0 | 0.0 | 0.0 | 0.0 | acts20 as shipped: plus the act's name when joining, unnamed views folded into their neighbour (fresh stills) |
+| 2026-12-15 02:21 | acts20-final-IMG_5959 | 50 | 92.0 | 0.0 | 0.0 | 0.0 | 0.0 | acts20 as shipped: plus the act's name when joining, unnamed views folded into their neighbour (fresh stills) |
+| 2026-12-15 02:21 | acts20-final-IMG_5960 | 78 | 98.7 | 2.5 | 1.2 | 89.6 | 0.0 | acts20 as shipped: plus the act's name when joining, unnamed views folded into their neighbour (fresh stills) |
+| 2026-12-15 02:21 | acts20-final-IMG_5961 | 53 | 100.0 | 15.9 | 0.0 | 92.2 | 2.0 | acts20 as shipped: plus the act's name when joining, unnamed views folded into their neighbour (fresh stills) |
+| 2026-12-15 02:21 | acts20-final-IMG_5962 | 47 | 100.0 | 13.0 | 0.0 | 87.0 | 2.2 | acts20 as shipped: plus the act's name when joining, unnamed views folded into their neighbour (fresh stills) |
+| 2026-12-15 02:21 | acts20-final-IMG_5964 | 78 | 75.6 | 3.2 | 1.6 | 25.0 | 12.5 | acts20 as shipped: plus the act's name when joining, unnamed views folded into their neighbour (fresh stills) |
+| 2026-12-15 02:21 | acts20-final-IMG_5965 | 82 | 75.6 | 0.0 | 0.0 | 100.0 | 0.0 | acts20 as shipped: plus the act's name when joining, unnamed views folded into their neighbour (fresh stills) |
+| 2026-12-15 02:21 | acts20-final-IMG_5966 | 10 | 100.0 | 33.3 | 11.1 | 90.0 | 0.0 | acts20 as shipped: plus the act's name when joining, unnamed views folded into their neighbour (fresh stills) |
+| 2026-12-15 02:21 | acts20-final-IMG_5967 | 27 | 100.0 | 3.6 | 0.0 | 92.6 | 3.7 | acts20 as shipped: plus the act's name when joining, unnamed views folded into their neighbour (fresh stills) |
+| 2026-12-15 02:21 | acts20-final-IMG_5974 | 26 | 96.2 | 0.0 | 0.0 | 0.0 | 100.0 | acts20 as shipped: plus the act's name when joining, unnamed views folded into their neighbour (fresh stills) |
