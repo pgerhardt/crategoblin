@@ -426,6 +426,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
                 "hi": float(seg.get("t_end", seg["t"])) + margin}
 
     pages.env.globals["step_range"] = step_range
+    pages.env.globals["version"] = VERSION
     pages.env.globals["review_waiting"] = lambda request: flow.waiting(
         getattr(request.state, "user", "") or "")
     flow.shiny.db = root / flow.shiny.db
@@ -631,7 +632,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         recs = market.annotate(flow.rule(request.state.user, job, fixes.apply(
             recs, store.reviewed(request.state.user, job.id), rkey, job.kind or "lp")), thin_n)
         upside.annotate(recs, flow.pcfg, flow.tiers, flow.min_tier)  # the pressing state
-        copyfact.annotate(job.id, recs, cfg.get("copy_facts"), job.carried)  # "Loose disc: ..."
+        copyfact.annotate(job.id, recs, copyfact.load(cfg, root), job.carried)  # "Loose disc: ..."
         flow.shiny.annotate(most_wanted.annotate(recs, cfg.get("most_wanted")))
         flow.notable(job, recs)  # Shiny, Misprint, Promo: on this copy, or possible
         flow.mark_sets(job, recs)  # one disc of a set: which of its discs the visit showed

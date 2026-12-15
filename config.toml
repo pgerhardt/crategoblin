@@ -613,6 +613,25 @@ why = "Credits A. Smith; later copies say Bernard Webb"
 who = "pmg"
 when = "2026-12-14T22:02:22Z"
 
+[copy_facts]
+private = "data/copy-facts.json"  # the same kind of rulings, with a person's name in them: not in git
+
+[[copy_facts.rulings]]
+job = "31bcd4a504b1"   # IMG_5964 at 0:09, Gary Crosby and Friend, Decca ED 2001
+t = 9.0
+label = "Label"
+text = "paper sticker and price tag"
+who = "pmg"
+when = "2026-12-15T16:02:32Z"
+
+[[copy_facts.rulings]]
+job = "31bcd4a504b1"   # IMG_5964 at 0:12, Save The Last Dance For Me, Bravo! PEP-201
+t = 12.3
+label = "Sound-alike"
+text = "a budget cover version by studio singers, not the hit record"
+who = "pmg"
+when = "2026-12-15T15:40:48Z"
+
 [[copy_facts.rulings]]  # one copy in one crate (web/copyfact.py): a quiet line on its sheet
 job = "4fab9949f075"   # IMG_5961 at 1:22, The Diamonds
 t = 81.9

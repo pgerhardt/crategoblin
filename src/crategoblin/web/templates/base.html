@@ -13,7 +13,7 @@
 <title>{% block title %}crategoblin{% endblock %}</title>
 <style>{{ inline("app.css") }}</style>
 </head>
-<body{% if tab %} class="tabbed" data-tab="{{ tab }}"{% endif %}>
+<body data-version="{{ version }}"{% if tab %} class="tabbed" data-tab="{{ tab }}"{% endif %}>
 <main>
 {% block body %}{% endblock %}
 </main>

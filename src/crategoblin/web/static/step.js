@@ -60,6 +60,7 @@
   var x0 = null;
   document.addEventListener("touchstart", function (e) {
     var box = e.target.closest && e.target.closest(".stepper");
+    if (box && box.closest(".rv")) box = null;  // in Review a swipe moves to the next card
     x0 = box ? { box: box, x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
   }, { passive: true });
   document.addEventListener("touchend", function (e) {

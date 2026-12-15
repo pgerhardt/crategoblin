@@ -155,7 +155,7 @@ class Flow:
         # gem types still being designed: [[gems.types]] key, name, colour, signal
         self.gem_types = {t["key"]: t for t in (cfg.get("gems") or {}).get("types") or []
                           if t.get("key")}
-        self._waiting: dict[str, tuple[float, int]] = {}  # person -> (when, records waiting)
+        self._waiting: dict[str, tuple] = {}  # person -> (when, state counted, counts)
         self.shiny = shiny.Shiny(Path((cfg.get("shiny") or {}).get(
             "db_path", "data/discogs/shiny.db")), cfg.get("shiny") or {})  # app: under root
         self.hours = float(self.web.get("visit_hours", 8))
@@ -227,24 +227,27 @@ class Flow:
         up = r.get("value_upside") if upside.open_check(r) else 0
         return max(r.get("value") or 0, up or 0)
 
-    def at_stake(self, card: dict) -> bool:
-        """A waiting record that would be min_tier or better if its name is right, or an
-        unsettled Check pressing whose upside clears min_tier: the Review tab's badge."""
-        r = card["r"]
-        return self.waits(card) and (rank(r.get("tier")) >= rank(self.min_tier)
-                                     or bool(r.get("upside_clears")))
-
     def waiting(self, owner: str, fresh: bool = False) -> int:
-        """How many records wait in this person's Review queue that would be min_tier or
-        better if right (kept a minute): the Review tab's badge."""
-        now = time.time()
+        """How many cards wait in this person's Review: the tab's badge, here and in the
+        phone app (pmg, 2026-12-15; until then only those that could be worth something)."""
+        return self.waiting_counts(owner, fresh)[0]
+
+    def waiting_counts(self, owner: str, fresh: bool = False) -> tuple[int, int]:
+        """(cards waiting, those of them not named yet). Polled by the phone app, so counted
+        again only after an answer or a change to the crates, or once a minute."""
+        with self.store._lock:
+            now_is = tuple(self.store.db.execute(
+                "select (select count(*) || '/' || coalesce(max(at), 0) from ratings where owner = ?1),"
+                " (select count(*) || '/' || coalesce(max(at), 0) from marks where owner = ?1),"
+                " (select count(*) || '/' || coalesce(max(finished), 0) from jobs where "
+                "owner = ?1 and deleted_at is null and status = 'done')", (owner,)).fetchone())
         hit = self._waiting.get(owner)
-        if hit and not fresh and now - hit[0] < 60:
-            return hit[1]
-        groups, _, _ = self.review_groups(owner)
-        n = sum(self.at_stake(c) for g in groups for c in g["cards"])
-        self._waiting[owner] = (now, n)
-        return n
+        if hit and not fresh and hit[1] == now_is and time.time() - hit[0] < 60:
+            return hit[2]
+        left = [c for g in self.review_groups(owner)[0] for c in g["cards"] if self.waits(c)]
+        out = (len(left), sum(not (c["r"].get("title") or c["r"].get("artist")) for c in left))
+        self._waiting[owner] = (time.time(), now_is, out)
+        return out
 
     fixes = None  # web.fixes.Fixes, set by the app
     favorites = None  # web.favorites.Favorites, set by the app
@@ -1015,7 +1018,14 @@ class Flow:
 
         @app.get("/review/count")
         def review_count(request: Request):
-            return JSONResponse({"waiting": self.waiting(request.state.user, fresh=True)})
+            return JSONResponse({"waiting": self.waiting(request.state.user, fresh=True),
+                                 "version": pages.env.globals.get("version", "")})
+
+        @app.get("/api/review/waiting")
+        def review_waiting(request: Request):
+            """For the phone app's Review badge: the same number as the web tab."""
+            n, blank = self.waiting_counts(request.state.user)
+            return JSONResponse({"waiting": n, "unnamed": blank}, headers={"Cache-Control": "no-store"})
 
         # ---- deleting: soft (hidden everywhere, kept on disk), confirmed, undoable ----
 
