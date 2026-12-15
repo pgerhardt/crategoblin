@@ -4,8 +4,8 @@
 {% set gt = gem_types.get(r.gem_type) if r.gem else none %}
 <a class="rec find" href="{{ open }}" data-sheet="/jobs/{{ x.job.id }}/sheet?t={{ "%.1f"|format(r.t) }}" data-k="{{ r.kind }}-{{ r.id }}" data-n="{{ x.n }}" data-crates=" {{ x.crates|sort|join(' ') }} " data-t="{{ r.t }}"
   data-value="{{ r.rank_value if r.rank_value is number else (r.value or 0) }}" data-thin="{{ 1 if r.thin else 0 }}" data-quest="{{ 1 if r.quest else 0 }}" data-hot="{{ 1 if r.mw_hot else 0 }}" data-mw="{{ r.mw_score or 0 }}"
-  data-keeper="{{ r.keeper if r.keeper is not none else -9 }}" data-listen="{{ r.good_listen if r.good_listen is not none else -9 }}" data-foryou="{{ r.for_you if r.for_you is not none else -9 }}"
-  data-gem="{{ r.gem_score if r.gem and not r.check else -9 }}" data-new="{{ 1 if r.new_here else 0 }}" data-variant="{{ 2 if r.variant == "flag" else 1 if r.variant == "possible" else 0 }}"
+  data-keeper="{{ r.keeper if r.keeper is number else -9 }}" data-listen="{{ r.good_listen if r.good_listen is number else -9 }}" data-foryou="{{ r.for_you if r.for_you is number else -9 }}"
+  data-gem="{{ r.gem_score if r.gem and r.gem_score is number and not r.check else -9 }}" data-new="{{ 1 if r.new_here else 0 }}" data-variant="{{ 2 if r.variant == "flag" else 1 if r.variant == "possible" else 0 }}"
   data-bar="{{ 'v' if x.bar and x.bar.value }}{{ 'd' if x.bar and x.bar.demand }}{{ 'k' if x.bar and x.bar.keeper }}{{ 't' if x.bar and x.bar.top }}"
   {%- if not r.check and r.kind != "read" and r.artist and r.title %} data-play="/jobs/{{ x.job.id }}/preview?t={{ "%.1f"|format(r.t) }}" data-open="{{ open }}#{{ r.kind }}-{{ r.id }}"{% endif %}><span class="sum">
   {% if r.art %}<img class="th" src="/art/{{ r.art }}?t=1" alt="" loading="lazy" width="48" height="48">{% elif r.crop %}<img class="th" src="/jobs/{{ x.job.id }}/thumb/{{ r.crop }}" alt="" loading="lazy" width="48" height="48">{% else %}<span class="th"></span>{% endif %}

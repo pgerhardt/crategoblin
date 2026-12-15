@@ -38,3 +38,17 @@ def test_keepers_merge_into_records(tmp_path):
                          {"kind": "master", "id": "2"}], tmp_path)
     assert recs[0]["keeper"] == 4.2 and recs[0]["good_listen"] == 4.4   # 45s get Good listen
     assert "keeper" not in recs[1]
+
+
+def test_an_album_with_no_priced_pressing_uses_its_main_release():
+    import sqlite3
+    con = sqlite3.connect(":memory:")
+    con.execute("create table masters (master_id integer, main_release_id integer)")
+    con.execute("insert into masters values (187024, 555)")
+    r = {"kind": "master", "id": "187024", "common_ids": []}
+    assert keeper.release_of(r, con) == ("555", True)
+    assert keeper.release_of({**r, "common_ids": ["7", "8"]}, con) == ("7", False)
+    assert keeper.release_of({**r, "pressing_ids": ["9"]}, con) == ("9", False)
+    assert keeper.release_of({"kind": "release", "id": 3}, con) == ("3", False)
+    assert keeper.release_of({"kind": "read", "id": "t75"}, con) == (None, False)
+    assert keeper.release_of({**r, "id": "1"}, con) == (None, False)
