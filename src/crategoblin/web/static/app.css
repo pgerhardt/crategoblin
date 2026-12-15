@@ -470,6 +470,23 @@ body.sheet-open { overflow: hidden; }
 .fm-about .fm-out { padding: 2px 0; }
 .fm-use { scroll-margin: 220px 0 8px; }
 .fm-list li.on { background: #2f6fed1f; box-shadow: inset 4px 0 0 #2f6fed; padding: 0 6px 6px 10px; border-radius: 6px; }
+.fm-list li.fm-group { padding: 12px 4px 8px; font-size: 16px; }
+.fm-list li.fm-one { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; padding: 10px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.fm-list li.fm-one.fits { border: 2px solid #1d7a3a; padding: 9px; }
+.fm-one p { margin: 0; font-size: 15px; line-height: 1.35; }
+.fm-one p.fm-line { font-size: 16px; font-weight: 600; }
+.fm-one p.quiet { font-size: 14px; }
+.fm-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fm-pair figure { margin: 0; min-width: 0; }
+.fm-pair img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; display: block; background: var(--line); }
+.fm-pair figcaption { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.fm-pair .none { visibility: hidden; }
+.fm-more summary { min-height: 32px; font-size: 14px; color: var(--muted); cursor: pointer; }
+.fm-list li.fm-cant { border: 0; padding: 0 0 12px; }
+.fm-out { padding: 2px 0; }
+.fm-use { scroll-margin: 220px 0 8px; }
+.fm-list li.on { background: #2f6fed1f; box-shadow: inset 4px 0 0 #2f6fed; padding: 0 6px 6px 10px; border-radius: 6px; }
 .fm-alike { display: flex; flex-direction: column; gap: 4px; padding: 10px 4px; }
 .fm-either { min-height: 44px; margin-top: 4px; }
 .fm-diff { font-size: 14px; line-height: 1.35; white-space: normal; }
@@ -526,6 +543,7 @@ body.sheet-open { overflow: hidden; }
 .fm-typed { text-align: left; }
 .rv-toast { position: fixed; left: 16px; right: 16px; margin: 0 auto; width: fit-content; bottom: calc(5rem + env(safe-area-inset-bottom)); background: var(--fg); color: var(--bg); padding: .3rem 1rem; border-radius: 8px; z-index: 50; max-width: 560px; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
 .rv-toast .linkish { color: var(--bg); font-weight: 600; margin-left: .5rem; min-height: 44px; min-width: 44px; }
+.rv .fm-cant .fm-use { background: none; color: var(--fg); border: 1px solid var(--line); }
 .rv .fm-use { width: 100%; min-height: 48px; margin: 8px 0 4px; font-size: 16px; font-weight: 600; border: 0; border-radius: 10px;
   background: var(--fg); color: var(--bg); }
 

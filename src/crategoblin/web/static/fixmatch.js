@@ -76,8 +76,9 @@
     typed.dataset.ref = ""; typed.dataset.name = q; typed.dataset.detail = "";
     typed.textContent = "Use \u201c" + q + "\u201d as the name (not linked to Discogs)";
     li2.appendChild(typed); ul.appendChild(li2);
-    clearTimeout(form.cgLook); form.cgAbout = {};
-    form.cgLook = setTimeout(function () { look(form, results); }, 700);  // typing has stopped
+    clearTimeout(form.cgLook);
+    var mine = form.cgShown = ++ask;  // an answer for an earlier list is dropped
+    form.cgLook = setTimeout(function () { look(form, results, mine); }, 500);  // typing has stopped
   }
   function el(tag, cls, text) {
     var x = document.createElement(tag);
@@ -87,7 +88,7 @@
   }
   // once the list stands still: pictures for the grey squares, and what tells entries with
   // the same name apart (web/alike.py)
-  function look(form, results) {
+  function look(form, results, mine) {
     var at = where(form), ul = listOf(form), by = {};
     if (!at || !ul.isConnected || !results.length) return;
     function item(ref) { return ul.querySelector('.fm-item[data-ref="' + ref + '"]'); }
@@ -100,13 +101,8 @@
       if (g.length < 2) return;
       fetch("/jobs/" + at.job + "/alike?refs=" + g.map(function (c) { return c.ref; }).join(","),
         { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : {}; })
-        .then(function (d) {
-          if (!d.each || !item(g[0].ref)) return;
-          alike(ul, g, d, item);
-          Object.keys(d.each).forEach(function (r) { form.cgAbout[r] = d.each[r]; });
-          var open = ul.querySelector(".fm-preview:not([hidden])");
-          if (open && open.cgRef in form.cgAbout) about(open, form.cgAbout[open.cgRef]);
-        }).catch(function () {});
+        .then(function (d) { if (d.each && mine === form.cgShown && item(g[0].ref)) alike(form, at, g, d, item, mine); })
+        .catch(function () {});
     });
     results.slice(0, 6).forEach(function (c) {
       var b = item(c.ref), box = b && b.querySelector(".fm-blank");
@@ -116,55 +112,61 @@
       img.src = "/art/" + c.release_id + "/0?t=1";
     });
   }
-  function alike(ul, g, d, item) {
-    var n = g.length, shown = g.filter(function (c) { return d.each[c.ref]; });
-    var top = item(shown[0].ref).closest("li"), head = el("li", "fm-alike");
-    head.appendChild(el("strong", "", d.tell ? n + " Discogs entries with this name. What differs is under each."
-      : n + " Discogs entries that the label cannot tell apart, going by what Discogs says."));
-    if (d.same) head.appendChild(el("span", "quiet", (n === 2 ? "Both: " : "All: ") + d.same));
-    if (d.either) {
-      var e = el("button", "fm-either", "Any of these: name it, leave the pressing open");
-      e.type = "button"; e.dataset.ref = d.either; e.dataset.detail = ""; e.dataset.name = g[0].artist + " - " + g[0].title;
-      head.appendChild(e);
-    }
-    ul.insertBefore(head, top);
+  // entries that read the same: one line for all, then one short row each, the entry's photo
+  // beside the owner's still, what sets it apart, and its own button (no second step)
+  function alike(form, at, g, d, item, mine) {
+    var ul = listOf(form), shown = g.filter(function (c) { return d.each[c.ref]; });
+    if (shown.length < 2) return;
+    var head = el("li", "fm-group"), own = at.host.querySelector(".stepper img, .sh-pics img, img"), after = head;
+    head.appendChild(el("strong", "", d.head));
+    ul.insertBefore(head, item(shown[0].ref).closest("li"));
     shown.forEach(function (c) {
-      var b = item(c.ref), x = d.each[c.ref], li = b.closest("li"), t = b.querySelector(".fm-text");
-      ul.insertBefore(li, head.cgLast ? head.cgLast.nextSibling : head.nextSibling);  // kept together
-      head.cgLast = li;
-      t.querySelector(".quiet").textContent = c.why || "";
-      x.diff.forEach(function (p) {
-        var s = el("span", "fm-diff"); s.appendChild(el("b", "", p[0] + ": "));
-        s.appendChild(document.createTextNode(p[1])); t.appendChild(s);
+      var x = d.each[c.ref], old = item(c.ref).closest("li"), li = el("li", "fm-one"), pair = el("div", "fm-pair");
+      li.dataset.ref = c.ref;
+      [["On Discogs", x.pictures ? "/art/" + x.id + "/0" : ""], ["Yours", own ? own.src : ""]].forEach(function (p) {
+        var f = el("figure"), im = new Image();
+        im.alt = p[0]; im.onerror = function () { f.classList.add("none"); };
+        if (p[1]) { im.src = p[1]; f.appendChild(im); } else f.classList.add("none");
+        f.appendChild(el("figcaption", "", p[0])); pair.appendChild(f);
       });
-      t.appendChild(el("span", "fm-diff quiet", x.have + " have, " + x.want + " want" +
-        (x.price ? " \u00b7 from " + x.price + ", " + x.for_sale + " for sale" : " \u00b7 none for sale")));
-      var row = el("div", "fm-pics");
-      for (var i = 0; i < x.pictures; i++) {
-        var im = new Image();
-        im.alt = "Picture " + (i + 1) + " on Discogs"; im.loading = "lazy";
-        im.onerror = function () { this.remove(); };
-        im.dataset.big = "/art/" + x.id + "/" + i; im.src = im.dataset.big + "?t=1";
-        row.appendChild(im);
-      }
-      li.appendChild(row);
-      var a = el("a", "fm-out", "Release " + x.id + " on Discogs");
+      li.appendChild(pair);
+      li.appendChild(el("p", "fm-line", x.line || x.note || "Discogs gives no difference for this one."));
+      if (x.matrix) li.appendChild(el("p", "fm-mx", "Matrix: " + x.matrix));
+      var m = el("p", "quiet fm-facts", x.have + " have, " + x.want + " want" +
+        (x.price ? ", from " + x.price : ", none for sale") + " \u00b7 "), a = el("a", "fm-out", "Discogs " + x.id);
       a.href = "https://www.discogs.com/release/" + x.id; a.target = "_blank"; a.rel = "noopener noreferrer";
-      li.appendChild(a);
+      m.appendChild(a); li.appendChild(m);
+      if (x.more) {
+        var more = el("details", "fm-more");
+        more.appendChild(el("summary", "", "More from its notes")); more.appendChild(el("p", "quiet", x.more));
+        li.appendChild(more);
+      }
+      var use = el("button", "fm-use", "Use this one");
+      use.type = "button"; use.dataset.ref = c.ref; use.dataset.name = c.artist + " - " + c.title;
+      li.appendChild(use);
+      old.remove(); after.after(li); after = li;
     });
+    if (d.either) {
+      var any = el("li", "fm-cant"), e = el("button", "fm-use fm-either", "Can\u2019t tell: name it, leave the pressing open");
+      e.type = "button"; e.dataset.ref = d.either; e.dataset.name = g[0].artist + " - " + g[0].title;
+      any.appendChild(e); after.after(any);
+    }
+    fetch("/jobs/" + at.job + "/beside?rk=" + encodeURIComponent(at.rkey) + "&refs=" +
+      shown.map(function (c) { return c.ref; }).join(","), { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : {}; }).then(function (b) {
+        if (mine !== form.cgShown) return;
+        shown.forEach(function (c) {
+          var x = b[c.ref], li = ul.querySelector('.fm-one[data-ref="' + c.ref + '"]');
+          if (!x || !x.mine || !li) return;
+          var f = li.querySelectorAll(".fm-pair img");
+          if (f[0]) f[0].src = "/art/" + d.each[c.ref].id + "/" + x.n;
+          if (f[1]) f[1].src = "/jobs/" + at.job + "/beside/" + x.mine;
+          if (x.where) li.querySelector(".fm-line").textContent = x.where + (x.fits ? ". Same as yours." :
+            x.fits === false ? ". Not where yours has them." : ".");
+          if (x.fits) li.classList.add("fits");
+        });
+      }).catch(function () {});
   }
-  document.addEventListener("click", function (e) {
-    var t = e.target, im = t.closest && t.closest(".fm-pics img"), any = t.closest && t.closest(".fm-either");
-    if (im) {  // a tapped picture opens in place, and closes again
-      var on = im.classList.toggle("big");
-      im.src = im.dataset.big + (on ? "" : "?t=1");
-    }
-    if (any) {  // one tap: the record named, its pressing left open (Undo as for any name)
-      var form = any.closest(".fm-list").previousElementSibling;
-      preview(form, any);
-      form.parentNode.querySelector(".fm-preview .fm-use").click();
-    }
-  });
   // `whole`: only entries with every word (for the app's guess); else the closest, with why
   function find(at, q, whole) {
     return fetch("/jobs/" + at.job + "/fixsearch?q=" + encodeURIComponent(q) + (whole ? "&whole=1" : "&rk=" + encodeURIComponent(at.rkey)), { credentials: "same-origin" })
@@ -245,7 +247,6 @@
   function about(box, x) {
     var f = box.querySelector(".fm-about"), use = box.querySelector(".fm-use");
     f.textContent = "";
-    if (x.note) { var d = el("span"); d.appendChild(el("b", "", "Sets it apart: ")); d.appendChild(document.createTextNode(x.note)); f.appendChild(d); }
     f.appendChild(el("span", "", x.about));
     f.appendChild(el("span", "", "Matrix: " + (x.matrix || "none listed on Discogs")));
     var l = el("span", "quiet", x.price ? "From " + x.price + " \u00b7 " : ""), a = el("a", "fm-out", "Release " + x.id);
@@ -269,9 +270,8 @@
     var facts = el("div", "fm-about"); box.appendChild(facts);
     facts.appendChild(el("span", "", b.dataset.detail));
     if (b.dataset.ref[0] === "m") facts.appendChild(el("span", "quiet", "The album; its pressing stays open."));
-    var at = where(form), known = (form.cgAbout || {})[b.dataset.ref];
-    if (known) about(box, known);
-    else if (at && b.dataset.ref[0] === "r") {
+    var at = where(form);
+    if (at && b.dataset.ref[0] === "r") {
       fetch("/jobs/" + at.job + "/alike?refs=" + b.dataset.ref, { credentials: "same-origin" })
         .then(function (r) { return r.ok ? r.json() : {}; }).then(function (d) {
           var x = (d.each || {})[b.dataset.ref];
@@ -296,7 +296,7 @@
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest(".fm-use");
     if (!b) return;
-    var box = b.closest(".fm-preview"), ul = box.closest(".fm-list"), form = ul.previousElementSibling;
+    var ul = b.closest(".fm-list"), form = ul.previousElementSibling;
     var at = where(form);
     if (!at) return;
     var said_at = at.host.querySelector(".sh-saved, .rv-saved");
@@ -311,7 +311,6 @@
       var pick = form.querySelector("[name=pick]");
       if (pick) pick.value = b.dataset.ref;
       ul.textContent = "";
-      box.hidden = true;
       var said = (blank(form) ? "Named " : "Changed to ") + b.dataset.name.replace(" - ", " \u2013 ") + ".";
       if (said_at) said_at.textContent = said;
       if (at.host.classList.contains("rv") && window.cgReviewLeave) {

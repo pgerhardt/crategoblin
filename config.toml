@@ -713,6 +713,7 @@ matrix_words = 12000 # matrix numbers are looked for among releases with a word 
 read_number = 0.35   # the catalog number the app read off this record
 read_words = 0.15    # ... and the other words it read
 whole_title = 0.3    # a title or song typed whole
+same_side = 40       # print points that must agree before a still is laid beside an entry's photo
 format_bonus = 0.08  # the crate's own format
 home = "US"          # all else equal, pressings from here first
 home_bonus = 0.03

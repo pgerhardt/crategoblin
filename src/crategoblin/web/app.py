@@ -957,18 +957,57 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         """Picture `n` of a Discogs entry a search lists, fetched once and kept on the box."""
         if not rid.isdigit() or n not in ("0", "1", "2", "3", "4", "5"):
             raise HTTPException(404)
-        f = art_dir / "entries" / f"{rid}-{n}.jpg"
-        if not f.exists():
-            pics = [i.get("uri") for i in fixes.release(rid).get("images") or [] if i.get("uri")]
-            try:
-                ok = int(n) < len(pics) and art.save(art.http_fetch(pics[int(n)]), f, int(
-                    (cfg.get("art") or {}).get("side", 600)), int(web["thumb_px"]))
-            except OSError:
-                ok = False
-            if not ok:
-                raise HTTPException(404)
+        f = entry_file(rid, int(n))
+        if f is None:
+            raise HTTPException(404)
         return FileResponse(art.thumb_path(f) if t else f, media_type="image/jpeg",
                             headers={"Cache-Control": "max-age=604800"})
+
+    def entry_file(rid: str, n: int) -> Path | None:
+        f = art_dir / "entries" / f"{rid}-{n}.jpg"
+        if f.exists():
+            return f
+        pics = [i.get("uri") for i in fixes.release(rid).get("images") or [] if i.get("uri")]
+        try:
+            ok = n < len(pics) and art.save(art.http_fetch(pics[n]), f, int(
+                (cfg.get("art") or {}).get("side", 600)), int(web["thumb_px"]))
+        except OSError:
+            ok = False
+        return f if ok else None
+
+    @app.get("/jobs/{job_id}/beside")
+    def fix_beside(request: Request, job_id: str, refs: str = "", rk: str = ""):
+        """The still of record `rk` lined up with each entry's photo of the same side, and
+        where the label's codes sit (web/beside.py). Made once, then kept with the crate."""
+        from crategoblin.web import beside
+
+        job, run = job_or_404(job_id, request), store.run_dir(job_id)
+        refs = [x for x in refs.split(",")[:5] if re.fullmatch(r"[rm]\d{1,12}", x)]
+        rec = next((r for r in json.loads((run / "ranked.json").read_text()) if rkey(r) == rk),
+                   None) if (run / "ranked.json").exists() else None
+        crop = (rec or {}).get("crop") or ""
+        if not refs or not crop or not (run / crop).exists():
+            return JSONResponse({})
+        stem = f"{Path(crop).stem}-{'-'.join(refs)}"
+        kept = run / "beside" / f"{stem}.json"
+        if not kept.exists():
+            rids = {x: str((fixes.entry(x, job.kind or "lp") or {}).get("release_id") or "") for x in refs}
+            pics = {x: [f for n in range(6) if (f := entry_file(i, n))] if i else [] for x, i in rids.items()}
+            got = beside.compare(run / crop, pics, kept.parent, stem,
+                                 int((cfg.get("name_search") or {}).get("same_side", 40)))
+            if not all(pics.values()):  # a photo that could not be fetched: look again next time
+                return JSONResponse(got)
+            kept.parent.mkdir(exist_ok=True)
+            kept.write_text(json.dumps(got))
+        return JSONResponse(json.loads(kept.read_text()))
+
+    @app.get("/jobs/{job_id}/beside/{name}")
+    def beside_picture(request: Request, job_id: str, name: str):
+        job_or_404(job_id, request)
+        f = store.run_dir(job_id) / "beside" / name
+        if not SAFE_NAME.fullmatch(name) or f.suffix != ".jpg" or not f.exists():
+            raise HTTPException(404)
+        return FileResponse(f, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
 
     @app.get("/jobs/{job_id}/frame/{ms}")
     def frame(request: Request, job_id: str, ms: int):

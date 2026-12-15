@@ -161,3 +161,39 @@ def test_the_confirm_button_is_under_the_tapped_row_and_never_covered(tmp_path, 
     log = drive(tmp_path, [*steps, "$('.fm-use').click()", "log()"], n=8, size=size)
     assert [x for x in log if x.startswith("SEE")] == ["SEE true true 1"] * 3
     assert len(saved(log)) == 1 and "pick=m8" in saved(log)[0] and log[-1].endswith("left=true")
+
+
+LIST = """
+window.N=@@; window.fetch=function(u,o){ if(o&&o.method==='POST') calls.push(u.replace(/.*\\//,'')+' '+o.body); var d={}, rows=[];
+ for(var i=0;i<N;i++) rows.push({ref:'r'+(10+i),release_id:10+i,artist:'Gary Crosby',title:'And Friend',fmt:'7"'});
+ rows.push({ref:'m5',master:true,artist:'Ed Ames',title:'2001',fmt:'LP'},{ref:'r6',release_id:6,artist:'Sauro',title:'Il Tempo',fmt:'7"'});
+ if(/fixsearch/.test(u)) d={results:rows};
+ if(/alike/.test(u)){ var each={}; rows.slice(0,N).forEach(function(c){each[c.ref]={about:'x',line:'Line '+c.ref,note:'',more:'All of its notes',
+   matrix:'S1',have:1,want:2,price:'$1',pictures:1,id:c.ref.slice(1)}}); d={head:N+' Discogs entries for X',either:'m9',each:each}; }
+ if(/beside/.test(u)) d={r10:{n:1,mine:'a.jpg',where:'ED 2001 bottom left',fits:true}};
+ return Promise.resolve({ok:true,status:200,json:function(){return Promise.resolve(d)}})}; nameIt.click()"""
+COUNT = """calls.push('COUNT '+['.fm-group','.fm-one','.fm-pair','.fm-one .fm-use','.fm-one .fm-out','.fm-one .fm-more',
+ '.fm-cant','.fm-preview','.fm-item:not(.fm-typed)'].map(function(s){return document.querySelectorAll('.rv:first-child '+s).length}).join())"""
+
+
+@needs_browser
+@pytest.mark.parametrize("size", ["500,844", "1280,800"])
+@pytest.mark.parametrize("n", [2, 3, 0])
+def test_entries_that_read_the_same_show_each_thing_once(tmp_path, n, size):
+    """One header, then per entry one photo pair, one link, one notes fold and one button; the
+    others stay ordinary rows. A list searched twice does not show any of it twice."""
+    again = "$('[name=correction]').dispatchEvent(new Event('input',{bubbles:true}))"
+    log = drive(tmp_path, [LIST.replace("@@", str(n)), again, "0", "0", "0", "0", COUNT,
+                           "calls.push('FITS '+document.querySelectorAll('.rv:first-child .fm-one.fits').length)"],
+                size=size)
+    some = int(n > 0)
+    assert f"COUNT {some},{n},{n},{n},{n},{n},{some},0,2" in log
+    assert f"FITS {some}" in log and saved(log) == []
+
+
+@needs_browser
+def test_use_this_one_saves_that_entry_in_one_tap(tmp_path):
+    log = drive(tmp_path, [LIST.replace("@@", "2"), "0", "0", "0",
+                           "document.querySelectorAll('.fm-one .fm-use')[1].click()", "0"])
+    got = saved(log)
+    assert len(got) == 1 and got[0].startswith("rate ") and "pick=r11" in got[0]
