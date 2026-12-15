@@ -544,11 +544,12 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
             c, d = try_model(asker, con, crop, e, cfg, second, lines.get(e["crop"], []),
                              escalation=True)
             used = second
+        if c is None and cfg.get("spelled_label") and d and not d.get("upside_down"):
+            c = spelled_label(con, d, e)  # also a pick refused for its wording
         if c is None and cfg.get("spelled_record") and d and not d.get("rejected") \
                 and not d.get("upside_down"):
             c = spelled_record(con, d, e, cfg) or (
                 soundtrack(con, d, e, cfg) if cfg.get("soundtrack_title") else None) or (
-                spelled_label(con, d, e) if cfg.get("spelled_label") else None) or (
                 same_wording(con, d, e, cfg) if cfg.get("same_wording") else None)
         e["claude_read"] = {k: d.get(k) for k in ("artist", "title", "choice",
                                                   "confident", "rejected")} if d else None
