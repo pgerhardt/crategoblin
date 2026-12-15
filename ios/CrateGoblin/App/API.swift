@@ -20,6 +20,7 @@ struct Hello: Decodable {
     let segment: Segment
     let still: Still
     let video_chunk_mb: Int
+    let video_piece_max_mb: Int?   // newer boxes: the largest piece taken (written as it comes)
     let alert_tier: String
 }
 

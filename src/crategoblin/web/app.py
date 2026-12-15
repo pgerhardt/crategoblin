@@ -1324,6 +1324,9 @@ def _bind(host: str, port: int):
     return sock
 
 
+STOP = 8  # seconds a restart waits for requests under way (a video may stream for an hour)
+
+
 def serve(cfg: dict, root: Path) -> None:
     import uvicorn
 
@@ -1333,7 +1336,8 @@ def serve(cfg: dict, root: Path) -> None:
     app = create_app(cfg, root, cli_runner(web))
     lan = sorted(lan_listeners(web))
     if not lan:
-        uvicorn.run(app, host=web["host"], port=int(web["port"]), log_level="warning")
+        uvicorn.run(app, host=web["host"], port=int(web["port"]), log_level="warning",
+                    timeout_graceful_shutdown=STOP)
         return
     # one process, one job queue: the tunnel's listener and the LAN ones share it
     sockets = [_bind(web["host"], int(web["port"]))]
@@ -1343,4 +1347,5 @@ def serve(cfg: dict, root: Path) -> None:
             print(f"also on http://{host}:{port} (LAN, private addresses only)", flush=True)
         except OSError as e:
             print(f"LAN listener {host}:{port} not started: {e}", flush=True)
-    uvicorn.Server(uvicorn.Config(app, log_level="warning")).run(sockets=sockets)
+    uvicorn.Server(uvicorn.Config(app, log_level="warning",
+                                  timeout_graceful_shutdown=STOP)).run(sockets=sockets)

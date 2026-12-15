@@ -19,6 +19,10 @@ final class Uploader: NSObject, ObservableObject {
     @Published var online = true
     @Published var onWiFi = false
     @Published var lastError: String?
+    /// Bytes of the piece being sent now, per crate (the stored count moves per piece).
+    @Published var pieceBytes: [UUID: Int] = [:]
+    @Published private(set) var lastMoved = Date()
+    private var samples: [(Date, Int)] = []      // (when, video bytes sent) for the speed
 
     let store = CrateStore.shared
     private let monitor = NWPathMonitor()
@@ -27,6 +31,7 @@ final class Uploader: NSObject, ObservableObject {
     private var active = true
     private var videoFailed: Set<UUID> = []      // could not start a piece: others go first
     private var pieces: [String: URL] = [:]      // "crate/video" -> temporary piece file
+    private var wholePieces: Set<Int> = []       // tasks carrying the whole rest of a video
     var backgroundDone: (() -> Void)?
 
     private lazy var background: URLSession = {
@@ -72,12 +77,88 @@ final class Uploader: NSObject, ObservableObject {
     /// The app is open (true) or going to the background (false).
     func setActive(_ on: Bool) {
         active = on
-        pump()
+        keepAwake()
+        guard !on else { return pump() }
+        // Leaving the screen: swap a small video piece still going for the whole rest of the
+        // video, so iOS can finish it without waking the app. The box keeps what arrived.
+        let ticket = UIApplication.shared.beginBackgroundTask(withName: "hand over video")
+        background.getAllTasks { tasks in
+            Task { @MainActor in
+                for t in tasks where t.taskDescription?.hasSuffix("/video") == true
+                    && !self.wholePieces.contains(t.taskIdentifier) {
+                    t.cancel()
+                }
+                self.pump()
+                // the cancelled piece's end comes back and pump starts the whole rest
+                try? await Task.sleep(nanoseconds: 8_000_000_000)
+                if ticket != .invalid { UIApplication.shared.endBackgroundTask(ticket) }
+            }
+        }
+    }
+
+    // MARK: what the upload status shows
+
+    enum VideoState: Equatable {
+        case none, sending, off, noConnection, waitingWiFi, coversFirst, stalled
+    }
+
+    /// Full videos still to send, oldest first, with bytes sent and file size.
+    var videoRows: [(crate: Crate, sent: Int, size: Int)] {
+        store.crates.reversed().filter { $0.videoFile != nil && !$0.videoDone }.map { c in
+            let size = c.videoSize > 0 ? c.videoSize : Self.fileSize(c)
+            return (c, min(size, c.videoSent + (pieceBytes[c.id] ?? 0)), size)
+        }
+    }
+
+    var videoTotals: (sent: Int, size: Int) {
+        videoRows.reduce((0, 0)) { ($0.0 + $1.sent, $0.1 + $1.size) }
+    }
+
+    var coversWaiting: Int { store.crates.reduce(0) { $0 + $1.pending } }
+
+    var videoState: VideoState {
+        if videoRows.isEmpty { return .none }
+        if !Settings.shared.sendVideo { return .off }
+        if !online { return .noConnection }
+        if !(onWiFi || Settings.shared.videoOnCellular) { return .waitingWiFi }
+        if videoWaitsForStills { return .coversFirst }
+        if Date().timeIntervalSince(lastMoved) > 90 { return .stalled }
+        return .sending
+    }
+
+    /// Bytes a second over the last two minutes, if known.
+    var speed: Double? {
+        guard let first = samples.first, let last = samples.last,
+              last.0.timeIntervalSince(first.0) > 10, last.1 > first.1 else { return nil }
+        return Double(last.1 - first.1) / last.0.timeIntervalSince(first.0)
+    }
+
+    private func noteProgress() {
+        let sent = videoTotals.sent
+        let now = Date()
+        if let last = samples.last, sent > last.1 { lastMoved = now }
+        if samples.last?.1 != sent || samples.isEmpty { samples.append((now, sent)) }
+        samples.removeAll { now.timeIntervalSince($0.0) > 120 }
+        if samples.isEmpty { samples = [(now, sent)] }
+        keepAwake()
+    }
+
+    /// Keep the screen on while a video is going out with the app open: iOS sends much
+    /// more slowly once the phone locks.
+    private func keepAwake() {
+        UIApplication.shared.isIdleTimerDisabled = active && videoState == .sending
+    }
+
+    static func fileSize(_ c: Crate) -> Int {
+        guard let name = c.videoFile else { return 0 }
+        let url = CrateStore.videosDir.appendingPathComponent(name)
+        return (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int ?? 0
     }
 
     // MARK: the work
 
     func pump() {
+        noteProgress()
         guard online else { return }
         for c in store.crates {
             if c.serverId == nil {
@@ -203,7 +284,11 @@ final class Uploader: NSObject, ObservableObject {
             return
         }
         inFlight.insert(key)
+        // A little time from iOS to ask the box and hand the piece over, when woken in the
+        // background by the last piece finishing.
+        let ticket = UIApplication.shared.beginBackgroundTask(withName: "video piece")
         Task {
+            defer { if ticket != .invalid { UIApplication.shared.endBackgroundTask(ticket) } }
             do {
                 let at = try await API.shared.videoOffset(id)
                 if at.complete || at.offset >= size {
@@ -212,17 +297,29 @@ final class Uploader: NSObject, ObservableObject {
                     inFlight.remove(key)
                     return
                 }
-                let hello = try? await API.shared.hello()
+                var hello = LiveSession.shared.hello
+                if hello == nil { hello = try? await API.shared.hello() }
                 let chunk = max(1, hello?.video_chunk_mb ?? 4) * 1024 * 1024
-                let piece = try Self.cut(src, from: at.offset, count: min(chunk, size - at.offset))
+                let biggest = (hello?.video_piece_max_mb ?? 0) * 1024 * 1024
+                let left = size - at.offset
+                // Open on screen: small pieces, quick to retry. In the background: the whole
+                // rest as one upload, so iOS sends it locked without waking the app for each
+                // piece (it spaces those wake-ups further and further apart). The box keeps
+                // what arrived if it is cut off.
+                let whole = !active && biggest >= left
+                    && (at.offset == 0 || Self.freeBytes() > left + (1 << 30))  // room to copy
+                let count = whole ? left : min(chunk, left)
+                let piece = at.offset == 0 && count == size
+                    ? src : try Self.cut(src, from: at.offset, count: count)
                 var req = try API.shared.request(
                     "/api/live/crates/\(id)/video?offset=\(at.offset)&size=\(size)&name=\(name)",
                     method: "PUT")
                 req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
                 store.update(c.id) { $0.videoSize = size; $0.videoSent = at.offset }
-                pieces[key] = piece
+                if piece != src { pieces[key] = piece }
                 let task = background.uploadTask(with: req, fromFile: piece)
                 task.taskDescription = key
+                if whole { wholePieces.insert(task.taskIdentifier) }
                 task.resume()
             } catch {
                 store.update(c.id) { $0.lastError = error.localizedDescription }
@@ -230,6 +327,12 @@ final class Uploader: NSObject, ObservableObject {
                 inFlight.remove(key)
             }
         }
+    }
+
+    static func freeBytes() -> Int {
+        let v = try? FileManager.default.temporaryDirectory
+            .resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        return Int(v?.volumeAvailableCapacityForImportantUsage ?? 0)
     }
 
     /// Pieces left behind when the app was stopped mid-send.
@@ -252,8 +355,16 @@ final class Uploader: NSObject, ObservableObject {
         let h = try FileHandle(forReadingFrom: src)
         defer { try? h.close() }
         try h.seek(toOffset: UInt64(offset))
-        let data = try h.read(upToCount: count) ?? Data()
-        try data.write(to: out)
+        FileManager.default.createFile(atPath: out.path, contents: nil)
+        let w = try FileHandle(forWritingTo: out)
+        defer { try? w.close() }
+        var left = count
+        while left > 0 {  // 8 MB at a time: the rest of a 4K video can be gigabytes
+            let data = try h.read(upToCount: min(left, 8 << 20)) ?? Data()
+            if data.isEmpty { break }
+            try w.write(contentsOf: data)
+            left -= data.count
+        }
         return out
     }
 }
@@ -271,6 +382,8 @@ extension Uploader: URLSessionTaskDelegate, URLSessionDataDelegate {
             let parts = key.split(separator: "/")
             guard parts.count == 2, let crate = UUID(uuidString: String(parts[0])) else { return }
             if parts[1] == "video" {
+                self.pieceBytes[crate] = nil
+                self.wholePieces.remove(task.taskIdentifier)
                 if error == nil, (200..<300).contains(code) {
                     self.store.update(crate) { c in
                         c.videoSent = min(c.videoSize, c.videoSent
@@ -282,6 +395,19 @@ extension Uploader: URLSessionTaskDelegate, URLSessionDataDelegate {
                 if error == nil { self.stillAnswered(crate, seq, code) }
             }
             self.pump()
+        }
+    }
+
+    nonisolated func urlSession(_ session: URLSession, task: URLSessionTask,
+                                didSendBodyData bytesSent: Int64, totalBytesSent: Int64,
+                                totalBytesExpectedToSend: Int64) {
+        let key = task.taskDescription ?? ""
+        Task { @MainActor in
+            let parts = key.split(separator: "/")
+            guard parts.count == 2, parts[1] == "video",
+                  let crate = UUID(uuidString: String(parts[0])) else { return }
+            self.pieceBytes[crate] = Int(totalBytesSent)
+            self.noteProgress()
         }
     }
 
