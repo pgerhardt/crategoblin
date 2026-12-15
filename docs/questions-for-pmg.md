@@ -33,6 +33,12 @@ brackets.
 7. **Run your old crates through tonight's version?** New uploads get it. Your existing crates keep
    the names and pictures they have. A re-run would add the records that were missed and use the
    better pictures; everything you ruled on stays exactly as you left it. [not re-run]
+8. **Three 45s to add to the correct answers.** The app now names them and the labels agree:
+   Tommy Roe, "Hooray For Hazel", ABC 45-10852 (IMG_5965.mov at 0:32; you had this on hold); Brenda
+   Lee, "It Started All Over Again", Decca (IMG_5965.mov at 0:55); Tennessee Ernie Ford, "Hymns (Part
+   2)", Capitol 2-756 (IMG_5964.mov at 1:03). May I add them?
+   [open IMG_5965](https://app.crategoblin.com/jobs/703b2e1a54d0/results) ·
+   [open IMG_5964](https://app.crategoblin.com/jobs/31bcd4a504b1/results) [not added]
 
 **Answered by pmg, 2026-12-15 (04:32Z, 04:33Z), and applied:**
 
