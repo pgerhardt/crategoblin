@@ -501,3 +501,15 @@ def test_sharing_only_the_word_orchestra_is_not_the_same_act():
     read = {"artist": "Tango Orchestra", "title": "The Moon Was Yellow"}
     assert not vlm.artist_fits(read, c("Les Baxter & His Orchestra"), 60)
     assert vlm.artist_fits({"artist": "Les Baxter Orchestra"}, c("Les Baxter & His Orchestra"), 60)
+
+
+def test_two_batches_saving_at_once_do_not_take_each_others_file(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    cfg = {**CFG, "answer_cache": str(tmp_path / "shared")}
+    clients = [vlm.Client(cfg, tmp_path / f"r{i}") for i in range(8)]
+    for i, c in enumerate(clients):
+        c.cache.update({f"{i}-{k}": "x" * 200 for k in range(300)})
+    with ThreadPoolExecutor(8) as ex:
+        list(ex.map(lambda c: [c.save() for _ in range(5)], clients))
+    kept = vlm.Client(cfg, tmp_path / "later").cache
+    assert all(f"{i}-299" in kept for i in range(8))
