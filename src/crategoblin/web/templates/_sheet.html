@@ -8,7 +8,7 @@
   <div class="sh-head">
     {% if r.art %}<img class="sh-cover" src="/art/{{ r.art }}" alt="">{% endif %}
     {% if r.wrong_only %}<h2 class="sh-name">Not named yet<span>Marked wrong: not {{ r.artist }} – {{ r.title }}</span></h2>
-    {% else %}<h2 class="sh-name">{{ r.title or "unnamed" }}{% if r.series %}<span>{{ r.series }}</span>{% endif %}<span>{{ r.artist }}</span></h2>{% endif %}
+    {% else %}<h2 class="sh-name">{{ r.title or w.unnamed }}{% if r.series %}<span>{{ r.series }}</span>{% endif %}<span>{{ r.artist }}</span></h2>{% endif %}
   </div>
   <p class="sh-money">{{ r|price_long }}{% if r.tier and not r.thin %} · {{ r.tier }}{% endif %}{% if badge %} <span class="badge">{{ badge }}</span>{% endif %}</p>
   {% if r.kind == "master" and not r.pressing_ids and not r.fixed_url and not r.check and not r.renamed and not r.check_pressing %}<p class="quiet">Pressing not identified: priced as the album's common copies</p>{% elif r.pressing_name %}<p class="sh-settled">✓ Confirmed by you: {{ r.pressing_name }}{% if r.pressing_choice %} ({{ r.pressing_choice }}){% endif %}</p>{% elif r.pressing %}<p class="quiet">{{ r.pressing[:1]|upper }}{{ r.pressing[1:] }}</p>{% endif %}
@@ -61,14 +61,14 @@
   </dl>
   {% if missed %}<p class="quiet">Flagged as missed value{% if missed.note %}: {{ missed.note }}{% endif %}</p>{{ mark_btn("missed", "", "Unflag", "ghost") }}
   {% else %}<form class="sh-mark sh-missed" method="post" action="/jobs/{{ job.id }}/mark"><input type="hidden" name="rkey" value="{{ k }}"><input type="hidden" name="name" value="missed"><input type="hidden" name="value" value="1"><input name="note" maxlength="300" placeholder="Why it's worth more (optional)" aria-label="Note"><button class="ghost">Flag as missed value</button></form>{% endif %}
-  <p>{% if r.wrong_only %}<span class="quiet">Find it below to see its Discogs page</span>{% elif (r.kind == "read" or r.renamed) and not r.fixed_url %}<a href="https://www.discogs.com/search/?q={{ (r.artist ~ ' ' ~ r.title)|urlencode }}&type=all" target="_blank" rel="noopener">Search Discogs</a>{% else %}<a href="{{ discogs_url(r, job) }}" target="_blank" rel="noopener">{{ "Buy this pressing on Discogs" if "/sell/release/" in discogs_url(r, job) else "Copies on Discogs" }}</a>{% endif %}
+  <p>{% if r.wrong_only %}<span class="quiet">Find it below to see its Discogs page</span>{% elif r.kind == "read" and not r.title %}<span class="quiet">{{ w.seen_unnamed }}</span>{% elif (r.kind == "read" or r.renamed) and not r.fixed_url %}<a href="https://www.discogs.com/search/?q={{ (r.artist ~ ' ' ~ r.title)|urlencode }}&type=all" target="_blank" rel="noopener">Search Discogs</a>{% else %}<a href="{{ discogs_url(r, job) }}" target="_blank" rel="noopener">{{ "Buy this pressing on Discogs" if "/sell/release/" in discogs_url(r, job) else "Copies on Discogs" }}</a>{% endif %}
     · <a href="/jobs/{{ job.id }}/results?open={{ r.kind }}-{{ r.id }}#{{ r.kind }}-{{ r.id }}" data-sheet-leave>{{ w.crate_page_old }}</a></p>
   </details>
 
   <div class="sh-bar">
     <div class="rv-btns" role="group" aria-label="Verdict">
-      <button type="button" data-v="1" aria-pressed="{{ 'true' if v == 1 else 'false' }}">{{ w.right }}</button>
-      <button type="button" data-v="-1" aria-pressed="{{ 'true' if v == -1 else 'false' }}">{{ w.wrong }}</button>
+      {% if r.title %}<button type="button" data-v="1" aria-pressed="{{ 'true' if v == 1 else 'false' }}">{{ w.right }}</button>{% endif %}
+      <button type="button" data-v="-1" aria-pressed="{{ 'true' if v == -1 else 'false' }}">{{ w.wrong if r.title else w.name_it }}</button>
       <button type="button" data-v="2" aria-pressed="{{ 'true' if v == 2 else 'false' }}">{{ w.hold }}</button>
     </div>
     <form class="sh-fix"{% if v != -1 %} hidden{% endif %}><input type="hidden" name="pick" value="{{ fix.pick or '' }}"><input name="correction" value="{{ fix.correction or '' }}" maxlength="200" placeholder="{{ w.rv_find_ph }}" aria-label="{{ w.rv_what }}" autocomplete="off" enterkeyhint="search"></form>

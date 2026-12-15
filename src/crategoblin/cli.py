@@ -314,6 +314,10 @@ def cmd_identify(args: argparse.Namespace) -> int:
 
     preds = ruled.restore(run, preds)  # a re-run: rows with a verdict stay as they were
     preds = added.apply(run, preds)  # records the owner added (JOB/added.json)
+    if use_vlm and cfg.get("unnamed", {}).get("enabled"):  # which of the rest are records to list
+        from crategoblin.identify import unnamed
+
+        print(f"unnamed: {unnamed.mark(run, preds, {**vcfg, **cfg['unnamed']})}", flush=True)
     default = ("predictions_claude.json" if use_claude else
                "predictions_vlm.json" if use_vlm else "predictions_ocr.json")
     out = Path(args.out) if args.out else run / default

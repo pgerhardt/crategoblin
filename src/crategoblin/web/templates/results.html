@@ -3,7 +3,7 @@
 <details class="rec" id="{{ r.kind }}-{{ r.id }}"{% if open_id == r.kind ~ "-" ~ r.id %} open{% endif %}{% if not r.check and r.kind != "read" and r.artist and r.title %} data-play="/jobs/{{ job.id }}/preview?t={{ "%.1f"|format(r.t) }}" data-t="{{ r.t }}" data-open="/jobs/{{ job.id }}/results?open={{ r.kind }}-{{ r.id }}#{{ r.kind }}-{{ r.id }}"{% endif %}>
   <summary>
     {% if r.art %}<img class="th" src="/art/{{ r.art }}?t=1" alt="" loading="lazy" width="48" height="48">{% elif r.crop %}<img class="th" src="/jobs/{{ job.id }}/thumb/{{ r.crop }}" alt="" loading="lazy" width="48" height="48">{% else %}<span class="th"></span>{% endif %}
-    <span class="names"><span class="title">{{ r.title }}</span><span class="artist">{{ r.artist }}</span></span>
+    <span class="names"><span class="title">{{ r.title or w.unnamed }}</span><span class="artist">{{ r.artist }}</span></span>
     <span class="right">
       {{ r|price }}
       {% if r.quest %}<span class="badge quest">{{ w.b_wantlist }}</span>{% elif r.set_badge %}<span class="badge set">{{ r.set_badge }}</span>{% elif r.flip %}<span class="badge flip">{{ w.b_flip }}</span>{% elif r.shiny and not r.check_pressing %}<span class="badge">{{ w.b_shiny }}</span>{% elif r.mw_hot and not r.check_pressing %}<span class="badge">{{ w.b_demand }}</span>{% endif %}
@@ -38,10 +38,10 @@
   {% if unknown.get(k) %}<p class="quiet"><a href="/unknown#u-{{ unknown[k] }}">Saved as an unknown cover</a></p>
   {% elif r.kind == "read" or v == -1 %}<form class="unknown" method="post" action="/jobs/{{ job.id }}/unknown"><input type="hidden" name="t" value="{{ k }}"><input name="link" maxlength="200" placeholder="Discogs link (optional)" aria-label="Discogs link"><input name="name" maxlength="200" placeholder="Or the real name (optional)" aria-label="Real name"><button class="ghost">Save as unknown cover</button></form>{% endif %}
   <div class="act">
-    {% if r.wrong_only %}<span class="quiet">Marked wrong</span>{% elif (r.kind == "read" or r.renamed) and not r.fixed_url %}<a class="discogs" href="https://www.discogs.com/search/?q={{ (r.artist ~ ' ' ~ r.title)|urlencode }}&type=all" target="_blank" rel="noopener">Search Discogs</a>{% else %}<a class="discogs" href="{{ discogs_url(r, job) }}" target="_blank" rel="noopener">{{ "Buy this pressing on Discogs" if "/sell/release/" in discogs_url(r, job) else "Copies on Discogs" }}</a>{% endif %}
+    {% if r.wrong_only %}<span class="quiet">Marked wrong</span>{% elif r.kind == "read" and not r.title %}<span class="quiet">{{ w.seen_unnamed }}</span>{% elif (r.kind == "read" or r.renamed) and not r.fixed_url %}<a class="discogs" href="https://www.discogs.com/search/?q={{ (r.artist ~ ' ' ~ r.title)|urlencode }}&type=all" target="_blank" rel="noopener">Search Discogs</a>{% else %}<a class="discogs" href="{{ discogs_url(r, job) }}" target="_blank" rel="noopener">{{ "Buy this pressing on Discogs" if "/sell/release/" in discogs_url(r, job) else "Copies on Discogs" }}</a>{% endif %}
     <span class="rate rv-btns" role="group" aria-label="Verdict" data-rkey="{{ k }}">
-      <button type="button" data-v="1" aria-pressed="{{ 'true' if v == 1 else 'false' }}">{{ w.right }}</button>
-      <button type="button" data-v="-1" aria-pressed="{{ 'true' if v == -1 else 'false' }}">{{ w.wrong }}</button>
+      {% if r.title %}<button type="button" data-v="1" aria-pressed="{{ 'true' if v == 1 else 'false' }}">{{ w.right }}</button>{% endif %}
+      <button type="button" data-v="-1" aria-pressed="{{ 'true' if v == -1 else 'false' }}">{{ w.wrong if r.title else w.name_it }}</button>
       <button type="button" data-v="2" aria-pressed="{{ 'true' if v == 2 else 'false' }}">{{ w.hold }}</button>
     </span>
   </div>

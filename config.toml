@@ -25,6 +25,14 @@ partial_first = 5         # the first best-so-far list once this many records ar
 partial_every = 10        # ... then an update every N records
 fold_seconds = 2.0      # two crops this close naming the same album are one record
 
+[unnamed]  # a record seen but not named still gets a row, with its own still (identify/unnamed.py)
+enabled = true
+image_long_side = 1280    # the size the questions were measured at
+max_gap_seconds = 3.0     # compared with the views this close to it ...
+reach = 2                 # ... at most this many to each side
+other_print = 0.2         # less of the print in common than this: not a repeat, whatever the picture says
+workers = 8
+
 [read_rows]  # a record read clearly that Discogs could not name still gets an unsure row
 enabled = true
 by_title = true           # first look it up in the catalog by the title read (one album only,

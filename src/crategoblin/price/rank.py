@@ -962,6 +962,22 @@ def by_title(preds: list[dict], con, cfg: dict) -> int:
     return n
 
 
+def _unnamed_row(e: dict) -> Priced:
+    """The row of a record nobody could name: its still, and what it was read as, if anything."""
+    t = float(e["t"])
+    p = Priced(t, "", "", "read", f"t{round(t * 10)}")
+    p.crop, p.check, p.conf, p.text = e.get("crop") or "", True, 0.0, e.get("ocr_text") or ""
+    p.why, p.source = ["seen, not named"], ""
+    for k in ("claude_read", "vlm_read"):
+        d = e.get(k) if isinstance(e.get(k), dict) else {}
+        said = " – ".join(s for s in (str(d.get("artist") or "").strip(),
+                                      " ".join(str(d.get("title") or "").split())) if s)
+        if said:
+            p.why.append(f"may say: {said[:120]}")
+            break
+    return p
+
+
 def read_rows(preds: list[dict], named: list[Priced], cfg: dict) -> list[Priced]:
     """Records the model read clearly (see _clear_read) but the catalog could not name
     ("Cotton Patch Gospel", a church choir's own pressing): one unsure row each, unpriced,
@@ -981,6 +997,8 @@ def read_rows(preds: list[dict], named: list[Priced], cfg: dict) -> list[Priced]
             continue
         read = _clear_read(e, cfg)
         if not read:
+            if e.get("unnamed") == "show":  # seen, not named (identify/unnamed.py)
+                out.append(_unnamed_row(e))
             continue
         artist, title, _ = read
         t, name = float(e["t"]), f"{artist} {title}"
