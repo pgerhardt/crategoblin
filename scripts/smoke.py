@@ -76,6 +76,39 @@ class Api:
         return json.loads(urllib.request.urlopen(r, timeout=60).read())
 
 
+def answers_shown(cfg: dict, root: Path, tmp: Path) -> str:
+    """The live jobs.db copied (read-only) beside links to its crates, and every answer in it
+    looked up on the rows the pages draw (web/answers.py). "" when all agree."""
+    import sqlite3
+
+    from crategoblin.web import answers
+    from crategoblin.web.app import create_app
+
+    live = root / "data" / "web"
+    if not (live / "jobs.db").exists():
+        return ""
+    tmp.mkdir()
+    src, dst = sqlite3.connect(f"file:{live / 'jobs.db'}?mode=ro", uri=True), \
+        sqlite3.connect(tmp / "jobs.db")
+    src.backup(dst)
+    src.close()
+    dst.close()
+    for x in live.iterdir():
+        if not x.name.startswith("jobs.db"):
+            (tmp / x.name).symlink_to(x)
+    app = create_app({**cfg, "web": {**cfg["web"], "data_dir": str(tmp)}}, root,
+                     lambda *a: None, start_worker=False)
+    n, bad = 0, []
+    for (who,) in app.state.store.db.execute("select distinct owner from visits").fetchall():
+        k, wrong, _ = answers.check(app.state.flow, who)
+        n, bad = n + k, bad + wrong
+    print(f"answers: {n} stored, {len(bad)} not shown as given "
+          f"{'ok' if not bad else 'FAIL'}", flush=True)
+    for x in bad[:10]:
+        print("  " + x)
+    return "answers" if bad else ""
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8799)
@@ -153,6 +186,10 @@ def main() -> int:
               flush=True)
         if not ok:
             problems.append("video")
+        # 3. every stored answer is the one shown, on a copy of the live answers
+        said = answers_shown(cfg, root, tmp / "live")
+        if said:
+            problems.append(said)
     except Exception as e:  # noqa: BLE001 - any error is a failed smoke test
         problems.append(f"error: {e}")
     finally:

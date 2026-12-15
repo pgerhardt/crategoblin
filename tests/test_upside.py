@@ -98,7 +98,9 @@ def test_choosing_an_edition_confirms_that_release(crate):  # noqa: F811
     sheet = c.get(f"/jobs/{job}/sheet?t={t}", headers=ALICE_H).text
     assert "$222" in sheet and "sold-based VG price of the 1974 original" in sheet
     assert "https://www.discogs.com/sell/release/7438624" in sheet
-    assert "You said it&#39;s the 1974 original" in sheet and "Undo pressing choice" in sheet
+    assert "Confirmed by you: 1974 original (Audio House AHSPL 113L74)" in sheet
+    assert "Discogs&#39; suggested VG price, not a sale · 1 for sale, from $200 (thin market)" in sheet
+    assert "1 copy listed at" not in sheet and "Undo pressing choice" in sheet
     assert "FLIP" not in sheet
     page = c.get(f"/visits/{visit(app)}", headers=ALICE_H).text
     assert LINE not in page and "$222" in page
@@ -209,3 +211,64 @@ def test_a_crate_being_priced_shows_its_names_at_once_on_the_visit(crate):  # no
     app.state.store.update(job, status="running", stage="Pricing", detail="Pricing 0 of 9")
     page = c.get(f"/visits/{visit(app)}/list", headers=ALICE_H).text
     assert "pricing…" in page
+
+
+def test_a_pressing_choice_shows_the_same_on_the_card_the_list_finds_and_the_sheet(crate):  # noqa: F811
+    from crategoblin.web import answers
+    app, c, job, _ = crate
+    flow = app.state.flow
+    flow.tiers = {"black": 0, "silver": 5, "gold": 10, "mythic": 50}
+    a, b = setup(app, job)
+    v = flow.visits.get(visit(app))
+    t, owner = key(a), v.owner
+
+    def pages():
+        return [c.get(u, headers=ALICE_H).text for u in ("/visits", f"/visits/{v.id}", "/finds")]
+
+    def best():
+        return flow.visit_card(v)["best"]["title"]
+    assert "Check pressing · $222 original / $11 reissue" in pages()[0] and best() == a["title"]
+    c.post(f"/jobs/{job}/mark", content=f"rkey={t}&name=pressing&value=7438624", headers=FORM)
+    c.post(f"/jobs/{job}/rate", content=f"rkey={t}&verdict=1", headers=FORM)
+    card, lst, finds = pages()
+    assert "$222 · 1974 original" in card and "Check pressing" not in card
+    for page in (lst, finds):
+        at = page.index(f'data-t="{a["t"]}"')
+        row = page[at:page.index("</a>", at)]
+        assert "$222" in row and "1974 original ✓" in row and "Check pressing" not in row
+    assert answers.check(flow, owner)[1:] == ([], [])
+    # marked wrong: no longer the best, nor a find
+    finds_n = flow.visit_card(v)["finds"]
+    c.post(f"/jobs/{job}/mark", content=f"rkey={t}&name=pressing&value=", headers=FORM)
+    c.post(f"/jobs/{job}/rate", content=f"rkey={t}&verdict=-1", headers=FORM)
+    assert best() == b["title"] and flow.visit_card(v)["finds"] == finds_n - 1
+    assert answers.check(flow, owner)[1] == []
+
+
+def test_an_answer_no_screen_shows_is_reported(crate):  # noqa: F811
+    from crategoblin.web import answers
+    app, _c, job, _ = crate
+    a, _ = setup(app, job)
+    owner = app.state.flow.visits.get(visit(app)).owner
+    app.state.store.mark(owner, job, key(a), "pressing", "999", a)  # an edition not on offer
+    assert len(answers.check(app.state.flow, owner)[1]) == 1
+
+
+def test_an_unsure_record_marked_right_can_be_the_best(crate):  # noqa: F811
+    app, c, job, _ = crate
+    f = app.state.store.run_dir(job) / "ranked.json"
+    rows = json.loads(f.read_text())
+    rows[0].update(check=True, value=40.0, tier="legendary", title="Was Unsure", why=["title differs"])
+    f.write_text(json.dumps(rows))
+    flow = app.state.flow
+    v = flow.visits.get(visit(app))
+    assert flow.visit_card(v)["best"]["title"] != "Was Unsure"
+    c.post(f"/jobs/{job}/rate", content=f"rkey={key(rows[0])}&verdict=1", headers=FORM)
+    assert flow.visit_card(v)["best"]["title"] == "Was Unsure"
+
+
+def test_editions_with_one_name_are_told_apart_in_the_headline():
+    eds = [{"id": "1", "name": "1959 Wing", "choice": "1959 US mono", "sold": 30.0},
+           {"id": "2", "name": "1959 Wing", "choice": "1959 Canada mono", "sold": 5.0}]
+    assert upside.short_names({"editions": eds}) == ["1959 US mono", "1959 Canada mono"]
+    assert upside.short_names({"editions": EDITIONS}) == ["original", "reissue"]

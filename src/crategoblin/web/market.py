@@ -10,8 +10,8 @@ from crategoblin.price.rank import money
 
 def thin(r: dict, listings: int = 1) -> bool:
     """The price rests on `listings` copies or fewer, or the ranker judged it low trust."""
-    if r.get("value") is None or r.get("rough"):
-        return False
+    if r.get("value") is None or r.get("rough") or r.get("sold_based"):
+        return False  # sold_based: Discogs' suggestion for the pressing the owner named
     n = r.get("price_for_sale")
     return r.get("trust") == "low" or (n is not None and 0 < n <= listings)
 
@@ -44,6 +44,13 @@ def long(r: dict) -> str:
         return f"{r['approx']} · multiple pressings"
     if r.get("value") is None and r.get("kind") != "read":
         return "Value unknown"
+    if r.get("sold_based"):
+        n = r.get("price_for_sale") or 0
+        few = " (thin market)" if n <= 2 else ""
+        sale = (f"{n} for sale, from {money(r['asking'])}" if n and r.get("asking") is not None
+                else "none for sale")
+        return (f"{money(r['value'])} · Discogs' suggested {r['sold_based']} price, not a sale · "
+                f"{sale}{few}")
     if not r.get("thin"):
         return money(r.get("value"))
     n = r.get("price_for_sale") or 1

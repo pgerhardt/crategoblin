@@ -242,6 +242,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     pages.env.filters["day"] = day
     pages.env.filters["price"] = market.price_html
     pages.env.filters["price_long"] = market.long
+    pages.env.filters["headline"] = upside.headline_html
     thin_n = int((cfg.get("price_trust") or {}).get("thin_listings", 1))
     # the stylesheet and scripts go inside each page: one request per page, and nothing
     # for a proxy, cache or sign-in gate in front of /static to get wrong
@@ -267,6 +268,15 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     lan = lan_listeners(web)
     lan_allow = [ipaddress.ip_network(n) for n in web.get("lan_allow", [])]
     lan_proxies = set(web.get("lan_trusted_proxies", []))
+
+    @app.middleware("http")
+    async def refused_answers(request: Request, call_next):
+        """An answer the app did not take leaves a line in the log (never who or what)."""
+        got = await call_next(request)
+        if request.method == "POST" and got.status_code >= 400 and \
+                request.url.path.endswith(("/mark", "/rate")):
+            print(f"answer: REFUSED {got.status_code} {request.url.path}", flush=True)
+        return got
 
     @app.middleware("http")
     async def who(request: Request, call_next):
@@ -659,6 +669,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             raise HTTPException(404, "no such record")
         note = (form.get("note") or "").strip()[:300] or None
         store.mark(request.state.user, job.id, rkey(r), name, value or None, r, note)
+        print(f"answer: {job.id} {rkey(r)} {name}={value or 'cleared'} saved", flush=True)
         flow._waiting.pop(request.state.user, None)  # the Review badge counts again
         back = form.get("back", "")
         if back.startswith("/review") and "//" not in back:  # a plain form (Review)
@@ -802,6 +813,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             "correction": correction,
             "catno_fix": (form.get("catno") or "").strip()[:60] or None,
             "pick": pick})
+        print(f"answer: {job.id} {rkey(r)} verdict={verdict} saved", flush=True)
         fix = store.reviewed(request.state.user, job.id).get(rkey(r)) or {}
         if fix.get("catno_fix") or fix.get("correction") or fix.get("pick"):
             # price the pressing the fix names now (read-only), so pages draw from the cache
