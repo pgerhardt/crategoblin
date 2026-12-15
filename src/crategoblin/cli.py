@@ -82,6 +82,13 @@ def cmd_segment(args: argparse.Namespace) -> int:
             if not entry["alts"]:
                 del entry["alts"]
         preds.append(entry)
+    loose, mcfg = [], config.load().get("moving", {})
+    if mcfg.get("enabled") and not args.no_crops:  # covers that never hold still (moving.py)
+        loose = [{"t": round(t, 2), "sharpness": round(sh, 1), "crop": f"moving_{t:06.1f}s.jpg"}
+                 for t, sh in segment.moving(ts, sharp, segs, mcfg.get("min_gap_seconds", 0.35),
+                                             mcfg.get("per_gap", 5), mcfg.get("apart_seconds", 0.25),
+                                             mcfg.get("min_sharpness", 0.5))]
+        more += [(m["crop"], m["t"]) for m in loose]
     if not args.no_crops:  # one full-size frame per record, several decoded at once
         from concurrent.futures import ThreadPoolExecutor
 
@@ -97,6 +104,8 @@ def cmd_segment(args: argparse.Namespace) -> int:
             list(ex.map(save, zip(preds, (s.t_best for s in segs))))
             list(ex.map(save_alt, more))
     (out / "predictions.json").write_text(json.dumps(preds, indent=1))
+    if loose or (out / "moving.json").exists():
+        (out / "moving.json").write_text(json.dumps(loose, indent=1))
     print(f"{len(segs)} segments -> {out / 'predictions.json'}")
     return 0
 
@@ -310,6 +319,14 @@ def cmd_identify(args: argparse.Namespace) -> int:
                                    cfg["identify"].get("glimpse_min_artist", 85.0),
                                    cfg["identify"].get("merge_variants", False))
         print(f"added {len(preds) - n} records seen only for a moment", flush=True)
+    if use_vlm and cfg.get("moving", {}).get("enabled"):  # covers that never held still
+        from crategoblin.identify import moving
+
+        n = len(preds)
+        preds = moving.add(run, con, preds, {**vcfg, **cfg["moving"]},
+                           cfg["identify"].get("glimpse_min_score", 85.0),
+                           cfg["identify"].get("glimpse_min_artist", 85.0))
+        print(f"added {len(preds) - n} records only seen moving", flush=True)
     from crategoblin.identify import added, ruled
 
     preds = ruled.restore(run, preds)  # a re-run: rows with a verdict stay as they were

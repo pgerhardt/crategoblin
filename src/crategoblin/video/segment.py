@@ -176,3 +176,33 @@ def segments(
         out.append(Segment(float(ts[run[0]]), float(ts[run[-1]]) + step, float(ts[best]),
                            float(sharp[best]), glimpse))
     return out
+
+
+def moving(ts: np.ndarray, sharp: np.ndarray, segs: list[Segment], min_gap: float = 0.35,
+           per_gap: int = 5, apart: float = 0.25, least: float = 0.5) -> list[tuple[float, float]]:
+    """(time, sharpness) of the sharpest frames between the cuts. A cover moved all the time it
+    is in view has no still moment, so no cut: it shows only here (identify/moving.py says which
+    are records not listed yet). Looked at: stretches of at least min_gap seconds between two
+    cuts, up to per_gap frames each, `apart` seconds from each other, and at least `least` times
+    as sharp as the usual picture of this video."""
+    still = [s for s in segs if not s.glimpse]
+    if len(still) < 2:
+        return []
+    step = float(ts[1] - ts[0])
+    floor = least * float(np.median([s.sharpness for s in still]))
+    held = np.zeros(len(ts), bool)
+    for s in still:
+        held |= (ts >= s.t_start - 1e-6) & (ts < s.t_end - 1e-6)
+    out: list[tuple[float, float]] = []
+    inside = np.flatnonzero(held)
+    for a, b in itertools.pairwise(inside):
+        if (b - a - 1) * step < min_gap - 1e-6:
+            continue
+        picked: list[int] = []
+        for i in sorted(range(a + 1, b), key=lambda i: -sharp[i]):
+            if sharp[i] < floor or len(picked) == per_gap:
+                break
+            if all(abs(ts[i] - ts[k]) >= apart - 1e-6 for k in picked):
+                picked.append(i)
+        out += [(float(ts[i]), float(sharp[i])) for i in sorted(picked)]
+    return out

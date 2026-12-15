@@ -33,6 +33,19 @@ reach = 2                 # ... at most this many to each side
 other_print = 0.2         # less of the print in common than this: not a repeat, whatever the picture says
 workers = 8
 
+[moving]  # a cover moved all the time it is in view has no still moment and so no picture: look at
+          # the sharpest frames between the cuts too (identify/moving.py, docs/moving-covers-2026-12-15.md)
+enabled = true
+min_gap_seconds = 0.35     # stretches without a cut at least this long ...
+per_gap = 5                # ... at most this many frames of each
+apart_seconds = 0.25       # ... this far from each other
+min_sharpness = 0.5        # ... this sharp, next to the usual picture of the video
+look_long_side = 1280      # the size the questions were measured at
+max_gap_seconds = 3.0      # compared with the records in view this close to it ...
+reach = 4                  # ... at most this many by picture
+max_shared = 0.5           # this share of the words read on one of those: it is that record
+workers = 8
+
 [read_rows]  # a record read clearly that Discogs could not name still gets an unsure row
 enabled = true
 by_title = true           # first look it up in the catalog by the title read (one album only,
@@ -787,6 +800,9 @@ still_threshold = 14.0     # labels seen through a sleeve hole move more as the 
 merge_threshold = 15.0     # ... and the hand turning a label made extra cuts at 12
 alt_frames = 2             # save each sighting's next 2 sharpest frames too (alt_*.jpg)
 alt_gap_seconds = 0.3      # ... at least this far from the best frame and each other
+
+[singles.moving]
+enabled = false            # 4 stacks: no record missed this way (only a language-course CD, IMG_5965 0:20.7)
 
 [singles.identify]
 printed_company = true     # named by title alone, and neither company nor number agrees: no name
