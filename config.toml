@@ -766,7 +766,6 @@ alt_frames = 2             # save each sighting's next 2 sharpest frames too (al
 alt_gap_seconds = 0.3      # ... at least this far from the best frame and each other
 
 [singles.identify]
-merge_variants = false     # a stack of 45s does hold two copies of one single (IMG_5965: five pairs)
 handwriting = false       # not measured on labels
 printed_catno = false      # a label also prints its album's number ("from the LP SP-3412")
 merge_by_catno = true      # neighbours with the same catalog number read off the label are one single

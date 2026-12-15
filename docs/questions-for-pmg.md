@@ -39,6 +39,16 @@ brackets.
    2)", Capitol 2-756 (IMG_5964.mov at 1:03). May I add them?
    [open IMG_5965](https://app.crategoblin.com/jobs/703b2e1a54d0/results) ·
    [open IMG_5964](https://app.crategoblin.com/jobs/31bcd4a504b1/results) [not added]
+9. **17 singles are on the correct-answer list twice.** In IMG_5965.mov the list has two rows where
+   the film shows one record, before and after your hand comes in to flip it. Example: Frank
+   Sinatra, "(How Little It Matters)", Capitol, at 0:42.7 and 0:43.5. Those rows are marked "not
+   reviewed yet". May I join each pair into one?
+   [open](https://app.crategoblin.com/jobs/703b2e1a54d0/results) [left as they are; the app's
+   "records found" score for that video then reads too low]
+10. **"25 All Time Family Favorites"**, IMG_5961.MOV at 0:16.9. The app names the right album
+   (Discogs master 634290), but Discogs credits it to "Unknown Artist" and the correct answer says
+   "Various", so it counts as wrong. May I accept both?
+   [open](https://app.crategoblin.com/jobs/4fab9949f075/results) [counts as wrong]
 
 **Answered by pmg, 2026-12-15 (04:32Z, 04:33Z), and applied:**
 
