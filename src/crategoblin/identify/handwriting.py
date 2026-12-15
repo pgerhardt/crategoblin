@@ -15,6 +15,8 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from rapidfuzz import fuzz
+
 from crategoblin.identify import catalog, ocr, vlm
 
 PROMPT = ("Look at the one record cover at the front. Has a person WRITTEN on it by hand with a "
@@ -24,6 +26,22 @@ PROMPT = ("Look at the one record cover at the front. Has a person WRITTEN on it
 
 IGNORE = ('\nSomebody wrote "{}" on this cover by hand with a marker. That is not the performer or '
           "title: leave it out and compare only what is printed.")
+
+
+PRINTED = ('Somebody wrote "{}" on this record cover by hand with a marker. Ignore that writing. What '
+           "is PRINTED on the front cover of the record? Answer JSON only: "
+           '{{"artist": "printed performer, or empty", "title": "printed title, or empty"}}.')
+
+
+def only_act(title: str, cands: list[catalog.Candidate], written: str) -> catalog.Candidate | None:
+    """The record of exactly this title (three telling words or more, none of them handwritten)
+    when the catalog knows it by one act only."""
+    if len(_telling(title) - _telling(written)) < 3:
+        return None
+    same = [c for c in cands
+            if fuzz.ratio(catalog.normalize(title), catalog.normalize(c.title or "")) >= 95]
+    acts = {catalog.normalize(c.artist or "") for c in same}
+    return same[0] if len(acts) == 1 else None
 
 
 def acts_in(con: sqlite3.Connection, text: str, min_records: int) -> list[str]:
@@ -88,12 +106,19 @@ def mark(run_dir: Path, con: sqlite3.Connection, entries: list[dict], cfg: dict,
         take_back(e)
         read = e.get("vlm_read") or {}
         title = str(read.get("title") or "")
-        if (not e.get("method") and any(_is(a, read.get("artist")) for a in acts)
-                and len(catalog.normalize(title).split()) >= 2):
+        unnamed = not e.get("method") and any(_is(a, read.get("artist")) for a in acts)
+        if unnamed:  # read again, closer and told about the marker
+            title = str(vlm.parse_json(close.ask(run_dir / e["crop"], PRINTED.format(text)))
+                        .get("title") or title)
+        if unnamed and len(catalog.normalize(title).split()) >= 2:
             # the title read is printed, the artist read is not: the title alone
-            d = {**read, "artist": "", "label": "", "other_text": ""}
+            d = {**read, "artist": "", "title": title, "label": "", "other_text": ""}
             cands = vlm.candidates_for(con, d, [], cfg)
-            if cands:
+            one = only_act(title, cands, text)
+            if one:  # the marker hides who it is, but nobody else made an album of that title
+                e["handwriting_title"] = title
+                ocr.name_entry(e, one, "vlm")
+            elif cands:
                 i = vlm.pick(asker.ask(run_dir / e["crop"], vlm.verify_prompt(cands, cfg)
                                        + IGNORE.format(text)), len(cands))
                 if i is not None:

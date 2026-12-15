@@ -261,6 +261,10 @@ def cmd_identify(args: argparse.Namespace) -> int:
 
         moved = printed.settle(con, preds, cfg["identify"], ocr._load_cache(run / ocr.CACHE_NAME))
         print(f"printed numbers and titles moved {moved} names", flush=True)
+    if cfg["identify"].get("printed_box"):
+        from crategoblin.identify import printed
+
+        print(f"{printed.box_sets(con, preds)} discs named after their box set", flush=True)
     if cfg["identify"].get("merge_duplicates"):
         from crategoblin.identify import merge
 
@@ -269,12 +273,16 @@ def cmd_identify(args: argparse.Namespace) -> int:
         n = len(preds)
         preds = merge.merge_adjacent(preds, cfg["identify"]["merge_max_gap_seconds"],
                                      cfg["identify"]["merge_absorb_unnamed"],
-                                     cfg["identify"].get("merge_by_catno", False))
+                                     cfg["identify"].get("merge_by_catno", False),
+                                     cfg["identify"].get("merge_variants", False), con)
+        if cfg["identify"].get("merge_absorb_read"):
+            preds = merge.absorb_read(preds, cfg["identify"]["merge_max_gap_seconds"])
         print(f"merged {n - len(preds)} duplicate crops", flush=True)
         n = len(preds)
         preds = merge.add_glimpses(preds, glimpses, cfg["identify"]["merge_max_gap_seconds"],
                                    cfg["identify"].get("glimpse_min_score", 85.0),
-                                   cfg["identify"].get("glimpse_min_artist", 85.0))
+                                   cfg["identify"].get("glimpse_min_artist", 85.0),
+                                   cfg["identify"].get("merge_variants", False))
         print(f"added {len(preds) - n} records seen only for a moment", flush=True)
     from crategoblin.identify import added, ruled
 

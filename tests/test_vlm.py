@@ -484,3 +484,11 @@ def test_one_album_under_two_titles_keeps_the_closest():
         return catalog.Candidate("master", i, "Karl Scheit", title, 1967, 0.0)
     cands = [c(543303, "Concertos For Guitar"), c(9, "Guitar"), c(543303, "Music For Guitar")]
     assert [vlm.same_album(cands, i) for i in range(3)] == [0, 1, 0]
+
+
+def test_sharing_only_the_word_orchestra_is_not_the_same_act():
+    def c(artist):
+        return catalog.Candidate("release", 1, artist, "The Moon Was Yellow", 1955, 0.0)
+    read = {"artist": "Tango Orchestra", "title": "The Moon Was Yellow"}
+    assert not vlm.artist_fits(read, c("Les Baxter & His Orchestra"), 60)
+    assert vlm.artist_fits({"artist": "Les Baxter Orchestra"}, c("Les Baxter & His Orchestra"), 60)

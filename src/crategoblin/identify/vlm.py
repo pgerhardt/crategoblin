@@ -824,6 +824,12 @@ def readable(d: dict) -> bool:
 _EDITION = re.compile(r"\b(?:vol|volume|part|pt|ii|iii|iv|two|three|[1-9])\b")
 
 
+def edition_differs(read: str | None, title: str | None) -> bool:
+    """One title carries a volume or number that the other does not."""
+    a, b = (sorted(_EDITION.findall(_fold(t or "").replace("volume", "vol"))) for t in (read, title))
+    return a != b
+
+
 def title_fits(d: dict, c: catalog.Candidate, min_ratio: float, sides: bool = False) -> bool:
     """A pick must agree with the title the model read, if it read one. Small models pick
     another album by the same artist when the right one is not listed, so this is strict:
@@ -934,6 +940,9 @@ def artist_fits(d: dict, c: catalog.Candidate, min_ratio: float, min_name_len: i
     # first names only ("Steve & Eydie") is the exception: there the name is the act.
     shared = [w for w in rw if any(fuzz.ratio(w, a) >= 85 for a in aw)]
     first_names_only = all(w in GIVEN_NAMES or w in _JOINERS for w in aw)
+    if shared and all(w in _GROUP_WORDS or w in _FILLER for w in shared) \
+            and fuzz.ratio(read, artist) < 85:
+        return False  # only "Orchestra" in common ("Tango Orchestra" / "Les Baxter & His Orchestra")
     if shared and all(w in GIVEN_NAMES for w in shared) and not first_names_only:
         # ... unless the whole name reads alike, a surname misread ("JOHNNY MADDUX")
         return fuzz.ratio(read, artist) >= min_ratio

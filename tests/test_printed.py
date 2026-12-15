@@ -153,3 +153,25 @@ def test_a_label_that_settles_nothing_moves_nothing(con, text):
 def test_two_albums_on_the_label_settle_nothing(con):
     drums(con, (73, "Rodgers & Hammerstein", "Columbia Masterworks"))
     assert printed.labelled(con, named(**DRUM)) is None
+
+
+def test_a_disc_of_the_labels_own_box_is_named_after_the_box():
+    con = sqlite3.connect(":memory:")
+    con.execute("CREATE TABLE masters (master_id INTEGER PRIMARY KEY, artist, title, year)")
+    con.execute("CREATE VIRTUAL TABLE masters_fts USING fts5(artist, title)")
+    for i, a, t in ((1, "Various", "The RCA Victor Listener's Digest"),
+                    (2, "Various", "RCA Victor's Recording Session"),
+                    (3, "Eartha Kitt", "RCA Victor Presents Eartha Kitt")):
+        con.execute("INSERT INTO masters VALUES (?,?,?,1953)", (i, a, t))
+        con.execute("INSERT INTO masters_fts(rowid, artist, title) VALUES (?,?,?)", (i, a, t))
+    e = {"ocr_text": "LISTENER'S | DIGEST | 45 EP | Grieg | CONCERTO IN A MINOR",
+         "vlm_read": {"label": "RCA Victor", "artist": "Artur Rubinstein"},
+         "artist": "Edvard Grieg", "title": "Concerto", "release_id": "9", "method": "vlm",
+         "t": 15.6}
+    again = {k: e[k] for k in ("artist", "title", "release_id", "method")} | {"t": 17.0}
+    later = {**again, "t": 40.0}
+    assert printed.box_sets(con, [e, again, later]) == 2
+    assert again["master_id"] == "1" and later["release_id"] == "9"
+    assert (e["master_id"], e["title"]) == ("1", "The RCA Victor Listener's Digest")
+    assert "release_id" not in e and e["box_overruled"] == "Edvard Grieg - Concerto"
+    assert printed.box_set(con, {"ocr_text": "GRIEG", "vlm_read": {"label": "RCA Victor"}}) is None

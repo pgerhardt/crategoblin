@@ -13,6 +13,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import sqlite3
 import sys
 import threading
@@ -271,14 +272,118 @@ def _same_read(a: dict, b: dict) -> bool:
             and vlm._fold(str(a.get("title") or "")) == vlm._fold(str(b.get("title") or "")))
 
 
-def title_seen(entry: dict, c: catalog.Candidate) -> bool:
-    """Whether any telling word of the record's title was read on the cover, by the text
-    reader or the local model."""
+def _title_words(title: str | None) -> set[str]:
+    return {w for w in vlm._fold(title or "").split() if len(w) > 2 and w not in vlm._FILLER}
+
+
+def _seen(entry: dict, title: set[str]) -> set[str]:
+    """The words of a title that were read on the cover, by the text reader or the local model."""
     read = " ".join([str(entry.get("ocr_text") or ""),
                      *(str(v or "") for v in (entry.get("vlm_read") or {}).values())])
     words = [w for w in vlm._fold(read).split() if len(w) > 2]
-    title = {w for w in vlm._fold(c.title or "").split() if len(w) > 2 and w not in vlm._FILLER}
-    return not title or any(fuzz.ratio(t, w) >= 80 for t in title for w in words)
+    return {t for t in title if any(fuzz.ratio(t, w) >= 80 for w in words)}
+
+
+def title_seen(entry: dict, c: catalog.Candidate) -> bool:
+    """Whether any telling word of the record's title was read on the cover."""
+    title = _title_words(c.title)
+    return not title or bool(_seen(entry, title))
+
+
+def nobody_credited(c: catalog.Candidate, *reads: dict) -> bool:
+    """The record is filed under nobody ("Unknown Artist", "Various") while the cover or label
+    names an act: an unsure pick of it confirms nothing."""
+    if vlm._fold(c.artist or "") not in vlm._COMPILATION:
+        return False
+    label = [w for r in reads for w in vlm._fold(str(r.get("label") or "")).split()]
+    label += vlm._fold(c.title or "").split()  # "My Fair Lady" read as the act is the title
+    for r in reads:
+        act = vlm._fold(str(r.get("artist") or ""))
+        if not act or act in vlm._COMPILATION or "no artist" in act:
+            continue
+        if any(all(fuzz.ratio(w, x) < 80 for x in label) for w in act.split()
+               if w not in vlm._FILLER):  # more than the label's own name
+            return True
+    return False
+
+
+def fuller_credit(c: catalog.Candidate, cands: list[catalog.Candidate], entry: dict
+                  ) -> catalog.Candidate:
+    """Of the listed records with the picked one's title, the one that credits somebody more
+    whose name was read too ("... Conducted By Joseph Gershenson")."""
+    who, title = _title_words(c.artist), _title_words(c.title)
+    for o in cands:
+        more = _title_words(o.artist) - who
+        if (more - CREDIT and who <= _title_words(o.artist) and title <= _title_words(o.title)
+                and {w for w in more if w not in CREDIT} == _seen(entry, more) - CREDIT):
+            return o
+    return c
+
+
+def rival_title(con, entry: dict, c: catalog.Candidate, cfg: dict) -> bool:
+    """Part of the title was read, and another record of the same act has that part too:
+    "WORLD" on an Eddy Arnold sleeve is My World as well as The Wonderful World Of."""
+    act = set(vlm._fold(c.artist or "").split())
+    title = _title_words(c.title) - act
+    seen = _seen(entry, title)
+    if not seen or seen == title:
+        return False
+    for r in catalog.search(con, f"{c.artist} {' '.join(sorted(seen))}",
+                            cfg.get("search_candidates", 20), cfg.get("fts_candidates", 300)):
+        words = _title_words(r.title) - act
+        if ((r.kind, r.id) != (c.kind, c.id) and seen <= words and not title <= words
+                and fuzz.token_set_ratio(vlm._fold(r.artist or ""), vlm._fold(c.artist or "")) >= 90):
+            return True
+    return False
+
+
+CREDIT = {"conducted", "conductor", "under", "direction", "featuring", "orchestra", "chorus"}
+_WORK = re.compile(r"\b(?:symphon\w*|concert[oi]s?|sonatas?|op|opus|suite|overtures?)\b")
+
+
+def _symphonic(title: str | None) -> bool:
+    """A composer's work, which many orchestras recorded: the players must be read too."""
+    return bool(_WORK.search(vlm._fold(title or "")))
+
+
+def spelled_record(con, d: dict, entry: dict, cfg: dict) -> catalog.Candidate | None:
+    """The one record whose whole title and act a confident reading spells out, although the
+    model picked nothing from its list ("Polka Party: Beer and Pretzel Polkas"; it wants the
+    list's entry to be worded as the cover is). At least half of the title's telling words must
+    also have been read by the text reader or the local model, and no other act or album of the
+    catalog may fit as well."""
+    if d.get("confident") is not True:
+        return None
+    said, act = _title_words(d.get("title")), _title_words(d.get("artist"))
+    if not said or not act:
+        return None
+    fits: dict[str, catalog.Candidate] = {}
+    for q in (f"{d.get('artist')} {d.get('title')}", str(d.get("title"))):
+        for c in catalog.search(con, q, cfg.get("search_candidates", 20),
+                                cfg.get("fts_candidates", 300)):
+            who = _title_words(c.artist)
+            title = _title_words(c.title) - act - who
+            if not title or not who or not title <= said or not (act <= who or who <= act):
+                continue
+            extra = said - title - act - who
+            if vlm.edition_differs(d.get("title"), c.title) or (
+                    extra and len(title) < 3):  # "Polkas" is not "Beer And Pretzel Polkas"
+                continue
+            if 2 * len(_seen(entry, title)) < len(title):
+                continue
+            fits.setdefault(f"{c.kind}{c.id}", c)
+    # two acts fit (a composer's symphony by several orchestras): it is neither for certain
+    if len({frozenset(_title_words(c.artist)) for c in fits.values()}) != 1:
+        return None
+    who = _title_words(next(iter(fits.values())).artist)
+    if len(who - act) > 2 * len(act) or (who - act and _symphonic(d.get("title"))):
+        return None
+    most = max(len(_title_words(c.title)) for c in fits.values())
+    best = [c for c in fits.values() if len(_title_words(c.title)) == most]
+    masters = [c for c in best if c.kind == "master"]
+    if len(masters) == 1:
+        return masters[0]
+    return best[0] if len(best) == 1 else None
 
 
 def try_model(asker: Asker, con: sqlite3.Connection, crop: Path, entry: dict, cfg: dict,
@@ -298,11 +403,16 @@ def try_model(asker: Asker, con: sqlite3.Connection, crop: Path, entry: dict, cf
         i = d.get("choice")
         if isinstance(i, int) and 1 <= i <= len(cands):
             c = cands[i - 1]
+            if cfg.get("unsure_needs_title") and not d.get("confident", True):
+                c = fuller_credit(c, cands, entry)
+                if nobody_credited(c, d, read):
+                    return None, {**d, "rejected": c.text}
             if cfg.get("one_word_needs_title") and vlm.album_unsaid(
                     {**d, "other_text": read.get("other_text")}, c):
                 return None, {**d, "rejected": c.text}
             if cfg.get("unsure_needs_title") and not d.get("confident", True) \
-                    and not title_seen(entry, c):
+                    and (not title_seen(entry, c) or (
+                        cfg.get("unsure_rivals") and rival_title(con, entry, c, cfg))):
                 return None, {**d, "rejected": c.text}
             if (vlm.title_fits(d, c, cfg.get("min_title_ratio", 0)) and vlm.artist_fits(
                     d, c, cfg.get("min_artist_ratio", 0), cfg.get("min_artist_name_len", 5))) \
@@ -341,6 +451,9 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
             c, d = try_model(asker, con, crop, e, cfg, second, lines.get(e["crop"], []),
                              escalation=True)
             used = second
+        if c is None and cfg.get("spelled_record") and d and not d.get("rejected") \
+                and not d.get("upside_down"):
+            c = spelled_record(con, d, e, cfg)
         e["claude_read"] = {k: d.get(k) for k in ("artist", "title", "choice",
                                                   "confident", "rejected")} if d else None
         if c is not None:

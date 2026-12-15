@@ -127,6 +127,8 @@ printed_longer = 2       # ... nor one that begins this many longer numbers on t
 printed_label = true     # the label printed on the cover picks between albums of one title and artist
 merge_duplicates = true  # after naming, fold neighbouring crops that name the same record
 merge_max_gap_seconds = 3.0
+merge_variants = true    # ... also two catalog entries of one cover: same act, one title inside the other
+merge_absorb_read = true # ... and an unnamed view whose own reading gives the act and title next to it
 glimpse_min_score = 85   # a record seen only for a moment ([video] glimpse_seconds) is listed when OCR
 glimpse_min_artist = 85  # ... names it this surely, or the artist the local model read is its artist
 merge_absorb_unnamed = false # ... and unnamed crops between two views of the same record
@@ -181,6 +183,8 @@ ledger = "data/claude_spend.json"
 answer_cache = "data/claude_answers.json"  # shared by all runs: same crop, same answer
 workers = 4               # crops asked side by side (the budget check holds for all of them)
 unsure_needs_title = true  # an answer it is unsure of needs a word of the title on the cover
+unsure_rivals = true       # ... and no other record of the act with the words that were read
+spelled_record = true      # a sure reading that picked nothing: the one record it spells out
 
 [claude.effort]
 claude-haiku-5-5 = "low"
@@ -763,12 +767,16 @@ alt_frames = 2             # save each sighting's next 2 sharpest frames too (al
 alt_gap_seconds = 0.3      # ... at least this far from the best frame and each other
 
 [singles.identify]
+printed_box = true         # a disc whose label prints the name of the label's own box set
 handwriting = false       # not measured on labels
 printed_catno = false      # a label also prints its album's number ("from the LP SP-3412")
 merge_by_catno = true      # neighbours with the same catalog number read off the label are one single
 
+[singles.claude]
+unsure_rivals = false  # a label names one side of two: part of the filed title is normal
+
 [singles.vlm]
-printed_numbers = false  # a label's number is read by catno_first
+printed_numbers = true    # still unnamed: a number and a title on the label (ED 2124: The Glenn Miller Story EP)
 prompt = "label"           # read the centre label: artist, A-side title, label, catalog number
 catno_first = true         # look the catalog number up first (catalog.by_catno), then artist + title
 label_ratio = 70           # a catalog-number hit on another label than the one read is left out

@@ -63,3 +63,12 @@ def test_the_printed_name_stands_when_the_covers_own_text_gave_it(tmp_path):
     handwriting.take_back(script)  # printed script the model calls handwriting
     assert script["method"] == "vlm"
     assert "copy_fact" not in copyfact.annotate("j", [e], None)[0]
+
+
+def test_a_title_only_one_act_made_is_named():
+    def c(i, artist, title="Long Hard Climb"):
+        return catalog.Candidate("master", i, artist, title, None, 0.0)
+    reddy, ink = c(1, "Helen Reddy"), "Conway Twitty Loretta Lynn"
+    assert handwriting.only_act("LONG HARD CLIMB", [reddy], ink) is reddy
+    assert handwriting.only_act("LONG HARD CLIMB", [reddy, c(2, "Ron Davies")], ink) is None
+    assert handwriting.only_act("Greatest Hits", [c(3, "Helen Reddy", "Greatest Hits")], ink) is None

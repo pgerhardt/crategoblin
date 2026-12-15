@@ -187,6 +187,56 @@ def labelled(con, entry: dict) -> dict | None:
     return {"artist": r[1], "title": r[2], "year": r[3], "master_id": str(r[0])}
 
 
+def box_set(con, entry: dict) -> dict | None:
+    """The one compilation that carries the label's own name and whose whole title is printed on
+    a 45's label: a disc from "The RCA Victor Listener's Digest" names its composer and players
+    larger than the box it belongs to. A looser match is no use: "4 Hits On Each Record" and
+    plain song titles turn up on many labels."""
+    read = entry.get("vlm_read") or {}
+    label = [w for w in _label_words(str(read.get("label") or "")) if len(w) > 2]
+    words = {w for w in vlm._fold(" ".join(str(v or "") for v in (
+        entry.get("ocr_text"), read.get("label"), read.get("other_text")))).split() if len(w) > 2}
+    if len(label) < 2:
+        return None
+    rows = con.execute(
+        "SELECT m.master_id, m.artist, m.title, m.year FROM masters_fts JOIN masters m ON "
+        "m.master_id = masters_fts.rowid WHERE masters_fts MATCH ? LIMIT 500",
+        (" AND ".join(f'title : "{w}"' for w in label),)).fetchall()
+    hits = []
+    for r in rows:
+        title = {w for w in vlm._fold(r[2] or "").split() if len(w) > 2 and w not in vlm._FILLER}
+        if (vlm._fold(r[1] or "") in vlm._COMPILATION and len(title - set(label) - _GENERIC) >= 2
+                and all(any(fuzz.ratio(t, w) >= 88 for w in words) for t in title)):
+            hits.append(r)
+    if len(hits) != 1 or entry.get("master_id") == str(hits[0][0]):
+        return None
+    r = hits[0]
+    return {"artist": r[1], "title": r[2], "year": r[3], "master_id": str(r[0])}
+
+
+def box_sets(con, entries: list[dict], max_gap: float = 3.0) -> int:
+    """Name the discs of a label's own box set after the box, with the neighbouring views that
+    carry the same old name (one of them may show less of the label); how many."""
+    def ids(e: dict) -> tuple:
+        return e.get("master_id"), e.get("release_id")
+
+    n, old = 0, [ids(e) for e in entries]
+    for i, e in enumerate(entries):
+        new = box_set(con, e)
+        if not new:
+            continue
+        for o, was in zip(entries, old, strict=True):
+            if o is not e and (was != old[i] or not any(was)
+                               or abs(float(o["t"]) - float(e["t"])) > max_gap):
+                continue
+            if o.get("method"):
+                o.setdefault("box_overruled", f"{o.get('artist')} - {o.get('title')}")
+            o.pop("release_id", None)
+            o.update(new, method=o.get("method") or "ocr")
+            n += 1
+    return n
+
+
 def settle(con, entries: list[dict], cfg: dict, lines: dict[str, list] | None = None) -> int:
     """Move each entry to the record its printed number names, else to the album whose own
     title it shows; how many moved. `lines`: each crop's OCR lines, for where they are."""

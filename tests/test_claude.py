@@ -135,3 +135,51 @@ def test_an_unsure_answer_needs_a_word_of_its_title_on_the_cover():
     e = {"ocr_text": "RA", "vlm_read": {"artist": "ULTRA", "title": ""}}
     assert not claude.title_seen(e, elo)
     assert claude.title_seen({**e, "ocr_text": "RA | OF THE BLUE"}, elo)
+
+
+def test_part_of_a_title_two_albums_share_names_neither(monkeypatch):
+    def c(i, title):
+        return catalog.Candidate("master", i, "Eddy Arnold", title, None, 0.0)
+    albums = [c(1, "The Wonderful World Of Eddy Arnold"), c(2, "My World"), c(3, "Cattle Call")]
+    monkeypatch.setattr(catalog, "search", lambda *a, **k: albums)
+    e = {"ocr_text": "EDDY ARNOLD", "vlm_read": {"artist": "EDDY ARNOLD", "title": "WORLD"}}
+    assert claude.rival_title(None, e, albums[0], {})
+    assert not claude.rival_title(None, {"ocr_text": "WONDERFUL WORLD"}, albums[0], {})
+    assert not claude.rival_title(None, {"ocr_text": "CATTLE"}, albums[2], {})
+
+
+def test_a_sure_reading_that_spells_out_one_record_names_it(monkeypatch):
+    def c(i, artist, title):
+        return catalog.Candidate("master", i, artist, title, None, 0.0)
+    band = "Stanley Polaski And His Orchestra"
+    rows = [c(1, band, "Beer And Pretzel Polkas"), c(2, band, "Polkas"),
+            c(3, band, "Polkas Vol. 2")]
+    monkeypatch.setattr(catalog, "search", lambda *a, **k: rows)
+    e = {"ocr_text": "BEER AND PRETZEL POLKAS"}
+    d = {"artist": band, "title": "Polka Party: Beer and Pretzel Polkas", "confident": True}
+    assert claude.spelled_record(None, d, e, {}) is rows[0]
+    assert claude.spelled_record(None, {**d, "confident": False}, e, {}) is None
+    assert claude.spelled_record(None, d, {"ocr_text": "HAWAII"}, {}) is None
+    rows[:] = [c(1, "Tchaikovsky, Artur Rodzinski", "Symphony No. 6 Pathetique")]
+    d = {"artist": "Tchaikovsky", "title": "Symphony No. 6 Pathetique", "confident": True}
+    assert claude.spelled_record(None, d, {"ocr_text": "SYMPHONY PATHETIQUE"}, {}) is None
+
+
+def test_an_unsure_answer_takes_the_credit_that_was_read():
+    def c(i, artist, title="Little Brown Jug"):
+        return catalog.Candidate("master", i, artist, title, None, 0.0)
+    plain = c(1, "The Universal-International Orchestra")
+    full = c(2, "The Universal-International Orchestra Conducted By Joseph Gershenson",
+             "Little Brown Jug / A String Of Pearls")
+    e = {"ocr_text": "Conducted By | JOSEPH GERSHENSON"}
+    assert claude.fuller_credit(plain, [plain, full], e) is full
+    assert claude.fuller_credit(plain, [plain, full], {"ocr_text": "DECCA"}) is plain
+    nobody = c(3, "Unknown Artist", "The Three Little Pigs")
+    assert claude.nobody_credited(nobody, {"artist": "The Rocking Horse Orchestra"})
+    assert not claude.nobody_credited(nobody, {"artist": ""}, {"artist": "Various"})
+    assert not claude.nobody_credited(
+        nobody, {"artist": "Playhour Records (no artist credited)"}, {"label": "Playhouse Records"})
+    assert not claude.nobody_credited(nobody, {"artist": "Playhour", "label": "Playhouse Records"})
+    lady = c(4, "Unknown Artist", "My Fair Lady: Words And Music")
+    assert not claude.nobody_credited(lady, {"artist": "My Fair Lady"})
+    assert not claude.nobody_credited(plain, {"artist": "The Rocking Horse Orchestra"})
