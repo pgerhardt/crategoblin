@@ -316,3 +316,28 @@ def test_an_unsure_name_that_contradicts_the_label_number_is_asked_again(monkeyp
     assert ask(Says(1, True), unsure=single(2, "Coke Time")) == "Coke Time"
     assert ask(Says(1, True), {**e, "ocr_text": "PERRY COMO"}) == "Just Another Polka"
     assert len(Says.prompts) == asked
+
+
+def test_a_label_number_outweighs_text_printed_the_other_way_round(con, run, monkeypatch):
+    """The sampler's title runs upside down on its own label; its number finds the record."""
+    sampler = catalog.Candidate("master", 5, "Various", "Perfect For Dancing Sampler", 1955, 0.0,
+                                exact=True)
+    monkeypatch.setattr(claude, "_cands", lambda *a: [sampler])
+    monkeypatch.setattr(claude, "answer", lambda r: {
+        "artist": "Various", "title": "Perfect For Dancing Sampler", "choice": 1,
+        "confident": True})
+
+    class Asked:
+        def ask(self, *a):
+            return None
+
+    lines = [{"text": "PERFECT FOR DANCING SAMPLER", "upside_down": 0.99}]
+
+    def pick(**cfg):
+        return claude.try_model(Asked(), con, run / "crop_0001.jpg", entry(),
+                                {**CFG, "max_upside_down_conf": 0.95, **cfg}, "m", lines)[0]
+
+    assert pick() is None  # an LP: the sleeve flipped forward was read
+    assert pick(upside_down_exact=True) is sampler
+    sampler = catalog.Candidate("master", 5, "Various", "Perfect For Dancing Sampler", 1955, 0.0)
+    assert pick(upside_down_exact=True) is None  # no number: the guard stands
