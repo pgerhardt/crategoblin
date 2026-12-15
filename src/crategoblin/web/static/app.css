@@ -201,9 +201,10 @@ button { font: inherit; }
   white-space: nowrap; min-width: 0; }
 .crate-state { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
 .crate .bar { width: 100%; margin: 0; height: 5px; display: block; }
-.crate-best { display: flex; gap: 8px; align-items: center; min-width: 0; font-size: 14px; }
+.crate-best { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; min-width: 0; font-size: 14px; }
+.sh-settled { color: var(--t-platinum); font-weight: 600; }
 .crate-best .price { font-size: 15px; }
-.crate-best .artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crate-best .artist { flex: 1 1 9em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card { display: flex; flex-direction: column; gap: 8px; padding: 14px; margin: 0 0 12px;
   border-radius: 12px; background: var(--card); border: 1px solid var(--line);
   text-decoration: none; font-size: 14px; }

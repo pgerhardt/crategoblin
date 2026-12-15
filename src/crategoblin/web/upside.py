@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import re
 
+from markupsafe import Markup
+
 from crategoblin.price.rank import money, tier
 from crategoblin.web import market
 
@@ -52,6 +54,55 @@ def line(r: dict) -> str:
     if any(e.get("sold") is not None for e in eds):
         s += f" · sold-based {eds[0].get('grade') or ''}".rstrip()
     return s
+
+
+def short_names(r: dict) -> list[str]:
+    """The editions named as briefly as tells them apart: "original" / "reissue", else their
+    full names ("1965 Chess" / "1965 Cadet"), or what their buttons say when those are one."""
+    eds = r.get("editions") or []
+    names = [str(e.get("name") or "") for e in eds]
+    if len(set(names)) < len(names):
+        return [str(x) for _, x in choices(r)][:len(eds)]
+    last = [n.split()[-1] if n.split() else "" for n in names]
+    return last if set(last) <= {"original", "reissue"} and len(set(last)) == len(last) else names
+
+
+def headline(r: dict) -> str:
+    """A record's price on one line with its pressing state: "$222 · 1974 original" once the
+    owner said which, "Check pressing · $222 original / $11 reissue" while it is open."""
+    if r.get("pressing_name"):
+        return f"{market.short(r)} · {r['pressing_name']}"
+    if r.get("pstate") == "investigate":
+        said = " / ".join(f"{edition_price(e)} {n}" for e, n in zip(r["editions"], short_names(r)))
+        return f"Check pressing · {said}"
+    return r.get("approx") or ("Value unknown" if r.get("value") is None else market.short(r))
+
+
+def headline_html(r: dict) -> Markup:
+    """The headline as a price span: its tier's colour, or the plain style of an open check,
+    an unknown value or a thin market."""
+    plain = r.get("pending") or r.get("thin") or r.get("value") is None or \
+        r.get("pstate") == "investigate"
+    if plain and not r.get("pressing_name") and r.get("pstate") != "investigate":
+        return market.price_html(r)
+    cls = "pcheck" if plain else f"t-{r.get('tier') or 'none'}"
+    return Markup('<span class="price {}">{}</span>').format(cls, headline(r))
+
+
+def unshown(recs: list[dict], rulings: dict[str, str], rkey) -> list[str]:
+    """The records whose stored pressing answer is not what their row shows: none, ever
+    (the smoke test asks). A name corrected later, or a pressing named by Fix match,
+    has overtaken the answer."""
+    out = []
+    for r in recs:
+        got = rulings.get(rkey(r))
+        if not got or got == LEGACY_HOLD or r.get("renamed") or r.get("fixed_url"):
+            continue
+        shown = r.get("held") if got == HOLD else r.get("pressing_ruled") == got and (
+            not r.get("check_pressing") and r.get("pstate") != "investigate")
+        if not shown:
+            out.append(f"{rkey(r)} {r.get('title')}: {got}")
+    return out
 
 
 def choices(r: dict) -> list[tuple[str, str]]:
@@ -156,6 +207,8 @@ def rule(recs: list[dict], rulings: dict[str, str], rkey, tiers: dict | None,
         r["pressing_ruled"] = got
         r["pressing_ids"] = [str(e["id"])]
         r["pressing"] = f"you said it's the {e['name']}"
+        r["pressing_name"] = str(e["name"])
+        r["pressing_choice"] = str(e.get("choice") or "")
         for k in ("thin", "tier_if_sold", "trust", "tier_common"):  # the common price's market
             r.pop(k, None)
         r["flip"] = False  # never FLIP on a pressing's price alone
@@ -163,6 +216,9 @@ def rule(recs: list[dict], rulings: dict[str, str], rkey, tiers: dict | None,
             r["value"] = float(e["sold"])
             r["source"] = f"sold-based {e.get('grade') or ''} price of the {e['name']} (Discogs suggestion)"
             r["price_for_sale"] = e.get("for_sale")
+            # not one seller's asking price: the few copies for sale are said beside it
+            r["sold_based"] = e.get("grade") or "VG"
+            r["asking"] = e.get("ask")
         elif e.get("ask") is not None:
             r["value"] = float(e["ask"])
             n = e.get("for_sale")

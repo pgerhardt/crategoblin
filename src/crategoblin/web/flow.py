@@ -436,40 +436,34 @@ class Flow:
 
     def crate_row(self, c) -> dict:
         recs = self.ranked(c.job)
-        sure = [r for r in recs if not r.get("check")]
-        best = max(sure, key=lambda r: (not r.get("thin"), r.get("value") or 0), default=None)
+        pause = float(self.web.get("upload_pause_seconds", 30))
         return {"id": c.job.id, "n": c.n, "label": c.label, "job": c.job,
-                "progress": progress(c.job, self.idle(c.job), float(self.web.get("upload_pause_seconds", 30))),
-                "paused": c.job.status == "uploading" and self.idle(c.job) > float(self.web.get("upload_pause_seconds", 30)),
+                "progress": progress(c.job, self.idle(c.job), pause),
+                "paused": c.job.status == "uploading" and self.idle(c.job) > pause,
                 "done": c.job.status == "done",
-                "records": len(recs), "check": len(recs) - len(sure),
-                "finds": sum(is_find(r, self.min_tier) for r in recs),
-                "best": best, "badge": badge(best) if best else ""}
+                "records": len(recs), "check": sum(bool(r.get("check")) for r in recs)}
 
     def visit_rows(self, v: Visit) -> list[dict]:
         return [self.crate_row(c) for c in self.visits.crates(v.id)]
 
     def visit_card(self, v: Visit) -> dict:
+        """A visit in short. Its best record, covers and count of finds come from the very
+        rows its list shows (visit_records), so the owner's verdicts, fixes and pressing
+        choices count here too: the best is the list's first sure one, never a wrong one."""
         rows = self.visit_rows(v)
-        recs = [(c.job, r) for c in self.visits.crates(v.id) for r in self.ranked(c.job)
-                if not r.get("check")]
-        recs.sort(key=lambda jr: (bool(jr[1].get("thin")), -(jr[1].get("value") or 0)))
-        covers, seen = [], set()
-        for j, r in recs:  # the visit's best records, each album once
-            if r.get("crop") and (r.get("kind"), r.get("id")) not in seen:
-                seen.add((r.get("kind"), r.get("id")))
-                covers.append(f"/jobs/{j.id}/thumb/{r['crop']}")
-        covers = covers[:6]
-        best = recs[0] if recs else None
-        return {"v": v, "rows": rows, "covers": covers,
-                "records": sum(r["records"] for r in rows),
-                "check": sum(r["check"] for r in rows),
-                "finds": sum(r["finds"] for r in rows),
-                "best": best[1] if best else None,
-                "best_open": f"/r/{best[0].id}/{best[1].get('kind')}-{best[1].get('id')}"
-                             f"?t={best[1]['t']:.1f}" if best else "",
-                "best_sheet": f"/jobs/{best[0].id}/sheet?t={best[1]['t']:.1f}" if best else "",
-                "busy": any(r["progress"] for r in rows)}
+        recs = [x for x in self.visit_records(v.owner, v)["sure"] if not x["r"].get("wrong_only")]
+        sure = [x for x in recs if not x["r"].get("check") and x["r"].get("kind") != "read"]
+        covers = [f"/jobs/{x['job'].id}/thumb/{x['r']['crop']}" for x in sure if x["r"].get("crop")]
+        best = sure[0] if sure else None
+        r, at = (best["r"], best["job"].id) if best else (None, "")
+        return {"v": v, "rows": rows, "covers": covers[:6],
+                "records": sum(c["records"] for c in rows),
+                "check": sum(c["check"] for c in rows),
+                "finds": sum(is_find(x["r"], self.min_tier) for x in recs),
+                "best": r,
+                "best_open": f"/r/{at}/{r.get('kind')}-{r.get('id')}?t={r['t']:.1f}" if r else "",
+                "best_sheet": f"/jobs/{at}/sheet?t={r['t']:.1f}" if r else "",
+                "busy": any(c["progress"] for c in rows)}
 
     def visit_records(self, owner: str, v: Visit, sort: str = "", only: str = "") -> dict:
         """Every record named in a visit's crates, one row per album or single (the
