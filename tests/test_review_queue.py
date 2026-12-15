@@ -169,6 +169,24 @@ def test_records_without_a_name_have_their_own_list(tmp_path):
     assert cards(c.get("/review?show=unnamed", headers=ALICE).text) == [(job, "9.0")]
 
 
+def test_a_guess_is_asked_about_first_and_saves_nothing_by_itself(tmp_path):
+    app, c, job, recs = crate(tmp_path)
+    f = app.state.store.run_dir(job) / "ranked.json"
+    blank = {**recs[0], "artist": "", "title": "", "kind": "read", "check": True, "value": None, "tier": ""}
+    f.write_text(json.dumps([
+        {**blank, "t": 7.0, "id": "t70", "why": ["seen, not named"]},
+        {**blank, "t": 9.0, "id": "t90", "why": ["seen, not named", "may say: Her – First One"]}]))
+    os.utime(f, (time.time() + 5,) * 2)
+    page = c.get("/review?show=unnamed", headers=ALICE).text
+    assert cards(page) == [(job, "9.0"), (job, "7.0")]  # the one with a guess first
+    assert page.count('class="rv-isit"') == 1
+    for word in (">Discard<", ">Hold<", ">Same as before<", ">Same as after<"):
+        n = page.count(word)
+        assert n == (2 if word in (">Discard<", ">Hold<") else 1), word
+    assert c.get(f"/jobs/{job}/isit?artist=Nobody&title=zzqx", headers=ALICE).json() == {}
+    assert not app.state.store.reviewed(app.state.store.get(job).owner, job)
+
+
 def test_an_unknown_cover_is_not_kept_when_undone(tmp_path):
     app, c, job, recs = crate(tmp_path)
     f = app.state.store.run_dir(job) / "ranked.json"

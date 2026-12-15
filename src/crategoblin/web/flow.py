@@ -1012,7 +1012,9 @@ class Flow:
                 return bool(c["r"].get("title") or c["r"].get("artist"))
             cards = [c for g in groups for c in g["cards"] if wanted(c)]
             n_unnamed = sum(self.waits(c) and not named(c) for g in groups for c in g["cards"])
-            if show not in ("all", "unnamed"):  # these stay in crate and video order
+            if show == "unnamed":  # a guess to say yes to first; else crate and video order
+                cards.sort(key=lambda c: not c.get("guess"))
+            elif show != "all":
                 cards.sort(key=lambda c: -self.stake(c))
             return pages.TemplateResponse(request, "review.html", {
                 "tab": "review", "only": "", "at": "", "queue": True, "show": show,

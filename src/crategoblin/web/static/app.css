@@ -607,3 +607,17 @@ form[action^="/unknown/"] button { min-height: 44px; }
   border: 0; color: #fff; font-size: 22px; }
 .hits .h, .hits .b { display: none; }
 .hits .b-value { display: inline-block; }
+
+/* "Is it this?" on a record without a name: the closest match, one tap to say yes */
+.rv-isit { margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.rv-isit[hidden], .rv-isit img[hidden] { display: none; }
+.rv-isit h3 { margin: 0 0 8px; font-size: 16px; }
+.rv-isit-is { display: flex; gap: 12px; align-items: flex-start; }
+.rv-isit-is img { width: 112px; height: 112px; object-fit: cover; border-radius: 8px; flex: none; background: var(--line); }
+.rv-isit-is b { font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+.rv-isit-is p { margin: 4px 0 0; font-size: 14px; }
+.rv-isit mark { background: #ffe58a; color: #111; border-radius: 3px; padding: 0 3px; }
+.rv-isit-btns { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; margin-top: 12px; }
+.rv-isit-btns button { min-height: 48px; font-size: 16px; font-weight: 600; border-radius: 10px; margin: 0;
+  border: 1px solid var(--line); background: none; color: var(--fg); }
+.rv-isit-btns .rv-yes { background: #1d7a3a; color: #fff; border-color: #1d7a3a; }

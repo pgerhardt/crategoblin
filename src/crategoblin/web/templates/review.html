@@ -22,6 +22,9 @@
     {% if c.crop %}{{ stepper(c.job, c.crop, "/jobs/" ~ c.job.id ~ "/still/" ~ c.crop ~ "?v=2") }}{% endif %}
     {% if r.art and not no %}<a href="/art/{{ r.art }}" target="_blank"><img src="/art/{{ r.art }}" alt="Catalog picture" loading="lazy" onerror="this.parentNode.remove()"></a>{% endif %}
   </div>
+  {% if c.guess and c.sides and not c.verdict and not r.row_ruled %}<div class="rv-isit" hidden aria-live="polite"><h3>{{ w.rv_isit }}</h3>
+    <div class="rv-isit-is"><img alt="" hidden><div><b></b><p class="rv-isit-no"></p><p class="rv-isit-why quiet"></p></div></div>
+    <div class="rv-isit-btns"><button type="button" class="rv-yes"></button><button type="button" class="rv-skip">{{ w.rv_skip }}</button></div></div>{% endif %}
   {% if c.sides %}<div class="rv-sides">
     {% for way, n in c.sides %}{% if n %}<a class="rv-side" href="/jobs/{{ c.job.id }}/results#rec={{ c.job.id }}/{{ n.rkey }}" data-sheet-open="/jobs/{{ c.job.id }}/sheet?t={{ n.rkey }}" data-near="{{ c.job.id }}-{{ n.rkey }}">
       {% if n.crop %}<img src="/jobs/{{ c.job.id }}/thumb/{{ n.crop }}" alt="" width="56" height="56" loading="lazy">{% endif %}
