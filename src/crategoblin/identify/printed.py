@@ -214,16 +214,25 @@ def box_set(con, entry: dict) -> dict | None:
     return {"artist": r[1], "title": r[2], "year": r[3], "master_id": str(r[0])}
 
 
-def box_sets(con, entries: list[dict]) -> int:
-    """Name the discs of a label's own box set after the box; how many."""
-    n = 0
-    for e in entries:
+def box_sets(con, entries: list[dict], max_gap: float = 3.0) -> int:
+    """Name the discs of a label's own box set after the box, with the neighbouring views that
+    carry the same old name (one of them may show less of the label); how many."""
+    def ids(e: dict) -> tuple:
+        return e.get("master_id"), e.get("release_id")
+
+    n, old = 0, [ids(e) for e in entries]
+    for i, e in enumerate(entries):
         new = box_set(con, e)
-        if new:
-            if e.get("method"):
-                e["box_overruled"] = f"{e.get('artist')} - {e.get('title')}"
-            e.pop("release_id", None)
-            e.update(new, method=e.get("method") or "ocr")
+        if not new:
+            continue
+        for o, was in zip(entries, old, strict=True):
+            if o is not e and (was != old[i] or not any(was)
+                               or abs(float(o["t"]) - float(e["t"])) > max_gap):
+                continue
+            if o.get("method"):
+                o.setdefault("box_overruled", f"{o.get('artist')} - {o.get('title')}")
+            o.pop("release_id", None)
+            o.update(new, method=o.get("method") or "ocr")
             n += 1
     return n
 

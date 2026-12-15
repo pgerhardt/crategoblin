@@ -166,8 +166,12 @@ def test_a_disc_of_the_labels_own_box_is_named_after_the_box():
         con.execute("INSERT INTO masters_fts(rowid, artist, title) VALUES (?,?,?)", (i, a, t))
     e = {"ocr_text": "LISTENER'S | DIGEST | 45 EP | Grieg | CONCERTO IN A MINOR",
          "vlm_read": {"label": "RCA Victor", "artist": "Artur Rubinstein"},
-         "artist": "Edvard Grieg", "title": "Concerto", "release_id": "9", "method": "vlm"}
-    assert printed.box_sets(con, [e]) == 1
+         "artist": "Edvard Grieg", "title": "Concerto", "release_id": "9", "method": "vlm",
+         "t": 15.6}
+    again = {k: e[k] for k in ("artist", "title", "release_id", "method")} | {"t": 17.0}
+    later = {**again, "t": 40.0}
+    assert printed.box_sets(con, [e, again, later]) == 2
+    assert again["master_id"] == "1" and later["release_id"] == "9"
     assert (e["master_id"], e["title"]) == ("1", "The RCA Victor Listener's Digest")
     assert "release_id" not in e and e["box_overruled"] == "Edvard Grieg - Concerto"
     assert printed.box_set(con, {"ocr_text": "GRIEG", "vlm_read": {"label": "RCA Victor"}}) is None
