@@ -116,6 +116,25 @@ def test_the_phone_gets_the_finds_count_of_the_visits_card(tmp_path):
     assert "1 find<" in c.get("/visits").text.replace("1 find ", "1 find<")
 
 
+def test_the_shops_price_and_notes_show_on_the_row_and_the_sheet(tmp_path):
+    app, c, namer = make(tmp_path)
+    vid = c.post("/api/live/visits", content=b'{"name": "Books"}').json()["id"]
+    job = c.post("/api/live/crates", content=json.dumps({"visit": vid})).json()["id"]
+    uk = {"note": "UK import", "sure": True, "country": "UK"}
+    namer.names = {0: {**by_title("Love Is"), "store_price": 12.0,
+                       "store_notes": [uk, {"note": "Promo", "sure": False}]},
+                   1: {**by_title("Concierto"), "store_unread": True}}
+    still(c, job, 0, 1.0)
+    still(c, job, 1, 9.0)
+    assert app.state.live.step()
+    assert "Store $12" in c.get(f"/visits/{vid}").text
+    row = next(r for r in c.get(f"/api/live/crates/{job}").json()["records"] if r["store"])
+    assert row["store"] == 12.0 and row["title"].startswith("Love Is")
+    sheet = c.get(f"/jobs/{job}/sheet?t=1.0").text
+    assert "Store: $12, online from $" in sheet and "UK import · Promo (possible)" in sheet
+    assert "Store note: not read" in c.get(f"/jobs/{job}/sheet?t=9.0").text
+
+
 def test_stills_are_named_in_batches_and_alerted_once_each(tmp_path):
     sent = []
     app, c, namer = make(tmp_path, sent)

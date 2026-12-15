@@ -80,6 +80,8 @@ W = {
     "rv_clear": "Clear the text",
     "rv_not_this": "Not this record",
     "on_label": "On the label",
+    "store": "Store",
+    "store_unread": "Store note: not read",
     "rv_app_said": "The app said:",
     "rv_marked_wrong": "Marked wrong. Tell us what it is if you know.",
     "rv_what": "What is it?",

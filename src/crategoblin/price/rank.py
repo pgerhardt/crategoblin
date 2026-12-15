@@ -23,6 +23,7 @@ from itertools import pairwise
 
 from rapidfuzz import fuzz, utils
 
+from crategoblin.identify import storenote
 from crategoblin.price import confidence as conf_mod
 from crategoblin.price.discogs import Client, DiscogsError
 
@@ -94,6 +95,9 @@ class Priced:
     set_seen: dict = field(default_factory=dict)  # sides/discs read off its label (sets.py)
     handwriting: str = ""             # an act's name written on the cover by hand
     sleeve: str = ""                  # 45s: "loose", "picture sleeve", ... (identify/sleeve.py)
+    store_price: float | None = None  # on the shop's sticker or note (identify/storenote.py)
+    store_notes: list = field(default_factory=list)  # [{"note": "UK import", "sure": True}]
+    store_unread: bool = False        # the shop's note is there, its price was not read
     errors: list[str] = field(default_factory=list)
 
     @property
@@ -363,6 +367,8 @@ def _refined(client: Client, p: Priced, quest_masters: set[str], con, acfg) -> P
     q = Priced(p.t, p.artist, p.title, p.kind, p.id)
     q.sightings, q.crop, q.conf, q.why = p.sightings, p.crop, p.conf, list(p.why)
     q.reads, q.text, q.name_read, q.catno = p.reads, p.text, p.name_read, p.catno
+    q.handwriting, q.sleeve = p.handwriting, p.sleeve
+    q.store_price, q.store_notes, q.store_unread = p.store_price, p.store_notes, p.store_unread
     lookup(client, q, quest_masters, con, acfg)
     return q
 
@@ -392,6 +398,8 @@ def records(preds: list[dict], ccfg: dict | None = None) -> list[Priced]:
             for k in ("vlm_read", "claude_read"):
                 if isinstance(e.get(k), dict):
                     p.reads.append(e[k])
+        noted = {c: f for e in es for c, f in (e.get("store") or {}).items()}
+        vars(p).update(storenote.settle(noted, list(noted), p.title))
         p.handwriting = next((e["handwriting"] for e in es if e.get("handwriting")), "")
         sleeves = [e["sleeve"] for e in es if e.get("sleeve")]
         p.sleeve = max(set(sleeves), key=sleeves.count) if sleeves else ""
@@ -700,7 +708,7 @@ def finalize(out: list[Priced], cfg: dict) -> None:
     for p in out:
         p.tier = tier(p.value, cfg["tiers"])
         p.trust = price_trust(p, cfg.get("price_trust"))
-        profit = flip_profit(p.value, cfg["flip"])
+        profit = flip_profit(p.value, cfg["flip"], p.store_price)
         ccfg = cfg.get("confidence") or {}
         sure = round(p.conf, 6) >= ccfg.get("flip_min", 0.0)  # 0.7999999 is 0.8
         thin_n = int((cfg.get("price_trust") or {}).get("thin_listings", 0))

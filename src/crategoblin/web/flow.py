@@ -52,12 +52,18 @@ def back_to(url: str, default: str) -> str:
     return url if url.startswith("/visits/") and "//" not in url else default
 
 
+def overpriced(r: dict) -> bool:
+    """The shop's sticker asks as much as the record goes for online, or more: money alone
+    does not make it a find (it stays in its crate's list)."""
+    return bool(r.get("store_price")) and (r.get("value") or 0) <= r["store_price"]
+
+
 def is_find(r: dict, min_tier: str) -> bool:
     """Worth a look: a flip, a want-list hit, a dearer pressing to check, or min_tier+.
     One disc of a set whose other discs were not seen is none (its price is the set's)."""
     return wanted(r) or not r.get("check") and not r.get("set_missing") and bool(
         r.get("flip") or r.get("check_pressing")
-        or not r.get("thin") and rank(r.get("tier")) >= rank(min_tier))
+        or not overpriced(r) and not r.get("thin") and rank(r.get("tier")) >= rank(min_tier))
 
 
 def badge(r: dict) -> str:
