@@ -89,3 +89,16 @@ def test_the_act_printed_on_the_cover_counts_too():
     a = row(47.0, "Offenbach / Boston Pops Orchestra", "Gaîté Parisienne / Les Patineurs", "1")
     b = row(47.9, "Offenbach", "Gaîté Parisienne", "2")
     assert merge.better_named(a, b) is a
+
+
+def test_an_unnamed_view_that_reads_as_its_neighbour_is_folded():
+    skaggs = {"t": 25.0, "artist": "Ricky Skaggs", "title": "Honey (Open That Door)",
+              "master_id": "1", "method": "vlm"}
+    def view(artist, title, t=25.9):
+        return {"t": t, "vlm_read": {"artist": artist, "title": title}}
+    again = merge.absorb_read([dict(skaggs), view("Ricky Skaggs", "Honey (Open That Door)")])
+    assert [o.get("absorbed_t") for o in again] == [[25.9]]
+    for other in (view("Ricky Skaggs", "Highway 40 Blues"), view("Emmylou Harris", "Honey"),
+                  view("", "Honey (Open That Door)"),
+                  view("Ricky Skaggs", "Honey (Open That Door)", t=40.0)):
+        assert len(merge.absorb_read([dict(skaggs), other])) == 2

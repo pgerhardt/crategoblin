@@ -144,6 +144,42 @@ def better_named(a: dict, b: dict, con=None) -> dict:
     return b if fit(b) > fit(a) else a
 
 
+def reads_as(entry: dict, named: dict) -> bool:
+    """One reading of an unnamed view gives both the act and a whole title (one side of a
+    single will do) of the named record. The act or the title alone is not enough: two discs of
+    one set, or two records by one act, often stand side by side."""
+    from crategoblin.identify import vlm
+
+    sides = [w for s in [str(named.get("title") or ""), *str(named.get("title") or "").split(" / ")]
+             if len(w := _words(s)) >= 2]
+    act = vlm._fold(named.get("artist") or "")
+    for r in (entry.get("vlm_read"), entry.get("claude_read"), *(entry.get("vlm_alts") or [])):
+        who, title = vlm._fold(str((r or {}).get("artist") or "")), _words((r or {}).get("title"))
+        if (len(who.split()) >= 2 and title and fuzz.token_set_ratio(who, act) >= 90
+                and any(fuzz.token_sort_ratio(" ".join(sorted(title)), " ".join(sorted(s))) >= 85
+                        for s in sides)):
+            return True
+    return False
+
+
+def absorb_read(entries: list[dict], max_gap: float = 3.0) -> list[dict]:
+    """Fold an unnamed view into the named record right before or after it that it reads as."""
+    order = sorted(entries, key=lambda e: e["t"])
+    out: list[dict] = []
+    for i, e in enumerate(order):
+        if identity(e) is None and not e.get("glimpse"):
+            near = [o for o in (out[-1] if out else None, order[i + 1] if i + 1 < len(order)
+                                else None) if o is not None and identity(o) is not None]
+            home = next((o for o in near if reads_as(e, o) and min(
+                abs(float(t) - float(e["t"])) for t in
+                (o["t"], o.get("t_first", o["t"]), *o.get("merged_t", []))) <= max_gap), None)
+            if home is not None:
+                home.setdefault("absorbed_t", []).append(e["t"])
+                continue
+        out.append(e)
+    return out
+
+
 def merge_adjacent(entries: list[dict], max_gap: float = 3.0, absorb_unnamed: bool = True,
                    by_catno: bool = False, variants: bool = False, con=None) -> list[dict]:
     """Drop entries that repeat the record named just before them.

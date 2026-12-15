@@ -128,6 +128,7 @@ printed_label = true     # the label printed on the cover picks between albums o
 merge_duplicates = true  # after naming, fold neighbouring crops that name the same record
 merge_max_gap_seconds = 3.0
 merge_variants = true    # ... also two catalog entries of one cover: same act, one title inside the other
+merge_absorb_read = true # ... and an unnamed view whose own reading gives the act and title next to it
 glimpse_min_score = 85   # a record seen only for a moment ([video] glimpse_seconds) is listed when OCR
 glimpse_min_artist = 85  # ... names it this surely, or the artist the local model read is its artist
 merge_absorb_unnamed = false # ... and unnamed crops between two views of the same record
