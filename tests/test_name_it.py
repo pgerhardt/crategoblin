@@ -96,8 +96,7 @@ def test_a_partial_fit_is_called_one(tmp_path):
 
 
 @needs_browser
-@pytest.mark.parametrize("act,first", [("dunno", "rate "), ("unknown", "unknown "),
-                                       ("repeat", "mark "), ("none", "mark ")])
+@pytest.mark.parametrize("act,first", [("dunno", "rate "), ("unknown", "unknown ")])
 def test_the_plain_choices_still_take_it_off_the_list(tmp_path, act, first):
     log = drive(tmp_path, ["nameIt.click()", f"$('[data-act={act}]').click()", "log()"])
     got = saved(log)
@@ -114,7 +113,7 @@ def test_two_boxes_opened_at_once_each_show_their_own_matches(tmp_path):
 
 
 @needs_browser
-@pytest.mark.parametrize("act", ["dunno", "none"])
+@pytest.mark.parametrize("act", ["dunno", "unknown"])
 def test_the_next_record_is_at_the_top_after_an_answer_and_undo_comes_back(tmp_path, act):
     """It used to scroll before the answered card went, and ended one record too far."""
     where = ("calls.push('TOP '+[].filter.call(document.querySelectorAll('.rv'),function(r){"
@@ -127,3 +126,20 @@ def test_the_next_record_is_at_the_top_after_an_answer_and_undo_comes_back(tmp_p
     tops = [x for x in log if x.startswith("TOP ")]
     assert tops == ["TOP 9.0 Not named yet (3)", "TOP 7.0 Not named yet (4)"]
     assert "|guess=true|open=true|items=1|" in log[-1]  # undone: the guess is filled in again
+
+
+@needs_browser
+@pytest.mark.parametrize("row,button", [("discard", ".rv-btns [data-row]"),
+                                        ("repeat", ".rv-as[data-row=repeat]"), ("after", ".rv-as[data-row=after]")])
+def test_one_tap_takes_a_card_off_and_undo_brings_it_back(tmp_path, row, button):
+    near = "calls.push('NEAR '+$('[data-near$=\"-9.0\"] b').textContent)"
+    second = f"document.querySelectorAll('.rv')[1].querySelector('{button}').click()"
+    log = drive(tmp_path, [second, "calls.push('LEFT '+document.querySelectorAll('.rv')[1].hidden)", near,
+                           "$('.rv-toast button').click()",
+                           "calls.push('LEFT '+document.querySelectorAll('.rv')[1].hidden)", near],
+                at=(7.0, 9.0, 11.0))
+    assert saved(log) == [f"mark rkey=9.0&amp;name=row&amp;value={row}".replace("&amp;", "&"),
+                          "mark rkey=9.0&name=row&value="]  # its own state: no verdict with it
+    assert [x for x in log if x.startswith("LEFT")] == ["LEFT true", "LEFT false"]
+    says = [x for x in log if x.startswith("NEAR")]
+    assert says[0] != "NEAR Not named yet" and says[1] == "NEAR Not named yet"

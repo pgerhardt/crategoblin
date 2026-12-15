@@ -710,11 +710,11 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         form = {k: v[0] for k, v in parse_qs((await request.body()).decode()[:2000]).items()}
         name, value = form.get("name", ""), form.get("value", "")
         ok = {"pressing": ("up", "common", "held", ""), "missed": ("1", ""),
-              "row": ("repeat", "none", "")}  # same record as the one before / not a record
+              "row": (*verdicts.ROW_GONE, "")}  # the same record as its neighbour, or no record to list
         if name not in ok or not (value in ok[name] or (name == "pressing" and value.isdigit()
                                                         and len(value) <= 12)):
             raise HTTPException(400, "pressing: an edition's release id, up, common, held or "
-                                     "empty; missed: 1 or empty; row: repeat, none or empty")
+                                     "empty; missed: 1 or empty; row: repeat, after, discard, none or empty")
         f = store.run_dir(job_id) / "ranked.json"
         recs = json.loads(f.read_text()) if f.exists() else []
         r = next((r for r in recs if rkey(r) == form.get("rkey")), None)

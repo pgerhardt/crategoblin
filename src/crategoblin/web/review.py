@@ -144,8 +144,29 @@ def cards(job, run: Path, recs: list[dict], done: dict[str, dict],
             "seen": [s for s in seen.get((r.get("kind"), str(r.get("id"))), [])] if len(
                 seen.get((r.get("kind"), str(r.get("id"))), [])) > 1 else [],
             "prev": _before(order, r), "guess": guess(r),
+            # a record without a name: what it stood between in the crate
+            "sides": [] if r.get("title") or r.get("artist") else [
+                ("before", _beside(order, r, done, -1)), ("after", _beside(order, r, done, 1))],
         })
     return out
+
+
+def _beside(order: list[dict], r: dict, done: dict[str, dict], way: int) -> dict | None:
+    """The record next to `r` in its crate (way -1: before it, 1: after), under the name the
+    owner gave it if any. Views the owner took out of the crate are passed over."""
+    t = float(r.get("t") or 0)
+    near = [x for x in order if (float(x.get("t") or 0) - t) * way > 0 and not x.get("row_ruled")]
+    if not near:
+        return None
+    x = near[-1] if way < 0 else near[0]
+    k = verdicts.rkey(x)
+    d = done.get(k) or {}
+    said = (d.get("correction") or "") if (d.get("kind"), str(d.get("id"))) == (
+        x.get("kind"), str(x.get("id"))) else ""
+    sure = bool(said) or d.get("verdict") == 1 or not (x.get("check") or x.get("wrong_only"))
+    return {"rkey": k, "t": float(x.get("t") or 0), "crop": x.get("crop") or "",
+            "title": said or x.get("title") or "", "artist": "" if said else x.get("artist") or "",
+            "sure": sure}
 
 
 def _before(order: list[dict], r: dict) -> dict | None:

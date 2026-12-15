@@ -16,6 +16,9 @@ def rkey(r: dict) -> str:
     return f"{float(r['t']):.1f}"
 
 
+# the owner's "row" marks that take a view off the crate's list: the same record as the one
+# before or after it, a picture with no record or one too blurred to name, no record at all
+ROW_GONE = ("repeat", "after", "discard", "none")
 HOLD = 2  # Review's "Hold": looked at, not decided; changes nothing shown
 
 

@@ -7,7 +7,8 @@
   var SAID = { "1": "Marked right.", "2": "Held: it is in the Held list.",
     dunno: "Marked wrong, name unknown.", unknown: "Kept in Unknown covers.",
     repeat: "Counted once: same record as the one before.",
-    none: "Left out: not a record." };
+    none: "Left out: not a record.", discard: "Discarded.",
+    after: "Counted once: same record as the one after." };
   function post(url, body) {
     return fetch(url, { method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: body
@@ -57,7 +58,7 @@
   // before that ended past the next record
   function next(card) {
     var n = card.nextElementSibling;
-    while (n && (n.hidden || n.dataset.v !== "0")) n = n.nextElementSibling;
+    while (n && (n.hidden || n.dataset.ruled || n.dataset.v !== "0")) n = n.nextElementSibling;
     if (n) n.scrollIntoView({ behavior: "instant", block: "start" });
     return !!n;
   }
@@ -65,15 +66,23 @@
     var a = document.querySelector('.chips [aria-current="true"]');
     if (a) a.textContent = a.textContent.replace(/\((\d+)\)/, function (_, n) { return "(" + (Number(n) + d) + ")"; });
   }
+  // the cards that show this one as their "Before" or "After" say what became of it
+  function tellNear(card, text) {
+    document.querySelectorAll('[data-near="' + card.dataset.job + "-" + card.dataset.rkey + '"] b').forEach(function (b) {
+      if (b.dataset.was === undefined) b.dataset.was = b.textContent;
+      b.textContent = text || b.dataset.was;
+    });
+  }
   function unnamed(card) { return card.classList.contains("rv-blank"); }
   // the card leaves; Undo brings it back as it was and clears what was saved
   function leave(card, text, undo) {
     card.hidden = true;
+    if (unnamed(card)) tellNear(card, text.replace(/\.$/, ""));
     if (!next(card)) text += " That was the last one.";
     badge(-1); progress(1); chip(-1);
     say(text, function () {
       undo().then(function () {
-        card.hidden = false; badge(1); progress(-1); chip(1);
+        card.hidden = false; tellNear(card, ""); badge(1); progress(-1); chip(1);
         pressed(card, 0);
         if (unnamed(card) && window.cgFixReset) window.cgFixReset(card.querySelector(".rv-fix"));
         card.scrollIntoView({ block: "start" });
@@ -91,7 +100,7 @@
   }
   var list = document.querySelector(".rv-list");
   list.addEventListener("click", function (e) {
-    var b = e.target.closest(".rv-btns button, .rv-alts button, .rv-pick");
+    var b = e.target.closest(".rv-btns button, .rv-alts button, .rv-pick, .rv-as");
     if (!b) return;
     var card = b.closest(".rv");
     if (b.classList.contains("rv-pick")) {  // this pressing: the name is right too
@@ -107,6 +116,22 @@
         card.querySelectorAll(".rv-pick").forEach(function (x) { x.disabled = false; });
         say("Not saved: no connection? Tap it again.");
       });
+      return;
+    }
+    if (b.dataset.row !== undefined) {  // Discard, Same as before / after: one tap, its own state
+      var row = b.dataset.row;
+      b.disabled = true;
+      mark(card, "row", row).then(function () {
+        b.disabled = false;
+        if (!row) {  // "Put it back", from the Reviewed list
+          var told = card.querySelector(".rv-ruled");
+          if (told) told.remove();
+          card.removeAttribute("data-ruled");
+          b.dataset.row = "discard"; b.textContent = "Discard";
+          return say("Back in your list.");
+        }
+        leave(card, SAID[row], function () { return mark(card, "row", ""); });
+      }).catch(function () { b.disabled = false; say("Not saved: no connection? Tap it again."); });
       return;
     }
     if (b.dataset.act) {  // a choice under "What is it?" (Wrong is already saved)

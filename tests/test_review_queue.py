@@ -166,3 +166,40 @@ def test_an_unknown_cover_is_not_kept_when_undone(tmp_path):
     assert len(known()) == 1
     assert c.post(f"/jobs/{job}/unknown", data={"t": "7.0", "remove": "1"}, headers=ALICE).json() == {"removed": True}
     assert known() == []
+
+
+def test_an_unnamed_card_shows_what_it_stood_between_and_discard_is_its_own_state(tmp_path):
+    app, c, job, recs = crate(tmp_path)
+    f = app.state.store.run_dir(job) / "ranked.json"
+    blank = {"artist": "", "title": "", "kind": "read", "check": True, "why": ["seen, not named"]}
+    f.write_text(json.dumps([
+        {**recs[0], "t": 5.0, "title": "First One", "artist": "Her", "check": False},
+        {**recs[0], **blank, "t": 8.0, "id": "t80"}, {**recs[0], **blank, "t": 9.0, "id": "t90"},
+        {**recs[0], "t": 12.0, "id": "99", "title": "Last One", "artist": "Him", "check": True}]))
+    os.utime(f, (time.time() + 5,) * 2)
+
+    def sides(t, show="unnamed"):
+        page = c.get(f"/review?show={show}", headers=ALICE).text
+        card = page.split(f'data-rkey="{t}"', 1)[1].split("</section>")[0]
+        return [re.sub(r"<[^>]+>|\s+", " ", x).split() for x in
+                re.findall(r'class="rv-side[ "](.*?)</(?:a|p)>', card, re.DOTALL)], card
+    (before, after), card = sides("8.0")
+    assert ["Before", "0:05", "First", "One", "Her"] == [w for w in before if w in "Before 0:05 First One Her"]
+    assert "Not named yet" in " ".join(after) and "0:09" in after
+    assert 'data-row="discard">Discard<' in card and 'data-act="none"' not in card
+    assert f'data-sheet-open="/jobs/{job}/sheet?t=5.0"' in card
+    (_, after), _ = sides("9.0")
+    assert "Last One" in " ".join(after) and "unsure" in after
+    say = lambda v: c.post(f"/jobs/{job}/mark", data={"rkey": "9.0", "name": "row", "value": v},
+                           headers=ALICE).status_code
+    flow, j = app.state.flow, app.state.store.get(job)
+    n = len(flow.fixed(j.owner, j, flow.ranked(j)))
+    for v in ("discard", "after", "repeat"):
+        assert say(v) == 200
+        assert cards(c.get("/review?show=unnamed", headers=ALICE).text) == [(job, "8.0")]
+        assert (job, "9.0") in cards(c.get("/review?show=done", headers=ALICE).text)
+        assert len(flow.fixed(j.owner, j, flow.ranked(j))) == n - 1
+        assert "Last One" in " ".join(sides("8.0")[0][1])  # the next real one
+    say("discard")
+    assert ">Put it back<" in sides("9.0", "done")[1] and "You discarded" in sides("9.0", "done")[1]
+    assert say("") == 200 and len(cards(c.get("/review?show=unnamed", headers=ALICE).text)) == 2
