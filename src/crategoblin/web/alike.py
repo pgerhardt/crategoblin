@@ -1,8 +1,7 @@
 """Search results with the same name: what tells the Discogs entries apart.
 
 Release data comes from the read-only Discogs client. What is the same on all is said once;
-each entry then gives only what differs, what a label or cover shows first, the run-out (which
-a video does not show) after it. Nothing is picked for the owner."""
+each entry then gives only what differs, in a few words, with its matrix text and prices. Nothing is picked for the owner."""
 from __future__ import annotations
 
 import re
@@ -55,35 +54,60 @@ def _same(a: str) -> str:
     return re.sub(r"[^a-z0-9]", "", a.lower())
 
 
+def _plain(s: str) -> str:
+    """A note's sentence in normal case, without the usual run-up to the point."""
+    s = re.sub(r"^.{0,120}?\b(?:identical|same as|similar)\b.{0,80}?\bexcept\b(?: that| for)?[:,]?\s*", "", s,
+               flags=re.IGNORECASE)
+    s = re.sub(r"\b[A-Z]{4,}\b", lambda m: m.group().lower(), s).strip()
+    return s[:1].upper() + s[1:]
+
+
+def matrix_of(d: dict, f: dict) -> str:
+    """The matrix or run-out text Discogs lists, else what the notes give for it."""
+    mx = ", ".join(filter(None, (f["On the label"], f["Run-out"])))
+    if mx:
+        return _cut(mx, 90)
+    for x in _sentences(_clean_lines(d.get("notes"))):
+        if at := re.search(r"matrix|run.?out", x, re.IGNORECASE):
+            got = re.findall(r"\b[A-Z]{0,4}-?\d{2,}[A-Z0-9-]*(?: [A-Z0-9]{1,2}\b)?", x[at.end():])
+            if got:
+                return ", ".join(dict.fromkeys(got))[:90]
+    return ""
+
+
+def _format(words: str) -> str:
+    size = {'7"': "7-inch", '10"': "10-inch", '12"': "12-inch"}
+    w = [size.get(x, x) for x in words.split(", ")]
+    return " ".join(x for x in w if x in size.values() or x in ("EP", "Single", "LP", "Promo"))
+
+
 def compare(rels: dict[str, dict]) -> dict:
-    """{ref: release data} -> {"same": text, "tell": whether a label or cover may show it,
-    "each": {ref: {"diff": [[what, value]], ...}}}"""
+    """{ref: release data} -> {"head": one line for all of them, "each": {ref: {"line": what
+    sets it apart, in a few words, "more": the whole note, "matrix", ...}}}"""
     f = {ref: facts(d) for ref, d in rels.items()}
-    names = list(next(iter(f.values())))
-    differ = [k for k in names if len({_same(x[k]) for x in f.values()}) > 1]
     first = next(iter(f.values()))
-    same = [first[k] for k in ("Format", "Year", "Country", "Label") if k not in differ and first[k]]
+    differ = [k for k in first if len({_same(x[k]) for x in f.values()}) > 1]
     notes = {ref: _sentences(_clean_lines(d.get("notes"))) for ref, d in rels.items()}
     shared = set.intersection(*({_same(x) for x in n} for n in notes.values()))
-    each, tell = {}, any(k in PARTS and sum(bool(x[k]) for x in f.values()) > 1 for k in differ)
+    each = {}
     for ref, d in rels.items():
-        own = " ".join(x for x in notes[ref] if _same(x) not in shared)
-        tell = tell or bool(SEEN.search(own))
-        diff = [[k, f[ref][k] or "not given"] for k in differ if k in PARTS]
-        if any(_same(x) not in shared for n in notes.values() for x in n):
-            diff.append(["Notes", (own[:420] + ("…" if len(own) > 420 else "")) or "nothing that differs"])
-        diff += [[k, f[ref][k] or "not given"] for k in differ if k not in PARTS]
-        com = d.get("community") or {}  # and, for the confirm box, a few lines to check against
-        mx = ", ".join(filter(None, (f[ref]["On the label"], f[ref]["Run-out"])))
-        if not mx and re.search(r"matrix|run.?out", str(d.get("notes") or ""), re.IGNORECASE):
-            mx = "in its notes on Discogs"
-        first = [x for x in _sentences(own) if SEEN.search(x)] or _sentences(own)
+        own = [x for x in notes[ref] if _same(x) not in shared] if len(rels) > 1 else []
+        point = _cut(_plain(([x for x in own if SEEN.search(x)] or own or [""])[0]), 160)
+        said = [f"{k}: {f[ref][k] or 'not given'}" for k in differ if k in PARTS]
+        com = d.get("community") or {}
         about = [f[ref]["Label"], f[ref]["Country"], f[ref]["Year"], f[ref]["Format"]]
-        each[ref] = {"about": " \u00b7 ".join(x for x in about if x), "matrix": _cut(mx, 90),
-                     "note": _cut(first[0], 220) if first and len(rels) > 1 else "", "diff": diff, "have": com.get("have") or 0, "want": com.get("want") or 0,
+        each[ref] = {"about": " \u00b7 ".join(x for x in about if x), "line": ". ".join(said),
+                     "note": point, "more": _cut(" ".join(own), 900) if own else "",
+                     "matrix": matrix_of(d, f[ref]),
+                     "have": com.get("have") or 0, "want": com.get("want") or 0,
                      "lowest": d.get("lowest_price"), "for_sale": d.get("num_for_sale") or 0,
                      "pictures": min(6, len(d.get("images") or [])), "id": str(d.get("id") or ref[1:])}
-    return {"same": " · ".join(same), "tell": tell, "each": each}
+    same = [_format(first["Format"]) if "Format" not in differ else "",
+            first["Year"] if "Year" not in differ else "", first["Country"] if "Country" not in differ else ""]
+    what = first["Label"] if "Label" not in differ and first["Label"] else "this name"
+    inside = ", ".join(x for x in same if x)
+    return {"head": f"{len(rels)} Discogs entries for {what}" + (f" ({inside})" if inside else ""),
+            "each": each}
 
 
 def _clean_lines(s) -> str:
