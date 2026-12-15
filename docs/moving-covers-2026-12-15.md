@@ -47,7 +47,7 @@ empty crate no longer counts as a listed record.
 
 | | fresh stills | older stills |
 |---|---|---|
-| frames looked at | 748 | 743 |
+| frames looked at | 748 | 742 |
 | rows added (first round included) | 4 | 7 |
 | real missed records | 4 | 7 |
 | junk or repeats | 0 | 0 |
@@ -65,3 +65,10 @@ answers already stored and is wrong. Without stored answers, on 4 videos: 47 to 
 written for the short flashes, 29 to 76 s now that the title is read first (for most frames that one question
 settles it). The reading runs while the paid step waits for the network, which hides part of it.
 Colour signatures cannot replace it: a limit that skips a third of the frames loses two records.
+
+## "Not named yet" rows in the existing crates (pmg's yes, 2026-12-15 13:44Z)
+
+94 rows were added to 20 crates after the rows already there; 65 show in Review, the rest are in
+second copies of the same videos. No older row, verdict or mark changed. Backup and `undo.py`:
+`data/unnamed-backup-20261215-064805/`. Review has a "Not named yet" list (`/review?show=unnamed`),
+in crate and video order, with the whole still first.

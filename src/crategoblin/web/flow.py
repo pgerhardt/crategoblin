@@ -979,7 +979,7 @@ class Flow:
             first. Rated records leave the queue ("Rated" shows them again)."""
             v = mine(request, visit) if visit else None
             show = "done" if rated else show  # old links: ?rated=1
-            show = show if show in ("held", "done", "all") else ""
+            show = show if show in ("unnamed", "held", "done", "all") else ""
             if show == "all" and v is None:  # every record: one visit at a time, newest first
                 first = next((x for x in self.visits.all(request.state.user)
                               if self.visits.crates(x.id)), None)
@@ -993,14 +993,18 @@ class Flow:
                     return bool(c["r"].get("held"))
                 if show == "done":
                     return bool(c["verdict"]) and not c["r"].get("held")
-                return show == "all" or self.waits(c)
+                return show == "all" or self.waits(c) and (show != "unnamed" or not named(c))
+
+            def named(c):
+                return bool(c["r"].get("title") or c["r"].get("artist"))
             cards = [c for g in groups for c in g["cards"] if wanted(c)]
-            if show != "all":  # every record stays in crate and video order
+            n_unnamed = sum(self.waits(c) and not named(c) for g in groups for c in g["cards"])
+            if show not in ("all", "unnamed"):  # these stay in crate and video order
                 cards.sort(key=lambda c: -self.stake(c))
             return pages.TemplateResponse(request, "review.html", {
                 "tab": "review", "only": "", "at": "", "queue": True, "show": show,
                 "visit": v, "heading": visit_name(v) if v else "", "n_all": n_all,
-                "n_rated": n_rated, "back": f"/visits/{v.id}" if v else "",
+                "n_rated": n_rated, "n_unnamed": n_unnamed, "back": f"/visits/{v.id}" if v else "",
                 "base": "/review" + (f"?visit={v.id}" if v else ""), "cards": cards})
 
         @app.get("/review/count")

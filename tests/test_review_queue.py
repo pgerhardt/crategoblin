@@ -28,7 +28,7 @@ def crate(tmp_path, name="IMG_9.MOV"):
 
 
 def cards(page):
-    return re.findall(r'class="rv" id="rv-[^"]+" data-job="([^"]+)" data-rkey="([^"]+)"', page)
+    return re.findall(r'class="rv(?: rv-blank)?" id="rv-[^"]+" data-job="([^"]+)" data-rkey="([^"]+)"', page)
 
 
 def test_unsure_records_wait_and_leave_once_rated(tmp_path):
@@ -135,3 +135,20 @@ def test_all_records_lists_the_sure_ones_too(tmp_path):
     r = c.get("/review?show=all", headers=ALICE, follow_redirects=False)  # the newest visit
     assert r.status_code == 303 and r.headers["location"] == f"/review?visit={vid}&show=all"
     assert c.get(f"/review?visit={vid}&show=all", headers=BOB).status_code == 404
+
+
+def test_records_without_a_name_have_their_own_list(tmp_path):
+    _app, c, job, recs = crate(tmp_path)
+    f = _app.state.store.run_dir(job) / "ranked.json"
+    assert "show=unnamed" not in c.get("/review", headers=ALICE).text  # none: no button
+    blank = {**recs[0], "t": 7.0, "artist": "", "title": "", "kind": "read", "id": "t70",
+             "check": True, "why": ["seen, not named"], "value": None, "tier": ""}
+    f.write_text(json.dumps([*recs, {**blank, "t": 9.0, "id": "t90"}, blank]))
+    os.utime(f, (time.time() + 5,) * 2)
+    page = c.get("/review", headers=ALICE).text
+    assert "Not named yet (2)" in page and len(cards(page)) == 3
+    page = c.get("/review?show=unnamed", headers=ALICE).text
+    assert cards(page) == [(job, "7.0"), (job, "9.0")]  # in video order
+    assert page.count('class="rv rv-blank"') == 2 and "if right" not in page and "Name it" in page
+    c.post(f"/jobs/{job}/rate", data={"rkey": "7.0", "verdict": "2"}, headers=ALICE)
+    assert cards(c.get("/review?show=unnamed", headers=ALICE).text) == [(job, "9.0")]
