@@ -24,6 +24,8 @@ final class CameraController: NSObject, ObservableObject {
     @Published var covers = 0
     @Published var error: String?
     @Published var formatLabel = ""
+    @Published var torchOn = false
+    @Published var hasUltraWide = false
 
     var onCover: ((SeenCover) -> Void)?
     var segmenterSettings = SegmenterSettings()
@@ -34,6 +36,7 @@ final class CameraController: NSObject, ObservableObject {
     private let output = AVCaptureVideoDataOutput()
     private var device: AVCaptureDevice?
     private var fps: Double = 60
+    private var lens = "0.5"
 
     // recording state (captureQueue)
     private var writer: AVAssetWriter?
@@ -56,13 +59,23 @@ final class CameraController: NSObject, ObservableObject {
 
     // MARK: setup
 
-    func configure(quality: String) {
+    /// The back camera as one device that covers 0.5x and 1x (it switches lenses by zoom,
+    /// and to the ultra wide for close focus), else the plain wide camera.
+    private static func backCamera() -> AVCaptureDevice? {
+        for type in [AVCaptureDevice.DeviceType.builtInTripleCamera, .builtInDualWideCamera,
+                     .builtInWideAngleCamera] {
+            if let d = AVCaptureDevice.default(type, for: .video, position: .back) { return d }
+        }
+        return nil
+    }
+
+    func configure(quality: String, lens: String) {
         captureQueue.async { [self] in
+            self.lens = lens
             session.beginConfiguration()
             defer { session.commitConfiguration() }
             session.inputs.forEach { session.removeInput($0) }
-            guard let cam = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video,
-                                                    position: .back),
+            guard let cam = Self.backCamera(),
                   let input = try? AVCaptureDeviceInput(device: cam),
                   session.canAddInput(input)
             else {
@@ -77,6 +90,8 @@ final class CameraController: NSObject, ObservableObject {
             default: (3840, 2160, 60)
             }
             pick(cam, width: w, height: h, fps: rate)
+            applyLens(cam)
+            DispatchQueue.main.async { self.torchOn = false }
             if session.outputs.isEmpty {
                 output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String:
                                             kCVPixelFormatType_420YpCbCr8BiPlanarFullRange]
@@ -115,10 +130,55 @@ final class CameraController: NSObject, ObservableObject {
             cam.unlockForConfiguration()
             fps = rate
             DispatchQueue.main.async {
-                self.formatLabel = "\(height == 2160 ? "4K" : "1080p")\(Int(rate))"
+                self.formatLabel = "\(height == 2160 ? "4K" : "HD")\(Int(rate))"
             }
         } catch {
             DispatchQueue.main.async { self.error = "Camera: \(error.localizedDescription)" }
+        }
+    }
+
+    /// Zoom factor of the device for a lens: on a multi-camera device 1.0 is the ultra wide
+    /// and the first switch-over factor is the wide (1x) camera.
+    private func zoom(_ cam: AVCaptureDevice, for lens: String) -> CGFloat {
+        let wide = cam.virtualDeviceSwitchOverVideoZoomFactors.first.map { CGFloat($0.doubleValue) }
+        guard let oneX = wide else { return 1 }  // no ultra wide: 1x only
+        return lens == "0.5" ? 1 : oneX
+    }
+
+    private func applyLens(_ cam: AVCaptureDevice) {
+        let hasWide = !cam.virtualDeviceSwitchOverVideoZoomFactors.isEmpty
+        let z = min(max(zoom(cam, for: lens), cam.minAvailableVideoZoomFactor),
+                    cam.activeFormat.videoMaxZoomFactor)
+        if (try? cam.lockForConfiguration()) != nil {
+            cam.videoZoomFactor = z
+            cam.unlockForConfiguration()
+        }
+        DispatchQueue.main.async { self.hasUltraWide = hasWide }
+    }
+
+    /// Switch lens; works while filming too (the zoom moves smoothly).
+    func setLens(_ lens: String) {
+        captureQueue.async { [self] in
+            self.lens = lens
+            guard let cam = device else { return }
+            let z = min(max(zoom(cam, for: lens), cam.minAvailableVideoZoomFactor),
+                        cam.activeFormat.videoMaxZoomFactor)
+            if (try? cam.lockForConfiguration()) != nil {
+                cam.ramp(toVideoZoomFactor: z, withRate: 8)
+                cam.unlockForConfiguration()
+            }
+        }
+    }
+
+    func setTorch(_ on: Bool) {
+        captureQueue.async { [self] in
+            guard let cam = device, cam.hasTorch, cam.isTorchAvailable else { return }
+            if (try? cam.lockForConfiguration()) != nil {
+                if on { try? cam.setTorchModeOn(level: 0.6) } else { cam.torchMode = .off }
+                cam.unlockForConfiguration()
+            }
+            let now = cam.torchMode == .on
+            DispatchQueue.main.async { self.torchOn = now }
         }
     }
 
@@ -132,7 +192,7 @@ final class CameraController: NSObject, ObservableObject {
     func stop() {
         captureQueue.async { [self] in
             if session.isRunning && writer == nil { session.stopRunning() }
-            DispatchQueue.main.async { self.running = false }
+            DispatchQueue.main.async { self.running = false; self.torchOn = false }
         }
     }
 

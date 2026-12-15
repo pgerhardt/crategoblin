@@ -30,14 +30,15 @@ struct CaptureView: View {
         .preferredColorScheme(.dark)
         .task {
             _ = await AVCaptureDevice.requestAccess(for: .video)
-            live.camera.configure(quality: settings.quality)
+            live.camera.configure(quality: settings.quality, lens: settings.lens)
             live.camera.start()
             await live.connect()
         }
         .onReceive(tick) { now = $0 }
         .onChange(of: settings.quality) { _, q in
-            if !camera.recording { live.camera.configure(quality: q) }
+            if !camera.recording { live.camera.configure(quality: q, lens: settings.lens) }
         }
+        .onChange(of: settings.lens) { _, l in live.camera.setLens(l) }
         .sheet(isPresented: $showCrates) { CratesView() }
         .sheet(isPresented: $showSettings, onDismiss: { Task { await live.connect() } }) {
             SettingsView()
@@ -54,7 +55,7 @@ struct CaptureView: View {
             VStack(alignment: .leading, spacing: 2) {
                 if let v = live.visit {
                     Text(v.name).font(.headline).lineLimit(1)
-                    Text("\(v.crates) crate\(v.crates == 1 ? "" : "s") · \(live.finds.count) finds")
+                    Text("\(v.crates) crate\(v.crates == 1 ? "" : "s") · \(max(v.finds ?? 0, live.finds.count)) finds")
                         .font(.caption).foregroundStyle(.white.opacity(0.7))
                 } else {
                     Button { storeName = ""; askName = true } label: {
@@ -72,7 +73,7 @@ struct CaptureView: View {
             Button { showCrates = true } label: {
                 Label("Crates", systemImage: "square.stack.3d.up").labelStyle(.titleAndIcon)
             }
-            .buttonStyle(.bordered).tint(.yellow)
+            .buttonStyle(.borderedProminent).tint(.yellow).foregroundStyle(.black)
             Button { showSettings = true } label: { Image(systemName: "gearshape.fill") }
                 .buttonStyle(.bordered).tint(.white)
         }
@@ -124,39 +125,90 @@ struct CaptureView: View {
         .padding(.bottom, 8)
     }
 
+    /// Everything a thumb needs while flipping sits here, at the bottom: lens, HD/4K and
+    /// light on one row, LPs/45s, the record button and the timer below it.
     private var bottomBar: some View {
-        HStack {
-            Picker("Kind", selection: $live.kind) {
-                Text("LPs").tag("lp")
-                Text("45s").tag("45")
+        VStack(spacing: 12) {
+            if camera.torchOn {
+                Text("Light is on. It can glare on plastic sleeves: tilt the crate or turn it off.")
+                    .font(.caption).foregroundStyle(.yellow).multilineTextAlignment(.center)
             }
-            .pickerStyle(.segmented).frame(width: 110)
-            .disabled(camera.recording)
-            Spacer()
-            Button { live.toggleRecording() } label: {
-                ZStack {
-                    Circle().stroke(.white, lineWidth: 4).frame(width: 74, height: 74)
-                    if camera.recording {
-                        RoundedRectangle(cornerRadius: 6).fill(.red).frame(width: 30, height: 30)
-                    } else {
-                        Circle().fill(.red).frame(width: 60, height: 60)
+            HStack(spacing: 10) {
+                if camera.hasUltraWide {
+                    chips([("0.5", "0.5x"), ("1", "1x")], selected: settings.lens) {
+                        settings.lens = $0
                     }
                 }
+                chips([("hd", "HD"), ("4k", "4K")],
+                      selected: settings.quality.hasPrefix("4k") ? "4k" : "hd",
+                      disabled: camera.recording) {
+                    settings.quality = $0 == "4k" ? "4k60" : "1080p60"
+                }
+                Spacer()
+                Button { live.camera.setTorch(!camera.torchOn) } label: {
+                    Image(systemName: camera.torchOn ? "flashlight.on.fill" : "flashlight.off.fill")
+                        .font(.title2)
+                        .frame(width: 52, height: 48)
+                        .foregroundStyle(camera.torchOn ? .black : .white)
+                        .background(camera.torchOn ? Color.yellow : Color.white.opacity(0.15),
+                                    in: Capsule())
+                }
+                .accessibilityLabel(camera.torchOn ? "Light off" : "Light on")
             }
-            .disabled(!camera.running && !camera.recording)
-            Spacer()
-            VStack(alignment: .trailing) {
-                if let s = live.started {
-                    Text(elapsed(since: s)).font(.title3.monospacedDigit())
-                    Text("\(camera.covers) covers").font(.caption)
-                } else {
-                    Text(nextCrateLabel).font(.caption)
+            HStack {
+                chips([("lp", "LPs"), ("45", "45s")], selected: live.kind,
+                      disabled: camera.recording) { live.kind = $0 }
+                    .frame(width: 120, alignment: .leading)
+                Spacer()
+                Button { live.toggleRecording() } label: {
+                    ZStack {
+                        Circle().stroke(.white, lineWidth: 5).frame(width: 84, height: 84)
+                        if camera.recording {
+                            RoundedRectangle(cornerRadius: 8).fill(.red).frame(width: 34, height: 34)
+                        } else {
+                            Circle().fill(.red).frame(width: 70, height: 70)
+                        }
+                    }
+                    .contentShape(Circle())
+                }
+                .accessibilityLabel(camera.recording ? "Stop crate" : "Start crate")
+                .disabled(!camera.running && !camera.recording)
+                Spacer()
+                VStack(alignment: .trailing) {
+                    if let s = live.started {
+                        Text(elapsed(since: s)).font(.title2.monospacedDigit().bold())
+                        Text("\(camera.covers) covers").font(.subheadline)
+                    } else {
+                        Text(nextCrateLabel).font(.headline)
+                        Text(camera.formatLabel).font(.caption).foregroundStyle(.white.opacity(0.7))
+                    }
+                }
+                .frame(width: 120, alignment: .trailing)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal).padding(.top, 12).padding(.bottom, 14)
+        .background(Color.black.opacity(0.85))
+    }
+
+    /// A row of big pill buttons, one of them picked (yellow).
+    private func chips(_ options: [(String, String)], selected: String, disabled: Bool = false,
+                       pick: @escaping (String) -> Void) -> some View {
+        HStack(spacing: 0) {
+            ForEach(options, id: \.0) { option in
+                let on = option.0 == selected
+                Button { pick(option.0) } label: {
+                    Text(option.1).font(.headline)
+                        .frame(minWidth: 54, minHeight: 48)
+                        .foregroundStyle(on ? .black : .white)
+                        .background(on ? Color.yellow : Color.clear, in: Capsule())
                 }
             }
-            .frame(width: 110, alignment: .trailing)
         }
-        .padding(.horizontal).padding(.vertical, 14)
-        .background(Color.black.opacity(0.85))
+        .padding(2)
+        .background(Color.white.opacity(0.15), in: Capsule())
+        .opacity(disabled ? 0.4 : 1)
+        .disabled(disabled)
     }
 
     private var nextCrateLabel: String {
