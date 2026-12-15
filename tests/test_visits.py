@@ -516,3 +516,28 @@ def test_every_page_carries_the_in_app_navigation_that_keeps_uploads_going(tmp_p
     home = c.get("/").text
     assert '<script data-cg-once>' in home and 'id="queue"' in home and 'id="file"' in home
     assert "keep going while you look around the app" in home
+
+
+def test_unnamed_rows_show_last_and_two_crates_never_share_one(tmp_path, filmed):
+    app, c, _ = make(tmp_path)
+    filmed[1] = (1_765_500_000.0, 60.0)
+    filmed[2] = (1_765_500_300.0, 60.0)
+    c.post("/visits", data={"name": "Shop"})
+    jobs = [upload(c, video(1)), upload(c, video(2))]
+    for job in jobs:
+        app.state.worker.run_one()
+    for job in jobs:
+        path = app.state.store.run_dir(job) / "ranked.json"
+        recs = json.loads(path.read_text())
+        recs.append({**recs[0], "kind": "read", "id": "t137", "artist": "", "title": "",
+                     "value": None, "score": 0, "check": True, "t": 13.7, "conf": 0.0,
+                     "why": ["seen, not named"]})
+        path.write_text(json.dumps(recs))
+    page = c.get(f"/jobs/{jobs[0]}/results").text
+    assert "Not named yet" in page and "discogs.com/search/?q=&" not in page
+    assert "discogs.com/search/?q=%20" not in page
+    visit = app.state.store.db.execute("select id from visits").fetchone()[0]
+    page = c.get(f"/visits/{visit}?view=records").text
+    assert page.count("Not named yet") == 2
+    review = c.get(f"/jobs/{jobs[0]}/review")
+    assert review.status_code == 200 and "Name it" in review.text  # nothing to call right

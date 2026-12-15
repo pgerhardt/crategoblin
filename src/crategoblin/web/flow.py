@@ -505,7 +505,8 @@ class Flow:
         rows = self.sightings(owner, crates, history=True)
         key = SORT_KEY.get(sort, "value")
         key = "rank_value" if key == "value" else key
-        rows.sort(key=lambda x: (-(x["r"].get(key) or 0), x["n"], x["r"].get("t") or 0))
+        rows.sort(key=lambda x: (not x["r"].get("title"),  # seen, not named: at the bottom
+                                 -(x["r"].get(key) or 0), x["n"], x["r"].get("t") or 0))
         sure, check = rows, []  # unsure names in the one list, marked (see sightings)
         new = sum(bool(x["r"].get("new_here")) for x in rows)
         repeat = any("new_here" in x["r"] for x in rows)
@@ -547,6 +548,8 @@ class Flow:
         by, once = {}, []
         for x in rows:  # an album seen in two crates (or twice in one) is listed once
             k = (x["v"].id, x["r"].get("kind"), x["r"].get("id"))
+            if k[1] == "read":  # its id is only its moment: two crates can have the same
+                k += (x["job"].id,)
             if k in by:
                 by[k]["crates"].add(x["n"])
                 continue

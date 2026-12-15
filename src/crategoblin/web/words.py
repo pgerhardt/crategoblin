@@ -47,6 +47,7 @@ W = {
     "b_wantlist": "WANTLIST", "b_demand": "IN DEMAND", "b_flip": "FLIP",
     "b_shiny": "SHINY?", "b_pressing": "PRESSING",
     "b_unsure": "UNSURE", "unsure_match": "unsure match",  # alerts also say ESSENTIALS
+    "unnamed": "Not named yet", "seen_unnamed": "seen, not named",
     "wantlist": "Wantlist", "on_wantlist": "On your wantlist", "in_demand": "In demand",
     "to_review": "To review", "check_pressing": "Check pressing", "flip": "Flip",
     "shiny": "Shiny",
@@ -61,6 +62,7 @@ W = {
     "number_read": "not one Discogs lists for this album",
     "added": "Added by you: the app missed this one",
     "added_build": "Added from the video frame: the app missed this one, not yet confirmed by you",
+    "rv_name_it": "Tell us what it is if you know.",
     "rv_marked_wrong": "Marked wrong. Tell us what it is if you know.",
     "rv_what": "What is it?",
     "rv_find_ph": "Title, artist, catalog number or Discogs link",
@@ -97,7 +99,7 @@ W = {
     "no_favorites": "No favorites yet: tap the heart in the player while a song plays.",
     "to_review_n": "to review", "visit_n_here": "visit {n} here", "records": "records",
     # one verdict control
-    "right": "Right", "wrong": "Wrong", "hold": "Hold",
+    "right": "Right", "wrong": "Wrong", "name_it": "Name it", "hold": "Hold",
     "rv_which_pressing": "Which pressing is it?",
     "rv_which_pressing_why": "Tapping one also says the name is right.",
     "rv_wrong_record": "Wrong record",

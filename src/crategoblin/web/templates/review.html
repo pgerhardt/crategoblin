@@ -22,7 +22,7 @@
     {% if c.crop %}{{ stepper(c.job, c.crop, "/jobs/" ~ c.job.id ~ "/still/" ~ c.crop ~ "?v=2") }}{% endif %}
     {% if r.art %}<a href="/art/{{ r.art }}" target="_blank"><img src="/art/{{ r.art }}" alt="Catalog picture" loading="lazy" onerror="this.parentNode.remove()"></a>{% endif %}
   </div>
-  <h2 class="rv-name">{{ r.title or "unnamed" }}<span>{{ r.artist }}</span></h2>
+  <h2 class="rv-name">{{ r.title or w.unnamed }}<span>{{ r.artist }}</span></h2>
   <dl class="more">
     {% if c.read_label or c.read_catno %}<dt>Read on it</dt><dd>{{ c.read_label }}{% if c.read_label and c.read_catno %} · {% endif %}{{ c.read_catno }}</dd>{% endif %}
     {% if r.catno or c.catno_fix %}<dt>Catalog no.</dt><dd>{% if c.catno_fix %}{{ c.catno_fix }} (your fix{% if r.catno %}; app read {{ r.catno }}{% endif %}){% else %}{{ r.catno }}{% endif %}</dd>{% endif %}
@@ -41,12 +41,12 @@
     <p class="quiet">{{ w.rv_which_pressing_why }}</p>
   </div>{% endif %}
   <div class="rv-btns{% if opts %} rv-btns-2{% endif %}" role="group" aria-label="Verdict">
-    {% if not opts %}<button type="button" data-v="1" aria-pressed="{{ 'true' if c.verdict == 1 else 'false' }}">{{ w.right }}</button>{% endif %}
-    <button type="button" data-v="-1" aria-pressed="{{ 'true' if c.verdict == -1 else 'false' }}">{{ w.rv_wrong_record if opts else w.wrong }}</button>
+    {% if not opts and r.title %}<button type="button" data-v="1" aria-pressed="{{ 'true' if c.verdict == 1 else 'false' }}">{{ w.right }}</button>{% endif %}
+    <button type="button" data-v="-1" aria-pressed="{{ 'true' if c.verdict == -1 else 'false' }}">{{ w.rv_wrong_record if opts else w.wrong if r.title else w.name_it }}</button>
     <button type="button" data-v="2" aria-pressed="{{ 'true' if c.verdict == 2 else 'false' }}">{{ w.hold }}</button>
   </div>
   <div class="rv-wrong"{% if c.verdict != -1 %} hidden{% endif %}>
-    <p class="rv-said">{{ w.rv_marked_wrong }}</p>
+    <p class="rv-said">{{ w.rv_marked_wrong if r.title else w.rv_name_it }}</p>
     <h3>{{ w.rv_what }}</h3>
     <form class="rv-fix" autocomplete="off"><input type="hidden" name="pick" value="{{ c.pick }}"><input name="correction" value="{{ c.correction }}" maxlength="200" placeholder="{{ w.rv_find_ph }}" aria-label="{{ w.rv_what }}" enterkeyhint="search"></form>
     <ul class="rv-alts">
