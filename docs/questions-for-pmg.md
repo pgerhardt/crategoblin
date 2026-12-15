@@ -3,21 +3,21 @@
 Answer any time; newest first. The default I took (what happens if you never answer) is in
 brackets. Nothing here blocks other work.
 
-**New, from re-naming the LP crates (2026-12-14):**
+**Waiting on you, from re-naming the LP crates (2026-12-14):**
 
 - **A. IMG_5922 at 0:05** (both copies held): the re-run names Khachaturian "Masquerade Suite"
   (Stokowski), sure. The key row there is blank and the model also read Carlos Montoya. What
   is the record? [both copies keep their old names]
-- **B. IMG_5922 at 0:42**: you corrected "Erroll Garner Trio" to "Erroll Garner - Solitaire". On
-  the second copy the re-run says "Erroll Garner", sure. [held with A]
-- **C. The two extra copies of IMG_5926** are held for two rows you ruled wrong on the main copy
-  that would turn sure there: "My Fair Lady" at 0:37 (your CXS 243; the re-run picks a German
-  cast) and "Gershwin Hits" at 0:50 (your Ira Wright; it picks Ted Heath). [held]
-- **D. Main IMG_5926, Flower Drum Song at 0:40**: your note says Columbia stage cast, but the
+- **B. Main IMG_5926, Flower Drum Song at 0:40**: your note says Columbia stage cast, but the
   row you thumbed up is the film soundtrack's Discogs entry. Switch it to the stage cast
-  ($3.06 becomes $0.13)? [left as you ruled]
-- **E. Main 283205C9 at 0:25**: you approved "Wandering"; Discogs has it as "Wandering With The
-  Happy Wanderers", 2 copies from $30, thin market. Show that there too? [left as you ruled]
+  ($3.06 becomes $0.13)? [left as you ruled, on the two extra copies too]
+
+Settled by the coordinator's call, not yours; say so to undo:
+
+- **Your main-copy verdicts now also count on extra copies of the same video file** (IMG_5926 x2,
+  IMG_5922, 283205C9), stored as "from the main copy".
+- **Main 283205C9 at 0:25** now shows "Wandering With The Happy Wanderers", "2 copies from $30",
+  thin market, in "check these". Your thumbs-up stays on it.
 
 1. **IMG_5966, 0:03.9–0:08.8 (your key row: Luis Oliveira, Capitol Album 567).** At 0:04.8
    the frame shows that EP in its Capitol sleeve *and*, through the sleeve's centre hole, the
