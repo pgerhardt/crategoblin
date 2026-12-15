@@ -8,7 +8,9 @@ import UIKit
 /// box within a second of being seen. Whatever is still waiting when the app goes to the
 /// background is handed to a background URLSession, which iOS keeps sending with the
 /// phone locked. The box takes each still once per seq, so sending twice is harmless.
-/// The full video goes only on Wi-Fi (unless allowed on cellular), in pieces.
+/// The full video goes only on Wi-Fi (unless allowed on cellular), in small pieces, one
+/// video at a time, and only once every still and end of every crate is on the box, so a
+/// weak store signal is never shared between the video and the stills.
 @MainActor
 final class Uploader: NSObject, ObservableObject {
     static let shared = Uploader()
@@ -23,6 +25,7 @@ final class Uploader: NSObject, ObservableObject {
     private var inFlight: Set<String> = []        // "crate/seq" or "crate/video"
     private var timer: Timer?
     private var active = true
+    private var pieces: [String: URL] = [:]      // "crate/video" -> temporary piece file
     var backgroundDone: (() -> Void)?
 
     private lazy var background: URLSession = {
@@ -35,7 +38,7 @@ final class Uploader: NSObject, ObservableObject {
 
     private let foreground: URLSession = {
         let c = URLSessionConfiguration.default
-        c.timeoutIntervalForRequest = 20
+        c.timeoutIntervalForRequest = 45     // weak store signal: let a slow still finish
         return URLSession(configuration: c)
     }()
 
@@ -43,12 +46,16 @@ final class Uploader: NSObject, ObservableObject {
         monitor.pathUpdateHandler = { [weak self] path in
             Task { @MainActor in
                 self?.online = path.status == .satisfied
+                // Ask for the Wi-Fi interface itself: through Tailscale (a VPN) a
+                // cellular path can look like a cheap one.
                 self?.onWiFi = path.status == .satisfied && !path.isExpensive
-                    && !path.isConstrained
+                    && !path.isConstrained && path.usesInterfaceType(.wifi)
+                    && !path.usesInterfaceType(.cellular)
                 self?.pump()
             }
         }
         monitor.start(queue: .global(qos: .utility))
+        Self.removeOldPieces()
         background.getAllTasks { tasks in
             let names = tasks.compactMap(\.taskDescription)
             Task { @MainActor in
@@ -78,10 +85,21 @@ final class Uploader: NSObject, ObservableObject {
             }
             sendStills(c)
             if c.ended, !c.endSent { sendEnd(c) }  // the box waits for every still it was told of
-            if c.endSent, c.videoFile != nil, !c.videoDone, Settings.shared.sendVideo,
-               onWiFi || Settings.shared.videoOnCellular {
-                sendVideoPiece(c)
-            }
+        }
+        // Stills come first: no video while any crate is filming or has a still or end to send.
+        guard !videoWaitsForStills, Settings.shared.sendVideo,
+              onWiFi || Settings.shared.videoOnCellular else { return }
+        if let c = store.crates.first(where: { $0.videoFile != nil && !$0.videoDone }) {
+            sendVideoPiece(c)  // one video at a time, oldest crate first
+        }
+    }
+
+    /// True while a crate's full video waits for the stills of the crates to go first.
+    /// A crate left unended when the app was stopped does not hold the video back.
+    var videoWaitsForStills: Bool {
+        let filming = LiveSession.shared.current
+        return store.crates.contains {
+            $0.id == filming || $0.serverId == nil || $0.pending > 0 || ($0.ended && !$0.endSent)
         }
     }
 
@@ -190,13 +208,14 @@ final class Uploader: NSObject, ObservableObject {
                     return
                 }
                 let hello = try? await API.shared.hello()
-                let chunk = max(1, hello?.video_chunk_mb ?? 16) * 1024 * 1024
+                let chunk = max(1, hello?.video_chunk_mb ?? 4) * 1024 * 1024
                 let piece = try Self.cut(src, from: at.offset, count: min(chunk, size - at.offset))
                 var req = try API.shared.request(
                     "/api/live/crates/\(id)/video?offset=\(at.offset)&size=\(size)&name=\(name)",
                     method: "PUT")
                 req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
                 store.update(c.id) { $0.videoSize = size; $0.videoSent = at.offset }
+                pieces[key] = piece
                 let task = background.uploadTask(with: req, fromFile: piece)
                 task.taskDescription = key
                 task.resume()
@@ -204,6 +223,19 @@ final class Uploader: NSObject, ObservableObject {
                 store.update(c.id) { $0.lastError = error.localizedDescription }
                 inFlight.remove(key)
             }
+        }
+    }
+
+    /// Pieces left behind when the app was stopped mid-send.
+    static func removeOldPieces() {
+        let tmp = FileManager.default.temporaryDirectory
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: tmp.path)) ?? []
+        let dayAgo = Date().addingTimeInterval(-86_400)  // a background send may still use newer ones
+        for n in names where n.hasPrefix("piece-") {
+            let f = tmp.appendingPathComponent(n)
+            let made = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?
+                .contentModificationDate ?? .distantPast
+            if made < dayAgo { try? FileManager.default.removeItem(at: f) }
         }
     }
 
@@ -227,6 +259,9 @@ extension Uploader: URLSessionTaskDelegate, URLSessionDataDelegate {
         let code = (task.response as? HTTPURLResponse)?.statusCode ?? 0
         Task { @MainActor in
             self.inFlight.remove(key)
+            if let piece = self.pieces.removeValue(forKey: key) {
+                try? FileManager.default.removeItem(at: piece)
+            }
             let parts = key.split(separator: "/")
             guard parts.count == 2, let crate = UUID(uuidString: String(parts[0])) else { return }
             if parts[1] == "video" {
