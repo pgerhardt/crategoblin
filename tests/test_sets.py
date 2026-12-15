@@ -45,7 +45,8 @@ def test_a_45_set_with_a_disc_not_seen_is_no_find_and_no_flip():
               set_seen={"sides": ["C"], "discs": [], "of": 0})
     sets.annotate([("45", "Crate 2", "j2", one)])
     assert one["set_badge"] == "SET · 1 OF 2" and one["set_missing"] and not one["flip"]
-    assert "not seen: disc 1" in one["set_line"] and "complete set" in one["set_line"]
+    assert one["set_line"].startswith("Disc 2 of 2 · set incomplete. Missing: disc 1.")
+    assert one["set_state"] == "incomplete" and "not this disc alone" in one["set_line"]
     assert badge(one) == "SET · 1 OF 2" and not is_find(one, "gold")
     assert why_alert(one, "gold", {"gold": True}, 3.0) == ""
     assert badge({**one, "quest": True}) == "WANTLIST"  # the want list stays first
@@ -123,3 +124,37 @@ def test_a_run_on_or_implausible_side_does_not_flag():
     r = rec(1.0, set={}, set_seen=glued)
     sets.annotate([("45", "Crate 1", "j1", r)])
     assert "set_badge" not in r
+
+
+SIDE_3 = "Capitol | TANGO | SIDE 3 | (F3-182) | ALBUM EBF-182 | 2-182 | 1. THE MOON WAS YELLOW"
+SIDE_4 = "LBUMEBF-182 | 1-182 | Capitol | TANGO | (F4-182) | SIDE 4 TANGO"
+
+
+def test_changer_numbering_pairs_the_first_side_with_the_last():
+    assert [sets.disc_of(str(s), [], 2, True) for s in (1, 2, 3, 4)] == [1, 2, 2, 1]
+    assert [sets.disc_of(str(s), [], 3, True) for s in (1, 2, 3, 4, 5, 6)] == [1, 2, 3, 3, 2, 1]
+    assert sets.coupled(SIDE_3) == {"number": "182", "disc": 2, "side": 3, "of": 2}
+    assert sets.coupled(SIDE_4) == {"number": "182", "disc": 1, "side": 4, "of": 2}
+    # Luis Oliveira, Latin Dance Set: disc 2 with side 5 is one of three
+    assert sets.coupled("ALBUM 567 | 2-567 | (F5-567)")["of"] == 3
+    assert sets.coupled("1-182 | F1-182")["of"] == 0      # a front side: how many is open
+    assert sets.coupled("3-182 | F4-567") is None         # two different numbers
+    assert sets.coupled("2-182 | F4-182") is None         # no such pair on one disc
+
+
+def test_the_two_tango_discs_find_each_other():
+    a = rec(13.7, text=SIDE_3, set={}, set_seen={})
+    b = {**rec(62.3, text=SIDE_4, set={}, set_seen={}), "kind": "master", "id": "9"}
+    sets.annotate([("45", "Crate 2", "j2", a), ("45", "Crate 3", "j3", b)])
+    assert a["set_badge"] == b["set_badge"] == "SET · ALL 2" and not a["set_missing"]
+    assert a["set_rows"] == [{"where": "Crate 3", "t": 62.3, "job": "j3", "open": "master-9",
+                              "sides": "disc 1, side 4"}]
+    assert a["set_line"] == ("Disc 2 of 2 · set complete: both discs seen in this visit.")
+    assert a["set_state"] == b["set_state"] == "complete" and "1 of 2" in b["set_line"]
+    alone = rec(7.5, text="2-567 | F5-567", set={}, set_seen={})
+    sets.annotate([("45", "Crate 4", "j4", alone)])
+    assert alone["set_badge"] == "SET · 1 OF 3" and alone["set_state"] == "incomplete"
+    assert alone["set_line"] == "Disc 2 of 3 · set incomplete. Missing: disc 1, disc 3."
+    front = rec(1.0, text="1-182 | F1-182", set={}, set_seen={})
+    sets.annotate([("45", "Crate 4", "j4", front)])
+    assert front["set_badge"] == "SET?" and front["set_line"].startswith("Part of a set (disc 1)")

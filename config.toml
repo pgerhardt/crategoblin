@@ -612,6 +612,9 @@ text = "handwriting says Conway Twitty / Loretta Lynn"
 who = "pmg"
 when = "2026-12-15T05:10:10Z"
 
+[fixes.songs]  # releases Discogs titles by a series: the title the label gives instead
+1817683 = "Jack And The Beanstalk / Turkey In The Straw"  # Cricket C-82, "Storytime Favorites In Song"
+
 [[copy_facts.rulings]]
 job = "c79db5298ef5"   # IMG_5966, Luis Oliveira: green Capitol label, 4.8 to 7.5
 t = 7.5

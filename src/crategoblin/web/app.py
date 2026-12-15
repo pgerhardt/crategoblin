@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from crategoblin.identify import added
 from crategoblin.price import art, gems, keeper
 from crategoblin.price import wanted as most_wanted
 from crategoblin.web import copyfact, market, review, upside, verdicts
@@ -643,6 +644,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         fix = store.reviewed(request.state.user, job_id).get(t) or {}
         return pages.TemplateResponse(request, "_sheet.html", {
             "r": r, "job": job, "k": t, "v": rated.get(t, 0), "fix": fix,
+            "added_by": added.who(f.parent, t),
             "where": visits.crate_of(job), "badge": badge_of(r),
             "unknown": flow.unknowns.saved(request.state.user, job.id),
             "missed": store.marks(request.state.user, job.id, "missed").get(t)})

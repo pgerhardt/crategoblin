@@ -2,7 +2,8 @@
 
 JOB/added.json, beside the run folder (so a re-run or a price refresh never drops it), lists
 them: [{"t": 34.5, "artist", "title", "master_id" or "release_id" (neither when Discogs has
-no entry, or which entry is open), "why", "by", "at"}]. `t` is the frame where that record
+no entry, or which entry is open), "why", "text", "by", "at"}]. "by" is the owner, or "build"
+(read off the frame, not their ruling: the sheet says so). `t` is the frame where that record
 is the one in view; its picture is that frame. `cg identify` puts them in after its own
 names, as ordinary entries with method "added": priced by the normal rules, counted once
 (a later detector that finds the same record there gives way), pressing left open.
@@ -19,6 +20,15 @@ NEAR = 3.0  # seconds: the same album named this close is the same record, seen 
 
 def crop_name(t: float) -> str:
     return f"crop_added_{t:06.1f}s.jpg"
+
+
+def who(run: Path, t: str) -> str:
+    """Who added the record at `t` (a row key, "34.5"), or ""."""
+    f = run.parent / NAME
+    if not f.exists():
+        return ""
+    return next((a.get("by") or "" for a in json.loads(f.read_text())
+                 if f"{float(a['t']):.1f}" == t), "")
 
 
 def _ids(e: dict) -> tuple[str, str]:
@@ -50,7 +60,8 @@ def apply(run: Path, preds: list[dict]) -> list[dict]:
     for a in json.loads(f.read_text()):
         t = round(float(a["t"]), 1)
         _cut(run, t)
-        e = {"t": t, "t_start": t, "t_end": t, "crop": crop_name(t), "ocr_text": "",
+        e = {"t": t, "t_start": t, "t_end": t, "crop": crop_name(t),
+             "ocr_text": a.get("text") or "",  # what its label reads, when noted
              "method": METHOD, "artist": a.get("artist") or "", "title": a.get("title") or ""}
         e.update({k: str(a[k]) for k in ("master_id", "release_id") if a.get(k)})
         e.update({k: a[k] for k in ("year", "why") if a.get(k)})

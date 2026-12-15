@@ -12,6 +12,11 @@ Pipeline side (rank step, one cached release request per sure record, as listen.
 Web side (annotate): across a visit's crates, which discs of each set were seen.
 A multi-disc LP in a gatefold or box cannot show its discs on video: it is never called
 incomplete, only "check both discs are inside".
+
+Which disc carries which side (pmg's Tzipine "Tango" discs, 2026-12-15): sets of 45s were
+numbered for a record changer, which plays the top sides of the whole stack first. So disc 1
+of 2 has sides 1 and 4, disc 2 has 2 and 3; of 3 discs, 1 and 6, 2 and 5, 3 and 4.
+Never "two sides in a row per disc" for a 45.
 """
 from __future__ import annotations
 
@@ -28,6 +33,9 @@ PREFIX = re.compile(r"\bF-?([1-9])-\d{2,4}\b")
 MAX_LABEL_SIDE = 8  # a label-only "SET?" needs a side no higher than this
 DISC = re.compile(r"\b(?:record|disc|disk)\s*(?:no\.?\s*|#\s*)?([1-9])(?:\s*of\s*([1-9]))?\b",
                   re.IGNORECASE)
+# "2-182" and "(F3-182)" on one label: disc 2 and side 3 of Capitol set 182
+DISC_NO = re.compile(r"(?<![\w-])([1-9])-(\d{3,4})\b")
+SIDE_NO = re.compile(r"\bF-?([1-9])-(\d{3,4})\b")
 SUFFIX = re.compile(r"[\s-]([C-Hc-h])$")
 POSITION = re.compile(r"^(?:(\d{1,2})[-.\s]?)?([A-Z])(?:\d+(?:\.\d+)?)?$")
 
@@ -52,16 +60,37 @@ def info(rel: dict) -> dict | None:
     return {"discs": discs, "box": box, "sides": sides}
 
 
-def disc_of(side: str, sides: list[str], discs: int) -> int | None:
+def coupled(text: str) -> dict | None:
+    """{"number": "182", "disc": 2, "side": 3, "of": 2} for a label that prints both its
+    disc and its side of one set number. With changer numbering the two sides of a disc
+    add up to 2 x discs + 1, so a back side also tells how many discs there are; a front
+    side (same number as its disc) does not: "of" is 0."""
+    sides = {n: int(s) for s, n in SIDE_NO.findall(text or "")}
+    for d, n in DISC_NO.findall(text or ""):
+        disc, side = int(d), sides.get(n)
+        if side is None:
+            continue
+        if side == disc:
+            return {"number": n, "disc": disc, "side": side, "of": 0}
+        of, odd = divmod(side + disc - 1, 2)
+        if side > disc and not odd and disc <= of:
+            return {"number": n, "disc": disc, "side": side, "of": of}
+    return None
+
+
+def disc_of(side: str, sides: list[str], discs: int, changer: bool = False) -> int | None:
     """1-based disc of a side read off a label: "C" or "3" is disc 2 of a 2-LP set (two
-    sides a disc), "2B" is disc 2. None when it cannot be told."""
+    sides a disc), "2B" is disc 2. `changer`: numbered for a record changer (45s), where
+    side 4 of 2 discs is the back of disc 1. None when it cannot be told."""
     side = side.upper()
     m = re.match(r"^(\d{1,2})([A-Z])$", side)
     if m:
         return int(m.group(1)) if 1 <= int(m.group(1)) <= discs else None
     if side.isdigit():
         n = int(side)
-        return (n + 1) // 2 if 1 <= n <= 2 * discs else None
+        if not 1 <= n <= 2 * discs:
+            return None
+        return min(n, 2 * discs + 1 - n) if changer else (n + 1) // 2
     if len(side) == 1 and side.isalpha():
         letters = [s for s in sides if len(s) == 1] or [chr(65 + i) for i in range(2 * discs)]
         if side in letters:
@@ -159,59 +188,89 @@ def annotate(rows: list[tuple[str, str, str, dict]]) -> None:
     crate). Sets each set record's set_badge, set_line, set_missing and set_rows (its
     companions: the same set seen elsewhere in the visit), in place."""
     groups: dict[tuple, list[tuple[str, str, str, dict]]] = {}
+    printed: dict[str, list[tuple[str, str, dict, dict]]] = {}  # by the label's own numbers
     for kind, where, job, r in rows:
-        for k in ("set_badge", "set_line", "set_missing", "set_rows", "set_hint", "set_sides"):
+        for k in ("set_badge", "set_line", "set_missing", "set_rows", "set_hint", "set_sides",
+                  "set_label", "set_state"):
             r.pop(k, None)
         s = r.get("set") or {}
         if s.get("discs", 0) >= 2:
             groups.setdefault((r.get("kind"), str(r.get("id"))), []).append((kind, where, job, r))
+        elif kind == "45" and (c := coupled(r.get("text") or "")):
+            printed.setdefault(c["number"], []).append((where, job, r, c))
         elif hint(r.get("set_seen") or {"sides": [], "discs": [], "of": 0}):
             r["set_hint"] = True
             r["set_badge"] = "SET?"
             r["set_sides"] = sides_read(r["set_seen"])
-            r["set_line"] = ("The label says this is one disc of a set ("
-                             + label_words(r["set_seen"]) + "); Discogs lists this record "
-                             "alone: check for its other discs.")
+            r["set_line"] = ("Part of a set: the label says ("
+                             + label_words(r["set_seen"]) + "), Discogs lists this record "
+                             "alone. Check for its other discs.")
+    for number, discs in printed.items():
+        _printed(number, discs)
     for members in groups.values():
         s = members[0][3]["set"]
         n = int(s["discs"])
         got: set[int] = set()
-        for _, _, _, r in members:
+        own: list[list[int]] = []
+        for kind, _, _, r in members:
             ss = r.get("set_seen") or {}
-            got |= {d for d in ss.get("discs", []) if 1 <= d <= n}
             r["set_sides"] = sides_read(ss, n)
-            got |= {d for d in (disc_of(x, s.get("sides") or [], n) for x in r["set_sides"])
-                    if d}
+            mine = {d for d in ss.get("discs", []) if 1 <= d <= n}
+            mine |= {d for d in (disc_of(x, s.get("sides") or [], n, kind == "45")
+                                 for x in r["set_sides"]) if d}
+            own.append(sorted(mine))
+            got |= mine
         sleeved = all(kind != "45" for kind, _, _, _ in members)
-        for _, _, _, r in members:
+        for (_, _, _, r), mine in zip(members, own):
             r["set_rows"] = [{"where": w, "t": x.get("t"), "job": j,
                               "open": f"{x.get('kind')}-{x.get('id')}",
                               "sides": label_words(x.get("set_seen"), n)}
                              for _, w, j, x in members if x is not r]
-            what = f"{n}-disc {'box set' if s.get('box') else 'set'}"
             if sleeved:  # an LP set in a gatefold or box: its discs cannot be seen
                 r["set_badge"] = f"{n}-DISC SET"
-                r["set_line"] = (f"{what}; price is for the complete set. Check all {n} "
-                                 "discs are inside.")
+                r["set_line"] = (f"{n}-disc {'box set' if s.get('box') else 'set'}; price is for "
+                                 f"the complete set. Check all {n} discs are inside.")
                 r["set_missing"] = False
                 continue
-            missing = [d for d in range(1, n + 1) if d not in got]
-            if got and not missing:
-                r["set_badge"] = f"SET · ALL {n}"
-                r["set_line"] = (f"{what}; all {n} discs seen in this visit. Price is for "
-                                 "the complete set.")
-                r["set_missing"] = False
-            else:
-                have = len(got) or 1
-                r["set_badge"] = f"SET · {have} OF {n}"
-                seen_words = (", ".join(f"disc {d}" for d in sorted(got)) or
-                              "one disc (which one could not be read)")
-                not_seen = (", ".join(f"disc {d}" for d in missing) if got
-                            else f"the other {n - 1}")
-                r["set_line"] = (f"{what}; seen: {seen_words}; not seen: {not_seen}. Price "
-                                 "is for the complete set, not this disc alone.")
-                r["set_missing"] = True
-            r["flip"] = False if r.get("set_missing") else r.get("flip")
+            _state(r, mine[0] if len(mine) == 1 else 0, n, got)
+            r["set_line"] += (" Price is for the complete set"
+                              + (", not this disc alone." if r["set_missing"] else "."))
+
+
+def _state(r: dict, disc: int, n: int, got: set[int]) -> None:
+    """The set words of one disc: "Disc 2 of 2 · set complete: both discs seen in this
+    visit." or "Disc 2 of 3 · set incomplete. Missing: disc 1, disc 3." The box or folder is
+    never mentioned: nothing in the app can tell whether it was filmed."""
+    head = f"Disc {disc} of {n}" if disc and n else "Part of a set" + (
+        f" of {n} discs" if n else f" (disc {disc})" if disc else "")
+    missing = [d for d in range(1, n + 1) if d not in got]
+    if n and not missing:
+        r["set_badge"], r["set_missing"], r["set_state"] = f"SET · ALL {n}", False, "complete"
+        r["set_line"] = (f"{head} · set complete: {'both' if n == 2 else f'all {n}'} discs seen "
+                         "in this visit.")
+        return
+    r["set_missing"], r["flip"] = True, False
+    if not n:  # how many there are is not known: neither complete nor incomplete
+        r["set_badge"], r["set_line"] = "SET?", f"{head}. How many discs it has is not known."
+        return
+    r["set_badge"], r["set_state"] = f"SET · {len(got) or 1} OF {n}", "incomplete"
+    lost = ", ".join(f"disc {d}" for d in missing) if got else (
+        f"the other {n - 1}" if n > 2 else "the other disc")
+    r["set_line"] = f"{head} · set incomplete. Missing: {lost}."
+
+
+def _printed(number: str, discs: list[tuple[str, str, dict, dict]]) -> None:
+    """Discs whose labels print their own disc and side number of one set, whatever Discogs
+    lists them as. The facts are the disc's, so a corrected name keeps them ("set_label")."""
+    n = max(c["of"] for _, _, _, c in discs)
+    got = {c["disc"] for _, _, _, c in discs}
+    for _, _, r, c in discs:
+        r["set_label"], r["set_sides"] = True, [str(c["side"])]
+        r["set_rows"] = [{"where": w, "t": x.get("t"), "job": j,
+                          "open": f"{x.get('kind')}-{x.get('id')}",
+                          "sides": f"disc {o['disc']}, side {o['side']}"}
+                         for w, j, x, o in discs if o["disc"] != c["disc"]]
+        _state(r, c["disc"], n, got)
 
 
 def label_words(s: dict | None, discs: int = 0) -> str:

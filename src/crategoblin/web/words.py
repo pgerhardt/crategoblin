@@ -60,6 +60,7 @@ W = {
     "home_country": "Home country",
     "number_read": "not one Discogs lists for this album",
     "added": "Added by you: the app missed this one",
+    "added_build": "Added from the video frame: the app missed this one, not yet confirmed by you",
     "rv_marked_wrong": "Marked wrong. Tell us what it is if you know.",
     "rv_what": "What is it?",
     "rv_find_ph": "Title, artist, catalog number or Discogs link",
