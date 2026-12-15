@@ -218,7 +218,7 @@ def test_a_pressing_choice_shows_the_same_on_the_card_the_list_finds_and_the_she
     app, c, job, _ = crate
     flow = app.state.flow
     flow.tiers = {"black": 0, "silver": 5, "gold": 10, "mythic": 50}
-    a, b = setup(app, job)
+    a, b = setup(app, job, hint="sells fast")  # the reissue's, not the original's
     v = flow.visits.get(visit(app))
     t, owner = key(a), v.owner
 
@@ -236,6 +236,7 @@ def test_a_pressing_choice_shows_the_same_on_the_card_the_list_finds_and_the_she
         at = page.index(f'data-t="{a["t"]}"')
         row = page[at:page.index("</a>", at)]
         assert "$222" in row and "1974 original ✓" in row and "Check pressing" not in row
+    assert "sells fast" not in c.get(f"/jobs/{job}/results", headers=ALICE_H).text
     assert answers.check(flow, owner)[1:] == ([], [])
     # marked wrong: no longer the best, nor a find
     finds_n = flow.visit_card(v)["finds"]

@@ -86,6 +86,7 @@ def answers_shown(cfg: dict, root: Path, tmp: Path) -> str:
 
     live = root / "data" / "web"
     if not (live / "jobs.db").exists():
+        print("answers: no live answers here, not checked", flush=True)
         return ""
     tmp.mkdir()
     src, dst = sqlite3.connect(f"file:{live / 'jobs.db'}?mode=ro", uri=True), \
