@@ -55,6 +55,15 @@ is that record, by number, or 0 if none of them is (entries name both sides as \
 Set confident to false if you cannot tell which record it is or cannot read the label \
 well. Answer with JSON only."""
 
+NUMBER_PROMPT = """You are looking at a photo of a stack of 7-inch singles (45s) in a thrift \
+store. The label of the one at the front carries the catalog number {number}. Each of these \
+catalog entries by that act was issued with this number, so it is one of them:
+{choices}
+
+Say which, by number. Go by everything printed on the label: songs, a sponsor, a slogan. The \
+title itself may not be on the label. Give the artist and title as printed. Answer 0 and set \
+confident to false if nothing on the label tells them apart. Answer with JSON only."""
+
 SCHEMA = {
     "type": "object",
     "properties": {
@@ -260,6 +269,9 @@ def answer(r: dict | None) -> dict:
 def _cands(con: sqlite3.Connection, read: dict, entry: dict, cfg: dict
            ) -> list[catalog.Candidate]:
     if vlm.readable(read):
+        if cfg.get("label_number") and read.get("catalog_number_label"):
+            # the number the close-ups of the label agreed on, not the first reading's
+            read = {**read, "catalog_number": read["catalog_number_label"]}
         return vlm.candidates_for(con, read, entry.get("candidates", []), cfg)
     # nothing read: OCR's own candidates, best first
     return [catalog.Candidate(c["kind"], c["id"], c.get("artist"), c.get("title"),
@@ -535,6 +547,34 @@ def try_model(asker: Asker, con: sqlite3.Connection, crop: Path, entry: dict, cf
     return None, d
 
 
+def by_label_number(asker: Asker, con: sqlite3.Connection, crop: Path, entry: dict, model: str,
+                    unsure: catalog.Candidate | None) -> catalog.Candidate | None:
+    """Two to four records of the act have the number on the label and the name the model was
+    unsure of does not: ask which of them it is. Without a sure answer no name is given, since
+    the unsure one contradicts the label."""
+    read = entry.get("vlm_read") or {}
+    number = str(read.get("catalog_number_label") or read.get("catalog_number") or "")
+    text = vlm._fold(str(entry.get("ocr_text") or "").replace("|", " "))
+    if unsure is None or len(catalog._plain_catno(number)) < 5:
+        return unsure  # a short number ("C-32A") is used by many companies
+    acts = (text, vlm._fold(str(read.get("artist") or "")))
+    hits: dict[str, catalog.Candidate] = {}
+    for c in catalog.by_catno(con, number, limit=50):
+        if c.artist and any(a and fuzz.token_set_ratio(vlm._fold(c.artist), a) >= 95
+                            for a in acts):
+            hits.setdefault(vlm._fold(c.title or ""), c)  # each title's first pressing
+    if not 2 <= len(hits) <= 4 or vlm._fold(unsure.title or "") in hits:
+        return unsure
+    cands = list(hits.values())
+    choices = "\n".join(f"{i}. {c.artist} - {c.title}" for i, c in enumerate(cands, 1))
+    d = answer(asker.ask(crop, model, NUMBER_PROMPT.format(number=number, choices=choices)))
+    if asker.stopped:
+        return unsure
+    i = d.get("choice")
+    return cands[i - 1] if d.get("confident") and isinstance(i, int) and 1 <= i <= len(cands) \
+        else None
+
+
 def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: list[dict],
                  cap_usd: float, send: Sender | None = None, ledger: Path | None = None,
                  log: Callable[[str], None] | None = None) -> tuple[list[dict], Meter]:
@@ -559,6 +599,8 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
             c, d = try_model(asker, con, crop, e, cfg, second, lines.get(e["crop"], []),
                              escalation=True)
             used = second
+        if c is not None and cfg.get("label_number") and not d.get("confident", True):
+            c = by_label_number(asker, con, crop, e, used, c)
         if c is None and cfg.get("spelled_label") and d and not d.get("upside_down"):
             c = spelled_label(con, d, e)  # also a pick refused for its wording
         if c is None and cfg.get("spelled_record") and d and not d.get("rejected") \

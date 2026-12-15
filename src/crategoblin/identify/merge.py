@@ -7,6 +7,8 @@ first and fold the others into it.
 
 from __future__ import annotations
 
+from collections import Counter
+
 from rapidfuzz import fuzz
 
 from crategoblin.identify import catalog
@@ -177,6 +179,64 @@ def absorb_read(entries: list[dict], max_gap: float = 3.0) -> list[dict]:
                 home.setdefault("absorbed_t", []).append(e["t"])
                 continue
         out.append(e)
+    return out
+
+
+def _printed(entry: dict) -> set[str]:
+    return {w for w in vlm_fold(entry.get("ocr_text")).split() if len(w) >= 4}
+
+
+def vlm_fold(text) -> str:
+    from crategoblin.identify import vlm
+
+    return vlm._fold(str(text or "").replace("|", " "))
+
+
+def same_print(a: dict, b: dict, often: Counter, min_words: int, min_share: float) -> bool:
+    """The two views show the same print: enough of the words read on one were read on the other,
+    and enough of those are on no more than three views of the video (not "STEREO")."""
+    wa, wb = _printed(a), _printed(b)
+    both = wa & wb
+    return (sum(often[w] <= 3 for w in both) >= min_words
+            and len(both) >= min_share * min(len(wa), len(wb)))
+
+
+def same_reading(a: dict, b: dict) -> bool:
+    """One reading of each view gives the same act and the same title."""
+    def reads(e: dict) -> list[tuple[str, str]]:
+        got = [(vlm_fold(r.get("artist")), vlm_fold(r.get("title")))
+               for r in (e.get("vlm_read") or {}, e.get("claude_read") or {})]
+        return [(who, title) for who, title in got if who and title]
+
+    return any(fuzz.token_set_ratio(x[0], y[0]) >= 85 and fuzz.ratio(x[1], y[1]) >= 90
+               for x in reads(a) for y in reads(b))
+
+
+def absorb_print(entries: list[dict], max_gap: float, min_words: int, min_share: float,
+                 alone: bool) -> list[dict]:
+    """Fold a view into its neighbour when both show the same print and at most one is named: a 45
+    before and after the hand comes in to turn it. `alone` is for 45s filmed from above. In a crate
+    the sleeves around the record are in both views too, so there the same act and title must also
+    have been read. The named view stays, else the one with more print."""
+    often = Counter(w for e in entries for w in _printed(e))
+    out: list[dict] = []
+    last = None  # the view right before, folded or not
+    for e in sorted(entries, key=lambda e: e["t"]):
+        home = out[-1] if out else None
+        if (home is not None and not e.get("glimpse") and not home.get("glimpse")
+                and (identity(home) is None or identity(e) is None)
+                and float(e["t"]) - float(last["t"]) <= max_gap
+                and same_print(last, e, often, min_words, min_share)
+                and (alone or same_reading(last, e))):
+            keep, gone = home, e
+            if identity(e) is not None or (
+                    identity(home) is None and len(_printed(e)) > len(_printed(home))):
+                keep, gone = e, home
+            keep.setdefault("absorbed_t", []).extend([gone["t"], *gone.get("absorbed_t", [])])
+            out[-1] = keep
+        else:
+            out.append(e)
+        last = e
     return out
 
 

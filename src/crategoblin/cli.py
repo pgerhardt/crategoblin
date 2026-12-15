@@ -298,6 +298,11 @@ def cmd_identify(args: argparse.Namespace) -> int:
                                      cfg["identify"].get("merge_variants", False), con)
         if cfg["identify"].get("merge_absorb_read"):
             preds = merge.absorb_read(preds, cfg["identify"]["merge_max_gap_seconds"])
+        if cfg["identify"].get("merge_print_words"):
+            preds = merge.absorb_print(preds, cfg["identify"]["merge_max_gap_seconds"],
+                                       cfg["identify"]["merge_print_words"],
+                                       cfg["identify"]["merge_print_share"],
+                                       cfg["identify"].get("merge_print_alone", False))
         print(f"merged {n - len(preds)} duplicate crops", flush=True)
         n = len(preds)
         preds = merge.add_glimpses(preds, glimpses, cfg["identify"]["merge_max_gap_seconds"],
