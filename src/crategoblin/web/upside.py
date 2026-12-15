@@ -209,7 +209,7 @@ def rule(recs: list[dict], rulings: dict[str, str], rkey, tiers: dict | None,
         r["pressing"] = f"you said it's the {e['name']}"
         r["pressing_name"] = str(e["name"])
         r["pressing_choice"] = str(e.get("choice") or "")
-        for k in ("thin", "tier_if_sold", "trust", "tier_common"):  # the common price's market
+        for k in ("thin", "tier_if_sold", "trust", "tier_common", "hint"):  # the common price's
             r.pop(k, None)
         r["flip"] = False  # never FLIP on a pressing's price alone
         if e.get("sold") is not None:
