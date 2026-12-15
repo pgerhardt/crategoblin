@@ -507,8 +507,10 @@ def test_a_title_printed_in_two_places_fits():
     def rec(title):
         return catalog.Candidate("master", 1, "Lerner & Loewe", title, None, 0.0)
 
-    d = {"title": "BRIGADOON", "other_text": "AN ORIGINAL CAST RECORDING"}
+    d = {"artist": "LERNER and LOEWE'S", "title": "BRIGADOON",
+         "other_text": "AN ORIGINAL CAST RECORDING"}
     assert vlm.two_part_title(d, rec("Brigadoon - An Original Cast Recording"))
+    assert not vlm.two_part_title({**d, "artist": ""}, rec("Brigadoon - An Original Cast Recording"))
     assert not vlm.two_part_title(d, rec("Brigadoon 1988 London Cast Recording"))
     assert not vlm.two_part_title(d, rec("Camelot - An Original Cast Recording"))
     assert not vlm.two_part_title({**d, "other_text": "one two three four five six seven eight "

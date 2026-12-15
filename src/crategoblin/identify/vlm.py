@@ -847,12 +847,14 @@ def two_part_title(d: dict, c: catalog.Candidate) -> bool:
     """The sleeve prints the record's title in two places, and the model read the second as
     other text: "BRIGADOON" and "AN ORIGINAL CAST RECORDING". Every word of the record's title
     is in the two, and every word of the title read is in the record's. A long other text (a
-    track list) holds too many words to say anything."""
+    track list) holds too many words to say anything. Nor is a title enough with no act read:
+    "Purpose", "A Contemporary Musical for Youth" is two groups' record."""
     read, more = _fold(str(d.get("title") or "")).split(), _fold(
         str(d.get("other_text") or "")).split()
     title = _fold(c.title or "").split()
-    return (bool(set(read) - _FILLER) and 2 <= len(more) <= 12 and set(read) <= set(title)
-            and set(title) <= {*read, *more} and not set(title) <= set(read))
+    if not _fold(str(d.get("artist") or "")) or not set(read) - _FILLER or not 2 <= len(more) <= 12:
+        return False
+    return set(read) < set(title) <= {*read, *more}
 
 
 def title_fits(d: dict, c: catalog.Candidate, min_ratio: float, sides: bool = False) -> bool:
