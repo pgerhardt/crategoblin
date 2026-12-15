@@ -855,6 +855,11 @@ class Flow:
             rec = next((r for r in self._load(job) if verdicts.rkey(r) == k), None)
             if rec is None:
                 raise HTTPException(404, "no such record")
+            if f.get("remove"):  # undone in Review: not kept after all
+                uid = self.unknowns.saved(request.state.user, job.id).get(f"{float(rec['t']):.1f}")
+                if uid:
+                    self.unknowns.update(request.state.user, uid, "", "", remove=True)
+                return JSONResponse({"removed": bool(uid)})
             wrong = (self.store.reviewed(request.state.user, job.id).get(k) or {}
                      ).get("verdict") == -1
             if rec.get("kind") != "read" and not wrong:

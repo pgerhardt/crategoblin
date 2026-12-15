@@ -19,7 +19,7 @@
   }
   // what tells entries apart first: format and year, then label and number
   function line(c) {
-    var what = (c.fmt || "") + (c.master ? " album" : " pressing");
+    var what = (c.fmt || "") + (!c.master ? " pressing" : c.fmt === "LP" ? " album" : "");
     if (c.master && c.pressings > 1) what += " (" + c.pressings + " pressings)";
     var bits = [what.trim(), c.year, c.master ? "" : c.country, c.label, c.catno]
       .filter(function (x) { return x; });
@@ -112,6 +112,15 @@
     });
     return true;
   };
+  // undone: the box as it was before it was opened, so "Name it" fills the guess in again
+  window.cgFixReset = function (form) {
+    var box = form.parentNode.querySelector(".fm-preview");
+    form.cgAsk = ++ask;
+    if (box) box.hidden = true;
+    form.querySelector("[name=correction]").value = "";
+    form.querySelector("[name=pick]").value = "";
+    show(form, [], ""); note(form, false);
+  };
   function note(form, on) {  // the line that says the text is a guess
     var p = form.previousElementSibling;
     if (p && p.classList.contains("rv-guess")) p.hidden = !on;
@@ -143,6 +152,7 @@
         .catch(function () {});
     }, 200);
   });
+  function blank(form) { return !!form.closest(".rv-blank"); }
   function preview(form, b) {
     var box = form.parentNode.querySelector(".fm-preview");
     if (!box) {
@@ -153,7 +163,7 @@
     box.textContent = "";
     var p = document.createElement("p");
     var name = b.dataset.name.replace(" - ", " \u2013 ");
-    p.appendChild(document.createTextNode("Change to: "));
+    p.appendChild(document.createTextNode(blank(form) ? "Name it: " : "Change to: "));
     var strong = document.createElement("strong"); strong.textContent = name; p.appendChild(strong);
     if (b.dataset.detail) p.appendChild(document.createTextNode(" (" + b.dataset.detail + ")"));
     box.appendChild(p);
@@ -193,7 +203,7 @@
       if (pick) pick.value = b.dataset.ref;
       ul.textContent = "";
       box.hidden = true;
-      var said = "Changed to " + b.dataset.name.replace(" - ", " \u2013 ") + ".";
+      var said = (blank(form) ? "Named " : "Changed to ") + b.dataset.name.replace(" - ", " \u2013 ") + ".";
       if (said_at) said_at.textContent = said;
       if (at.host.classList.contains("rv") && window.cgReviewLeave) {
         window.cgReviewLeave(at.host, said, function () { return window.cgReviewRate(at.host, at.host.classList.contains("rv-blank") ? 0 : -1, "", ""); });

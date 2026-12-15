@@ -26,13 +26,14 @@ def test_the_guess_is_split_and_only_for_rows_without_a_name():
     assert guess({"title": "Named", "why": ["may say: A – B"]}) == {}
 
 
-def drive(tmp_path, steps, said="Joe E. Parks – Songs from the Southland", full=True):
+def drive(tmp_path, steps, said="Joe E. Parks – Songs from the Southland", full=True,
+          at=(7.0, 9.0)):
     """The log of every request and what the card showed, after running `steps` on it."""
     app, c, job, recs = crate(tmp_path)
     f = app.state.store.run_dir(job) / "ranked.json"
     f.write_text(json.dumps([{**recs[0], "t": t, "artist": "", "title": "", "kind": "read",
                               "id": f"t{t * 10:g}", "check": True, "value": None, "tier": "",
-                              "why": ["seen, not named", f"may say: {said}"]} for t in (7.0, 9.0)]))
+                              "why": ["seen, not named", f"may say: {said}"]} for t in at]))
     os.utime(f, (time.time() + 5,) * 2)
     html = c.get("/review?show=unnamed", headers=ALICE).text
     stub = """<script>var calls=[], FULL=@@;
@@ -110,3 +111,19 @@ def test_two_boxes_opened_at_once_each_show_their_own_matches(tmp_path):
                            ("calls.push('EACH '+[].map.call(document.querySelectorAll('.rv'),function(r){"
                            "return r.querySelectorAll('.fm-item:not(.fm-typed)').length}).join())")], full=False)
     assert "WAIT 2" in log and log[-1] == "EACH 2,2" and saved(log) == []
+
+
+@needs_browser
+@pytest.mark.parametrize("act", ["dunno", "none"])
+def test_the_next_record_is_at_the_top_after_an_answer_and_undo_comes_back(tmp_path, act):
+    """It used to scroll before the answered card went, and ended one record too far."""
+    where = ("calls.push('TOP '+[].filter.call(document.querySelectorAll('.rv'),function(r){"
+             "var b=r.getBoundingClientRect(); return !r.hidden&&b.top>=0&&b.top<120})"
+             ".map(function(r){return r.dataset.rkey}).join()+' '+$('.chips [aria-current]').textContent)")
+    log = drive(tmp_path, ["document.querySelectorAll('.rv-pics').forEach(function(p){p.style.height='900px'});"
+                           + "nameIt.click()", f"$('[data-act={act}]').click()", where,
+                           "$('.rv-toast button').click()", where,
+                           "nameIt.click()", "log()"], at=(7.0, 9.0, 11.0, 13.0))
+    tops = [x for x in log if x.startswith("TOP ")]
+    assert tops == ["TOP 9.0 Not named yet (3)", "TOP 7.0 Not named yet (4)"]
+    assert "|guess=true|open=true|items=1|" in log[-1]  # undone: the guess is filled in again

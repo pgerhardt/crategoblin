@@ -152,3 +152,17 @@ def test_records_without_a_name_have_their_own_list(tmp_path):
     assert page.count('class="rv rv-blank"') == 2 and "if right" not in page and "Name it" in page
     c.post(f"/jobs/{job}/rate", data={"rkey": "7.0", "verdict": "2"}, headers=ALICE)
     assert cards(c.get("/review?show=unnamed", headers=ALICE).text) == [(job, "9.0")]
+
+
+def test_an_unknown_cover_is_not_kept_when_undone(tmp_path):
+    app, c, job, recs = crate(tmp_path)
+    f = app.state.store.run_dir(job) / "ranked.json"
+    f.write_text(json.dumps([{**recs[0], "t": 7.0, "artist": "", "title": "", "kind": "read", "id": "t70"}]))
+    os.utime(f, (time.time() + 5,) * 2)
+
+    def known():
+        return app.state.store.db.execute("select id from unknown where deleted_at is null").fetchall()
+    c.post(f"/jobs/{job}/unknown", data={"t": "7.0"}, headers=ALICE)
+    assert len(known()) == 1
+    assert c.post(f"/jobs/{job}/unknown", data={"t": "7.0", "remove": "1"}, headers=ALICE).json() == {"removed": True}
+    assert known() == []
