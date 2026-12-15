@@ -551,6 +551,12 @@ def vote_frames(con, d: dict, reads: list[dict], turns: list[dict], cfg: dict) -
     return vote_catno(con, out, [*reads, *turns], cfg)
 
 
+def same_album(cands: list[catalog.Candidate], i: int) -> int:
+    """One album can be listed under several of its pressings' titles ("Concertos For Guitar",
+    "Music For Guitar"): whichever the model picked, the one closest to the text read."""
+    return next(j for j, c in enumerate(cands) if (c.kind, c.id) == (cands[i].kind, cands[i].id))
+
+
 def settle(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, d: dict,
            cfg: dict, lines: list[ocr.Line] | None) -> None:
     """Name entry from reading d, if the catalog and the model's pick agree."""
@@ -573,6 +579,7 @@ def settle(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, d: 
             entry["vlm_exact_artist"] = True
             ocr.name_entry(entry, one, "vlm")
         return
+    i = same_album(cands, i)
 
     if cands[i].exact:  # catalog number and label agree: the pick step was the check
         ocr.name_entry(entry, cands[i], "vlm")
@@ -726,10 +733,17 @@ def _one_word(d: dict, c: catalog.Candidate) -> bool:
         def bare(t: str) -> str:
             return " ".join(w for w in _fold(t).split() if w not in _FILLER)
         return max(fuzz.ratio(bare(name), bare(x or "")) for x in (c.artist, c.title)) < 85
+    title = {w for w in _fold(c.title or "").split() if w not in _FILLER}
     if len(name.split()) != 1:
-        return False
+        # part of a name ("EL JOHNSON" is not the Brothers Johnson): every word read must be in
+        # the credit, unless the cover says a word of the title too
+        credit = _fold(c.artist or "").split()
+        rest = [w for w in name.split() if len(w) > 1 and w not in _FILLER
+                and not any(fuzz.ratio(w, a) >= 80 for a in credit)]
+        said = {*rest, *_fold(str(d.get("other_text") or "")).split()}
+        return bool(rest) and not said & {w for w in title if len(w) > 2}
     read = set(_fold(" ".join(str(d.get(k) or "") for k in ("artist", "other_text"))).split())
-    return not read & {w for w in _fold(c.title or "").split() if w not in _FILLER}
+    return not read & title
 
 
 def album_unsaid(d: dict, c: catalog.Candidate) -> bool:
@@ -737,7 +751,7 @@ def album_unsaid(d: dict, c: catalog.Candidate) -> bool:
     any of the act's records fits as well ("That's That" was named The Michael Johnson Album)."""
     title = {w for w in _fold(c.title or "").split() if w not in _FILLER}
     act = set(_fold(c.artist or "").split())
-    if title - act != {"album"}:
+    if title - act - {"el", "de", "la", "le", "das"} != {"album"}:  # "El álbum de ..." too
         return False
     read = set(_fold(" ".join(str(d.get(k) or "") for k in (
         "artist", "title", "other_text", "label"))).split())

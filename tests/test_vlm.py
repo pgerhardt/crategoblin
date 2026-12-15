@@ -452,6 +452,8 @@ def test_a_name_alone_is_not_the_album_called_album():
     read = {"artist": "MICHAEL JOHNSON", "title": "", "other_text": ""}
     assert not vlm.passes_gates(read, mj, cfg)
     assert vlm.passes_gates({**read, "title": "The Michael Johnson Album"}, mj, cfg)
+    el = catalog.Candidate("master", 1, "Michael Johnson", "El álbum de Michael Johnson", 1978, 0.0)
+    assert vlm.album_unsaid(read, el)
     anka = catalog.Candidate("master", 2, "Paul Anka", "Anka", 1974, 0.0)
     assert vlm.passes_gates({**read, "artist": "Anka"}, anka, cfg)
 
@@ -463,3 +465,22 @@ def test_a_title_read_with_its_composers_fits():
     read = "Khachaturian: Masquerade Suite / Tchaikovsky: Francesca da Rimini"
     assert vlm.title_fits({"title": read}, c, 75)
     assert not vlm.title_fits({"title": read.replace("Francesca", "Romeo")}, c, 75)
+
+
+def test_part_of_a_name_names_nothing():
+    cfg = {"one_word_needs_title": True, "min_title_ratio": 60, "min_artist_ratio": 60}
+    read = {"artist": "EL JOHNSON", "title": "", "other_text": ""}
+
+    def c(artist, title):
+        return catalog.Candidate("master", 1, artist, title, None, 0.0)
+    assert not vlm.passes_gates(read, c("Brothers Johnson", "Buscando El Numero 1"), cfg)
+    assert vlm.passes_gates({**read, "artist": "BURL IVES"}, c("Burl Ives", "Burl Ives Live"), cfg)
+    assert vlm.passes_gates({**read, "artist": "Mr. Music Mantovani"},
+                            c("Mantovani", "Mr. Music..."), cfg)
+
+
+def test_one_album_under_two_titles_keeps_the_closest():
+    def c(i, title):
+        return catalog.Candidate("master", i, "Karl Scheit", title, 1967, 0.0)
+    cands = [c(543303, "Concertos For Guitar"), c(9, "Guitar"), c(543303, "Music For Guitar")]
+    assert [vlm.same_album(cands, i) for i in range(3)] == [0, 1, 0]
