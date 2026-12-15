@@ -898,6 +898,13 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             drawn(g["results"])
         return JSONResponse({"groups": groups}, headers={"Cache-Control": "no-store"})
 
+    @app.get("/jobs/{job_id}/alike")
+    def fix_alike(request: Request, job_id: str, refs: str = ""):
+        """Results that read the same: what differs, from Discogs (read-only)."""
+        job = job_or_404(job_id, request)
+        return JSONResponse(fixes.alike(refs.split(",")[:5], job.kind or "lp"),
+                            headers={"Cache-Control": "no-store"})
+
     def listed(out: list[dict], heads: dict | None = None):
         return JSONResponse({"results": drawn(out), "heads": heads or {}}, headers={"Cache-Control": "no-store"})
 
@@ -933,6 +940,24 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         if not f.exists():
             raise HTTPException(404)
         return FileResponse(f, media_type="image/jpeg",
+                            headers={"Cache-Control": "max-age=604800"})
+
+    @app.get("/art/{rid}/{n}")
+    def entry_picture(rid: str, n: int, t: int = 0):
+        """Picture `n` of a Discogs entry a search lists, fetched once and kept on the box."""
+        if not rid.isdigit() or not 0 <= n < 6:
+            raise HTTPException(404)
+        f = art_dir / "entries" / f"{rid}-{n}.jpg"
+        if not f.exists():
+            pics = [i.get("uri") for i in fixes.release(rid).get("images") or [] if i.get("uri")]
+            try:
+                ok = n < len(pics) and art.save(art.http_fetch(pics[n]), f, int(
+                    (cfg.get("art") or {}).get("side", 600)), int(web["thumb_px"]))
+            except OSError:
+                ok = False
+            if not ok:
+                raise HTTPException(404)
+        return FileResponse(art.thumb_path(f) if t else f, media_type="image/jpeg",
                             headers={"Cache-Control": "max-age=604800"})
 
     @app.get("/jobs/{job_id}/frame/{ms}")

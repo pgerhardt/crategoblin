@@ -448,6 +448,13 @@ body.sheet-open { overflow: hidden; }
 .fm-text { display: flex; flex-direction: column; min-width: 0; }
 .fm-text strong, .fm-text .quiet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fm-none { padding: 8px 4px; }
+.fm-alike { display: flex; flex-direction: column; gap: 4px; padding: 10px 4px; }
+.fm-either { min-height: 44px; margin-top: 4px; }
+.fm-diff { font-size: 14px; line-height: 1.35; white-space: normal; }
+.fm-pics { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 4px 4px; }
+.fm-pics img { width: 76px; height: 76px; object-fit: cover; border-radius: 4px; cursor: zoom-in; }
+.fm-pics img.big { width: 100%; height: auto; cursor: zoom-out; }
+.fm-out { display: inline-block; min-height: 32px; padding: 2px 4px 8px; font-size: 14px; }
 
 /* Visits first ([web] home = "visits"): the live visit on top, one tap to record */
 .live-card { border: 1.5px solid var(--accent); }

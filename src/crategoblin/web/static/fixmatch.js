@@ -76,7 +76,89 @@
     typed.dataset.ref = ""; typed.dataset.name = q;
     typed.textContent = "Use \u201c" + q + "\u201d as the name (not linked to Discogs)";
     li2.appendChild(typed); ul.appendChild(li2);
+    clearTimeout(form.cgLook);
+    form.cgLook = setTimeout(function () { look(form, results); }, 700);  // typing has stopped
   }
+  function el(tag, cls, text) {
+    var x = document.createElement(tag);
+    if (cls) x.className = cls;
+    if (text) x.textContent = text;
+    return x;
+  }
+  // once the list stands still: pictures for the grey squares, and what tells entries with
+  // the same name apart (web/alike.py)
+  function look(form, results) {
+    var at = where(form), ul = listOf(form), by = {};
+    if (!at || !ul.isConnected || !results.length) return;
+    function item(ref) { return ul.querySelector('.fm-item[data-ref="' + ref + '"]'); }
+    results.forEach(function (c) {
+      var k = (c.artist + "|" + c.title).toLowerCase().replace(/[^a-z0-9|]/g, "");
+      (by[k] = by[k] || []).push(c);
+    });
+    Object.keys(by).forEach(function (k) {
+      var g = by[k].slice(0, 5);
+      if (g.length < 2) return;
+      fetch("/jobs/" + at.job + "/alike?refs=" + g.map(function (c) { return c.ref; }).join(","),
+        { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : {}; })
+        .then(function (d) { if (d.each && item(g[0].ref)) alike(ul, g, d, item); }).catch(function () {});
+    });
+    results.slice(0, 6).forEach(function (c) {
+      var b = item(c.ref), box = b && b.querySelector(".fm-blank");
+      if (!box) return;
+      var img = new Image();
+      img.alt = ""; img.onload = function () { if (box.isConnected) box.replaceWith(img); };
+      img.src = "/art/" + c.release_id + "/0?t=1";
+    });
+  }
+  function alike(ul, g, d, item) {
+    var n = g.length, shown = g.filter(function (c) { return d.each[c.ref]; });
+    var top = item(shown[0].ref).closest("li"), head = el("li", "fm-alike");
+    head.appendChild(el("strong", "", d.tell ? n + " Discogs entries with this name. What differs is under each."
+      : n + " Discogs entries that the label cannot tell apart, going by what Discogs says."));
+    if (d.same) head.appendChild(el("span", "quiet", (n === 2 ? "Both: " : "All: ") + d.same));
+    if (d.either) {
+      var e = el("button", "fm-either", "Any of these: name it, leave the pressing open");
+      e.type = "button"; e.dataset.ref = d.either; e.dataset.name = g[0].artist + " - " + g[0].title;
+      head.appendChild(e);
+    }
+    ul.insertBefore(head, top);
+    shown.forEach(function (c) {
+      var b = item(c.ref), x = d.each[c.ref], li = b.closest("li"), t = b.querySelector(".fm-text");
+      ul.insertBefore(li, head.cgLast ? head.cgLast.nextSibling : head.nextSibling);  // kept together
+      head.cgLast = li;
+      t.querySelector(".quiet").textContent = c.why || "";
+      x.diff.forEach(function (p) {
+        var s = el("span", "fm-diff"); s.appendChild(el("b", "", p[0] + ": "));
+        s.appendChild(document.createTextNode(p[1])); t.appendChild(s);
+      });
+      t.appendChild(el("span", "fm-diff quiet", x.have + " have, " + x.want + " want" +
+        (x.price ? " \u00b7 from " + x.price + ", " + x.for_sale + " for sale" : " \u00b7 none for sale")));
+      var row = el("div", "fm-pics");
+      for (var i = 0; i < x.pictures; i++) {
+        var im = new Image();
+        im.alt = "Picture " + (i + 1) + " on Discogs"; im.loading = "lazy";
+        im.onerror = function () { this.remove(); };
+        im.dataset.big = "/art/" + x.id + "/" + i; im.src = im.dataset.big + "?t=1";
+        row.appendChild(im);
+      }
+      li.appendChild(row);
+      var a = el("a", "fm-out", "Release " + x.id + " on Discogs");
+      a.href = "https://www.discogs.com/release/" + x.id; a.target = "_blank"; a.rel = "noopener noreferrer";
+      li.appendChild(a);
+    });
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target, im = t.closest && t.closest(".fm-pics img"), any = t.closest && t.closest(".fm-either");
+    if (im) {  // a tapped picture opens in place, and closes again
+      var on = im.classList.toggle("big");
+      im.src = im.dataset.big + (on ? "" : "?t=1");
+    }
+    if (any) {  // one tap: the record named, its pressing left open (Undo as for any name)
+      var form = any.closest(".fm-list").previousElementSibling;
+      preview(form, any);
+      form.parentNode.querySelector(".fm-preview .fm-use").click();
+    }
+  });
   // `whole`: only entries with every word (for the app's guess); else the closest, with why
   function find(at, q, whole) {
     return fetch("/jobs/" + at.job + "/fixsearch?q=" + encodeURIComponent(q) + (whole ? "&whole=1" : ""), { credentials: "same-origin" })

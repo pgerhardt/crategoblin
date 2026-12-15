@@ -18,6 +18,7 @@ from rapidfuzz import fuzz
 
 from crategoblin.price.discogs import Client, DiscogsError
 from crategoblin.price.rank import tier
+from crategoblin.web import alike
 from crategoblin.web.closest import NOBODY, Closest
 from crategoblin.web.typed import Typed
 
@@ -126,6 +127,7 @@ class Fixes:
         self.db = (sqlite3.connect(f"file:{db}?mode=ro", uri=True, check_same_thread=False)
                    if db.exists() else None)
         self._lock = threading.Lock()
+        self._net = threading.Lock()  # one Discogs lookup at a time from the page
         self._memo: dict[tuple, dict | None] = {}
         self.kcfg = cfg.get("keeper") or {}
         self.lcfg = cfg.get("good_listen") or {}
@@ -298,6 +300,30 @@ class Fixes:
         if not out:
             return self.search(q, kind, limit), {}
         return out, {} if whole else {0: "Closest matches:"}
+
+    def release(self, rid: str) -> dict:
+        """A release's data from Discogs (read-only, cached); {} when it cannot be had."""
+        with self._net:
+            try:
+                return self.client.release(rid) if self.client else {}
+            except DiscogsError:
+                return {}
+
+    def alike(self, refs: list[str], kind: str = "lp") -> dict:
+        """What tells entries with the same name apart (web/alike.py), and the album ref that
+        names the record with the pressing left open, when they are one album."""
+        es = [e for e in (self.entry(r, kind) for r in refs) if e]
+        rels = {e["pick"]: d for e in es if (d := self.release(e["release_id"]))}
+        if len(rels) < 2:
+            return {}
+        out = alike.compare(rels)
+        for x in out["each"].values():
+            v = x.pop("lowest")
+            x["price"] = f"${v:,.2f}" if v is not None else ""
+        albums = {e["master_id"] for e in es}
+        m = albums.pop() if len(albums) == 1 else ""
+        out["either"] = f"m{m}" if m not in ("", "0") else ""
+        return out
 
     def closest(self, artist: str, title: str, catno: str = "", label: str = "",
                 kind: str = "lp") -> list[dict]:
