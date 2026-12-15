@@ -69,6 +69,7 @@ W = {
     "rv_what": "What is it?",
     "rv_find_ph": "Title, artist, catalog number or Discogs link",
     "rv_dunno": "I don't know what it is",
+    "rv_dunno_blank": "Leaves this list, with no name and no price.",
     "rv_dunno_why": "Stays marked wrong, with no name and no price.",
     "rv_not_discogs": "It's not on Discogs",
     "rv_not_discogs_why": "Keeps this cover in Unknown covers, to name later and to teach the app what it looks like.",

@@ -3,7 +3,7 @@
 // albums first, plus "use the name as typed". Tapping one only previews it ("Change to:
 // ..." with its price); nothing is saved until "Use this match".
 (function () {
-  var timer = 0, ask = 0;
+  var timer = 0, ask = 0;  // the newest search of a box is the one it shows (form.cgAsk)
   function where(form) {
     var host = form.closest("[data-job][data-rkey]");
     return host && { job: host.dataset.job, rkey: host.dataset.rkey, host: host };
@@ -65,7 +65,7 @@
       n.textContent = c.artist + " \u2013 " + c.title;
       var d = document.createElement("span");
       d.className = "quiet";
-      d.textContent = line(c);
+      d.textContent = (c.why ? c.why + " \u00b7 " : "") + line(c);
       t.appendChild(n); t.appendChild(d);
       b.appendChild(t);
       li.appendChild(b);
@@ -83,29 +83,33 @@
       .then(function (d) { return d.results || []; });
   }
   // "Name it" on a record without a name: the app's guess goes in the box and is searched
-  // at once. When no entry fits all of it, those with the title and those by the artist,
-  // under their own headings. Nothing is saved here. True when there was a guess to fill in.
+  // at once. When no entry fits all of it, the closest ones (web/closest.py), in groups
+  // that say so. Nothing is saved here. True when there was a guess to fill in.
   window.cgFixGuess = function (form) {
     var at = where(form), input = form.querySelector("[name=correction]");
     var artist = form.dataset.artist || "", title = form.dataset.title || "";
     if (!at || input.value || !(artist || title)) return false;
-    var q = [artist, title].filter(Boolean).join(" - "), mine = ++ask;
+    var q = [artist, title].filter(Boolean).join(" - "), mine = form.cgAsk = ++ask;
     clearTimeout(timer);
     input.value = q;
     note(form, true);
+    var wait = document.createElement("li");
+    wait.className = "quiet fm-none"; wait.textContent = "Searching\u2026";
+    listOf(form).replaceChildren(wait);
     find(at, q).then(function (all) {
-      if (mine !== ask) return;
-      if (all.length || !artist || !title) { show(form, all, q); return; }
-      var nobody = /^(various|unknown|unreadable)/i.test(artist);
-      return Promise.all([find(at, title), nobody ? [] : find(at, artist)]).then(function (two) {
-        if (mine !== ask) return;
-        var t = two[0].slice(0, 3), a = two[1].slice(0, 3), heads = {};
-        if (a.length) heads[t.length] = "Nothing fits the whole guess. By the artist only:";
-        if (t.length) heads[0] = "Nothing fits the whole guess. With a title like it:";
-        if (t.length && a.length) heads[t.length] = "By the artist only:";
-        show(form, t.concat(a), q, heads);
-      });
-    }).catch(function () {});
+      if (mine !== form.cgAsk) return;
+      if (all.length) { show(form, all, q); return; }
+      var d = form.dataset, ask4 = { artist: artist, title: title, catno: d.catno || "", label: d.label || "" };
+      return fetch("/jobs/" + at.job + "/closest?" + new URLSearchParams(ask4), { credentials: "same-origin" })
+        .then(function (r) { return r.ok ? r.json() : { groups: [] }; }).then(function (d) {
+          if (mine !== form.cgAsk) return;
+          var rows = [], heads = {};
+          (d.groups || []).forEach(function (g) { heads[rows.length] = g.head; rows = rows.concat(g.results); });
+          show(form, rows, q, heads);
+        });
+    }).catch(function () {
+      if (mine === form.cgAsk) wait.textContent = "Not searched: no connection? Change the text to try again.";
+    });
     return true;
   };
   function note(form, on) {  // the line that says the text is a guess
@@ -132,10 +136,10 @@
     note(form, false);
     if (pick) pick.value = "";  // typing again: the earlier pick no longer stands
     clearTimeout(timer);
-    var q = input.value.trim(), mine = ++ask;
+    var q = input.value.trim(), mine = form.cgAsk = ++ask;
     timer = setTimeout(function () {
       if (q.length < 2) { show(form, [], ""); return; }
-      find(at, q).then(function (d) { if (mine === ask) show(form, d, q); })
+      find(at, q).then(function (d) { if (mine === form.cgAsk) show(form, d, q); })
         .catch(function () {});
     }, 200);
   });

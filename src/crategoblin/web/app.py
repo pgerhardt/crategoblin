@@ -882,14 +882,30 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         """Fix match: Discogs entries for what the owner typed, from the local catalog
         only (no network), the job's format first; a cover picture where one is kept."""
         job = job_or_404(job_id, request)
-        out = fixes.search(q, job.kind or "lp")
+        return listed(fixes.search(q, job.kind or "lp"))
+
+    @app.get("/jobs/{job_id}/closest")
+    def fix_closest(request: Request, job_id: str, artist: str = "", title: str = "",
+                    catno: str = "", label: str = ""):
+        """"Name it": entries close to the app's guess when none fits all of it, in groups
+        that say how they fit. Local catalog only; nothing is saved."""
+        job = job_or_404(job_id, request)
+        groups = fixes.closest(artist, title, catno, label, job.kind or "lp")
+        for g in groups:
+            drawn(g["results"])
+        return JSONResponse({"groups": groups}, headers={"Cache-Control": "no-store"})
+
+    def listed(out: list[dict]):
+        return JSONResponse({"results": drawn(out)}, headers={"Cache-Control": "no-store"})
+
+    def drawn(out: list[dict]) -> list[dict]:
         for c in out:
             f = art_dir / f"{c['release_id']}.jpg"
             c["thumb"] = f"/art/{c['release_id']}?t=1" if art.thumb_path(f).exists() else ""
             p = fixes.price(str(c["release_id"]), fetch=False)  # the cache only
             c["price"] = (f"{money(p['value'])} lowest asking · {p['for_sale']} for sale"
                           if p and p.get("value") is not None else "")
-        return JSONResponse({"results": out}, headers={"Cache-Control": "no-store"})
+        return out
 
     def method_of(job_id: str, crop: str) -> str:
         """Which stage named this crop (ocr, vlm, claude-...), from the run's predictions."""
