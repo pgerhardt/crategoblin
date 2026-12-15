@@ -44,6 +44,28 @@ def sharpness(img: np.ndarray) -> float:
     return float(cv2.Laplacian(gray, cv2.CV_64F).var())
 
 
+def detail_shared(a: np.ndarray, b: np.ndarray) -> float:
+    """Share (0 to 1) of the printed detail in two frames that lines up, counted only where the
+    picture changed: the crate and the wall behind match whatever record is in front. One cover
+    moved a little keeps its detail; two dark covers laid out alike share none of it."""
+    ga, gb = (cv2.cvtColor(cover_band(x), cv2.COLOR_RGB2GRAY) for x in (a, b))
+    moved = cv2.absdiff(cv2.GaussianBlur(ga, (9, 9), 0), cv2.GaussianBlur(gb, (9, 9), 0)) > 18
+    mask = cv2.dilate(moved.astype(np.uint8) * 255, np.ones((9, 9), np.uint8))
+    sift = cv2.SIFT_create(800)
+    (ka, da), (kb, db) = sift.detectAndCompute(ga, mask), sift.detectAndCompute(gb, mask)
+    least = min(len(ka), len(kb))
+    if least < 50:  # too little to tell: call it the same
+        return 1.0
+    pairs = [p for p in cv2.BFMatcher().knnMatch(da, db, k=2) if len(p) == 2]
+    good = [m for m, n in pairs if m.distance < 0.75 * n.distance]
+    if len(good) < 6:
+        return 0.0
+    cv2.setRNGSeed(0)
+    _, inlier = cv2.findHomography(np.float32([ka[m.queryIdx].pt for m in good]),
+                                   np.float32([kb[m.trainIdx].pt for m in good]), cv2.RANSAC, 5)
+    return float(inlier.sum()) / least if inlier is not None else 0.0
+
+
 def analyse(frames: Iterable[tuple[float, np.ndarray]],
             every: int = 0, progress: Callable[[np.ndarray, np.ndarray, np.ndarray], None]
             | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -63,6 +85,7 @@ def segments(
     ts: np.ndarray, sigs: np.ndarray, sharp: np.ndarray,
     still_threshold: float = 8.0, merge_threshold: float = 14.0, min_seconds: float = 0.3,
     best_frame_trim: float = 0.0, glimpse_seconds: float = 0.0,
+    differ: Callable[[float, float], bool] | None = None, differ_above: float = 0.0,
 ) -> list[Segment]:
     """still_threshold: max mean signature change between frames of the same cover.
     merge_threshold: max mean signature difference between two runs of the same cover.
@@ -70,7 +93,10 @@ def segments(
     (frames near a flip can already show part of the next cover).
     glimpse_seconds: also return still runs shorter than min_seconds but at least this long,
     marked `glimpse` (0: none). A record flipped past in a moment shows whole only there:
-    by the time the picture settles the one before has fallen back over it."""
+    by the time the picture settles the one before has fallen back over it.
+    differ: asked with the times of the sharpest frame of two neighbouring runs whose signatures
+    differ by more than differ_above and less than merge_threshold, each min_seconds long:
+    whether they are two covers after all (detail_shared)."""
     if len(ts) < 2:
         return []
     step = float(ts[1] - ts[0])
@@ -90,14 +116,22 @@ def segments(
     # runs on either side of a brief disturbance from being recognised as one cover.
     runs = [r for r in runs if len(r) >= 2]
 
+    def two_covers(a: list[int], b: list[int]) -> bool:
+        if differ is None or min(len(a), len(b)) * step < min_seconds - 1e-6:
+            return False
+        return differ(*(float(ts[max(r, key=lambda i: sharp[i])]) for r in (a, b)))
+
     merged: list[list[int]] = []
+    last: list[int] = []
     for run in runs:
         if merged:
             gap = np.abs(sigs[merged[-1]].mean(axis=0) - sigs[run].mean(axis=0)).mean()
-            if gap <= merge_threshold:
+            if gap <= merge_threshold and not (gap > differ_above and two_covers(last, run)):
                 merged[-1] = merged[-1] + run
+                last = run
                 continue
         merged.append(run)
+        last = run
 
     out = []
     for run in merged:

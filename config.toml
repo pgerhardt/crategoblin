@@ -58,6 +58,9 @@ glimpse_seconds = 0.15     # also read still moments this short: a record flippe
                            # there, before the one in front falls back over it (docs/notes-2026-12-14.md)
 still_threshold = 12.0   # max signature change between frames of one cover
 merge_threshold = 14.0   # max signature difference between runs of one cover
+merge_min_detail = 0.23  # ... but two covers when they share less of their printed detail than this
+                         # (0: not asked). 12 LP videos: different 0.09-0.20, the same 0.26-0.60
+merge_detail_above = 7.0 # ... asked only when the signatures differ by more than this
 best_frame_trim = 0.2     # ignore this share of each segment's ends when picking its frame
 
 [eval]

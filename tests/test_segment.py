@@ -1,6 +1,6 @@
 import numpy as np
 
-from crategoblin.video.segment import segments
+from crategoblin.video.segment import detail_shared, segments
 
 
 def _video(covers, frames_each=8, flip_frames=2, dim=6, seed=0):
@@ -34,3 +34,32 @@ def test_best_frame_is_the_sharpest():
     sharp[5] = 9.0
     (seg,) = segments(ts, sigs, sharp)
     assert abs(seg.t_best - 0.5) < 1e-6
+
+
+def test_two_covers_alike_are_kept_apart_when_their_detail_differs():
+    a, b = np.full(576, 100.0), np.full(576, 112.0)  # 12 apart: under merge_threshold
+    sigs = np.array([a] * 6 + [a + 60] + [b] * 6)
+    ts, sharp = np.arange(13) / 10, np.ones(13)
+    asked = []
+
+    def differ(x, y):
+        asked.append((x, y))
+        return True
+    assert len(segments(ts, sigs, sharp, 8, 14)) == 1
+    assert len(segments(ts, sigs, sharp, 8, 14, differ=differ, differ_above=7)) == 2
+    assert len(asked) == 1 and asked[0][0] < 0.6 < asked[0][1]
+    assert len(segments(ts, sigs, sharp, 8, 14, differ=lambda x, y: False)) == 1
+    assert len(segments(ts, sigs, sharp, 8, 14, differ=differ, differ_above=13)) == 1
+    # a moment too short to be a look is never split off
+    assert len(segments(ts[:9], sigs[:9], sharp[:9], 8, 14, differ=differ)) == 1
+
+
+def test_detail_shared_tells_a_moved_cover_from_another():
+    rng = np.random.default_rng(0)
+
+    def cover(seed_rng):
+        small = seed_rng.integers(0, 255, (71, 40, 3), dtype=np.uint8)
+        return np.kron(small, np.ones((8, 8, 1), np.uint8))
+    one, two = cover(rng), cover(rng)
+    assert detail_shared(one, np.roll(one, 12, axis=1)) > 0.4
+    assert detail_shared(one, two) < 0.23
