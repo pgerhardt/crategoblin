@@ -269,6 +269,12 @@ class Store:
                                 "catno_fix", "pick"), r[1:]))
                 for r in rows}
 
+    def ruled(self, job: str) -> set[str]:
+        """The moments of a job's records with a verdict that still holds."""
+        with self._lock:
+            return {r[0] for r in self.db.execute(
+                "select rkey from ratings where job = ? and stale = 0", (job,)).fetchall()}
+
     def ratings(self, owner: str, job: str, current: dict[str, tuple[str, str]]) -> dict:
         """rkey -> verdict for this job's records as named now; a rating of a moment that
         is named differently now (a re-run changed the match) is marked stale."""

@@ -4,7 +4,12 @@ Several albums share one title ("Gaîté Parisienne" by the same orchestra has f
 masters). The cover's words cannot tell them apart; its catalog number can. When the number
 OCR read is, letter for letter, that of another record with the same title, on the label
 the cover names, that record is the one shown. A number on a record with another title is
-ignored: it may belong to the sleeve behind.
+ignored: it may belong to the sleeve behind. So is one that may be incomplete: cut off at the
+edge of the frame, or the beginning of several longer numbers on that label.
+
+Without a number, a title can still be the wrong album's: Discogs files a foreign "The Genius
+Of Jankowski" under the album "More Genius Of Jankowski". When another album by the same
+artist has the title itself as its own, that album is the one shown.
 """
 from __future__ import annotations
 
@@ -24,6 +29,23 @@ def numbers(entry: dict) -> list[str]:
     return list(dict.fromkeys(NUMBER.findall(str(entry.get("ocr_text") or "").upper())))
 
 
+def cut_off(entry: dict, lines: list[dict] | None, edge: float) -> dict[str, str]:
+    """Numbers on a line that touches the edge of the frame -> "start" (only the letters
+    before the digits can be missing) or "end" (digits can be)."""
+    out: dict[str, str] = {}
+    for ln in lines or []:
+        if not ln.get("box"):
+            continue
+        x0, y0, x1, y1 = ln["box"]
+        end = y0 <= edge or x1 >= 1 - edge or y1 >= 1 - edge
+        for n in NUMBER.findall(str(ln.get("text") or "").upper()):
+            if end:
+                out[n] = "end"
+            elif x0 <= edge:
+                out.setdefault(n, "start")
+    return out
+
+
 def _squash(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", vlm._fold(s))
 
@@ -34,9 +56,63 @@ def _on_label(label: str, text: str) -> bool:
     return bool(words) and all(w in text for w in words)
 
 
-def numbered(con, entry: dict, title_ratio: float) -> dict | None:
-    """The record the printed number names, when it is not the one `entry` was given."""
+# a title with one of these is another album than the same title without it
+_OTHER = {"more", "again", "second", "new", "another", "encore", "best", "greatest"}
+
+
+def same_title(a: str, b: str, artist: str, min_ratio: float) -> bool:
+    """Titles of one album, the artist's name aside ("Offenbach Gaîté Parisienne" / "Gaîté
+    Parisienne / Les Patineurs"), and neither says it is a sequel ("More ...", "Vol. 2")."""
+    a, b = vlm._fold(a), vlm._fold(b)
+    if not a or not b or fuzz.token_set_ratio(a, b) < min_ratio:
+        return False
+    odd = (set(a.split()) ^ set(b.split())) - set(vlm._fold(artist).split())
+    return not odd & _OTHER and not vlm._EDITION.search(" ".join(odd))
+
+
+def longer_numbers(con, number: str, text: str, start: bool = False) -> int:
+    """How many numbers on the label named in `text` begin with this one and go on with more
+    digits; with `start`, how many have letters in front of it."""
+    want = catalog._plain_catno(number)
+    words = " ".join(re.findall(r"[0-9a-z]+", number.lower()))
+    query = f'catno : "{re.search(r"[0-9]+$", words).group()}"' if start else f'catno : "{words}" *'
+    rows = con.execute(
+        "SELECT r.catno, r.label FROM releases_fts JOIN releases r ON r.release_id = "
+        "releases_fts.rowid WHERE releases_fts MATCH ? LIMIT 500", (query,)).fetchall()
+    on = {catalog._plain_catno(c) for c, lab in rows if _on_label(lab or "", text)}
+    like = r"[a-z]+" + re.escape(want) + "$" if start else re.escape(want) + r"\d"
+    return sum(1 for c in on if re.match(like, c))
+
+
+def own_title(con, entry: dict) -> dict | None:
+    """The one other album whose own title is the one shown, when the album named is only
+    filed with it."""
+    if not entry.get("master_id"):
+        return None
+    mine = con.execute("SELECT title FROM masters WHERE master_id = ?",
+                       (int(entry["master_id"]),)).fetchone()
     title = vlm._fold(entry.get("title") or "")
+    if not mine or len(title.split()) < 2 or vlm._fold(mine[0] or "") == title:
+        return None
+    if same_title(mine[0], title, entry.get("artist") or "", 90):
+        return None
+    rows = con.execute(
+        "SELECT m.master_id, m.artist, m.title, m.year FROM masters_fts JOIN masters m ON "
+        "m.master_id = masters_fts.rowid WHERE masters_fts MATCH ? LIMIT 500",
+        (f'title : "{title}"',)).fetchall()
+    artist = vlm._fold(entry.get("artist") or "")
+    hits = [r for r in rows if vlm._fold(r[2] or "") == title and r[1]
+            and fuzz.token_set_ratio(artist, vlm._fold(r[1])) >= 90]
+    if len(hits) != 1:
+        return None
+    r = hits[0]
+    return {"artist": r[1], "title": r[2], "year": r[3], "master_id": str(r[0])}
+
+
+def numbered(con, entry: dict, title_ratio: float, lines: list[dict] | None = None,
+             edge: float = 0.01, longer: int = 2) -> dict | None:
+    """The record the printed number names, when it is not the one `entry` was given."""
+    title = entry.get("title") or ""
     if not title:
         return None
     text = _squash(entry.get("ocr_text") or "")
@@ -45,13 +121,18 @@ def numbered(con, entry: dict, title_ratio: float) -> dict | None:
     if own is None:
         return None
     found: Counter = Counter()
+    cut = cut_off(entry, lines, edge)
     for n in numbers(entry):
+        if cut.get(n) == "end" or longer_numbers(con, n, text) >= longer or (
+                cut.get(n) == "start" and longer_numbers(con, n, text, start=True)):
+            continue  # it may be part of another number
         for c in catalog.by_catno(con, n, limit=50):
             row = con.execute("SELECT master_id, label FROM releases WHERE release_id = ?",
                               (c.id,)).fetchone()
             if not row or not _on_label(row[1] or "", text):
                 continue
-            if fuzz.token_set_ratio(title, vlm._fold(c.title or "")) < title_ratio:
+            if not same_title(title, c.title or "", f"{entry.get('artist')} {c.artist}",
+                              title_ratio):
                 continue
             found[("master", int(row[0])) if row[0] else ("release", int(c.id))] += 1
             if own == ("release", int(c.id)):
@@ -70,15 +151,21 @@ def numbered(con, entry: dict, title_ratio: float) -> dict | None:
     return {"artist": row[0], "title": row[1], "year": row[2], f"{kind}_id": str(id_)}
 
 
-def settle(con, entries: list[dict], cfg: dict) -> int:
-    """Move each entry to the record its printed number names; how many moved."""
+def settle(con, entries: list[dict], cfg: dict, lines: dict[str, list] | None = None) -> int:
+    """Move each entry to the record its printed number names, else to the album whose own
+    title it shows; how many moved. `lines`: each crop's OCR lines, for where they are."""
     moved = 0
     for e in entries:
         if not e.get("method"):
             continue
-        new = numbered(con, e, cfg.get("printed_title_ratio", 90))
+        new = numbered(con, e, cfg.get("printed_title_ratio", 90),
+                       (lines or {}).get(e.get("crop") or ""), cfg.get("printed_edge", 0.01),
+                       cfg.get("printed_longer", 2))
+        why = "catno_overruled"
+        if not new:
+            new, why = own_title(con, e), "title_overruled"
         if new:
-            e["catno_overruled"] = f"{e.get('artist')} - {e.get('title')}"
+            e[why] = f"{e.get('artist')} - {e.get('title')}"
             e.pop("master_id", None)
             e.pop("release_id", None)
             e.update(new)

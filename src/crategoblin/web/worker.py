@@ -16,6 +16,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from crategoblin.identify import ruled
 from crategoblin.web.store import Job, Store
 from crategoblin.web.words import START, plain
 
@@ -220,6 +221,7 @@ class Worker:
                         "ranked.json", "ranked.partial.json", "covers", "keepers.json", "art.json"))
                 else:
                     nxt.mkdir(parents=True)
+                    ruled.save(run, nxt, s.ruled(job.id))
             self.runner(job, s.video(job), nxt,
                         lambda stage, detail: s.update(job.id, stage=stage, detail=detail))
             if prev.exists():

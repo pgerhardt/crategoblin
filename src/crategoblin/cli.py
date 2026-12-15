@@ -246,8 +246,8 @@ def cmd_identify(args: argparse.Namespace) -> int:
     if cfg["identify"].get("printed_catno"):
         from crategoblin.identify import printed
 
-        print(f"printed numbers moved {printed.settle(con, preds, cfg['identify'])} names",
-              flush=True)
+        moved = printed.settle(con, preds, cfg["identify"], ocr._load_cache(run / ocr.CACHE_NAME))
+        print(f"printed numbers and titles moved {moved} names", flush=True)
     if cfg["identify"].get("merge_duplicates"):
         from crategoblin.identify import merge
 
@@ -256,6 +256,9 @@ def cmd_identify(args: argparse.Namespace) -> int:
                                      cfg["identify"]["merge_absorb_unnamed"],
                                      cfg["identify"].get("merge_by_catno", False))
         print(f"merged {n - len(preds)} duplicate crops", flush=True)
+    from crategoblin.identify import ruled
+
+    preds = ruled.restore(run, preds)  # a re-run: rows with a verdict stay as they were
     default = ("predictions_claude.json" if use_claude else
                "predictions_vlm.json" if use_vlm else "predictions_ocr.json")
     out = Path(args.out) if args.out else run / default
