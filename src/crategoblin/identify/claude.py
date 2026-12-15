@@ -523,7 +523,9 @@ def try_model(asker: Asker, con: sqlite3.Connection, crop: Path, entry: dict, cf
                     and (not title_seen(entry, c) or (
                         cfg.get("unsure_rivals") and rival_title(con, entry, c, cfg))):
                 return None, {**d, "rejected": c.text}
-            if (vlm.title_fits(d, c, cfg.get("min_title_ratio", 0)) and vlm.artist_fits(
+            if ((vlm.title_fits(d, c, cfg.get("min_title_ratio", 0)) or (
+                    cfg.get("two_part_title") and vlm.two_part_title(
+                        {**d, "other_text": read.get("other_text")}, c))) and vlm.artist_fits(
                     d, c, cfg.get("min_artist_ratio", 0), cfg.get("min_artist_name_len", 5))) \
                     or (vlm.readable(read) and vlm.spelled_out(read, c, cfg)):
                 return c, d

@@ -501,3 +501,16 @@ def test_sharing_only_the_word_orchestra_is_not_the_same_act():
     read = {"artist": "Tango Orchestra", "title": "The Moon Was Yellow"}
     assert not vlm.artist_fits(read, c("Les Baxter & His Orchestra"), 60)
     assert vlm.artist_fits({"artist": "Les Baxter Orchestra"}, c("Les Baxter & His Orchestra"), 60)
+
+
+def test_a_title_printed_in_two_places_fits():
+    def rec(title):
+        return catalog.Candidate("master", 1, "Lerner & Loewe", title, None, 0.0)
+
+    d = {"title": "BRIGADOON", "other_text": "AN ORIGINAL CAST RECORDING"}
+    assert vlm.two_part_title(d, rec("Brigadoon - An Original Cast Recording"))
+    assert not vlm.two_part_title(d, rec("Brigadoon 1988 London Cast Recording"))
+    assert not vlm.two_part_title(d, rec("Camelot - An Original Cast Recording"))
+    assert not vlm.two_part_title({**d, "other_text": "one two three four five six seven eight "
+                                   "nine ten an original cast recording"},
+                                  rec("Brigadoon - An Original Cast Recording"))
