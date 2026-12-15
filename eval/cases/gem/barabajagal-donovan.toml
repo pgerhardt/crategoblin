@@ -1,0 +1,17 @@
+# A star credited openly on somebody else's record.
+id = "barabajagal-donovan"
+job = "62be91c58cd5"                 # IMG_5955
+t = 63.7
+job_kind = "lp"
+record = "Donovan - Barabajagal (1969) (Discogs master 6464)"
+said_then = "a sure name, no star"
+truth = """pmg, 2026-12-15 16:35Z, on the open questions: "all defaults". The default for this one: Star.
+Jeff Beck and his group play on "Barabajagal" and "Trudi"."""
+who = "pmg"
+when = "2026-12-15T16:35:33Z"
+ruling = "confirmed"
+
+[expect]
+gem = true
+gem_signal = "star"
+gem_why_has = "Jeff Beck"

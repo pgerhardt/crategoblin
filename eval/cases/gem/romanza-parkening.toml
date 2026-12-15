@@ -1,0 +1,17 @@
+# A star credited openly on somebody else's record.
+id = "romanza-parkening"
+job = "9606567ba7b8"                 # IMG_5922
+t = 46.0
+job_kind = "lp"
+record = "Christopher Parkening - Romanza (1969) (Discogs master 435807)"
+said_then = "a sure name, no star"
+truth = """pmg, 2026-12-15 16:35Z, on the open questions: "all defaults". The default for this one: Star.
+Andres Segovia transcribed "Andante Cantabile"."""
+who = "pmg"
+when = "2026-12-15T16:35:33Z"
+ruling = "confirmed"
+
+[expect]
+gem = true
+gem_signal = "star"
+gem_why_has = "Andres Segovia"

@@ -21,63 +21,45 @@ t_start,t_end,artist,title,alt_artist,alt_title,label,catno,master_id,confidence
 26.2,27.5,,,,,,,,,not reviewed yet: not scored,,x
 28.0,29.1,Al Martino,Merry-Go-Round / I Love You Because,,,Capitol,4930,297798,high,pmg review PDF 2026-12-13: 11 incorrect: the app used the song title as the artist,1527554,
 29.4,31.2,,,,,,,,,not reviewed yet: not scored,,x
-31.6,33.9,,,,,,,,hold,"pmg review PDF 2026-12-13: 12 hold: Tommy Roe Hooray For Hazel (ABC 45-10852) fits, photo shows only the centre; check a wider frame near 0:32",,x
+31.6,33.9,Tommy Roe,Hooray For Hazel / Need Your Love,,,ABC,45-10852,469737,high,"pmg review PDF 2026-12-13: 12 hold: Tommy Roe Hooray For Hazel (ABC 45-10852) fits, photo shows only the centre; check a wider frame near 0:32; pmg 2026-12-15 ""all defaults"": added",5852969,
 34.1,35.9,,,,,,,,,not reviewed yet: not scored,,x
 36.1,36.4,,,,,,,,,not reviewed yet: not scored,,x
 36.6,38.2,Gary Lewis & The Playboys,(You Don't Have To) Paint Me A Picture / Looking For The Stars,,,Liberty,F-55914,508894,high,"pmg review PDF 2026-12-13: 13 fix details: label reads F-55914, not F-53914",2211735,
 38.4,39.8,,,,,,,,,not reviewed yet: not scored,,x
 40.0,41.7,,,,,,,,,not reviewed yet: not scored,,x
-41.9,43.1,,,,,,,,,not reviewed yet: not scored,,x
-43.1,43.8,,,,,,,,,not reviewed yet: not scored,,x
-44.0,45.0,,,,,,,,,not reviewed yet: not scored,,x
-45.0,45.6,,,,,,,,,not reviewed yet: not scored,,x
+41.9,43.8,,,,,,,,,"not reviewed yet: not scored; pmg 2026-12-15 ""all defaults"": two rows joined, one record before and after the hand comes in",,x
+44.0,45.6,,,,,,,,,"not reviewed yet: not scored; pmg 2026-12-15 ""all defaults"": two rows joined, one record before and after the hand comes in",,x
 46.0,47.5,,,,,,,,,not reviewed yet: not scored,,x
-47.7,48.5,,,,,,,,,not reviewed yet: not scored,,x
-48.5,49.1,,,,,,,,,not reviewed yet: not scored,,x
-49.3,50.1,,,,,,,,,not reviewed yet: not scored,,x
-50.1,50.8,,,,,,,,,not reviewed yet: not scored,,x
+47.7,49.1,,,,,,,,,"not reviewed yet: not scored; pmg 2026-12-15 ""all defaults"": two rows joined, one record before and after the hand comes in",,x
+49.3,50.8,,,,,,,,,"not reviewed yet: not scored; pmg 2026-12-15 ""all defaults"": two rows joined, one record before and after the hand comes in",,x
 51.1,52.5,Dolores Martel,There Must Be A Way / The Hard Way,,,RCA Victor,47-5399,,high,pmg review PDF 2026-12-13: 14 correct,12184122,
 53.1,53.4,,,,,,,,,not reviewed yet: not scored,,x
-53.6,54.4,,,,,,,,,not reviewed yet: not scored,,x
-54.5,54.8,,,,,,,,,not reviewed yet: not scored,,x
-55.1,55.9,,,,,,,,,not reviewed yet: not scored,,x
-55.9,56.2,,,,,,,,,not reviewed yet: not scored,,x
-56.6,57.3,,,,,,,,,not reviewed yet: not scored,,x
-57.3,57.9,,,,,,,,,not reviewed yet: not scored,,x
-58.1,58.9,,,,,,,,,not reviewed yet: not scored,,x
-58.9,59.6,,,,,,,,,not reviewed yet: not scored,,x
-59.8,60.5,,,,,,,,,not reviewed yet: not scored,,x
-60.5,61.1,Crispian St. Peters,The Pied Piper,,,Jamie,1320,187024,high,pmg review PDF 2026-12-13: 15 fix details: Jamie 1320; J-CSP 6 is the side code; sticker covers the artist,1530016,
-61.3,62.1,,,,,,,,,not reviewed yet: not scored,,x
-62.1,62.7,,,,,,,,,not reviewed yet: not scored,,x
+53.6,54.8,,,,,,,,,"not reviewed yet: not scored; pmg 2026-12-15 ""all defaults"": two rows joined, one record before and after the hand comes in",,x
+55.1,56.2,Brenda Lee,Heart In Hand / It Started All Over Again,,,Decca,31407,391415,high,"pmg 2026-12-15 ""all defaults"": two rows joined, one record before and after the hand comes in; added",,
+56.6,57.9,,,,,,,,,"not reviewed yet: not scored; pmg 2026-12-15 ""all defaults"": two rows joined, one record before and after the hand comes in",,x
+58.1,59.6,,,,,,,,,"not reviewed yet: not scored; pmg 2026-12-15 ""all defaults"": two rows joined, one record before and after the hand comes in",,x
+59.8,61.1,Crispian St. Peters,The Pied Piper,,,Jamie,1320,187024,high,"pmg review PDF 2026-12-13: 15 fix details: Jamie 1320; J-CSP 6 is the side code; sticker covers the artist; pmg 2026-12-15 ""all defaults"": two rows joined, one record before and after the hand comes in",1530016,
+61.3,62.7,,,,,,,,,"not reviewed yet: not scored; pmg 2026-12-15 ""all defaults"": two rows joined, one record before and after the hand comes in",,x
 62.9,63.6,,,,,,,,,not reviewed yet: not scored,,x
 63.8,64.1,,,,,,,,,not reviewed yet: not scored,,x
-64.3,65.0,,,,,,,,,not reviewed yet: not scored,,x
-65.0,65.5,,,,,,,,,not reviewed yet: not scored,,x
+64.3,65.5,,,,,,,,,"not reviewed yet: not scored; pmg 2026-12-15 ""all defaults"": two rows joined, one record before and after the hand comes in",,x
 65.7,66.9,,,,,,,,,not reviewed yet: not scored,,x
-67.2,67.9,,,,,,,,,not reviewed yet: not scored,,x
-67.9,68.2,,,,,,,,,not reviewed yet: not scored,,x
-68.2,68.5,Ricky Nelson,Young World,,It's Late,United Artists,XW077,,high,"pmg review PDF 2026-12-13: 16 fix details: Silver Spotlight reissue XW077, not XW007",5120430,
+67.2,68.5,Ricky Nelson,Young World,,It's Late,United Artists,XW077,,high,"pmg review PDF 2026-12-13: 16 fix details: Silver Spotlight reissue XW077, not XW007; pmg 2026-12-15 ""all defaults"": two rows joined, one record before and after the hand comes in",5120430,
 68.7,69.9,,,,,,,,,not reviewed yet: not scored,,x
 70.0,71.3,,,,,,,,,not reviewed yet: not scored,,x
-71.4,72.1,,,,,,,,,not reviewed yet: not scored,,x
-72.1,72.5,,,,,,,,,not reviewed yet: not scored,,x
+71.4,72.5,,,,,,,,,"not reviewed yet: not scored; pmg 2026-12-15 ""all defaults"": two rows joined, one record before and after the hand comes in",,x
 72.6,73.7,,,,,,,,,not reviewed yet: not scored,,x
 74.0,75.3,,,,,,,,,not reviewed yet: not scored,,x
 75.5,76.9,,,,,,,,,not reviewed yet: not scored,,x
 77.2,78.4,,,,,,,,,not reviewed yet: not scored,,x
-78.7,79.7,,,,,,,,,not reviewed yet: not scored,,x
-79.7,80.1,,,,,,,,,not reviewed yet: not scored,,x
-80.6,81.5,,,,,,,,,not reviewed yet: not scored,,x
-81.5,81.9,Faron Young,I Can't Dance,,,Capitol,F3898,520948,high,pmg review PDF 2026-12-13: 17 correct; one $50 asking price does not set its value,,
-82.1,83.4,,,,,,,,,not reviewed yet: not scored,,x
-83.4,84.0,,,,,,,,,not reviewed yet: not scored,,x
+78.7,80.1,,,,,,,,,"not reviewed yet: not scored; pmg 2026-12-15 ""all defaults"": two rows joined, one record before and after the hand comes in",,x
+80.6,81.9,Faron Young,I Can't Dance,,,Capitol,F3898,520948,high,"pmg review PDF 2026-12-13: 17 correct; one $50 asking price does not set its value; pmg 2026-12-15 ""all defaults"": two rows joined, one record before and after the hand comes in",,
+82.1,84.0,,,,,,,,,"not reviewed yet: not scored; pmg 2026-12-15 ""all defaults"": two rows joined, one record before and after the hand comes in",,x
 84.2,85.6,,,,,,,,,not reviewed yet: not scored,,x
 85.7,87.0,Gary Lewis & The Playboys,Green Grass / I Can Read Between The Lines,,,Liberty,55880,,high,pmg review PDF 2026-12-13: 18 correct,3015322,
 87.2,88.6,Perry Como,Blue Room / With A Song In My Heart,,,RCA Victor,47-3229,,high,pmg review PDF 2026-12-13: 19 correct,7652699,
 88.8,90.3,,,,,,,,,not reviewed yet: not scored,,x
 90.5,93.0,Four Jacks And A Jill,Master Jack,,,RCA Victor,47-9473,,high,pmg review PDF 2026-12-13: 20 correct,1324085,
-93.0,93.3,,,,,,,,,not reviewed yet: not scored,,x
-93.3,93.8,,,,,,,,,not reviewed yet: not scored,,x
+93.0,93.8,Various,Perfect For Dancing Sampler,,,RCA Victor,SPA-7-12,1195118,high,"pmg 2026-12-15 ""all defaults"": two rows joined, one record before and after the hand comes in; added",2140803,
 93.9,95.0,The Fifth Dimension,Save The Country / Dimension 5,,,Bell,895,217057,high,"pmg review PDF 2026-12-13: 21 fix details: Bell 895, not 9390",2728332,
 95.8,96.6,,,,,,,,,not reviewed yet: not scored,,x

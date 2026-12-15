@@ -1,0 +1,17 @@
+# A hidden star on somebody else's record.
+id = "hungry-i-kingston-trio"
+job = "931245916973"                 # IMG_5962
+t = 64.7
+job_kind = "lp"
+record = "Kingston Trio - ...From The Hungry i (1959) (Discogs master 268430)"
+said_then = "a sure name, no star"
+truth = """pmg, 2026-12-15 16:35Z, on the open questions: "all defaults". The default for this one: Hidden star.
+Written by The Weavers, credited as "Paul Campbell", on "Wimoweh"."""
+who = "pmg"
+when = "2026-12-15T16:35:33Z"
+ruling = "confirmed"
+
+[expect]
+gem = true
+gem_signal = "hidden_talent"
+gem_why_has = "The Weavers"

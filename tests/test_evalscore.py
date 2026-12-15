@@ -167,3 +167,13 @@ def test_the_very_release_is_right_also_when_only_the_key_names_its_master():
             "release_id": "1817683"}
     assert same_record(truth, pred) is True
     assert same_record(truth, {**pred, "release_id": "1"}) is False
+
+
+def test_the_label_seen_through_a_centre_hole_is_a_second_sighting():
+    top = Truth(4.3, 8.8, "Luis Oliveira", "Latin Dance Set", beneath="8.9")
+    under = Truth(8.9, 10.8, "Roy Hamilton", "If I Loved You / So Let There Be Love", single=True)
+    roy = {"artist": "Roy Hamilton", "title": "So Let There Be Love"}
+    s = score([top, under], [{"t": 4.8, **roy}, {"t": 9.5, **roy}])
+    assert (s.right, s.wrong, s.duplicates, s.found) == (1, 0, 1, 1)
+    s = score([top, under], [{"t": 4.8, "artist": "Kay Starr", "title": "Foolin' Around"}])
+    assert s.wrong == 1                                   # any other name is still wrong

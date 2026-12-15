@@ -1,0 +1,17 @@
+# A star credited openly on somebody else's record.
+id = "woman-in-love-streisand"
+job = "2de3c73951fb"                 # IMG_5967
+t = 23.7
+job_kind = "45"
+record = "Barbra Streisand - Woman In Love (1980) (Discogs release 588644)"
+said_then = "a sure name, no star"
+truth = """pmg, 2026-12-15 16:35Z, on the open questions: "all defaults". The default for this one: Star.
+Barry Gibb co-wrote and produced it."""
+who = "pmg"
+when = "2026-12-15T16:35:33Z"
+ruling = "confirmed"
+
+[expect]
+gem = true
+gem_signal = "star"
+gem_why_has = "Barry Gibb"

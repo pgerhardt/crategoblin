@@ -9,12 +9,15 @@
     return host && { job: host.dataset.job, rkey: host.dataset.rkey, host: host };
   }
   function listOf(form) {
-    var ul = form.nextElementSibling;
+    var above = form.nextElementSibling;  // "I can't tell" and "not on Discogs" stay above the matches
+    if (!above || !above.classList.contains("rv-alts")) above = form;
+    var ul = above.nextElementSibling;
     if (!ul || !ul.classList.contains("fm-list")) {
       ul = document.createElement("ul");
       ul.className = "fm-list";
-      form.after(ul);
+      above.after(ul);
     }
+    ul.cgForm = form;
     return ul;
   }
   // what tells entries apart first: format and year, then label and number
@@ -104,11 +107,13 @@
         .then(function (d) { if (d.each && mine === form.cgShown && item(g[0].ref)) alike(form, at, g, d, item, mine); })
         .catch(function () {});
     });
-    results.slice(0, 6).forEach(function (c) {
+    results.forEach(function (c, i) {
       var b = item(c.ref), box = b && b.querySelector(".fm-blank");
       if (!box) return;
+      if (i > 5) { box.remove(); return; }  // no picture asked for: no empty square either
       var img = new Image();
       img.alt = ""; img.onload = function () { if (box.isConnected) box.replaceWith(img); };
+      img.onerror = function () { box.remove(); };
       img.src = "/art/" + c.release_id + "/0?t=1";
     });
   }
@@ -290,13 +295,13 @@
   document.addEventListener("click", function (e) {
     var it = e.target.closest && e.target.closest(".fm-item");
     if (!it) return;
-    var form = it.closest(".fm-list").previousElementSibling;
+    var form = it.closest(".fm-list").cgForm;
     preview(form, it);
   });
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest(".fm-use");
     if (!b) return;
-    var ul = b.closest(".fm-list"), form = ul.previousElementSibling;
+    var ul = b.closest(".fm-list"), form = ul.cgForm;
     var at = where(form);
     if (!at) return;
     var said_at = at.host.querySelector(".sh-saved, .rv-saved");

@@ -1,0 +1,17 @@
+# A hidden star on somebody else's record.
+id = "folk-songs-mitch-miller"
+job = "c3e8c177dacc"                 # IMG_5926
+t = 39.6
+job_kind = "lp"
+record = "Mitch Miller - Folk Songs Sing Along With Mitch (1959) (Discogs master 339846)"
+said_then = "a sure name, no star"
+truth = """pmg, 2026-12-15 16:35Z, on the open questions: "all defaults". The default for this one: Hidden star.
+Written by The Weavers, credited as "Paul Campbell", on "Aunt Rhody"."""
+who = "pmg"
+when = "2026-12-15T16:35:33Z"
+ruling = "confirmed"
+
+[expect]
+gem = true
+gem_signal = "hidden_talent"
+gem_why_has = "The Weavers"

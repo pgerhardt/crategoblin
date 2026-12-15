@@ -531,6 +531,12 @@ name = "Star garnet"   # a star on an obscure record (hidden talent)
 colour = "#9b2335"
 signal = "hidden_talent"
 
+[[gems.types]]
+key = "star"
+name = "Star"          # a famous person credited openly on somebody else's record
+colour = "#a67c1a"
+signal = "star"
+
 [[gems.rulings]]  # the owner's own gem calls, kept whatever the record's price (cg cases: gem/)
 kind = "master"
 id = "279399"     # Peter & Gordon - Woman (1966)
@@ -575,6 +581,78 @@ why = "Written by The Tokens, credited as \"Margo-Margo-Medress-Siegel\", on \"Y
 people = [{id = 269092, name = "The Tokens"}]
 who = "pmg"
 when = "2026-12-15T03:52:55Z"
+
+[[gems.rulings]]
+kind = "master"
+id = "686718"     # Ray Price - Talk To Your Heart (1958)
+signal = "hidden_talent"
+why = 'Floyd Cramer plays the piano, marked "Uncredited" on Discogs'
+people = [{id = 322814, name = "Floyd Cramer"}]
+who = "pmg"
+when = "2026-12-15T16:35:33Z"
+
+[[gems.rulings]]
+kind = "master"
+id = "268430"     # Kingston Trio - ...From The Hungry i (1959)
+signal = "hidden_talent"
+why = 'Written by The Weavers, credited as "Paul Campbell", on "Wimoweh"'
+people = [{id = 476096, name = "The Weavers"}]
+who = "pmg"
+when = "2026-12-15T16:35:33Z"
+
+[[gems.rulings]]
+kind = "master"
+id = "339846"     # Mitch Miller - Folk Songs Sing Along With Mitch (1959)
+signal = "hidden_talent"
+why = 'Written by The Weavers, credited as "Paul Campbell", on "Aunt Rhody"'
+people = [{id = 476096, name = "The Weavers"}]
+who = "pmg"
+when = "2026-12-15T16:35:33Z"
+
+[[gems.rulings]]
+kind = "master"
+id = "440253"     # Kingston Trio - The Last Month Of The Year (1960)
+signal = "hidden_talent"
+why = 'Written by The Weavers, credited as "Paul Campbell", on "We Wish You A Merry Christmas"'
+people = [{id = 476096, name = "The Weavers"}]
+who = "pmg"
+when = "2026-12-15T16:35:33Z"
+
+[[gems.rulings]]
+kind = "release"
+id = "588644"     # Barbra Streisand - Woman In Love (1980)
+signal = "star"
+why = "Barry Gibb co-wrote and produced it"
+people = [{id = 151481, name = "Barry Gibb", line = "Guitarist, vocalist and songwriter of the Bee Gees."}]
+who = "pmg"
+when = "2026-12-15T16:35:33Z"
+
+[[gems.rulings]]
+kind = "master"
+id = "6464"     # Donovan - Barabajagal (1969)
+signal = "star"
+why = 'Jeff Beck and his group play on "Barabajagal" and "Trudi"'
+people = [{id = 49624, name = "Jeff Beck"}]
+who = "pmg"
+when = "2026-12-15T16:35:33Z"
+
+[[gems.rulings]]
+kind = "release"
+id = "5402703"     # Frank Sinatra - (How Little It Matters) How Little We Know (1956)
+signal = "star"
+why = "Nelson Riddle's orchestra backs the single"
+people = [{id = 59402, name = "Nelson Riddle", line = "American arranger, composer and bandleader."}]
+who = "pmg"
+when = "2026-12-15T16:35:33Z"
+
+[[gems.rulings]]
+kind = "master"
+id = "435807"     # Christopher Parkening - Romanza (1969)
+signal = "star"
+why = 'Andres Segovia transcribed "Andante Cantabile"'
+people = [{id = 392725, name = "Andres Segovia", line = "Spanish classical guitarist, called the father of the modern classical guitar."}]
+who = "pmg"
+when = "2026-12-15T16:35:33Z"
 
 [gems.stars]  # hidden stars found from the credits (price/stars.py): shown to the owner first
 auto = false               # OFF until the owner has seen what it flags (docs/hidden-stars.md)
