@@ -261,6 +261,10 @@ def cmd_identify(args: argparse.Namespace) -> int:
 
         moved = printed.settle(con, preds, cfg["identify"], ocr._load_cache(run / ocr.CACHE_NAME))
         print(f"printed numbers and titles moved {moved} names", flush=True)
+    if cfg["identify"].get("printed_box"):
+        from crategoblin.identify import printed
+
+        print(f"{printed.box_sets(con, preds)} discs named after their box set", flush=True)
     if cfg["identify"].get("merge_duplicates"):
         from crategoblin.identify import merge
 
