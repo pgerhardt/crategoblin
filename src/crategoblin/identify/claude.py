@@ -290,6 +290,26 @@ def title_seen(entry: dict, c: catalog.Candidate) -> bool:
     return not title or bool(_seen(entry, title))
 
 
+def nobody_credited(c: catalog.Candidate, *reads: dict) -> bool:
+    """The record is filed under nobody ("Unknown Artist", "Various") while the cover or label
+    names an act: an unsure pick of it confirms nothing."""
+    return vlm._fold(c.artist or "") in vlm._COMPILATION and any(
+        (a := vlm._fold(str(r.get("artist") or ""))) and a not in vlm._COMPILATION for r in reads)
+
+
+def fuller_credit(c: catalog.Candidate, cands: list[catalog.Candidate], entry: dict
+                  ) -> catalog.Candidate:
+    """Of the listed records with the picked one's title, the one that credits somebody more
+    whose name was read too ("... Conducted By Joseph Gershenson")."""
+    who, title = _title_words(c.artist), _title_words(c.title)
+    for o in cands:
+        more = _title_words(o.artist) - who
+        if (more - CREDIT and who <= _title_words(o.artist) and title <= _title_words(o.title)
+                and {w for w in more if w not in CREDIT} == _seen(entry, more) - CREDIT):
+            return o
+    return c
+
+
 def rival_title(con, entry: dict, c: catalog.Candidate, cfg: dict) -> bool:
     """Part of the title was read, and another record of the same act has that part too:
     "WORLD" on an Eddy Arnold sleeve is My World as well as The Wonderful World Of."""
@@ -307,6 +327,7 @@ def rival_title(con, entry: dict, c: catalog.Candidate, cfg: dict) -> bool:
     return False
 
 
+CREDIT = {"conducted", "conductor", "under", "direction", "featuring", "orchestra", "chorus"}
 _WORK = re.compile(r"\b(?:symphon\w*|concert[oi]s?|sonatas?|op|opus|suite|overtures?)\b")
 
 
@@ -372,6 +393,10 @@ def try_model(asker: Asker, con: sqlite3.Connection, crop: Path, entry: dict, cf
         i = d.get("choice")
         if isinstance(i, int) and 1 <= i <= len(cands):
             c = cands[i - 1]
+            if cfg.get("unsure_needs_title") and not d.get("confident", True):
+                c = fuller_credit(c, cands, entry)
+                if nobody_credited(c, d, read):
+                    return None, {**d, "rejected": c.text}
             if cfg.get("one_word_needs_title") and vlm.album_unsaid(
                     {**d, "other_text": read.get("other_text")}, c):
                 return None, {**d, "rejected": c.text}

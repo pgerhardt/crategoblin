@@ -163,3 +163,18 @@ def test_a_sure_reading_that_spells_out_one_record_names_it(monkeypatch):
     rows[:] = [c(1, "Tchaikovsky, Artur Rodzinski", "Symphony No. 6 Pathetique")]
     d = {"artist": "Tchaikovsky", "title": "Symphony No. 6 Pathetique", "confident": True}
     assert claude.spelled_record(None, d, {"ocr_text": "SYMPHONY PATHETIQUE"}, {}) is None
+
+
+def test_an_unsure_answer_takes_the_credit_that_was_read():
+    def c(i, artist, title="Little Brown Jug"):
+        return catalog.Candidate("master", i, artist, title, None, 0.0)
+    plain = c(1, "The Universal-International Orchestra")
+    full = c(2, "The Universal-International Orchestra Conducted By Joseph Gershenson",
+             "Little Brown Jug / A String Of Pearls")
+    e = {"ocr_text": "Conducted By | JOSEPH GERSHENSON"}
+    assert claude.fuller_credit(plain, [plain, full], e) is full
+    assert claude.fuller_credit(plain, [plain, full], {"ocr_text": "DECCA"}) is plain
+    nobody = c(3, "Unknown Artist", "The Three Little Pigs")
+    assert claude.nobody_credited(nobody, {"artist": "The Rocking Horse Orchestra"})
+    assert not claude.nobody_credited(nobody, {"artist": ""}, {"artist": "Various"})
+    assert not claude.nobody_credited(plain, {"artist": "The Rocking Horse Orchestra"})
