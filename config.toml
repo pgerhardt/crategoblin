@@ -650,3 +650,14 @@ owned = true               # also read the collection, to show "owned" in the de
 min_available_gib = 8    # decoders wait, and guarded batch jobs stop, below this much free memory
 batch_memory_max_gib = 20  # a guarded batch job's ceiling (systemd-run --user scope MemoryMax):
                            # 62 - pmg's apps 16 - vLLM 7 - web and a still burst 12 - floor 8
+
+[smoke]  # scripts/smoke.py, run before every deploy (docs/deploy.md)
+live_job = "62be91c58cd5"        # IMG_5955: its first crops are the phone's stills
+live_stills = 9
+pressing_job = "931245916973"    # IMG_5962: Logos "Firesides And Guitars", a Check pressing record
+pressing_crop = "crop_0064_0091.2s.jpg"
+px = 1024                        # the phone's still size
+clip_from = "data/videos/IMG_5955.mov"
+clip = "data/smoke/clip-IMG_5955-8s.mov"   # made once by stream copy
+clip_seconds = 8
+max_seconds = 240                # give up (FAIL) after this

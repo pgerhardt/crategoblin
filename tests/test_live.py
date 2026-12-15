@@ -154,7 +154,10 @@ def test_a_failing_batch_is_retried_then_skipped(tmp_path):
     still(c, job, 0, 1.0)
     namer.fail = 5
     assert app.state.live.step() and app.state.live.counts(job) == (1, 1)
+    assert "1 batch failed" in app.state.store.get(job).detail   # on the crate's chip
     assert app.state.live.step() and app.state.live.counts(job) == (1, 0)
+    failed = c.get(f"/api/live/crates/{job}").json()["failed"]   # and in the API's status
+    assert failed["batches"] == 2 and failed["stills"] == 1 and failed["last"]
     c.post(f"/api/live/crates/{job}/end")
     app.state.live.step()
     assert "could not be read" in app.state.store.get(job).error
