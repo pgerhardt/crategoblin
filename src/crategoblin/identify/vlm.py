@@ -342,9 +342,57 @@ def name_crop(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, 
     d = read_crop(client, crop, cfg)
     entry["vlm_read"] = {k: d.get(k) for k in ("is_record", "artist", "title", "label",
                                                "catalog_number", "other_text")}
-    d = vote_catno(con, d, label_reads(client, crop.parent, crop.name, cfg), cfg)
+    turns = label_reads(client, crop.parent, crop.name, cfg)
+    d = vote_catno(con, d, turns, cfg)
     if d.get("catalog_number") != entry["vlm_read"]["catalog_number"]:
         entry["vlm_read"]["catalog_number_label"] = d["catalog_number"]
+    settle(client, con, crop, entry, d, cfg, lines)
+    alts = [crop.parent / a for a in entry.get("alts", [])[: int(cfg.get("alt_frames", 0))]]
+    alts = [a for a in alts if a.exists()]
+    if alts and not (entry.get("master_id") or entry.get("release_id")):
+        # not settled by its sharpest frame: read the sighting's other frames (a thumb or
+        # glare may hide the label or number in one) and vote on label and number
+        reads = [read_crop(client, a, cfg) for a in alts]
+        merged = vote_frames(con, d, reads, turns, cfg)
+        if merged != d:
+            entry["vlm_alts"] = [{k: r.get(k) for k in ("artist", "title", "label",
+                                                        "catalog_number")} for r in reads]
+            entry.pop("vlm_upside_down", None)
+            entry.pop("vlm_rejected", None)
+            settle(client, con, crop, entry, merged, cfg, lines)
+
+
+def vote_frames(con, d: dict, reads: list[dict], turns: list[dict], cfg: dict) -> dict:
+    """One reading from a sighting's frames: the label most frames read (the sharpest frame
+    breaks ties), artist and title from the sharpest frame or else the first frame that read
+    both, and the catalog number voted over every frame and turn of the label (vote_catno)."""
+    frames = [d, *reads]
+    labels = [str(r.get("label") or "").strip() for r in frames]
+    groups: list[list[str]] = []
+    for lab in filter(None, labels):
+        for g in groups:
+            if fuzz.token_set_ratio(_fold(lab), _fold(g[0])) >= cfg.get("label_ratio", 70):
+                g.append(lab)
+                break
+        else:
+            groups.append([lab])
+    out = dict(d)
+    if groups:
+        best = max(groups, key=len)
+        if len(best) > 1 or not labels[0]:
+            out["label"] = labels[0] if labels[0] in best else best[0]
+    if not (str(d.get("artist") or "").strip() and str(d.get("title") or "").strip()):
+        both = next((r for r in reads if str(r.get("artist") or "").strip()
+                     and str(r.get("title") or "").strip()), None)
+        if both:
+            out.update(artist=both["artist"], title=both["title"],
+                       is_record=both.get("is_record", True))
+    return vote_catno(con, out, [*reads, *turns], cfg)
+
+
+def settle(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, d: dict,
+           cfg: dict, lines: list[ocr.Line] | None) -> None:
+    """Name entry from reading d, if the catalog and the model's pick agree."""
     if not readable(d):
         return
     if series_sleeve(d, cfg):

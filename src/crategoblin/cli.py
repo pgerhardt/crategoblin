@@ -41,12 +41,26 @@ def cmd_segment(args: argparse.Namespace) -> int:
         decode.frames(video, fps=cfg["analysis_fps"], width=cfg["analysis_width"]),
         every=int(cfg["analysis_fps"] * 5), progress=progress)
     segs = cut(ts, sigs, sharp)
-    preds = []
+    preds, more = [], []
+    n_alt, gap = int(cfg.get("alt_frames", 0)), float(cfg.get("alt_gap_seconds", 0.3))
     for i, s in enumerate(segs):
         entry = {"t": round(s.t_best, 2), "t_start": round(s.t_start, 2),
                  "t_end": round(s.t_end, 2), "sharpness": round(s.sharpness, 1)}
         if not args.no_crops:
             entry["crop"] = f"crop_{i:04d}_{s.t_best:06.1f}s.jpg"
+            # [video] alt_frames: the sighting's next sharpest frames, apart from the best
+            # and each other (45s: a thumb or glare can hide the label in one frame)
+            picked = [s.t_best]
+            for t, sh in sorted(((t, sh) for t, sh in zip(ts, sharp)
+                                 if s.t_start <= t <= s.t_end), key=lambda x: -x[1]):
+                if len(picked) > n_alt:
+                    break
+                if all(abs(t - p) >= gap for p in picked):
+                    picked.append(t)
+            entry["alts"] = [f"alt_{i:04d}_{t:06.1f}s.jpg" for t in picked[1:]]
+            more += list(zip(entry["alts"], picked[1:]))
+            if not entry["alts"]:
+                del entry["alts"]
         preds.append(entry)
     if not args.no_crops:  # one full-size frame per record, several decoded at once
         from concurrent.futures import ThreadPoolExecutor
@@ -55,8 +69,13 @@ def cmd_segment(args: argparse.Namespace) -> int:
             e, t_best = job
             Image.fromarray(decode.frame_at(video, t_best)).save(out / e["crop"], quality=92)
 
+        def save_alt(job):
+            name, t = job
+            Image.fromarray(decode.frame_at(video, t)).save(out / name, quality=92)
+
         with ThreadPoolExecutor(cfg.get("crop_workers", 8)) as ex:
             list(ex.map(save, zip(preds, (s.t_best for s in segs))))
+            list(ex.map(save_alt, more))
     (out / "predictions.json").write_text(json.dumps(preds, indent=1))
     print(f"{len(segs)} segments -> {out / 'predictions.json'}")
     return 0
