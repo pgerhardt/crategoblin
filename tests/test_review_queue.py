@@ -70,11 +70,11 @@ def test_visit_chip_filters_the_same_queue_and_people_are_kept_apart(tmp_path):
     assert cards(c.get(f"/review?visit={vid}", headers=ALICE).text) == [(job, "5.0")]
     assert cards(c.get("/review", headers=BOB).text) == []
     assert c.get(f"/review?visit={vid}", headers=BOB).status_code == 404
-    assert c.get("/review/count", headers=BOB).json() == {"waiting": 0}
-    assert c.get("/review/count", headers=ALICE).json() == {"waiting": 1}
+    assert c.get("/review/count", headers=BOB).json()["waiting"] == 0
+    assert c.get("/review/count", headers=ALICE).json()["waiting"] == 1
 
 
-def test_money_at_stake_comes_first_and_the_badge_counts_only_it(tmp_path):
+def test_money_at_stake_comes_first_and_the_badge_counts_every_card(tmp_path):
     app, c, job, recs = crate(tmp_path, name="IMG_88.MOV")
     if len(recs) < 2:
         pytest.skip("fixture has one record")
@@ -90,7 +90,22 @@ def test_money_at_stake_comes_first_and_the_badge_counts_only_it(tmp_path):
     got = [k for _, k in cards(c.get("/review", headers=ALICE).text)]
     assert len(got) == len(recs)
     assert got == sorted(got, key=lambda k: -float(k))   # dearest (latest) first
-    assert c.get("/review/count", headers=ALICE).json() == {"waiting": len(recs) - 1}
+    assert c.get("/review/count", headers=ALICE).json()["waiting"] == len(recs)
+
+
+def test_the_phone_app_and_the_tab_show_the_same_number(tmp_path):
+    """GET /api/review/waiting: this person's cards only, down by one after an answer."""
+    _app, c, job, _recs = crate(tmp_path)
+    page = c.get("/review", headers=ALICE).text
+    got = c.get("/api/review/waiting", headers=ALICE)
+    n = len(cards(page))
+    assert got.json() == {"waiting": n, "unnamed": 0} and "no-store" in got.headers["cache-control"]
+    assert re.search(r'data-tab="review".*?class="badge[^>]*>(\d+)<', page, re.DOTALL).group(1) == str(n)
+    rk = cards(page)[0][1]
+    c.post(f"/jobs/{job}/rate", data={"rkey": rk, "verdict": "1"}, headers=ALICE)
+    assert c.get("/api/review/waiting", headers=ALICE).json()["waiting"] == n - 1
+    assert c.get("/api/review/waiting", headers=BOB).json() == {"waiting": 0, "unnamed": 0}
+    assert c.get("/api/review/waiting", headers={}).status_code in (401, 403)
 
 
 def test_same_record_and_not_a_record_leave_the_counts_and_can_be_undone(tmp_path):

@@ -27,7 +27,7 @@
   function badge(d) {  // the Review tab's count
     document.querySelectorAll('a[data-tab="review"] .badge').forEach(function (b) {
       var n = Math.max(0, (parseInt(b.textContent, 10) || 0) + d);
-      if (n) b.textContent = n; else b.remove();
+      b.textContent = n; b.hidden = !n;  // kept, for Undo
     });
   }
   function progress(d) {
@@ -178,10 +178,63 @@
       say("Not saved: no connection? Tap again.");
     });
   });
+  // swipe left or right: the next or the previous card. It never answers one: a tap that
+  // ends a swipe is dropped
+  function go(card, way) {
+    var n = card;
+    do { n = way > 0 ? n.nextElementSibling : n.previousElementSibling; } while (n && n.hidden);
+    if (!n) return say(way > 0 ? "That was the last one." : "That is the first one.");
+    n.scrollIntoView({ behavior: "instant", block: "start" });
+    n.classList.remove("rv-from-r", "rv-from-l");
+    void n.offsetWidth;  // starts the slide again
+    n.classList.add(way > 0 ? "rv-from-r" : "rv-from-l");
+  }
+  var from = null, swiped = 0;
+  list.addEventListener("touchstart", function (e) {
+    var t = e.touches[0], at = e.target;
+    from = e.touches.length === 1 && t.clientX > 24 && t.clientX < window.innerWidth - 24 &&
+      !at.closest("input, .fm-pics") ? { x: t.clientX, y: t.clientY, at: Date.now(), card: at.closest(".rv") } : null;
+  }, { passive: true });
+  list.addEventListener("touchend", function (e) {
+    var f = from, t = e.changedTouches[0];
+    from = null;
+    if (!f || !f.card || e.touches.length) return;
+    var dx = t.clientX - f.x, dy = t.clientY - f.y;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy) || Date.now() - f.at > 900) return;
+    swiped = Date.now();
+    go(f.card, dx < 0 ? 1 : -1);
+  });
+  list.addEventListener("touchcancel", function () { from = null; });
+  document.addEventListener("click", function (e) {
+    if (Date.now() - swiped < 400 && e.target.closest(".rv-list")) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  // a new version of the app is live: this page loads itself again, at the same card, but
+  // never while something is open, typed or can still be undone
+  function busy() {
+    var a = document.activeElement;
+    return document.body.classList.contains("sheet-open") || !toast.hidden || (a && a.matches("input, textarea")) ||
+      !!list.querySelector(".rv-blank:not([hidden]) .rv-wrong:not([hidden]), .fm-list li");
+  }
+  function fresh() {
+    if (document.hidden || busy()) return;
+    fetch("/review/count", { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (d) {
+      if (!d.version || d.version === document.body.dataset.version || busy()) return;
+      var here = [].find.call(list.children, function (c) { return !c.hidden && c.getBoundingClientRect().bottom > 120; });
+      if (here) sessionStorage.setItem("rv-at", here.id);
+      location.reload();
+    }).catch(function () {});
+  }
+  setInterval(fresh, 60000);
+  document.addEventListener("visibilitychange", fresh);
+  window.addEventListener("pageshow", function (e) { if (e.persisted) fresh(); });
+  window.cgReviewFresh = fresh;
   list.addEventListener("submit", function (e) {  // "What is it?" searches as you type
     if (e.target.closest(".rv-fix")) e.preventDefault();
   });
-  if (!location.hash) {
+  var back = sessionStorage.getItem("rv-at"), kept = back && document.getElementById(back);
+  sessionStorage.removeItem("rv-at");
+  if (kept) kept.scrollIntoView({ block: "start" });
+  else if (!location.hash) {
     var first = document.querySelector('.rv[data-v="0"]');
     if (first && first !== document.querySelector(".rv")) first.scrollIntoView({ block: "start" });
   }

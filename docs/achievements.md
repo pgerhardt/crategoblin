@@ -22,6 +22,11 @@ Nothing here is built. An idea moves out of this file when pmg asks for it.
   UK LC 6629, and one disc of the box, F551. So the edition is new to Discogs, not the album:
   the achievement has to say which of the two it means.
 
+- **Sound-alike** (name undecided; pmg, 2026-12-15): "probably worth its own achievement as a poor
+  reproduction of a pop song". A budget label's cover of a hit by anonymous studio singers. First
+  one: Save The Last Dance For Me, Bravo! PEP-201 (IMG_5964, 0:12). Today it has only a quiet
+  line on its record page ("Sound-alike"), no badge and no alert.
+
 - **Star** (pmg, 2026-12-15): a famous person openly credited on somebody else's record. Not a
   Hidden star, which needs another name or no credit (docs/hidden-stars.md). Candidates to rule
   on: docs/star-candidates.md. No badge until pmg has ruled.

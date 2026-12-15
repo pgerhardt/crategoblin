@@ -197,3 +197,20 @@ def test_use_this_one_saves_that_entry_in_one_tap(tmp_path):
                            "document.querySelectorAll('.fm-one .fm-use')[1].click()", "0"])
     got = saved(log)
     assert len(got) == 1 and got[0].startswith("rate ") and "pick=r11" in got[0]
+
+
+SWIPE = """window.sw=function(a,b,down){var el=document.querySelector('.rv [data-row="discard"]');
+ function t(x,y){return new Touch({identifier:1,target:el,clientX:x,clientY:y})}
+ el.dispatchEvent(new TouchEvent('touchstart',{bubbles:true,touches:[t(a,300)],changedTouches:[t(a,300)]}));
+ el.dispatchEvent(new TouchEvent('touchend',{bubbles:true,touches:[],changedTouches:[t(b,300+(down||0))]})); el.click();
+ calls.push('AT '+[].map.call(document.querySelectorAll('.rv'),function(r){return /rv-from/.test(r.className)?1:0}).join('')
+  +' hidden '+document.querySelectorAll('.rv[hidden]').length)}"""
+
+
+@needs_browser
+def test_a_swipe_only_moves_to_the_next_card(tmp_path):
+    """Even when it starts and ends on Discard; a short or a downward one is no swipe."""
+    log = drive(tmp_path, [SWIPE, "sw(300,90)"], size="500,844")
+    assert "AT 01 hidden 0" in log and saved(log) == []
+    log = drive(tmp_path / "b", [SWIPE, "sw(300,270)"], size="500,844")
+    assert "AT 01 hidden 0" not in log and saved(log)      # a tap that slid a little is still a tap
