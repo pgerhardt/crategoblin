@@ -242,6 +242,9 @@ def test_a_sure_pick_stands_when_the_print_bears_it_out():
     assert claude.printed_pick(None, d, e, farce)
     assert not claude.printed_pick(None, {**d, "confident": False}, e, farce)
     assert not claude.printed_pick(None, d, {"ocr_text": "AMERICAN HISTORY"}, farce)
+    other = catalog.Candidate("master", 7, "The Smothers Brothers", "Golden Hits", None, 0.0)
+    assert claude.printed_pick(None, d, e, farce, [farce])
+    assert not claude.printed_pick(None, d, e, farce, [farce, other])  # which of their records?
     west = catalog.Candidate("release", 2, "The Longines Symphonette",
                              "The Treasury Of The Golden West Volume I", None, 0.0)
     assert not claude.printed_pick(

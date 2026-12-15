@@ -189,7 +189,8 @@ workers = 4               # crops asked side by side (the budget check holds for
 unsure_needs_title = true  # an answer it is unsure of needs a word of the title on the cover
 unsure_rivals = true       # ... and no other record of the act with the words that were read
 spelled_record = true      # a sure reading that picked nothing: the one record it spells out
-soundtrack_title = true    # ... or the one soundtrack with its long title (the cover names the actors)
+soundtrack_title = false   # ... or the one soundtrack with its long title. Off: its one find (IMG_5962 1:25)
+                           # has the composer as the act where the key says Various; pmg to rule
 same_wording = true        # ... or the one with the same title words in another order ("No. 2" = "Number Two")
 printed_pick = true        # a sure pick worded differently, when its whole title or its number was read
 spelled_label = false      # ... 45s: the one single with the label number, act and side that were read

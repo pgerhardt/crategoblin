@@ -54,6 +54,14 @@ brackets.
    Vol. 1 (Side 2), "The Glenn Miller Story", by the Universal-International Orchestra. May I
    change the answer to that EP?
    [open](https://app.crategoblin.com/jobs/31bcd4a504b1/results) [left as it is; not scored]
+12. **"The Bingo Long Traveling All-Stars & Motor Kings" soundtrack**, IMG_5962.MOV at 1:25.0. I can
+   get the app to name this album, but Discogs credits it to the composer, William Goldstein, and the
+   correct answer says "Various". May I accept William Goldstein as well?
+   [open](https://app.crategoblin.com/jobs/931245916973/results) [left without a name]
+13. **Three records on one line of the answer list.** IMG_5974 at 0:20.4 to 0:23.7 is one line, but
+   the video shows three: Ray Price "Talk To Your Heart" (0:20.7), "The Best Of The Statler
+   Brothers" (0:22.0) and Connie Francis "Jealous Heart" (0:23.0). May I put in all three?
+   [open](https://app.crategoblin.com/jobs/76355a802969/results) [left as one line; not scored]
 
 **Answered by pmg, 2026-12-15 (04:32Z, 04:33Z), and applied:**
 

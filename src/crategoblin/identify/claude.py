@@ -437,11 +437,19 @@ def same_wording(con, d: dict, entry: dict, cfg: dict) -> catalog.Candidate | No
     return next(iter(fits.values())) if len(fits) == 1 else None
 
 
-def printed_pick(con, d: dict, entry: dict, c: catalog.Candidate) -> bool:
+def printed_pick(con, d: dict, entry: dict, c: catalog.Candidate,
+                 cands: list[catalog.Candidate] = ()) -> bool:
     """A confident pick whose title the model worded differently, borne out by the print: the
     text reader has every word of a long title ("Tour De Farce: American History ..."), or the
-    number read is on a pressing and the title read is part of the record's ("Tuxedo Junction")."""
+    number read is on a pressing and the title read is part of the record's ("Tuxedo Junction").
+    Not when another record on the list (`cands`) has the same act: the print of a Karl Scheit
+    sleeve spelled out a 1978 listing, and the record was the 1967 one beside it."""
     from crategoblin.identify import merge
+
+    act, *others = (vlm._fold(x.artist).removeprefix("the ") for x in (c, *(
+        o for o in cands if (o.kind, str(o.id)) != (c.kind, str(c.id)))))
+    if act not in vlm._COMPILATION and any(fuzz.token_sort_ratio(act, o) >= 90 for o in others):
+        return False
 
     title, said = _title_words(c.title), _title_words(d.get("title"))
     if d.get("confident") is not True or not said:
@@ -509,7 +517,7 @@ def try_model(asker: Asker, con: sqlite3.Connection, crop: Path, entry: dict, cf
                     d, c, cfg.get("min_artist_ratio", 0), cfg.get("min_artist_name_len", 5))) \
                     or (vlm.readable(read) and vlm.spelled_out(read, c, cfg)):
                 return c, d
-            if cfg.get("printed_pick") and printed_pick(con, d, entry, c):
+            if cfg.get("printed_pick") and printed_pick(con, d, entry, c, cands):
                 return c, d
             return None, {**d, "rejected": c.text}
         if attempt or not vlm.readable(d) or (vlm.readable(read) and _same_read(d, read)):
