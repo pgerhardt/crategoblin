@@ -293,8 +293,17 @@ def title_seen(entry: dict, c: catalog.Candidate) -> bool:
 def nobody_credited(c: catalog.Candidate, *reads: dict) -> bool:
     """The record is filed under nobody ("Unknown Artist", "Various") while the cover or label
     names an act: an unsure pick of it confirms nothing."""
-    return vlm._fold(c.artist or "") in vlm._COMPILATION and any(
-        (a := vlm._fold(str(r.get("artist") or ""))) and a not in vlm._COMPILATION for r in reads)
+    if vlm._fold(c.artist or "") not in vlm._COMPILATION:
+        return False
+    label = [w for r in reads for w in vlm._fold(str(r.get("label") or "")).split()]
+    for r in reads:
+        act = vlm._fold(str(r.get("artist") or ""))
+        if not act or act in vlm._COMPILATION or "no artist" in act:
+            continue
+        if any(all(fuzz.ratio(w, x) < 80 for x in label) for w in act.split()
+               if w not in vlm._FILLER):  # more than the label's own name
+            return True
+    return False
 
 
 def fuller_credit(c: catalog.Candidate, cands: list[catalog.Candidate], entry: dict

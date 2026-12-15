@@ -1,3 +1,5 @@
+import sqlite3
+
 from crategoblin.identify import merge
 from crategoblin.identify.merge import identity, merge_adjacent
 
@@ -57,3 +59,15 @@ def test_one_cover_filed_twice_is_one_row():
     more = [e(1.0, "Roger Williams", "Songs Of The Fabulous Fifties", 1),
             e(2.0, "Roger Williams", "More Songs Of The Fabulous Fifties", 2)]
     assert len(merge.merge_adjacent(more, variants=True)) == 2
+
+
+def test_the_entry_whose_number_is_on_the_label_names_the_row():
+    con = sqlite3.connect(":memory:")
+    con.execute("CREATE TABLE releases (release_id, master_id, catno)")
+    con.executemany("INSERT INTO releases VALUES (?,?,?)", [(1, 7, "LR-2222"), (2, None, "XW077")])
+    def row(t, title, **ids):
+        return {"t": t, "artist": "Ricky Nelson", "title": title, "method": "vlm",
+                "ocr_text": "YOUNG WORLD | NELSON | RICKY | XW077", **ids}
+    a, b = row(1.0, "Young World", master_id="7"), row(1.4, "It's Late / Young World", release_id="2")
+    out = merge.merge_adjacent([a, b], variants=True, con=con)
+    assert len(out) == 1 and out[0]["release_id"] == "2" and "master_id" not in out[0]

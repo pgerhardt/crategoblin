@@ -108,9 +108,29 @@ def same_record_filed_twice(a: dict, b: dict) -> bool:
                                 vlm._fold(b.get("artist") or "")) >= 85
 
 
-def better_named(a: dict, b: dict) -> dict:
-    """Of two such neighbours, the one whose title the two covers' texts bear out: the larger
-    share of its words read, then the more of them. A tie keeps the first."""
+def carries_number(con, entry: dict, reads: tuple[dict, ...]) -> bool:
+    """A pressing of the named record has the catalog number that was read, letter for letter."""
+    want = {catalog._plain_catno(str((r.get("vlm_read") or {}).get(k) or ""))
+            for r in reads for k in ("catalog_number", "catalog_number_label")}
+    want |= {catalog._plain_catno(w) for r in reads for w in str(r.get("ocr_text") or "").split("|")}
+    want = {w for w in want if len(w) >= 4 and any(ch.isdigit() for ch in w)}
+    if con is None or not want:
+        return False
+    col, i = ("release_id", entry.get("release_id")) if entry.get("release_id") else (
+        "master_id", entry.get("master_id"))
+    if not i:
+        return False
+    return any(catalog._plain_catno(c or "") in want for (c,) in con.execute(
+        f"SELECT catno FROM releases WHERE {col} = ?", (int(i),)))
+
+
+def better_named(a: dict, b: dict, con=None) -> dict:
+    """Of two such neighbours, the one with a pressing that carries the number read (XW077 on
+    "Young World"), else the one whose title the two covers' texts bear out: the larger share of
+    its words read, then the more of them. A tie keeps the first."""
+    na, nb = carries_number(con, a, (a, b)), carries_number(con, b, (a, b))
+    if na != nb:
+        return a if na else b
     read = _words(" ".join(str(v or "") for e in (a, b) for v in (
         e.get("ocr_text"), *(e.get("vlm_read") or {}).values())))
 
@@ -122,7 +142,7 @@ def better_named(a: dict, b: dict) -> dict:
 
 
 def merge_adjacent(entries: list[dict], max_gap: float = 3.0, absorb_unnamed: bool = True,
-                   by_catno: bool = False, variants: bool = False) -> list[dict]:
+                   by_catno: bool = False, variants: bool = False, con=None) -> list[dict]:
     """Drop entries that repeat the record named just before them.
 
     Two named entries in a row (time order) with the same identity, the second at most
@@ -153,7 +173,7 @@ def merge_adjacent(entries: list[dict], max_gap: float = 3.0, absorb_unnamed: bo
             continue
         if variants and last is not None and close and not pending \
                 and same_record_filed_twice(last, e):
-            if better_named(last, e) is e:
+            if better_named(last, e, con) is e:
                 for k in NAMES:
                     last.pop(k, None)
                     if k in e:

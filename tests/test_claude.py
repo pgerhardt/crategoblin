@@ -177,4 +177,7 @@ def test_an_unsure_answer_takes_the_credit_that_was_read():
     nobody = c(3, "Unknown Artist", "The Three Little Pigs")
     assert claude.nobody_credited(nobody, {"artist": "The Rocking Horse Orchestra"})
     assert not claude.nobody_credited(nobody, {"artist": ""}, {"artist": "Various"})
+    assert not claude.nobody_credited(
+        nobody, {"artist": "Playhour Records (no artist credited)"}, {"label": "Playhouse Records"})
+    assert not claude.nobody_credited(nobody, {"artist": "Playhour", "label": "Playhouse Records"})
     assert not claude.nobody_credited(plain, {"artist": "The Rocking Horse Orchestra"})

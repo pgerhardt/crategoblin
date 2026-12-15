@@ -274,7 +274,7 @@ def cmd_identify(args: argparse.Namespace) -> int:
         preds = merge.merge_adjacent(preds, cfg["identify"]["merge_max_gap_seconds"],
                                      cfg["identify"]["merge_absorb_unnamed"],
                                      cfg["identify"].get("merge_by_catno", False),
-                                     cfg["identify"].get("merge_variants", False))
+                                     cfg["identify"].get("merge_variants", False), con)
         print(f"merged {n - len(preds)} duplicate crops", flush=True)
         n = len(preds)
         preds = merge.add_glimpses(preds, glimpses, cfg["identify"]["merge_max_gap_seconds"],
