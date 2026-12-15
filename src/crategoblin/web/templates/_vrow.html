@@ -9,7 +9,7 @@
   data-bar="{{ 'v' if x.bar and x.bar.value }}{{ 'd' if x.bar and x.bar.demand }}{{ 'k' if x.bar and x.bar.keeper }}{{ 't' if x.bar and x.bar.top }}"
   {%- if not r.check and r.kind != "read" and r.artist and r.title %} data-play="/jobs/{{ x.job.id }}/preview?t={{ "%.1f"|format(r.t) }}" data-open="{{ open }}#{{ r.kind }}-{{ r.id }}"{% endif %}><span class="sum">
   {% if r.art %}<img class="th" src="/art/{{ r.art }}?t=1" alt="" loading="lazy" width="48" height="48">{% elif r.crop %}<img class="th" src="/jobs/{{ x.job.id }}/thumb/{{ r.crop }}" alt="" loading="lazy" width="48" height="48">{% else %}<span class="th"></span>{% endif %}
-  <span class="names"><span class="title">{{ r.title or w.unnamed }}</span><span class="artist">{% if r.series %}{{ r.series }} · {% endif %}{{ r.artist }}</span><span class="where">
+  <span class="names"><span class="title">{{ r.title or w.unnamed }}</span><span class="artist">{% if r.series %}{{ r.series }} · {% endif %}{{ r.artist or ("maybe " ~ r.spot.maybe if r.spot and r.spot.maybe else "") }}</span><span class="where">
     {%- if r.want or r.have %}<span class="h h-demand">{{ r.want|want_have(r.have) }} · </span>{% endif %}
     {%- if r.keeper_why %}<span class="h h-music">{{ r.keeper_why }} · </span><span class="h h-top">{{ r.keeper_why.split(' · ')[:2]|join(' · ') }} · </span>{% endif %}
     {%- if r.for_you_why %}<span class="h h-foryou">{{ r.for_you_why }} · </span>{% endif %}
@@ -24,4 +24,4 @@
     {%- if r.rating and (r.votes or r.good_listen is not none) %}<span class="badge b b-music">{{ r|stars }}</span>{% endif %}
     {%- if r.gem %}<span class="badge b b-gem gem"{% if gt and gt.colour %} style="--gem: {{ gt.colour }}"{% endif %}>◆ {{ gt.name if gt else w.gem }}</span>{% endif %}{% endif %}
   </span>
-</span></a>
+</span>{% if r.spot %}{% from "_ui.html" import spot with context %}{{ spot(r.spot, spot_sides or 1) }}{% endif %}</a>

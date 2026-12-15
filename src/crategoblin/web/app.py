@@ -23,7 +23,7 @@ from fastapi.templating import Jinja2Templates
 from crategoblin.identify import added, onlabel
 from crategoblin.price import art, gems, keeper
 from crategoblin.price import wanted as most_wanted
-from crategoblin.web import copyfact, market, review, upside, verdicts
+from crategoblin.web import copyfact, market, place, review, upside, verdicts
 from crategoblin.web.fixes import Fixes
 from crategoblin.web.flow import Flow
 from crategoblin.web.flow import badge as badge_of
@@ -640,6 +640,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         flow.mark_history(job, recs)  # a repeat visit: seen at this store before, or new
         if flow.foryou:  # For you: the person's own taste (owned records marked)
             flow.foryou.annotate(request.state.user, recs)
+        if job.status == "done":  # its number from the front, and what is beside it
+            place.annotate(recs, job.id, job.kind)
         # each record's neighbours in the crate (by time in the clip), to find it again
         order = sorted((r for r in recs if r.get("t") is not None), key=lambda r: r["t"])
         has_video = store.video(job).exists() and job.rerun != "upload"
@@ -807,6 +809,28 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
                      **({"kind": kind} if kind else {}))
         worker.poke()
         return RedirectResponse(done, 303)
+
+    @app.get("/jobs/{job_id}/front/{name}")
+    def front(request: Request, job_id: str, name: str, big: int = 0):
+        """A record's whole frame, small (or large): the crate around it shows, which a
+        cover thumbnail cuts away. Made once, from the picture already kept."""
+        job_or_404(job_id, request)
+        run = store.run_dir(job_id)
+        if not SAFE_NAME.fullmatch(name) or not (run / name).exists():
+            raise HTTPException(404)
+        out = run / "front" / (("big-" if big else "") + name)
+        if not out.exists():
+            from PIL import Image
+
+            px = int(web.get("front_big_px" if big else "front_px", 1000 if big else 216))
+            im = Image.open(run / name).convert("RGB")
+            im.thumbnail((px, px), Image.LANCZOS)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            tmp = out.with_suffix(f".{threading.get_ident()}.tmp")
+            im.save(tmp, "JPEG", quality=80)
+            tmp.replace(out)
+        return FileResponse(out, media_type="image/jpeg",
+                            headers={"Cache-Control": "max-age=604800"})
 
     @app.get("/jobs/{job_id}/thumb/{name}")
     def thumb(request: Request, job_id: str, name: str):

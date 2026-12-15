@@ -1,8 +1,9 @@
 {% extends "base.html" %}
-{% from "_ui.html" import gear %}
+{% from "_ui.html" import gear, finder with context %}
 {% block title %}Visits · crategoblin{% endblock %}
 {% block body %}
 <header class="top"><h1>{{ w.visits }}</h1>{{ gear() }}</header>
+{{ finder("", "visits") }}
 {% set dig_url = "/dig" if nav_home() == "visits" else "/" %}
 {% if live %}<a class="card live-card" href="{{ dig_url }}"><span class="card-top"><b><span class="dot" aria-hidden="true"></span> {{ live|vname }}</b><span class="quiet">{{ w.live_now }}</span></span><span class="live-go">{{ w.record_crate }} ›</span></a>
 {% else %}<a class="card live-card" href="{{ dig_url }}"><span class="live-go">{{ w.start_visit }} ›</span><span class="quiet">then record a crate</span></a>{% endif %}
