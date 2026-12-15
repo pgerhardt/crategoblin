@@ -38,7 +38,8 @@ def cmd_segment(args: argparse.Namespace) -> int:
         print(f"segments so far: {len(cut(ts, sigs, sharp))}", flush=True)
 
     ts, sigs, sharp = segment.analyse(
-        decode.frames(video, fps=cfg["analysis_fps"], width=cfg["analysis_width"]),
+        decode.frames(video, fps=cfg["analysis_fps"], width=cfg["analysis_width"],
+                      scale_first=bool(cfg.get("tonemap_after_scale", False))),
         every=int(cfg["analysis_fps"] * 5), progress=progress)
     segs = cut(ts, sigs, sharp)
     preds, more = [], []
@@ -256,9 +257,10 @@ def cmd_identify(args: argparse.Namespace) -> int:
                                      cfg["identify"]["merge_absorb_unnamed"],
                                      cfg["identify"].get("merge_by_catno", False))
         print(f"merged {n - len(preds)} duplicate crops", flush=True)
-    from crategoblin.identify import ruled
+    from crategoblin.identify import added, ruled
 
     preds = ruled.restore(run, preds)  # a re-run: rows with a verdict stay as they were
+    preds = added.apply(run, preds)  # records the owner added (JOB/added.json)
     default = ("predictions_claude.json" if use_claude else
                "predictions_vlm.json" if use_vlm else "predictions_ocr.json")
     out = Path(args.out) if args.out else run / default

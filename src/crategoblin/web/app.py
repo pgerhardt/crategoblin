@@ -22,7 +22,7 @@ from fastapi.templating import Jinja2Templates
 
 from crategoblin.price import art, gems, keeper
 from crategoblin.price import wanted as most_wanted
-from crategoblin.web import market, review, upside, verdicts
+from crategoblin.web import copyfact, market, review, upside, verdicts
 from crategoblin.web.fixes import Fixes
 from crategoblin.web.flow import Flow
 from crategoblin.web.flow import badge as badge_of
@@ -581,6 +581,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             recs, store.reviewed(request.state.user, job.id), rkey, job.kind or "lp")), thin_n)
         upside.annotate(recs, flow.pcfg, flow.tiers, flow.min_tier)  # the pressing state
         flow.misprints.annotate(recs)  # a misprint pressing, when the pressing is known
+        copyfact.annotate(job.id, recs, cfg.get("copy_facts"))  # "Loose disc: ..."
         flow.shiny.annotate(most_wanted.annotate(recs, cfg.get("most_wanted")))
         flow.mark_sets(job, recs)  # one disc of a set: which of its discs the visit showed
         flow.mark_history(job, recs)  # a repeat visit: seen at this store before, or new

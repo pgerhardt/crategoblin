@@ -47,8 +47,8 @@ t_start,t_end,artist,title,alt_artist,alt_title,label,catno,master_id,confidence
 74.7,75.3,Rodgers & Hammerstein,Flower Drum Song,,,Columbia,,,high,Broadway cast,
 75.8,76.4,Steve & Eydie,It's Us Again,,,,,,high,,
 76.8,77.4,Ferrante & Teicher,Concert For Lovers,,,,,,high,,
-77.9,82.2,The Diamonds,America's Famous Song Stylists,,,Wing,,,medium,"record out of its sleeve; label read",
-82.4,84.6,,,,,Capitol,,,low,"Capitol 'Full Spectrum Of Sound' stereo cover, a singer reading a book; not identified",
+77.9,82.2,The Diamonds,America's Famous Song Stylists,,,Wing,MGW-12114,,high,pmg confirmed 2026-12-15 from the blue label; the disc lies loose in front of the next row's jacket,
+82.4,84.6,,,,,Capitol,,,low,"jacket named by pmg 2026-12-15: Tennessee Ernie Ford, Nearer the Cross, Capitol ST-1005 (1959 stereo); the disc before it is The Diamonds. Whether naming the jacket scores is open (docs/questions-for-pmg.md)",
 85.4,87.5,Bill Justis,Alley Cat / Green Onions,,,Smash,SRS 67021,,high,"""Bill Justis plays 12 big instrumental hits""",
 87.8,89.8,Jermaine Jackson,My Name Is Jermaine,,,Motown,,,low,which Jermaine LP is not settled from the crop; app name rejected by pmg 2026-12-12 (row 25: My Name Is Jermaine); the real LP is not settled and any Jermaine title would match: excluded,1
 91.1,96.0,Various,The Great Band Era (1936-1945),,,Reader's Digest,,,high,"box set; pipeline also said The Great Waltz at 95.0 (wrong)",

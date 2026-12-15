@@ -175,9 +175,10 @@ class Flow:
 
     # ---- reading results --------------------------------------------------------------
 
-    def review_groups(self, owner: str, only=None) -> tuple[list[dict], int, int]:
+    def review_groups(self, owner: str, only=None, every: bool = False) -> tuple[list[dict], int, int]:
         """[{label, cards}] per crate in the Review queue (newest visit first), and how many
-        records are in it in all and already rated."""
+        records are in it in all and already rated. `every`: the records the app is sure of
+        too (they never queue: pmg, 2026-12-15, White Nights was not in the 226 reviewed)."""
         from crategoblin.web import review
 
         groups, n_all, n_rated = [], 0, 0
@@ -187,7 +188,8 @@ class Flow:
                     continue
                 recs = upside.annotate(self.rule(owner, c.job, self.ranked(c.job), drop=False),
                                        self.pcfg, self.tiers, self.min_tier)
-                q = review.queue(recs, review.key_doubts(self.keys_dir, c.job.name))
+                q = ([(0, r) for r in sorted(recs, key=lambda r: float(r.get("t") or 0))] if every
+                     else review.queue(recs, review.key_doubts(self.keys_dir, c.job.name)))
                 if not q:
                     continue
                 q.sort(key=lambda pr: pr[0])  # unsure first, then key doubts; by time within
@@ -933,19 +935,25 @@ class Flow:
             unsure records and those the answer key is unsure of, the most money at stake
             first. Rated records leave the queue ("Rated" shows them again)."""
             v = mine(request, visit) if visit else None
-            groups, n_all, n_rated = self.review_groups(request.state.user, v)
-            # money at stake first: the price if the name is right, dearest first
             show = "done" if rated else show  # old links: ?rated=1
-            show = show if show in ("held", "done") else ""
+            show = show if show in ("held", "done", "all") else ""
+            if show == "all" and v is None:  # every record: one visit at a time, newest first
+                first = next((x for x in self.visits.all(request.state.user)
+                              if self.visits.crates(x.id)), None)
+                return RedirectResponse(f"/review?visit={first.id}&show=all" if first
+                                        else "/review", 303)
+            groups, n_all, n_rated = self.review_groups(request.state.user, v, every=show == "all")
+            # money at stake first: the price if the name is right, dearest first
 
             def wanted(c):
                 if show == "held":
                     return bool(c["r"].get("held"))
                 if show == "done":
                     return bool(c["verdict"]) and not c["r"].get("held")
-                return self.waits(c)
-            cards = sorted((c for g in groups for c in g["cards"] if wanted(c)),
-                           key=lambda c: -self.stake(c))
+                return show == "all" or self.waits(c)
+            cards = [c for g in groups for c in g["cards"] if wanted(c)]
+            if show != "all":  # every record stays in crate and video order
+                cards.sort(key=lambda c: -self.stake(c))
             return pages.TemplateResponse(request, "review.html", {
                 "tab": "review", "only": "", "at": "", "queue": True, "show": show,
                 "visit": v, "heading": visit_name(v) if v else "", "n_all": n_all,
