@@ -11,7 +11,8 @@ request per sure record, run after the results are shown):
 
 - rating: vote-weighted (Bayesian) Discogs rating of the release, minus the prior,
   times `rating_weight` (a 4.4 from 400 votes counts, a 5.0 from 2 hardly).
-- demand: `want_weight` x log10(1 + wants) + `ratio_weight` x min(wants/haves, 1.5).
+- demand: `want_weight` x log10(1 + wants) + `ratio_weight` x min(wants/haves, 1.5), the
+  second part only from `ratio_min_have` owners (pmg, 2026-12-15: "20 owners seems reasonable").
 - era: `original` when the pressing is from within `original_years` of the album's
   first year (a period 45, a first-era LP); `reissue_penalty` when much later.
 - style: the best and the worst entries of the [keeper.styles] table among the
@@ -39,6 +40,11 @@ def _num(x) -> int | None:
     return n if n > 1800 else None
 
 
+def stars(rating: float, votes: int) -> str:
+    """"★ 4.7 (3)": the plain Discogs average and how many voted (pmg, 2026-12-15)."""
+    return f"★ {rating:.1f}" + (f" ({votes:,})" if votes else "")
+
+
 def facts(rel: dict, master_year: int | None, artist_masters: int) -> dict:
     """What the score needs from a Discogs release (and the catalog)."""
     desc = [d.lower() for f in rel.get("formats") or [] for d in f.get("descriptions") or []]
@@ -60,7 +66,8 @@ def score(f: dict, want: int, have: int, cfg: dict) -> tuple[float, str]:
     s = float(cfg.get("rating_weight", 2.0)) * (rated - prior)
     want, have = max(0, want or 0), max(0, have or 0)
     s += float(cfg.get("want_weight", 0.5)) * math.log10(1 + want)
-    s += float(cfg.get("ratio_weight", 0.5)) * min((want + 1) / (have + 1), 1.5)
+    if have >= int(cfg.get("ratio_min_have", 20)):  # 6 want, 5 have says nothing
+        s += float(cfg.get("ratio_weight", 0.5)) * min((want + 1) / (have + 1), 1.5)
     why: list[str] = []
     year, first = f["year"], f["master_year"] or f["year"]
     if year and first and year - first <= int(cfg.get("original_years", 2)) and not f["reissue"]:
@@ -89,7 +96,7 @@ def score(f: dict, want: int, have: int, cfg: dict) -> tuple[float, str]:
     if want >= int(cfg.get("show_want", 50)):
         why.append(f"{want:,} want")
     if v >= int(cfg.get("show_votes", 10)) and f["rating"] >= float(cfg.get("show_rating", 4.0)):
-        why.append(f"★ {f['rating']:.1f}")
+        why.append(stars(f["rating"], v))
     return round(s, 3), " · ".join(why)
 
 

@@ -18,7 +18,7 @@ def test_a_period_rockabilly_45_outranks_a_budget_easy_listening_comp():
     hi, why = keeper.score(ronnie, 365, 393, cfg)
     lo, low_why = keeper.score(comp, 3, 40, cfg)
     assert hi > lo + 3
-    assert why == "1957 original · rockabilly · 365 want · ★ 4.5"
+    assert why == "1957 original · rockabilly · 365 want · ★ 4.5 (12)"
     assert "compilation" in low_why and "easy listening" in low_why
 
 
@@ -52,3 +52,13 @@ def test_an_album_with_no_priced_pressing_uses_its_main_release():
     assert keeper.release_of({"kind": "release", "id": 3}, con) == ("3", False)
     assert keeper.release_of({"kind": "read", "id": "t75"}, con) == (None, False)
     assert keeper.release_of({**r, "id": "1"}, con) == (None, False)
+
+
+def test_wants_against_owners_count_only_from_twenty_owners():
+    f = {"rating": 0.0, "votes": 0, "year": 1962, "master_year": 1962, "reissue": False,
+         "styles": [], "genres": [], "compilation": False, "artist_masters": 0}
+    cfg = {"ratio_weight": 0.8, "ratio_min_have": 20, "want_weight": 0.35}
+    few, many = keeper.score(f, 6, 19, cfg)[0], keeper.score(f, 6, 20, cfg)[0]
+    assert round(many - few, 2) == round(0.8 * 7 / 21, 2)
+    assert keeper.stars(4.67, 3) == "★ 4.7 (3)" and keeper.stars(3.87, 15287) == "★ 3.9 (15,287)"
+    assert keeper.stars(4.0, 0) == "★ 4.0"
