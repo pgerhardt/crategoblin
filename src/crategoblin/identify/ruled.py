@@ -7,8 +7,11 @@ pricing, covers and pages show the same record the verdict was given to.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from pathlib import Path
+
+from rapidfuzz import fuzz
 
 NAME = "ruled.json"
 NAMES = ("predictions_claude.json", "predictions_vlm.json", "predictions_ocr.json")
@@ -120,6 +123,75 @@ def lost(old: Path, new: Path, keys: set[str]) -> list[str]:
     return sorted((k for k in keys & set(was) if not was[k] & now.get(k, set())), key=float)
 
 
+SIDE = ("art.json", "keepers.json", "gems.json")  # kept by "kind-id"; variants.json by time
+KEPT = "named before; the re-read did not find it"
+
+
+def _words(r: dict) -> str:
+    return " ".join(re.findall(r"[a-z0-9]+", f"{r.get('artist') or ''} {r.get('title') or ''}".lower()))
+
+
+def keep_named(old: Path, new: Path, near: float = 3.0) -> list[dict]:
+    """A re-read may add and correct records, never drop one: each named row of the run shown
+    that the new one lacks is put back, marked for a check (pmg's rule: never hide a record
+    the camera saw). It is there when the new list has the same match or the same words, and
+    corrected when a new name (a sure one, if the old was sure) stands on the same picture. A
+    new row without a name on that picture gives way to it. Returns the rows put back."""
+    now = _load(new / "ranked.json")
+    ids = {(r.get("kind"), str(r.get("id"))) for r in now if r.get("kind") in ("master", "release")}
+    said = [_words(r) for r in now if _words(r)]
+    back, gone = [], []
+    for r in _load(old / "ranked.json"):
+        if not (r.get("title") or "").strip():
+            continue
+        matched = r.get("kind") in ("master", "release")
+        if (matched and (r["kind"], str(r["id"])) in ids) or any(
+                fuzz.ratio(_words(r), w) >= 90 for w in said):
+            continue
+        same = [q for q in now if abs(float(q["t"]) - float(r["t"])) <= near and _alike(
+            new / str(q.get("crop")), old / str(r.get("crop")))]
+        if any(_words(q) and (r.get("check") or not q.get("check")) for q in same):
+            continue
+        gone += [q for q in same if not _words(q)]
+        back.append({**r, "check": True, "check_pressing": False,
+                     "why": [*dict.fromkeys([*(r.get("why") or []), KEPT])]})
+    if not back:
+        return []
+    now = [q for q in now if not any(q is g for g in gone)]
+    taken = {_key(q) for q in now}
+    was = {f: _load(old / f) or {} for f in (*SIDE, "variants.json")}
+    side = {f: _load(new / f) or {} for f in was}
+    for r in back:
+        key = _key(r)
+        while _key(r) in taken:  # another record stands at this tenth of a second
+            r["t"] = round(float(r["t"]) + 0.1, 2)
+        taken.add(_key(r))
+        for f in SIDE:
+            if (ref := f"{r.get('kind')}-{r.get('id')}") in was[f]:
+                side[f].setdefault(ref, was[f][ref])
+        if key in was["variants.json"]:
+            side["variants.json"][_key(r)] = was["variants.json"][key]
+        if r.get("crop") and (old / r["crop"]).is_file():
+            if (new / r["crop"]).exists():  # this cut's own picture has that name
+                name = f"kept_{r['crop']}"
+            else:
+                name = r["crop"]
+            shutil.copy2(old / r["crop"], new / name)
+            r["crop"] = name
+    for f, d in side.items():
+        if d:
+            _write(new / f, d)
+    _write(new / "ranked.json", [q for q in now if not q.get("check")] + back
+           + [q for q in now if q.get("check")])
+    return back
+
+
+def _write(f: Path, d: object) -> None:
+    tmp = f.with_name(f.name + ".tmp")
+    tmp.write_text(json.dumps(d, indent=1))
+    tmp.replace(f)
+
+
 def _same_still(run: Path, p: dict, e: dict, near: float = 1.5) -> bool:
     """A kept row of a live crate is one still on the phone's clock, a little off the
     video's: a sighting this close whose picture is the same sleeve is that record."""
@@ -130,26 +202,40 @@ def _same_still(run: Path, p: dict, e: dict, near: float = 1.5) -> bool:
     return _alike(run / str(p.get("crop")), run / "ruled" / str(e.get("crop")))
 
 
-def _alike(a: Path, b: Path, matches: int = 25) -> bool:
-    """The same printed sleeve in two pictures: enough features agree on one placement."""
+def _alike(a: Path, b: Path, share: float = 0.93) -> bool:
+    """The same record in front in two pictures. The bins behind it look the same all along a
+    crate, so features only line the pictures up; then the middle, where the front record
+    stands, must agree patch by patch. On Basement Books the same record gives 0.94 and up
+    (20 of 22 pairs), its neighbours 0.89 at most (docs/answers-kept-2026-12-15.md)."""
     import cv2
     import numpy as np
 
     ims = [cv2.imread(str(f), cv2.IMREAD_GRAYSCALE) if f.is_file() else None for f in (a, b)]
     if any(i is None for i in ims):
         return False
+    ims = [cv2.resize(i, None, fx=(s := 640 / max(i.shape)), fy=s, interpolation=cv2.INTER_AREA)
+           for i in ims]
     orb = cv2.ORB_create(1500)
-    (ka, da), (kb, db) = (orb.detectAndCompute(cv2.resize(i, None, fx=(s := 640 / max(i.shape)),
-                                                          fy=s), None) for i in ims)
-    if da is None or db is None or len(kb) < 2:
+    (ka, da), (kb, db) = (orb.detectAndCompute(i, None) for i in ims)
+    if da is None or db is None or len(ka) < 2 or len(kb) < 2:
         return False
     good = [m[0] for m in cv2.BFMatcher(cv2.NORM_HAMMING).knnMatch(da, db, k=2)
             if len(m) == 2 and m[0].distance < 0.75 * m[1].distance]
-    if len(good) < matches:
+    if len(good) < 12:
         return False
-    _, ok = cv2.findHomography(np.float32([ka[m.queryIdx].pt for m in good]),
-                               np.float32([kb[m.trainIdx].pt for m in good]), cv2.RANSAC, 6.0)
-    return ok is not None and int(ok.sum()) >= matches
+    to_a, _ = cv2.findHomography(np.float32([kb[m.trainIdx].pt for m in good]),
+                                 np.float32([ka[m.queryIdx].pt for m in good]), cv2.RANSAC, 6.0)
+    if to_a is None:
+        return False
+    h, w = ims[0].shape
+    other, side, slack, agree = cv2.warpPerspective(ims[1], to_a, (w, h)), 32, 14, []
+    for y in range(int(0.36 * h), int(0.72 * h) - side, side // 2):
+        for x in range(int(0.06 * w), int(0.8 * w) - side, side // 2):
+            patch = ims[0][y:y + side, x:x + side]
+            around = other[max(0, y - slack):y + side + slack, max(0, x - slack):x + side + slack]
+            if patch.std() >= 14 and (around == 0).mean() <= 0.2:
+                agree.append(cv2.matchTemplate(around, patch, cv2.TM_CCOEFF_NORMED).max() > 0.6)
+    return len(agree) >= 8 and sum(agree) / len(agree) >= share
 
 
 def restore(run: Path, preds: list[dict]) -> list[dict]:

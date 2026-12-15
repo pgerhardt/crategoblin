@@ -200,3 +200,47 @@ def test_a_re_run_that_would_lose_an_answer_leaves_the_list_alone(tmp_path):
     assert "lose 1 of your answers" in store.get(job).error
     assert key in store.ruled(job)  # a mark counts as an answer
     assert ruled.lost(run, run, {key, "999.0"}) == []
+
+
+def _rows(d, rows, **side):
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "ranked.json").write_text(json.dumps(rows))
+    for f, v in side.items():
+        (d / f"{f}.json").write_text(json.dumps(v))
+    for r in rows:
+        if r.get("crop"):
+            (d / r["crop"]).write_bytes(r["crop"].encode())
+    return d
+
+
+def _row(t, title, rid="", check=False, crop=None):
+    return {"t": t, "artist": "A" if title else "", "title": title, "check": check, "why": [],
+            "kind": "master" if rid else "read", "id": rid, "crop": crop or f"c{t}.jpg"}
+
+
+def test_a_re_read_never_drops_a_named_record(tmp_path, monkeypatch):
+    """Crate 6 of 2026-12-15: the full video's list had neither Ike & Tina Turner (1:02) nor
+    Tijuana Christmas (0:07), both named from the phone's stills."""
+    monkeypatch.setattr(ruled, "_alike", lambda a, b: (a.name, b.name) in {
+        ("c60.0.jpg", "c62.1.jpg"), ("c91.3.jpg", "c91.4.jpg"), ("c30.2.jpg", "c30.0.jpg")})
+    old = _rows(tmp_path / "run", [
+        _row(62.1, "Greatest Hits", "1"), _row(8.0, "Tijuana Christmas", "2"),
+        _row(20.0, "Tarkus", "3"), _row(91.4, "Amazing", "", True), _row(30.0, "Sure Name", "4"),
+        _row(40.0, "Written Otherwise", "5"), _row(50.0, "", "", True)],
+        art={"master-1": "11"}, variants={"62.1": {"id": "1"}})
+    new = _rows(tmp_path / "run.next", [
+        _row(8.0, "Another", "8"), _row(22.0, "Tarkus", "3"), _row(40.5, "Written  otherwise", "55"),
+        _row(60.0, "", "", True), _row(91.3, "For Real", "9", True), _row(30.2, "Guess", "7", True)],
+        art={"master-3": "33"})
+    back = ruled.keep_named(old, new)
+    assert [r["title"] for r in back] == ["Greatest Hits", "Tijuana Christmas", "Sure Name"]
+    rows = json.loads((new / "ranked.json").read_text())
+    by = {r["title"]: r for r in rows}
+    assert by["Greatest Hits"]["check"] and by["Greatest Hits"]["why"] == [ruled.KEPT]
+    assert "" not in by                              # its nameless twin gave way
+    assert "Amazing" not in by and "For Real" in by  # corrected, not doubled
+    assert by["Tijuana Christmas"]["t"] == 8.1 and len({f"{r['t']:.1f}" for r in rows}) == len(rows)
+    assert json.loads((new / "art.json").read_text()) == {"master-3": "33", "master-1": "11"}
+    assert json.loads((new / "variants.json").read_text()) == {"62.1": {"id": "1"}}
+    assert (new / "c62.1.jpg").exists() and (new / "c8.0.jpg").read_bytes() == b"c8.0.jpg"
+    assert ruled.keep_named(old, new) == []          # once

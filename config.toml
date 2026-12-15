@@ -18,7 +18,7 @@ default_shelf_price = 1.0
 [store_notes]  # the shop's own stickers and sticky notes (identify/storenote.py): its price is the
                # shelf price above, Sealed / Promo / UK import show on the sheet and narrow the
                # pressing. Never used to name a record (docs/store-notes-2026-12-15.md)
-enabled = true
+enabled = false          # on once the checked price reading is measured on all Basement Books pictures
 top = 0.15               # the part of the picture read again enlarged ...
 bottom = 0.85
 price_min_conf = 0.7     # a price line read at least this well; two different prices give none

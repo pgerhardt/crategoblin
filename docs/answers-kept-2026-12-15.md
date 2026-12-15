@@ -14,3 +14,16 @@
 - **Ten doubled rows.** The ranking names some records from their title but left "seen, not named" on
   them, so both rows were written. Fixed there and in live.merge (one still, one row).
 - **Pictures.** /still gives the phone's own picture when there is no video to cut a frame from.
+
+## Named records stay through a re-read
+
+The full video of crate 0a33b7a745c9 gave 37 rows for the live list's 39, and The Greatest Hits
+Of Ike & Tina Turner (1:02) and Tijuana Christmas (0:07) were gone. `ruled.keep_named` runs before
+every swap: a named row that is missing from the new list is put back, marked for a check, unless a
+new name stands on the same picture.
+
+"The same picture" was first judged by matching features alone (`_alike`), which the bins behind
+the front record satisfy for every neighbour: Humble Pie and The Beach Boys counted as one. Now
+features only line the two pictures up and the middle of the frame has to agree patch by patch. On
+the three crates read twice, old against new list within 3 s: same record 0.94 to 1.00 for 20 of 22
+pairs (the other two 0.59 and 0.61), neighbours 0.89 and less. Limit 0.93.

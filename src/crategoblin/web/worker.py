@@ -225,6 +225,9 @@ class Worker:
                     ruled.save(run, nxt, s.ruled(job.id))
             self.runner(job, s.video(job), nxt,
                         lambda stage, detail: s.update(job.id, stage=stage, detail=detail))
+            back = ruled.keep_named(run, nxt)
+            if back:
+                print(f"re-run {job.id}: {len(back)} named records put back", flush=True)
             # asked again now: an answer may have been given while this ran
             gone = ruled.lost(run, nxt, s.ruled(job.id))
             if gone:
