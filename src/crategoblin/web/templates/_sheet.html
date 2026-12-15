@@ -8,12 +8,13 @@
   <div class="sh-head">
     {% if r.art %}<img class="sh-cover" src="/art/{{ r.art }}" alt="">{% endif %}
     {% if r.wrong_only %}<h2 class="sh-name">Not named yet<span>Marked wrong: not {{ r.artist }} – {{ r.title }}</span></h2>
-    {% else %}<h2 class="sh-name">{{ r.title or "unnamed" }}<span>{{ r.artist }}</span></h2>{% endif %}
+    {% else %}<h2 class="sh-name">{{ r.title or "unnamed" }}{% if r.series %}<span>{{ r.series }}</span>{% endif %}<span>{{ r.artist }}</span></h2>{% endif %}
   </div>
   <p class="sh-money">{{ r|price_long }}{% if r.tier and not r.thin %} · {{ r.tier }}{% endif %}{% if badge %} <span class="badge">{{ badge }}</span>{% endif %}</p>
   {% if r.kind == "master" and not r.pressing_ids and not r.fixed_url and not r.check and not r.renamed and not r.check_pressing %}<p class="quiet">Pressing not identified: priced as the album's common copies</p>{% elif r.pressing_name %}<p class="sh-settled">✓ Confirmed by you: {{ r.pressing_name }}{% if r.pressing_choice %} ({{ r.pressing_choice }}){% endif %}</p>{% elif r.pressing %}<p class="quiet">{{ r.pressing[:1]|upper }}{{ r.pressing[1:] }}</p>{% endif %}
   {% for v in r.variants or [] %}<p class="quiet">{{ v.label }}: {{ v.why }}</p>{% endfor %}
-  {% if (r.crop or "").startswith("crop_added_") %}<p class="quiet">{{ w.added }}</p>{% endif %}
+  {% if (r.crop or "").startswith("crop_added_") %}<p class="quiet">{{ w.added if added_by == "pmg" else w.added_build }}</p>{% endif %}
+  {% if r.set_line %}<p class="quiet">{{ r.set_line }}{% for s in r.set_sides or [] %}{{ " This one shows side " if loop.first else ", " }}{{ s }}{% if loop.last %}.{% endif %}{% endfor %}{% for x in r.set_rows or [] %} <a class="quiet-link" href="/r/{{ x.job }}/{{ x.open }}?t={{ x.t }}">Seen: {{ x.sides if x.sides != "nothing read" else "another disc" }} · {{ x.where }} · {{ x.t|mmss }} ›</a>{% endfor %}</p>{% endif %}
   {% if r.copy_fact %}<p class="quiet">{{ r.copy_fact }}</p>{% endif %}
   {% if r.check %}<p class="sh-unsure">{{ w.to_review }}: {{ w.unsure_match }}{% if r.why %} · {{ r.why|join(", ") }}{% endif %}</p>
   {% elif r.check_pressing %}<p class="sh-unsure">{{ w.to_review }}: which pressing</p>{% endif %}
@@ -48,7 +49,6 @@
   <dl class="more">
     {% if r.tells %}<dt>Pressing</dt><dd>{% for t in r.tells %}{{ t }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% if r.pressing %}<br>{{ r.pressing }}{% endif %}</dd>{% elif r.pressing %}<dt>Pressing</dt><dd>{{ r.pressing }}</dd>{% endif %}
     {% if r.long_shots %}<dt>Long shots</dt><dd>{% for h in r.long_shots %}{{ h }}{% if not loop.last %}<br>{% endif %}{% endfor %}<br><span class="quiet">dearer pressings unlikely in a bin here</span></dd>{% endif %}
-    {% if r.set_line %}<dt>Set</dt><dd>{{ r.set_line }}{% if r.set_sides %}<br>This one: {% for s in r.set_sides %}side {{ s }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</dd>{% endif %}
     {% if r.sleeve %}<dt>Sleeve</dt><dd>{{ r.sleeve }}</dd>{% endif %}
     {% if r.seen_before %}<dt>Seen here before</dt><dd>{% for s in r.seen_before %}{% if not loop.first %}<br>{% endif %}{{ s.started|weekday }}, {{ s.started|when }} · Crate {{ s.crate }} · {{ s.t|mmss }}{% endfor %}</dd>{% elif r.new_here %}<dt>At this store</dt><dd>New: not seen on an earlier visit</dd>{% endif %}
     {% if r.owned or r.own_this %}<dt>You own this</dt><dd>{{ r.owned or "in your Discogs collection" }}</dd>{% endif %}

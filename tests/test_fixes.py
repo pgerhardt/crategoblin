@@ -330,3 +330,14 @@ def test_right_with_a_picked_pressing_pins_it_and_keeps_the_gem(fm):
     assert out["gem"] and (out["artist"], out["title"]) == ("Crystal Gayle", "When I Dream")
     assert "tells" not in out and "suggested" not in out and "value_upside" not in out
     assert out["corrected"] == "the pressing: United Artists Records, UA-LA858-H, US, 1978"
+
+
+def test_a_number_typed_for_a_record_discogs_lacks():
+    import re
+
+    from crategoblin.web.fixes import typed
+
+    def note(t):
+        return re.search(r"\(([^)]*\d[^)]*)\)\s*$", t)
+    assert typed(note("Tango (Capitol EBF-182)")) == "EBF-182"
+    assert typed(note("Tango (side 3)")) == "" and typed(None) == ""

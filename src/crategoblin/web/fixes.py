@@ -101,12 +101,21 @@ def same_artist(a: str, b: str, at_least: float = 85) -> bool:
     return bool(a and b) and fuzz.token_set_ratio(a, b) >= at_least
 
 
+def typed(note: re.Match | None) -> str:
+    """The catalog number the owner typed in "(Capitol EBF-182)", for a record Discogs has
+    no entry for; "" for "(side 3)"."""
+    num = split_fix(note.group(1))[1] if note else ""
+    return num if sum(c.isdigit() for c in num) >= 3 else ""
+
+
 class Fixes:
     def __init__(self, cfg: dict, root: Path, client: Client | None = None,
                  catalog: Path | None = None, cached: Client | None = None,
                  kinds: Path | None = None):
         dcfg = cfg.get("discogs") or {}
         self.tiers = cfg.get("tiers") or {}
+        # {release id: the songs its label names}, for a release Discogs titles by its series
+        self.songs = (cfg.get("fixes") or {}).get("songs") or {}
         cache = root / dcfg.get("cache_dir", "data/discogs_api")
         self.client = client or (Client(dcfg, cache) if dcfg else None)
         # pages draw from the cache only (an empty token never reaches the network)
@@ -323,7 +332,7 @@ class Fixes:
             rel = self.by_catno(artist.strip(), note.group(1)) if note else None
             # without a release, no number: the one read belongs to the doubtful reading
             return {"artist": artist.strip(), "title": title or artist.strip(),
-                    "catno": rel["catno"] if rel else "", "said": fix["correction"],
+                    "catno": rel["catno"] if rel else typed(note), "said": fix["correction"],
                     "release": rel}
         return None
 
@@ -364,7 +373,8 @@ class Fixes:
             renamed = (got["artist"], got["title"]) != (was["artist"], was["title"])
             if renamed:  # what the wrong name brought along goes with it
                 for k in WRONG_NAME:
-                    r.pop(k, None)
+                    if not (k == "set_line" and r.get("set_label")):  # the disc's own label
+                        r.pop(k, None)
                 r["renamed"] = True
             if rel and rel.get("master_pick"):
                 p = self.price(rel["release_id"], fetch=False)
@@ -406,8 +416,13 @@ class Fixes:
                 else:
                     r.update(value=None, tier="", flip=False, source="price not looked up yet")
             elif renamed:
-                r.update(value=None, tier="", flip=False, fixed_url="",
+                # named by the owner: nothing left to review, though it has no price
+                r.update(value=None, tier="", flip=False, fixed_url="", check=False, big=False,
+                         check_pressing=False, confirmed=True,
                          source="no single Discogs release found for your name")
+            songs = self.songs.get(str((rel or {}).get("release_id") or ""))
+            if songs:
+                r["series"], r["title"] = r["title"], songs
             out.append(r)
         return out
 

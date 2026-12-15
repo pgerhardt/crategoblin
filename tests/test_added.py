@@ -42,3 +42,12 @@ def test_an_added_record_is_sure_and_one_without_an_entry_stays_listed(tmp_path)
     rows = rank.read_rows(got, named, {"enabled": True})
     assert [(p.kind, p.title, p.value, p.why) for p in rows] == [
         ("read", "Latin Dance Set", None, ["part to confirm"])]
+
+
+def test_who_added_a_record(tmp_path):
+    (tmp_path / "run").mkdir()
+    assert added.who(tmp_path / "run", "27.9") == ""
+    (tmp_path / "added.json").write_text('[{"t": 27.9, "by": "build"}, {"t": 7.5, "by": "pmg"}]')
+    assert added.who(tmp_path / "run", "27.9") == "build"
+    assert added.who(tmp_path / "run", "7.5") == "pmg"
+    assert added.who(tmp_path / "run", "9.0") == ""
