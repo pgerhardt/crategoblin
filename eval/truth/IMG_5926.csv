@@ -35,7 +35,7 @@ t_start,t_end,artist,title,alt_artist,alt_title,label,catno,master_id,confidence
 36.9,37.2,,My Fair Lady,,,,,,low,version unclear,
 37.4,38.7,Horst Jankowski,The Genius of Jankowski!,,,,,614234,high,Mercury,
 38.9,39.4,Mitch Miller and the Gang,Folk Songs Sing Along with Mitch,,,,,,high,,
-39.5,40.2,Original Broadway Cast,Flower Drum Song,Rodgers & Hammerstein,,,,,high,Columbia Masterworks,
+39.5,40.2,Original Broadway Cast,Flower Drum Song,Rodgers & Hammerstein,,Columbia Masterworks,OL 5350,395715,high,pmg confirmed 2026-12-15: 1958 Original Broadway Cast; not the 1961 film soundtrack,
 40.4,41.7,"Steve Lawrence, Eydie Gorme",It's Us Again,,,,,,high,Silvikrin Shampoo presents,
 41.9,42.7,,,,,,,,low,Capitol Full Spectrum of Sound; artist unreadable,
 42.9,43.2,Bill Justis,Alley Cat / Green Onions,,,,,,high,,

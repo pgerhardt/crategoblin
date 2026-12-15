@@ -28,6 +28,16 @@ def _span(e: dict) -> tuple[float, float]:
     return min(t, float(e.get("t_start", t))), max(t, float(e.get("t_end", t)))
 
 
+def _same_moment(p: dict, e: dict) -> bool:
+    """The two sightings share at least half of the shorter one. Neighbours in a crate touch
+    or overlap by a frame or two: that is the next record, not this one."""
+    (a, b), (c, d) = _span(p), _span(e)
+    short = min(b - a, d - c)
+    if short <= 0:  # a single frame
+        return a <= d and c <= b
+    return min(b, d) - max(a, c) >= short / 2
+
+
 def save(run: Path, nxt: Path, keys: set[str]) -> int:
     """Write nxt/ruled.json from the run still shown; how many rows are kept."""
     src = next((run / n for n in NAMES if (run / n).exists()), None)
@@ -57,9 +67,8 @@ def restore(run: Path, preds: list[dict]) -> list[dict]:
     was = {_key(e) for e in kept}
 
     def gives_way(p: dict) -> bool:
-        a, b = _span(p)
         return _key(p) in was or any(
-            (a <= _span(e)[1] and _span(e)[0] <= b)
+            _same_moment(p, e)
             or (_id(p) is not None and _id(p) == _id(e) and float(p["t"]) < float(e["t"]))
             for e in kept)
 

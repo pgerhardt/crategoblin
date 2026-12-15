@@ -3,14 +3,13 @@
 Answer any time; newest first. The default I took (what happens if you never answer) is in
 brackets. Nothing here blocks other work.
 
-**Waiting on you, from re-naming the LP crates (2026-12-14):**
+**Answered by pmg, 2026-12-15 (04:32Z, 04:33Z), and applied:**
 
-- **A. IMG_5922 at 0:05** (both copies held): the re-run names Khachaturian "Masquerade Suite"
-  (Stokowski), sure. The key row there is blank and the model also read Carlos Montoya. What
-  is the record? [both copies keep their old names]
-- **B. Main IMG_5926, Flower Drum Song at 0:40**: your note says Columbia stage cast, but the
-  row you thumbed up is the film soundtrack's Discogs entry. Switch it to the stage cast
-  ($3.06 becomes $0.13)? [left as you ruled, on the two extra copies too]
+- **A. IMG_5922 at 0:05** is Columbia Masterworks ML 4071 (1948): Khachaturian "Masquerade Suite" /
+  Tchaikovsky "Francesca da Rimini", Stokowski, New York Philharmonic-Symphony. The sleeve
+  matches; the pressing itself is not verified (label and runout).
+- **B. Flower Drum Song** is the 1958 Original Broadway Cast, Columbia Masterworks OL 5350. Its own
+  price data stands, $0.13 included: "Prioritize identification accuracy over valuation."
 
 Settled by the coordinator's call, not yours; say so to undo:
 

@@ -118,6 +118,7 @@ printed_catno = true     # a catalog number printed on the cover picks among rec
 printed_title_ratio = 90 # ... whose titles agree this well (token-set ratio)
 printed_edge = 0.01      # ... a number whose digits end this close to the frame's edge may be cut off: not used
 printed_longer = 2       # ... nor one that begins this many longer numbers on the same label
+printed_label = true     # the label printed on the cover picks between albums of one title and artist
 merge_duplicates = true  # after naming, fold neighbouring crops that name the same record
 merge_max_gap_seconds = 3.0
 merge_absorb_unnamed = false # ... and unnamed crops between two views of the same record
