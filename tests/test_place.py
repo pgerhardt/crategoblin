@@ -78,3 +78,15 @@ def test_the_pages(tmp_path, filmed):  # noqa: F811
     big = c.get(f"/jobs/{job}/front/{recs[0]['crop']}?big=1")
     assert small.status_code == big.status_code == 200 and len(small.content) <= len(big.content)
     assert c.get(f"/jobs/{job}/front/nope.jpg").status_code == 404
+
+
+def test_a_record_filmed_twice_lists_the_newest_filming_first(tmp_path, filmed):  # noqa: F811
+    app, c, _ = make(tmp_path)
+    filmed[1], filmed[2] = (1_765_500_000.0, 60.0), (1_765_600_000.0, 60.0)
+    new, old = upload(c, video(2)), upload(c, video(1))
+    while app.state.worker.run_one():
+        pass
+    recs = json.loads((app.state.store.run_dir(new) / "ranked.json").read_text())
+    q = next(r["title"] for r in recs if r.get("title"))
+    page = c.get("/search", params={"q": q}).text
+    assert 0 < page.index(f"/jobs/{new}/sheet") < page.index(f"/jobs/{old}/sheet")
