@@ -71,8 +71,6 @@ final class Uploader: NSObject, ObservableObject {
 
     func pump() {
         guard online else { return }
-        // names come from the stills: no video piece starts while any still is waiting
-        let stillsWaiting = store.crates.contains { $0.pending > 0 }
         for c in store.crates {
             if c.serverId == nil {
                 createOnBox(c)
@@ -80,7 +78,7 @@ final class Uploader: NSObject, ObservableObject {
             }
             sendStills(c)
             if c.ended, !c.endSent { sendEnd(c) }  // the box waits for every still it was told of
-            if !stillsWaiting, c.endSent, c.videoFile != nil, !c.videoDone, Settings.shared.sendVideo,
+            if c.endSent, c.videoFile != nil, !c.videoDone, Settings.shared.sendVideo,
                onWiFi || Settings.shared.videoOnCellular {
                 sendVideoPiece(c)
             }
