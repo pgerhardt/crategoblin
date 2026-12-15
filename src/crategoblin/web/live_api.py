@@ -37,7 +37,9 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
     limit = int(web["max_upload_mb"]) * 1024 * 1024
     max_still = int(float(lcfg.get("still_max_mb", 6)) * 1024 * 1024)
     max_stills = int(lcfg.get("max_stills", 3000))
-    max_piece = int(float(lcfg.get("video_piece_max_mb", 32)) * 1024 * 1024)
+    max_piece = int(float(lcfg.get("video_piece_max_mb", 8192)) * 1024 * 1024)
+    save_every = int(float(lcfg.get("video_save_mb", 4)) * 1024 * 1024)
+    piece_gen: dict[str, int] = {}  # job -> number of its newest piece request
 
     async def capped_body(request: Request, cap: int) -> bytes:
         """The request body, refused (413) as soon as it passes `cap` bytes."""
@@ -91,6 +93,7 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
                 "still": {"long_side": int(lcfg.get("still_px", 1024)),
                           "quality": float(lcfg.get("still_quality", 0.85))},
                 "video_chunk_mb": int(lcfg.get("video_chunk_mb", 16)),
+                "video_piece_max_mb": int(max_piece // (1024 * 1024)),
                 "tiers": cfg.get("tiers", {}), "alert_tier": flow.min_tier}
 
     @app.post("/api/live/visits")
@@ -195,6 +198,59 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
 
     # ---- the full video, in pieces (tus-like: the offset must match what is here) -----
 
+    async def write_piece(request: Request, job, offset: int, size: int) -> int:
+        """Write a piece to the video file as it arrives and return the new offset.
+
+        Progress is saved every `video_save_mb`, and again if the phone's connection drops,
+        so a long piece cut off half way keeps what arrived. A newer request for the same
+        crate takes over: an older one still streaming stops writing."""
+        from starlette.requests import ClientDisconnect
+
+        gen = piece_gen[job.id] = piece_gen.get(job.id, 0) + 1
+        got, saved = offset, offset
+        head = b""
+
+        def save(n: int) -> None:
+            if piece_gen.get(job.id) == gen and n != store.get(job.id).received:
+                store.update(job.id, received=n)
+
+        try:
+            with store.video(job).open("r+b") as fh:
+                fh.seek(offset)
+                async for chunk in request.stream():
+                    if not chunk:
+                        continue
+                    if piece_gen.get(job.id) != gen:
+                        raise HTTPException(409, "a newer piece took over")
+                    if got + len(head) + len(chunk) - offset > max_piece:
+                        raise HTTPException(413, "too large")
+                    if got + len(head) + len(chunk) > size:
+                        raise HTTPException(413, "more bytes than size")
+                    if offset == 0 and got == 0 and len(head) + len(chunk) < 12:
+                        head += chunk  # the first 12 bytes decide if this is a video
+                        continue
+                    if offset == 0 and got == 0:
+                        chunk, head = head + chunk, b""
+                        if not video_magic(chunk[:12]):
+                            raise HTTPException(415, "not a video file")
+                    fh.write(chunk)
+                    got += len(chunk)
+                    if got - saved >= save_every:
+                        fh.flush()
+                        save(got)
+                        saved = got
+                if head:  # a whole piece under 12 bytes
+                    if offset == 0 and not video_magic(head):
+                        raise HTTPException(415, "not a video file")
+                    fh.write(head)
+                    got += len(head)
+        except ClientDisconnect:
+            save(got)
+            print(f"live {job.id} video piece cut off at {got} of {size}", flush=True)
+            raise HTTPException(400, "connection dropped") from None
+        save(got)
+        return got
+
     @app.get("/api/live/crates/{job_id}/video")
     def video_offset(request: Request, job_id: str):
         job = crate_job(request, job_id)
@@ -224,19 +280,18 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
             raise HTTPException(409, "size changed")
         if offset != job.received:
             return JSONResponse({"offset": job.received}, status_code=409)
-        body = await capped_body(request, max_piece)
-        if offset + len(body) > size:
+        try:
+            declared = int(request.headers.get("content-length") or 0)
+        except ValueError:
+            raise HTTPException(400, "bad Content-Length") from None
+        if declared > max_piece:
+            raise HTTPException(413, "too large")
+        if offset + declared > size:
             raise HTTPException(413, "more bytes than size")
-        path = store.video(job)
-        if offset == 0 and len(body) >= 12 and not video_magic(body[:12]):
-            raise HTTPException(415, "not a video file")
-        with path.open("r+b") as fh:
-            fh.seek(offset)
-            fh.write(body)
-        got = offset + len(body)
+        got = await write_piece(request, job, offset, size)
         if got < size:
-            store.update(job.id, received=got)
             return {"offset": got, "complete": False}
+        path = store.video(job)
         from starlette.concurrency import run_in_threadpool
 
         from crategoblin.video.decode import recorded

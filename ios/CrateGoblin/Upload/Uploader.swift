@@ -31,6 +31,7 @@ final class Uploader: NSObject, ObservableObject {
     private var active = true
     private var videoFailed: Set<UUID> = []      // could not start a piece: others go first
     private var pieces: [String: URL] = [:]      // "crate/video" -> temporary piece file
+    private var wholePieces: Set<Int> = []       // tasks carrying the whole rest of a video
     var backgroundDone: (() -> Void)?
 
     private lazy var background: URLSession = {
@@ -76,8 +77,23 @@ final class Uploader: NSObject, ObservableObject {
     /// The app is open (true) or going to the background (false).
     func setActive(_ on: Bool) {
         active = on
-        pump()
         keepAwake()
+        guard !on else { return pump() }
+        // Leaving the screen: swap a small video piece still going for the whole rest of the
+        // video, so iOS can finish it without waking the app. The box keeps what arrived.
+        let ticket = UIApplication.shared.beginBackgroundTask(withName: "hand over video")
+        background.getAllTasks { tasks in
+            Task { @MainActor in
+                for t in tasks where t.taskDescription?.hasSuffix("/video") == true
+                    && !self.wholePieces.contains(t.taskIdentifier) {
+                    t.cancel()
+                }
+                self.pump()
+                // the cancelled piece's end comes back and pump starts the whole rest
+                try? await Task.sleep(nanoseconds: 8_000_000_000)
+                if ticket != .invalid { UIApplication.shared.endBackgroundTask(ticket) }
+            }
+        }
     }
 
     // MARK: what the upload status shows
@@ -268,7 +284,11 @@ final class Uploader: NSObject, ObservableObject {
             return
         }
         inFlight.insert(key)
+        // A little time from iOS to ask the box and hand the piece over, when woken in the
+        // background by the last piece finishing.
+        let ticket = UIApplication.shared.beginBackgroundTask(withName: "video piece")
         Task {
+            defer { if ticket != .invalid { UIApplication.shared.endBackgroundTask(ticket) } }
             do {
                 let at = try await API.shared.videoOffset(id)
                 if at.complete || at.offset >= size {
@@ -277,17 +297,28 @@ final class Uploader: NSObject, ObservableObject {
                     inFlight.remove(key)
                     return
                 }
-                let hello = try? await API.shared.hello()
+                var hello = LiveSession.shared.hello
+                if hello == nil { hello = try? await API.shared.hello() }
                 let chunk = max(1, hello?.video_chunk_mb ?? 4) * 1024 * 1024
-                let piece = try Self.cut(src, from: at.offset, count: min(chunk, size - at.offset))
+                let biggest = (hello?.video_piece_max_mb ?? 0) * 1024 * 1024
+                let left = size - at.offset
+                // Open on screen: small pieces, quick to retry. In the background: the whole
+                // rest as one upload, so iOS sends it locked without waking the app for each
+                // piece (it spaces those wake-ups further and further apart). The box keeps
+                // what arrived if it is cut off.
+                let whole = !active && biggest >= left
+                let count = whole ? left : min(chunk, left)
+                let piece = at.offset == 0 && count == size
+                    ? src : try Self.cut(src, from: at.offset, count: count)
                 var req = try API.shared.request(
                     "/api/live/crates/\(id)/video?offset=\(at.offset)&size=\(size)&name=\(name)",
                     method: "PUT")
                 req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
                 store.update(c.id) { $0.videoSize = size; $0.videoSent = at.offset }
-                pieces[key] = piece
+                if piece != src { pieces[key] = piece }
                 let task = background.uploadTask(with: req, fromFile: piece)
                 task.taskDescription = key
+                if whole { wholePieces.insert(task.taskIdentifier) }
                 task.resume()
             } catch {
                 store.update(c.id) { $0.lastError = error.localizedDescription }
@@ -317,8 +348,16 @@ final class Uploader: NSObject, ObservableObject {
         let h = try FileHandle(forReadingFrom: src)
         defer { try? h.close() }
         try h.seek(toOffset: UInt64(offset))
-        let data = try h.read(upToCount: count) ?? Data()
-        try data.write(to: out)
+        FileManager.default.createFile(atPath: out.path, contents: nil)
+        let w = try FileHandle(forWritingTo: out)
+        defer { try? w.close() }
+        var left = count
+        while left > 0 {  // 8 MB at a time: the rest of a 4K video can be gigabytes
+            let data = try h.read(upToCount: min(left, 8 << 20)) ?? Data()
+            if data.isEmpty { break }
+            try w.write(contentsOf: data)
+            left -= data.count
+        }
         return out
     }
 }
@@ -337,6 +376,7 @@ extension Uploader: URLSessionTaskDelegate, URLSessionDataDelegate {
             guard parts.count == 2, let crate = UUID(uuidString: String(parts[0])) else { return }
             if parts[1] == "video" {
                 self.pieceBytes[crate] = nil
+                self.wholePieces.remove(task.taskIdentifier)
                 if error == nil, (200..<300).contains(code) {
                     self.store.update(crate) { c in
                         c.videoSent = min(c.videoSize, c.videoSent

@@ -382,3 +382,35 @@ def test_a_piece_bigger_than_the_advertised_size_is_still_taken(tmp_path):
     assert c.put(url, content=piece).json() == {"offset": 16 * mb, "complete": False}
     assert c.put(f"/api/live/crates/{job}/video?offset={16 * mb}&size={40 * mb}",
                  content=b"\0" * (33 * mb)).status_code == 413
+
+
+def test_the_whole_rest_of_a_video_goes_in_one_piece(tmp_path):
+    """In the background the app sends everything left as one request."""
+    cfg = {**CFG, "web": {**CFG["web"], "max_upload_mb": 50},
+           "live": {**CFG["live"], "video_chunk_mb": 4, "video_save_mb": 1}}
+    c = TestClient(create_app(cfg, tmp_path, stub_runner, start_worker=False,
+                              live_runner=Namer()))
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    mb = 1024 * 1024
+    data = b"\0\0\0\x14ftypqt  " + bytes(range(256)) * (40 * mb // 256) + b"tail"
+    size = len(data)
+    url = f"/api/live/crates/{job}/video?offset=0&size={size}&name=IMG_2.MOV"
+    assert c.put(url, content=data[:4 * mb]).json() == {"offset": 4 * mb, "complete": False}
+
+    def pieces():  # streamed, as iOS sends a file
+        rest = data[4 * mb:]
+        for i in range(0, len(rest), 300_000):
+            yield rest[i:i + 300_000]
+
+    r = c.put(f"/api/live/crates/{job}/video?offset={4 * mb}&size={size}&name=IMG_2.MOV",
+              content=pieces())
+    assert r.json()["complete"]
+    assert c.get(f"/api/live/crates/{job}/video").json()["complete"]
+
+
+def test_a_tiny_first_piece_must_still_look_like_a_video(tmp_path):
+    c = TestClient(create_app(CFG, tmp_path, stub_runner, start_worker=False,
+                              live_runner=Namer()))
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    r = c.put(f"/api/live/crates/{job}/video?offset=0&size=100&name=a.mov", content=b"<html>")
+    assert r.status_code == 415
