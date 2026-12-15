@@ -127,6 +127,7 @@ printed_longer = 2       # ... nor one that begins this many longer numbers on t
 printed_label = true     # the label printed on the cover picks between albums of one title and artist
 merge_duplicates = true  # after naming, fold neighbouring crops that name the same record
 merge_max_gap_seconds = 3.0
+merge_variants = true    # ... also two catalog entries of one cover: same act, one title inside the other
 glimpse_min_score = 85   # a record seen only for a moment ([video] glimpse_seconds) is listed when OCR
 glimpse_min_artist = 85  # ... names it this surely, or the artist the local model read is its artist
 merge_absorb_unnamed = false # ... and unnamed crops between two views of the same record
@@ -764,6 +765,7 @@ alt_frames = 2             # save each sighting's next 2 sharpest frames too (al
 alt_gap_seconds = 0.3      # ... at least this far from the best frame and each other
 
 [singles.identify]
+merge_variants = false     # a stack of 45s does hold two copies of one single (IMG_5965: five pairs)
 handwriting = false       # not measured on labels
 printed_catno = false      # a label also prints its album's number ("from the LP SP-3412")
 merge_by_catno = true      # neighbours with the same catalog number read off the label are one single

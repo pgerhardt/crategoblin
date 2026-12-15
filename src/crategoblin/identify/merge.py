@@ -77,8 +77,52 @@ def add_glimpses(entries: list[dict], glimpses: list[dict], max_gap: float = 3.0
     return sorted(out, key=lambda e: float(e["t"]))
 
 
+# a word that makes another album of the same title ("More Songs Of The Fabulous Fifties")
+SEQUEL = {"more", "another", "again", "second", "third", "encore", "return", "returns", "new",
+          "live", "concert", "christmas", "best", "greatest", "hits", "favorites", "volume"}
+NAMES = ("artist", "title", "year", "method", "master_id", "release_id", "score")
+
+
+def _words(text: str | None) -> set[str]:
+    from crategoblin.identify import vlm
+
+    return {w for w in vlm._fold(text or "").split() if w not in vlm._FILLER}
+
+
+def same_record_filed_twice(a: dict, b: dict) -> bool:
+    """Two neighbours by one act, one's title inside the other's: one cover that two catalog
+    entries fit ("Jalousie" / "Jalousie: Pure Gold Latin"). Not when the title is only the
+    act's name ("The Kingston Trio" / "... At Large"), and not when what differs is a number
+    or an edition ("Greatest Hits" / "Greatest Hits Vol. 2")."""
+    from crategoblin.identify import vlm
+
+    ta, tb, act = _words(a.get("title")), _words(b.get("title")), _words(a.get("artist"))
+    if not (ta and tb and (ta <= tb or tb <= ta)) or min(ta, tb, key=len) <= act:
+        return False
+    more = set(vlm._fold(a.get("title") or "").split()) ^ set(
+        vlm._fold(b.get("title") or "").split())
+    if more & SEQUEL or vlm._EDITION.search(" ".join(more)) or any(
+            ch.isdigit() for w in more for ch in w):
+        return False
+    return fuzz.token_set_ratio(vlm._fold(a.get("artist") or ""),
+                                vlm._fold(b.get("artist") or "")) >= 85
+
+
+def better_named(a: dict, b: dict) -> dict:
+    """Of two such neighbours, the one whose title the two covers' texts bear out: the larger
+    share of its words read, then the more of them. A tie keeps the first."""
+    read = _words(" ".join(str(v or "") for e in (a, b) for v in (
+        e.get("ocr_text"), *(e.get("vlm_read") or {}).values())))
+
+    def fit(e: dict) -> tuple[float, int]:
+        title = _words(e.get("title"))
+        seen = sum(any(fuzz.ratio(t, w) >= 80 for w in read) for t in title)
+        return (seen / len(title), seen) if title else (0.0, 0)
+    return b if fit(b) > fit(a) else a
+
+
 def merge_adjacent(entries: list[dict], max_gap: float = 3.0, absorb_unnamed: bool = True,
-                   by_catno: bool = False) -> list[dict]:
+                   by_catno: bool = False, variants: bool = False) -> list[dict]:
     """Drop entries that repeat the record named just before them.
 
     Two named entries in a row (time order) with the same identity, the second at most
@@ -106,6 +150,15 @@ def merge_adjacent(entries: list[dict], max_gap: float = 3.0, absorb_unnamed: bo
                 absorb_unnamed or not pending):
             last.setdefault("merged_t", []).extend([p["t"] for p in pending] + [e["t"]])
             pending = []
+            continue
+        if variants and last is not None and close and not pending \
+                and same_record_filed_twice(last, e):
+            if better_named(last, e) is e:
+                for k in NAMES:
+                    last.pop(k, None)
+                    if k in e:
+                        last[k] = e[k]
+            last.setdefault("merged_t", []).append(e["t"])
             continue
         out.extend(pending)
         pending = []
