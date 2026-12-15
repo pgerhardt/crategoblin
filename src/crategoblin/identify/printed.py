@@ -155,6 +155,67 @@ def numbered(con, entry: dict, title_ratio: float, lines: list[dict] | None = No
     return {"artist": row[0], "title": row[1], "year": row[2], f"{kind}_id": str(id_)}
 
 
+def by_label_number(con, entry: dict) -> dict | None:
+    """A single named from its act and title alone, when several records share both: the one
+    whose catalog number is on the label. "Bop-A-Lena" by Ronnie Self is three Discogs albums;
+    the label says 4-41101, one of them. Only records of the same act and song are looked at,
+    so a number from elsewhere (the album it is from) has nothing to pick."""
+    own = (("master", int(entry["master_id"])) if entry.get("master_id") else
+           ("release", int(entry["release_id"])) if entry.get("release_id") else None)
+    read = [entry.get("vlm_read") or {}]
+    said = [str(read[0].get(k) or "") for k in ("catalog_number", "catalog_number_label")]
+    said += re.split(r"[|\s]+", str(entry.get("ocr_text") or ""))
+    said += str(entry.get("ocr_text") or "").split("|")
+    want = {catalog._plain_catno(s) for s in said}
+    want = {w for w in want if sum(ch.isdigit() for ch in w) >= 4}
+    title, artist = vlm._fold(entry.get("title") or ""), vlm._fold(entry.get("artist") or "")
+    if own is None or not want or not title or not artist:
+        return None
+    key = "master_id" if own[0] == "master" else "release_id"
+
+    def carries(catno: str | None) -> bool:
+        return any(catalog._plain_catno(c) in want for c in [catno or "", *(catno or "").split(",")])
+
+    if any(carries(c) for (c,) in con.execute(
+            f"SELECT catno FROM releases WHERE {key} = ?", (own[1],))):
+        return None
+
+    def songs(t: str) -> set[str]:
+        return {vlm._fold(s) for s in (t or "").split(" / ") if vlm._fold(s)}
+
+    mine = songs(entry.get("title") or "")
+    found: dict[tuple[str, int], int] = {}
+    for song in mine:
+        rows = con.execute(
+            "SELECT r.release_id, r.master_id, r.artist, r.title, r.catno FROM releases_fts "
+            "JOIN releases r ON r.release_id = releases_fts.rowid WHERE releases_fts MATCH ? "
+            "LIMIT 2000", (f'title : "{song}" AND artist : "{artist}"',)).fetchall()
+        for rid, mid, _, t, catno in rows:
+            if song in songs(t) and carries(catno):
+                k = ("master", int(mid)) if mid else ("release", int(rid))
+                found[k] = found.get(k, 0) + 1
+    if len(found) != 1:
+        return None  # the number settles nothing
+    kind, i = next(iter(found))
+    table, key = ("masters", "master_id") if kind == "master" else ("releases", "release_id")
+    row = con.execute(f"SELECT artist, title, year FROM {table} WHERE {key} = ?", (i,)).fetchone()
+    return {"artist": row[0], "title": row[1], "year": row[2], f"{kind}_id": str(i)} if row else None
+
+
+def settle_singles(con, entries: list[dict]) -> int:
+    """by_label_number over a stack of 45s; how many moved."""
+    moved = 0
+    for e in entries:
+        new = by_label_number(con, e) if e.get("method") else None
+        if new:
+            e["catno_overruled"] = f"{e.get('artist')} - {e.get('title')}"
+            e.pop("master_id", None)
+            e.pop("release_id", None)
+            e.update(new)
+            moved += 1
+    return moved
+
+
 def labelled(con, entry: dict) -> dict | None:
     """The one other album of the very same title and artist that came out on the label the
     cover names, when the album named never did: the 1958 stage cast of "Flower Drum Song" says
