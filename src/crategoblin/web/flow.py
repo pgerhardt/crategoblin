@@ -1133,6 +1133,7 @@ class Flow:
             """Where a record is: every record in every crate, by artist, title or number."""
             who, q = request.state.user, q.strip()[:120]
             rows = self.sightings(who, visits.finished_jobs(who), every=True) if q else []
+            rows.sort(key=lambda x: -(x["job"].recorded or x["job"].created or 0))  # equal fits: newest
             found, near = place.search(rows, q)
             return pages.TemplateResponse(request, "search.html", {
                 "tab": tab if tab in ("finds", "visits") else "finds", "q": q,
