@@ -21,6 +21,7 @@
       if (text === null) li.remove(); else li.lastChild.textContent = text;
     };
     say.html = function (h) { li.lastChild.innerHTML = h; };
+    say.node = function () { return li.lastChild; };
     return say;
   }
 
@@ -112,6 +113,7 @@
     var f = item.f, say = item.say;
     say("Checking…");
     return seenBefore(f).then(function (hit) {
+      if (hit && hit.again && hit.visit !== (window.VISIT || "")) return again(f, say, hit);
       if (hit) {
         var a = document.createElement("a");
         a.href = hit.url; a.textContent = "Already sent: " + (hit.what || "open it");
@@ -131,6 +133,28 @@
     }).catch(function (e) {
       if (e.signIn) { say(""); say.html(window.cgSignIn()); return; }
       say("Failed: " + e.message + ". Pick the clip again to resume.");
+    });
+  }
+
+  // The same video for another visit: asked once, nothing is sent again. Yes brings over
+  // what this person ruled on the first time, No starts clean.
+  function again(f, say, hit) {
+    return new Promise(function (done) {
+      say.html("<span class='again'><span>Looks like you\u2019ve already uploaded this. " +
+        "Transfer previous matches?</span><span class='again-b'><button type='button' data-v='1'>Yes</button>" +
+        "<button type='button' data-v='0'>No</button></span></span>");
+      say.node().querySelectorAll("button").forEach(function (b) {
+        b.addEventListener("click", function () { done(b.dataset.v); }, { once: true });
+      });
+    }).then(function (v) {
+      say("Adding\u2026");
+      return fetch("/jobs/" + hit.job + "/again", { method: "POST", credentials: "same-origin",
+        body: new URLSearchParams({ transfer: v, visit: window.VISIT || "", kind: f.cgKind || "lp" })
+      }).then(function (r) {
+        if (!r.ok) return r.text().then(function (t) { throw new Error(t || r.status); });
+        say(null);
+        if (window.cgRefresh) window.cgRefresh();
+      });
     });
   }
 

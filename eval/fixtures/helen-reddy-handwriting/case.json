@@ -1,0 +1,32 @@
+{
+ "entry": {
+  "t": 8.5,
+  "crop": "crop_0005_0008.5s.jpg",
+  "ocr_text": "Contay | Lorette",
+  "vlm_read": {
+   "is_record": true,
+   "artist": "Conway Twitty & Loretta Lynn",
+   "title": "My Hard Cry",
+   "label": "",
+   "catalog_number": "",
+   "other_text": ""
+  },
+  "claude_read": {
+   "artist": "Conway Twitty & Loretta Lynn",
+   "title": "Lead Me On",
+   "confident": false
+  },
+  "handwriting": "Conway Twitty & Loretta Lynn",
+  "handwriting_text": "Conway Twitty Loretta Lynn",
+  "artist": "Conway Twitty & Loretta Lynn",
+  "title": "Lead Me On",
+  "method": "claude"
+ },
+ "row": {
+  "t": 8.5,
+  "artist": "Helen Reddy",
+  "title": "Long Hard Climb",
+  "kind": "master",
+  "id": "272011"
+ }
+}

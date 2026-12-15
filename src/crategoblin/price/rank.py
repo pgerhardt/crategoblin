@@ -92,6 +92,7 @@ class Priced:
     long_shots: list = field(default_factory=list)  # pressings left out of Check pressing
     set: dict = field(default_factory=dict)      # 2+ vinyl discs: {"discs", "box", "sides"} (sets.py)
     set_seen: dict = field(default_factory=dict)  # sides/discs read off its label (sets.py)
+    handwriting: str = ""             # an act's name written on the cover by hand
     sleeve: str = ""                  # 45s: "loose", "picture sleeve", ... (identify/sleeve.py)
     errors: list[str] = field(default_factory=list)
 
@@ -391,6 +392,7 @@ def records(preds: list[dict], ccfg: dict | None = None) -> list[Priced]:
             for k in ("vlm_read", "claude_read"):
                 if isinstance(e.get(k), dict):
                     p.reads.append(e[k])
+        p.handwriting = next((e["handwriting"] for e in es if e.get("handwriting")), "")
         sleeves = [e["sleeve"] for e in es if e.get("sleeve")]
         p.sleeve = max(set(sleeves), key=sleeves.count) if sleeves else ""
         p.text = " ".join(filter(None, [e.get("ocr_text") or "" for e in es] + [

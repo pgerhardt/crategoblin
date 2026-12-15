@@ -143,6 +143,8 @@ class Client:
         self.seconds = 0.0
 
     def ask(self, crop: Path, prompt: str) -> str:
+        if self.cfg.get("fill_hole"):  # 45s: not what shows through the centre hole
+            crop = labelcrop.filled(crop)
         p = hashlib.sha1(prompt.encode()).hexdigest()[:12]
         side = int(self.cfg.get("image_long_side", 768))
         # the size the model saw is part of the answer (768 predates it in the key)
@@ -225,6 +227,18 @@ def candidates_for(con: sqlite3.Connection, d: dict, ocr_cands: list[dict], cfg:
                                        c.get("year"), 0.0))
     lines = read_lines(d)
     head = 2 if d.get("artist") and d.get("title") else 1
+
+    def off_label(c: catalog.Candidate) -> bool:
+        # only a title read, and a label this record was never on: another album of that
+        # title ("The Pick Of The Country" on RCA Victor is not Roy Drusky's on Mercury)
+        return (not str(d.get("artist") or "").strip()
+                and catalog.normalize(c.artist or "") not in ("", "various")
+                and catalog.other_label(con, str(d.get("label") or ""), c))
+
+    if cfg.get("title_only_label") and any(
+            passes_gates(d, c, cfg) and catalog.on_label(con, str(d.get("label") or ""), c)
+            for c in found):
+        found = [c for c in found if not off_label(c)]  # (a misread label leaves them all)
     for c in found:
         c.score = ocr.ocr_score(lines, c.text, head_lines=head) if lines else 0.0
     found.sort(key=lambda c: (-c.score, c.kind, c.id))  # ties broken the same way every run
@@ -251,8 +265,11 @@ def candidates_for(con: sqlite3.Connection, d: dict, ocr_cands: list[dict], cfg:
         # Of Eddy Arnold")
         tw = {w for w in _fold(str(d.get("title") or "")).split() if w not in _FILLER}
         names = {catalog.normalize(c.text) for c in whole}
+        # (a volume or year the cover does not show is no rival: "Vol. 1" beside "VOL. 2")
+        seen_n = set(re.findall(r"\d+", " ".join(str(v or "") for v in d.values())))
         rival = tw and any(
-            catalog.normalize(c.text) not in names and tw <= set(_fold(c.title or "").split())
+            catalog.normalize(c.text) not in names
+            and set(re.findall(r"\d+", c.title or "")) <= seen_n and tw <= set(_fold(c.title or "").split())
             and fuzz.token_set_ratio(_fold(str(d.get("artist") or "")), _fold(c.artist or ""))
             >= cfg.get("spelled_rival_artist", 90)
             for c in found)
@@ -272,8 +289,9 @@ _SIDES: dict[str, object] = {}
 def side_hits(con, d: dict, cfg: dict) -> list[catalog.Candidate]:
     """Singles with a side titled as the label read, by the act read ([singles.vlm]
     side_titles, the 7-inch side table): the catalog files a single under its A-side, so a
-    B-side label ("Kay Starr - Kay's Lament") found nothing. A hit is treated like a number
-    and label match: the pick step, then one_pressing, decide among them."""
+    B-side label ("Kay Starr - Kay's Lament") found nothing. The pressing must also be on the
+    label read, or carry the number read ("Jack, Jack, Jack" / "The Moon Was Yellow" on Rama is
+    not Jack Pleis on Brunswick). A hit is then treated like a number and label match: the pick step, then one_pressing, decide among them."""
     from crategoblin.identify import sides
 
     title, artist = str(d.get("title") or "").strip(), str(d.get("artist") or "").strip()
@@ -288,11 +306,15 @@ def side_hits(con, d: dict, cfg: dict) -> list[catalog.Candidate]:
     for rid, tracks in _SIDES[path].find(title, cfg.get("side_limit", 200)):
         if not any(fuzz.ratio(_fold(title), _fold(t)) >= fit for t in tracks):
             continue
-        row = con.execute("SELECT artist, title, year, fmt FROM releases WHERE release_id = ?",
-                          (rid,)).fetchone()
+        row = con.execute("SELECT artist, title, year, fmt, label, catno FROM releases "
+                          "WHERE release_id = ?", (rid,)).fetchone()
         if row is None or (allowed is not None and row[3] not in allowed):
             continue
         if fuzz.token_set_ratio(_fold(artist), _fold(row[0] or "")) < afit:
+            continue
+        if (d.get("label") or d.get("catalog_number")) and not (
+                catalog.same_label(d.get("label"), row[4])
+                or catalog.same_number(d.get("catalog_number"), row[5])):
             continue
         out.append(catalog.Candidate("release", rid, row[0], row[1], row[2], 0.0, 100.0,
                                      exact=True))
@@ -327,7 +349,7 @@ def label_reads(client: Client, run_dir: Path, crop: str, cfg: dict) -> list[dic
     if not cfg.get("label_catno"):
         return []
     return [parse_json(client.ask(p, LABEL_CATNO_PROMPT))
-            for p in labelcrop.crops(run_dir, crop)]
+            for p in labelcrop.crops(run_dir, crop, fill_hole=cfg.get("fill_hole", False))]
 
 
 def vote_catno(con, d: dict, reads: list[dict], cfg: dict) -> dict:
@@ -428,6 +450,14 @@ def name_crop(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, 
                     entry["vlm_alt_named"] = a.name
                     entry.pop("vlm_rejected", None)
                     break
+    if cfg.get("printed_numbers") and not (entry.get("master_id") or entry.get("release_id")):
+        hits = number_hits(con, d, lines or [], cfg)
+        if hits:  # still unnamed: a catalog number printed on the cover, and a title to match
+            entry["vlm_number"] = [c.text for c in hits]
+            i = pick(client.ask(crop, verify_prompt(hits, cfg)), len(hits))
+            if i is not None:
+                ocr.name_entry(entry, hits[i], "vlm")
+                entry.pop("vlm_rejected", None)
     if cfg.get("sides_db") and not (entry.get("master_id") or entry.get("release_id")):
         # still unnamed: the title read may be the B-side of a single filed under its A-side
         # ([singles.vlm] side_titles); never used to rename or re-press a named single
@@ -438,6 +468,41 @@ def name_crop(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, 
             entry["vlm_side_title"] = True
         else:
             entry.update({k: v for k, v in named.items() if v is not None})
+
+
+_NUMBER = re.compile(r"\b[A-Z]{0,5}[ /-]?\d{2,6}[A-Z]{0,2}\b")
+
+
+def number_hits(con, d: dict, lines: list[ocr.Line], cfg: dict) -> list[catalog.Candidate]:
+    """Pressings whose whole catalog number is printed on the cover and whose title is too:
+    "STAGECOACH" with 6077 is Jerry Goldsmith's score though the cover names its producer, and
+    "Lonesome Country" with ABCS-618 is Curly Putman's though the name was misread. The
+    title read must be in the record's, or the record's whole title in the text, by two
+    telling words or more: numbers of the records behind show in the frame as well."""
+    texts = [ln["text"] for ln in lines if ln.get("conf", 1) >= cfg.get("number_conf", 0.6)]
+    texts.append(str(d.get("catalog_number") or ""))
+    numbers = dict.fromkeys(m.group(0).strip() for t in texts for m in _NUMBER.finditer(t.upper())
+                            if len(re.sub(r"\W", "", m.group(0))) >= 4)
+
+    # S/6077 read as 5/6077
+    numbers.update({"S" + m: None for t in texts for m in re.findall(r"\b5([/-]\d{3,6})\b", t)})
+
+    def telling(s: str) -> set[str]:
+        return {w for w in _fold(s).split() if w not in _FILLER and len(w) > 1}
+
+    read = telling(str(d.get("title") or ""))
+    vols = set(re.findall(r"\bvol(?:ume)?\.? ?(\d+)", str(d.get("title") or ""), re.IGNORECASE))
+    text = telling(" ".join([*texts, *(str(d.get(k) or "") for k in (
+        "artist", "title", "label", "other_text"))]))
+    out: dict[str, catalog.Candidate] = {}
+    for n in list(numbers)[:10]:
+        for c in catalog.by_catno(con, n, "", cfg["search_candidates"]):
+            title, whole = telling(c.title or ""), telling(c.text)
+            if vols and vols.isdisjoint(re.findall(r"\d+", c.title or "")):
+                continue  # "Vol. 4" was read: another volume than this one
+            if (len(read) >= 2 and read <= whole) or (len(title) >= 2 and title <= text):
+                out.setdefault(catalog.normalize(c.text), c)
+    return list(out.values())[:cfg["verify_candidates"]]
 
 
 def vote_frames(con, d: dict, reads: list[dict], turns: list[dict], cfg: dict) -> dict:
@@ -502,7 +567,30 @@ def settle(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, d: 
         entry["vlm_rejected"] = cands[i].text
         ocr.name_entry(entry, spelled, "ocr")
         return
+    if cfg.get("hits_need_artist") and hits_unseen(entry, cands[i]):
+        entry["vlm_rejected"] = cands[i].text
+        return
     ocr.name_entry(entry, cands[i], "vlm")
+
+
+_HITS = {"greatest", "hits", "hit", "best", "very", "golden", "gold", "more", "all", "time", "ii",
+         "iii", "collection", "album"}
+
+
+def hits_unseen(entry: dict, c: catalog.Candidate) -> bool:
+    """A "Greatest Hits" whose only telling word is its artist, and that artist nowhere in the
+    text printed on the cover: the model guessed who from the picture ("Diana Ross" on a Barbra
+    Streisand sleeve). Left for the next reader rather than named."""
+    text = _fold(str(entry.get("ocr_text") or ""))
+    act = [w for w in _fold(c.artist or "").split() if len(w) > 3 and w not in _FILLER]
+    if len(text.split()) < 6 or not act:
+        return False
+    if any(w not in _FILLER | _HITS and not w.isdigit() and len(w) > 1
+           and not any(w.rstrip("s") == a.rstrip("s") for a in _fold(c.artist or "").split())
+           for w in _fold(c.title or "").split()):
+        return False
+    run = text.replace(" ", "")
+    return not any(fuzz.partial_ratio(a, run) >= 75 for a in act)
 
 
 _FILLER = {"the", "a", "an", "and", "of", "with", "to", "in", "on", "for", "by", "his", "her",
@@ -609,9 +697,28 @@ def read_upside_down(d: dict, lines: list[ocr.Line], min_conf: float,
     return seen(flipped) and not seen(upright)
 
 
+def _one_word(d: dict, c: catalog.Candidate) -> bool:
+    """One word read as the artist, no title, and no word of this record's title anywhere:
+    too little to name it by ("ULTRA" on the back of a Petra LP is not Ultra's "Zoll"). Nor is
+    half a name enough for an album called by its act's name ("DUKES OF HELLAND")."""
+    name = _fold(str(d.get("artist") or ""))
+    if str(d.get("title") or "").strip() or not name:
+        return False
+    if ocr.name_only(c):
+        def bare(t: str) -> str:
+            return " ".join(w for w in _fold(t).split() if w not in _FILLER)
+        return max(fuzz.ratio(bare(name), bare(x or "")) for x in (c.artist, c.title)) < 85
+    if len(name.split()) != 1:
+        return False
+    read = set(_fold(" ".join(str(d.get(k) or "") for k in ("artist", "other_text"))).split())
+    return not read & {w for w in _fold(c.title or "").split() if w not in _FILLER}
+
+
 def passes_gates(d: dict, c: catalog.Candidate, cfg: dict) -> bool:
     """Whether a candidate agrees with the title and artist read (see the two checks), or
     is spelled out whole on the cover (spelled_out)."""
+    if cfg.get("one_word_needs_title") and _one_word(d, c):
+        return False
     return (title_fits(d, c, cfg.get("min_title_ratio", 0), cfg.get("split_sides", False))
             and artist_fits(
             d, c, cfg.get("min_artist_ratio", 0), cfg.get("min_artist_name_len", 5)))
@@ -832,7 +939,8 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
                 log(f"vlm: {n}/{len(asked)}")
     if cfg.get("label_catno"):  # the labels alone, cut out and turned, read side by side
         jobs = [(p, LABEL_CATNO_PROMPT) for e in asked
-                for p in labelcrop.crops(run_dir, e["crop"])]
+                for p in labelcrop.crops(run_dir, e["crop"],
+                                         fill_hole=cfg.get("fill_hole", False))]
         with ThreadPoolExecutor(cfg.get("workers", 8)) as ex:
             list(ex.map(lambda a: client.ask(*a), jobs))
     client.save()

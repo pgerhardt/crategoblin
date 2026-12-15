@@ -32,10 +32,11 @@ def cmd_segment(args: argparse.Namespace) -> int:
     out.mkdir(parents=True, exist_ok=True)
     def cut(ts, sigs, sharp):
         return segment.segments(ts, sigs, sharp, cfg["still_threshold"], cfg["merge_threshold"],
-                                cfg["min_segment_seconds"], cfg.get("best_frame_trim", 0.0))
+                                cfg["min_segment_seconds"], cfg.get("best_frame_trim", 0.0),
+                                cfg.get("glimpse_seconds", 0.0))
 
     def progress(ts, sigs, sharp):
-        print(f"segments so far: {len(cut(ts, sigs, sharp))}", flush=True)
+        print(f"segments so far: {sum(not s.glimpse for s in cut(ts, sigs, sharp))}", flush=True)
 
     ts, sigs, sharp = segment.analyse(
         decode.frames(video, fps=cfg["analysis_fps"], width=cfg["analysis_width"],
@@ -47,6 +48,8 @@ def cmd_segment(args: argparse.Namespace) -> int:
     for i, s in enumerate(segs):
         entry = {"t": round(s.t_best, 2), "t_start": round(s.t_start, 2),
                  "t_end": round(s.t_end, 2), "sharpness": round(s.sharpness, 1)}
+        if s.glimpse:
+            entry["glimpse"] = True
         if not args.no_crops:
             entry["crop"] = f"crop_{i:04d}_{s.t_best:06.1f}s.jpg"
             # [video] alt_frames: the sighting's next sharpest frames, apart from the best
@@ -228,6 +231,12 @@ def cmd_identify(args: argparse.Namespace) -> int:
             from crategoblin.identify import sleeve
 
             print(f"sleeve: {sleeve.mark(run, preds, vcfg)} answered", flush=True)
+        if cfg["identify"].get("handwriting"):  # marker writing never names the record
+            from crategoblin.identify import handwriting
+
+            least = cfg["identify"].get("handwriting_min_records", 20)
+            print(f"handwriting: {handwriting.mark(run, con, preds, vcfg, least)} covers",
+                  flush=True)
     use_claude = getattr(args, "claude", False) or cfg["claude"]["enabled"]
     if use_claude:
         from crategoblin.identify import claude
@@ -242,6 +251,9 @@ def cmd_identify(args: argparse.Namespace) -> int:
                 "usd_by_model": {k: round(v, 4) for k, v in meter.by_model.items()}}
         (run / "claude_cost.json").write_text(json.dumps(cost))
         print(f"claude cost: ${meter.spent:.4f}", flush=True)
+        for e in preds:
+            if e.get("handwriting"):  # nor may the paid model name it from the writing
+                handwriting.take_back(e)
     if warmer:
         warmer.stop()
     if cfg["identify"].get("printed_catno"):
@@ -252,11 +264,18 @@ def cmd_identify(args: argparse.Namespace) -> int:
     if cfg["identify"].get("merge_duplicates"):
         from crategoblin.identify import merge
 
+        glimpses = [p for p in preds if p.get("glimpse")]
+        preds = [p for p in preds if not p.get("glimpse")]
         n = len(preds)
         preds = merge.merge_adjacent(preds, cfg["identify"]["merge_max_gap_seconds"],
                                      cfg["identify"]["merge_absorb_unnamed"],
                                      cfg["identify"].get("merge_by_catno", False))
         print(f"merged {n - len(preds)} duplicate crops", flush=True)
+        n = len(preds)
+        preds = merge.add_glimpses(preds, glimpses, cfg["identify"]["merge_max_gap_seconds"],
+                                   cfg["identify"].get("glimpse_min_score", 85.0),
+                                   cfg["identify"].get("glimpse_min_artist", 85.0))
+        print(f"added {len(preds) - n} records seen only for a moment", flush=True)
     from crategoblin.identify import added, ruled
 
     preds = ruled.restore(run, preds)  # a re-run: rows with a verdict stay as they were

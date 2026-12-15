@@ -287,3 +287,54 @@ def test_the_catalog_number_read_off_the_label_alone_outvotes_the_frames(tmp_pat
     x, y, r = labelcrop.find(img)
     assert abs(x - 420) < 15 and abs(y - 300) < 15 and abs(r - 180) < 20
     assert len(labelcrop.crops(tmp_path, "crop.jpg")) == 4
+
+
+def test_a_title_alone_is_no_match_on_another_companys_label(tmp_path):
+    """"The Pick Of The Country" read on an RCA Victor cover, no artist: the RCA compilation,
+    not Roy Drusky's album of that name on Mercury (IMG_5926 1:06)."""
+    db = tmp_path / "c.db"
+    con = sqlite3.connect(db)
+    con.executescript(catalog.SCHEMA)
+    con.executemany("INSERT INTO releases VALUES (?,?,?,?,?,?,?,?,?)", [
+        (1, None, "Roy Drusky", "The Pick Of The Country", "Mercury", "SRW 1", "US", 1966, "LP"),
+        (2, None, "Various", "The Pick Of The Country", "RCA Victor", "LPM 2", "US", 1963, "LP"),
+        (3, None, "Elvis Presley", "Elvis", "RCA Victor", "LPM 3", "US", 1956, "LP")])
+    con.execute("INSERT INTO releases_fts(releases_fts) VALUES ('rebuild')")
+    con.commit()
+    con.close()
+    cat, cfg = catalog.Catalog(db, ["LP"]), config.load(config.DEFAULT_PATH)["vlm"]
+    read = {"is_record": True, "artist": "", "title": "The Pick Of The Country",
+            "label": "RCA VICTOR", "catalog_number": "", "other_text": ""}
+    ids = lambda d: [c.id for c in vlm.candidates_for(cat, d, [], cfg)]
+    assert ids(read) == [2]
+    assert sorted(ids({**read, "label": "Stereophonic"})) == [1, 2]  # no label's name
+    assert sorted(ids({**read, "label": ""})) == [1, 2]
+    # a label no record of that title is on is a misread ("COLUMBIA" for Capitol): no help
+    assert sorted(ids({**read, "label": "Columbia"})) == [1, 2]
+
+
+def test_a_printed_number_and_title_name_a_cover_whose_artist_was_misread(tmp_path):
+    """IMG_5962 0:02 "STAGECOACH", "A Martin Rackin Production", S/6077 read as 5/6077; and
+    IMG_5960 0:07 "Lonesome Country" by "Crazy Katman", ABCS-618."""
+    db = tmp_path / "c.db"
+    con = sqlite3.connect(db)
+    con.executescript(catalog.SCHEMA)
+    con.executemany("INSERT INTO releases VALUES (?,?,?,?,?,?,?,?,?)", [
+        (1, None, "Jerry Goldsmith", "Stagecoach (Original Motion Picture Score)", "Mainstream",
+         "S/6077", "US", 1966, "LP"),
+        (2, None, "Curly Putman", "Lonesome Country Of Curly Putman", "ABC", "ABCS-618", "US",
+         1967, "LP"),
+        (3, None, "Somebody", "Another Record", "X", "T2107", "US", 1964, "LP")])
+    con.execute("INSERT INTO releases_fts(releases_fts) VALUES ('rebuild')")
+    con.commit()
+    con.close()
+    cat, cfg = catalog.Catalog(db, ["LP"]), config.load(config.DEFAULT_PATH)["vlm"]
+
+    def ids(d, *texts):
+        return [c.id for c in vlm.number_hits(cat, d, [{"text": t, "conf": 0.9} for t in texts],
+                                              cfg)]
+    assert ids({"artist": "A Martin Rokin Production", "title": "STAGECOACH"}, "5/6077",
+               "ORIGINAL MOTION PICTURE SCORE", "MAINSTREAM") == [1]
+    assert ids({"artist": "Crazy Katman", "title": "Lonesome Country"}, "T2107",
+               "STEREO ABCS-618") == [2]
+    assert ids({"artist": "Crazy Katman", "title": "Country"}, "STEREO ABCS-618") == []

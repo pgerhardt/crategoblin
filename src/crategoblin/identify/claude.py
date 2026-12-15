@@ -308,7 +308,8 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
     asker = Asker(cfg, run_dir, meter, send or sdk_sender(cfg))
     lines = ocr._load_cache(run_dir / ocr.CACHE_NAME)
     first, second = cfg["model"], cfg.get("escalate_model")
-    todo = [e for e in entries if e.get("crop") and not e.get("method")]
+    # a glimpse ([video] glimpse_seconds) is never worth a paid call
+    todo = [e for e in entries if e.get("crop") and not e.get("method") and not e.get("glimpse")]
     t = time.time()
 
     def one(e: dict) -> None:

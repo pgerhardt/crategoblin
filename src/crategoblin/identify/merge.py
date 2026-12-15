@@ -7,6 +7,8 @@ first and fold the others into it.
 
 from __future__ import annotations
 
+from rapidfuzz import fuzz
+
 from crategoblin.identify import catalog
 
 
@@ -25,6 +27,54 @@ def label_number(entry: dict, min_chars: int = 4) -> str | None:
     """The catalog number read off a single's label, letters and digits only (45s mode)."""
     n = catalog._plain_catno(str((entry.get("vlm_read") or {}).get("catalog_number") or ""))
     return f"c{n}" if len(n) >= min_chars else None
+
+
+def sure_glimpse(entry: dict, min_score: float, min_artist: float) -> bool:
+    """Whether a glimpse's name is certain enough to add a record nobody else saw.
+    Read by OCR: a high catalog score. Read by the local model: the artist it read is the
+    artist named. A title alone is not enough ("Living Stereo" is a banner on every RCA
+    sleeve; "The King Is Coming" by Bill Michael is not the compilation of that name)."""
+    if identity(entry) is None:
+        return False
+    if entry.get("method") == "ocr":
+        return float(entry.get("score") or 0) >= min_score
+    if entry.get("method") != "vlm":
+        return False
+    read = catalog.normalize(str((entry.get("vlm_read") or {}).get("artist") or ""))
+    return bool(read) and fuzz.token_set_ratio(
+        read, catalog.normalize(str(entry.get("artist") or ""))) >= min_artist
+
+
+def add_glimpses(entries: list[dict], glimpses: list[dict], max_gap: float = 3.0,
+                 min_score: float = 85.0, min_artist: float = 85.0) -> list[dict]:
+    """The records of a crate plus those only ever seen for a moment ([video]
+    glimpse_seconds). `entries` are the settled sightings, already merged. A glimpse counts
+    when its name is certain and no settled view (or earlier glimpse) within `max_gap`
+    seconds names the same record. The record before it often falls back over it and is seen
+    again: that one is then timed by its views before the glimpse, so the crate's order holds.
+    """
+    out = list(entries)
+    for g in sorted(glimpses, key=lambda e: float(e["t"])):
+        key = identity(g)
+        if key is None:
+            continue
+        same = next((o for o in out if identity(o) == key and any(
+            abs(float(t) - float(g["t"])) <= max_gap for t in
+            (o["t"], o.get("t_first", o["t"]), *o.get("merged_t", [])))), None)
+        if same is not None:  # listed already; the glimpse may still be its best picture
+            if g.get("crop"):
+                same.setdefault("glimpse_crops", []).append(g["crop"])
+            continue
+        if not sure_glimpse(g, min_score, min_artist):
+            continue
+        for o in out:
+            first = float(o.get("t_first", o["t"]))
+            if first < float(g["t"]) < float(o["t"]):
+                before = [t for t in sorted([first, *map(float, o.get("merged_t", []))])
+                          if t < float(g["t"])]
+                o["t"] = before[-1]
+        out.append(g)
+    return sorted(out, key=lambda e: float(e["t"]))
 
 
 def merge_adjacent(entries: list[dict], max_gap: float = 3.0, absorb_unnamed: bool = True,

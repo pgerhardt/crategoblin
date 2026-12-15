@@ -174,6 +174,57 @@ def thumbnail(img: np.ndarray, q: np.ndarray | None, px: int, cfg: dict) -> np.n
     return cv2.resize(sq, (px, px), interpolation=cv2.INTER_AREA)
 
 
+PICK = "pick.json"
+
+
+def pick_pictures(run: Path, ask, cfg: dict, crops: list[str]) -> dict[str, str]:
+    """{crop: other crop} for records better pictured by another view of theirs, written to
+    covers/pick.json. A record's own crop can show it with the one before fallen back over
+    its lower half; another view that names the same record (a merged sighting, or a glimpse
+    as it was flipped) may show it whole. The view with the largest cover outline wins, when
+    it is [cover] pick_gain times the crop's own."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    gain = float(cfg.get("pick_gain", 0))
+    f = next((run / n for n in ("predictions_claude.json", "predictions_vlm.json",
+                                "predictions_ocr.json") if (run / n).exists()), None)
+    segs = run / "predictions.json"
+    if not gain or f is None or not segs.exists():
+        return {}
+    at = {round(float(s["t"]), 2): s["crop"] for s in json.loads(segs.read_text())
+          if s.get("crop")}
+    views: dict[str, list[str]] = {}
+    for e in json.loads(f.read_text()):
+        if e.get("crop") in crops:
+            more = [at.get(round(float(t), 2)) for t in [e["t"], *e.get("merged_t", [])]]
+            more += e.get("glimpse_crops", [])
+            views[e["crop"]] = [c for c in dict.fromkeys(more)
+                                if c and c != e["crop"] and (run / c).exists()]
+
+    def size(crop: str) -> float:
+        img = cv2.imread(str(run / crop))
+        q = None if img is None else corners_from_answer(ask(run / crop, CORNERS_PROMPT),
+                                                         img.shape, cfg)
+        return 0.0 if q is None else float(cv2.contourArea(q)) / (img.shape[0] * img.shape[1])
+
+    def one(crop: str) -> str | None:
+        best = max(views[crop], key=size)
+        return best if size(best) > gain * size(crop) else None
+
+    todo = [c for c in crops if views.get(c)]
+    with ThreadPoolExecutor(max(1, int(cfg.get("workers", 1)))) as ex:
+        picks = {c: p for c, p in zip(todo, ex.map(one, todo)) if p}
+    (run / "covers").mkdir(exist_ok=True)
+    (run / "covers" / PICK).write_text(json.dumps(picks, indent=1))
+    return picks
+
+
+def picture_of(run: Path, crop: str) -> str:
+    """The crop that pictures this one's record (pick_pictures)."""
+    f = run / "covers" / PICK
+    return json.loads(f.read_text()).get(crop, crop) if f.exists() else crop
+
+
 def make_thumbs(run: Path, ask, px: int, cfg: dict, crops: list[str] | None = None) -> dict:
     """Straightened thumbnails, covers/<crop>, for every record ranked in a run.
 
@@ -187,7 +238,7 @@ def make_thumbs(run: Path, ask, px: int, cfg: dict, crops: list[str] | None = No
     out.mkdir(exist_ok=True)
 
     def one(crop: str) -> str | None:
-        src = run / crop
+        src = run / picks.get(crop, crop)
         img = cv2.imread(str(src)) if src.exists() else None
         if img is None:
             return None
@@ -200,6 +251,7 @@ def make_thumbs(run: Path, ask, px: int, cfg: dict, crops: list[str] | None = No
     if crops is None:
         ranked = json.loads((run / "ranked.json").read_text())
         crops = list(dict.fromkeys(r["crop"] for r in ranked if r.get("crop")))
+    picks = pick_pictures(run, ask, cfg, crops)
     with ThreadPoolExecutor(max(1, int(cfg.get("workers", 1)))) as ex:
         got = list(ex.map(one, crops))
     done = {c: g for c, g in zip(crops, got) if g is not None}

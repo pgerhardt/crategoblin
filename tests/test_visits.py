@@ -146,6 +146,11 @@ def test_loose_videos_get_a_visit_per_day_and_finds_list_them(tmp_path, filmed):
     app.state.worker.run_one()
     page = c.get("/visits").text
     assert "Videos, " in page and "1 crate" in page
+    # the card's best record is its own link, to that record's sheet, not to the visit
+    best = re.search(r'<a class="crate-best" href="([^"]+)" data-sheet-open="([^"]+)">', page)
+    for url in best.groups():
+        got = c.get(url.replace("&amp;", "&"))
+        assert got.status_code == 200 and "Love Is" in got.text
     finds = c.get("/finds").text
     assert "Love Is..." in finds and "Crate 1" in finds and "FLIP" in finds
     # the old filter chips lead to the view that replaced each

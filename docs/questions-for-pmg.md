@@ -3,6 +3,31 @@
 Answer any time; newest first. The default I took (what happens if you never answer) is in
 brackets. Nothing here blocks other work.
 
+## Morning questions, 2026-12-15
+
+Each has the video file, the time in it and a link. What happens if you never answer is in
+brackets.
+
+1. **A record missing from the list of correct answers.** IMG_5922.MOV at 0:27.5 shows Sonny James,
+   "True Love's A Blessing" (Capitol) for a moment between two others. The app now finds it. May I add
+   it to the correct answers for that video?
+   [open](https://app.crategoblin.com/jobs/9606567ba7b8/results) (the crate; it passes between Arthur Fiedler and Ed Ames) [not added; it counts as an extra sighting]
+2. **Mantovani's volume number.** IMG_5960.mov at 1:22 is "The Incomparable Mantovani Plays The All
+   Time Greatest Hits", and the cover says VOL. 1 and XPS 906. The correct answer I have on file
+   leaves the volume out, so naming it "Vol. 1" counts as wrong. May I add "Vol. 1"?
+   [open](https://app.crategoblin.com/jobs/6a15376bd1cb/still/crop_0062_0082.1s.jpg) [the app leaves it unnamed]
+3. **Star and Hidden star candidates**: 23 stars and 5 new hidden stars, each with who they are,
+   the video, the time and a link, in docs/star-candidates.md. Which ones count? [none shown]
+4. **Still open from last night**: should naming the Tennessee Ernie Ford jacket
+   behind the Diamonds disc count as right, wrong or nothing? IMG_5961.MOV at 1:22.
+   [open](https://app.crategoblin.com/jobs/4fab9949f075/still/crop_0059_0084.3s.jpg) [counts as wrong]
+5. **The label under a 45's centre hole.** IMG_5966.mov at 0:04.8 is the Luis Oliveira EP with Roy
+   Hamilton's label showing through the hole. When the app names the one underneath, is that wrong,
+   or just a second sighting of it? [open](https://app.crategoblin.com/jobs/c79db5298ef5/still/crop_0005_0004.8s.jpg) [wrong]
+6. **Run your old crates through tonight's version?** New uploads get it. Your existing crates keep
+   the names and pictures they have. A re-run would add the records that were missed and use the
+   better pictures; everything you ruled on stays exactly as you left it. [not re-run]
+
 **Answered by pmg, 2026-12-15 (04:32Z, 04:33Z), and applied:**
 
 - **A. IMG_5922 at 0:05** is Columbia Masterworks ML 4071 (1948): Khachaturian "Masquerade Suite" /

@@ -55,6 +55,9 @@ def make(video: Path, run: Path, crop: str, out: Path, half: float = 0.5,
     with lock:
         if out.exists():
             return out
+        from crategoblin.identify.cover import picture_of
+
+        crop = picture_of(run, crop)  # another view may show this record whole
         seg = segment_of(run, crop)
         if seg is None or not video.exists():
             return None

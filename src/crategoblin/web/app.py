@@ -467,8 +467,57 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         user = request.state.user
         job = (store.same_video(user, fingerprint=fp[:200]) if fp else
                store.same_video(user, name=Path(name).name[:120], size=size) if name else None)
-        return JSONResponse({"url": repeat_url(job), "status": job.status,
+        where = visits.crate_of(job) if job else None
+        return JSONResponse({"url": repeat_url(job), "status": job.status, "job": job.id,
+                             "visit": where[0].id if where else "",
+                             # finished, and its video is here: it can be put in another visit
+                             "again": job.status == "done" and not job.rerun
+                             and store.video(job).exists(),
                              "what": flow.describe(job) or job.name} if job else {})
+
+    @app.post("/jobs/{job_id}/again")
+    async def send_again(request: Request, job_id: str):
+        """The same video for another visit, without sending it again. The person was asked
+        "Transfer previous matches?": transfer=1 takes over their verdicts, fixes, marks
+        and added records from the first upload; transfer=0 starts clean. Nothing is
+        carried unless they said yes."""
+        import os
+        import shutil
+        from urllib.parse import parse_qs
+
+        from crategoblin.identify import added, ruled
+
+        first = job_or_404(job_id, request)
+        form = {k: v[0] for k, v in parse_qs((await request.body()).decode()[:500]).items()}
+        if form.get("transfer") not in ("0", "1"):
+            raise HTTPException(400, "transfer 1 or 0")
+        if first.status != "done" or first.rerun or not store.video(first).exists():
+            raise HTTPException(409, "that video is not finished here")
+        if store.active(request.state.user) >= int(web.get("max_active_jobs", 3)):
+            raise HTTPException(429, "finish or wait for the videos already sent")
+        job = store.create(first.name, first.size, request.state.user,
+                           form.get("kind") or first.kind)
+        try:
+            os.link(store.video(first), store.video(job))  # one copy on disk, two crates
+        except OSError:
+            shutil.copy2(store.video(first), store.video(job))
+        if form["transfer"] == "1":
+            n = store.carry(first, job)
+            run = store.run_dir(job.id)
+            run.mkdir(parents=True, exist_ok=True)
+            ruled.save(store.run_dir(first.id), run, store.ruled(first.id))
+            mine = store.dir(first.id) / added.NAME
+            if mine.exists():
+                shutil.copy2(mine, store.dir(job.id) / added.NAME)
+            log(f"upload {job.id} repeats {first.id}: {n} verdicts carried")
+        else:
+            log(f"upload {job.id} repeats {first.id}: starts clean")
+        flow.filed(job, form.get("visit", ""))
+        store.update(job.id, received=first.size, status="queued", recorded=first.recorded,
+                     seconds=first.seconds, fingerprint=first.fingerprint, sha256=first.sha256)
+        flow.uploaded(store.get(job.id))
+        worker.poke()
+        return JSONResponse({"job": job.id, "url": f"/jobs/{job.id}"}, status_code=201)
 
     @app.get("/jobs/{job_id}", response_class=HTMLResponse)
     def job_page(request: Request, job_id: str):
@@ -582,7 +631,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         recs = market.annotate(flow.rule(request.state.user, job, fixes.apply(
             recs, store.reviewed(request.state.user, job.id), rkey, job.kind or "lp")), thin_n)
         upside.annotate(recs, flow.pcfg, flow.tiers, flow.min_tier)  # the pressing state
-        copyfact.annotate(job.id, recs, cfg.get("copy_facts"))  # "Loose disc: ..."
+        copyfact.annotate(job.id, recs, cfg.get("copy_facts"), job.carried)  # "Loose disc: ..."
         flow.shiny.annotate(most_wanted.annotate(recs, cfg.get("most_wanted")))
         flow.notable(job, recs)  # Shiny, Misprint, Promo: on this copy, or possible
         flow.mark_sets(job, recs)  # one disc of a set: which of its discs the visit showed
@@ -770,7 +819,10 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
                                 headers={"Cache-Control": "max-age=86400"})
         small = store.run_dir(job_id) / "covers" / "plain" / name
         if not small.exists():
-            cover_thumb(src, small, int(web["thumb_px"]))
+            from crategoblin.identify.cover import picture_of
+
+            other = store.run_dir(job_id) / picture_of(store.run_dir(job_id), name)
+            cover_thumb(other if other.exists() else src, small, int(web["thumb_px"]))
         # not cached by the browser: a straightened one may replace it when the job ends
         return FileResponse(small, media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
 

@@ -391,6 +391,10 @@ def test_a_b_side_label_finds_its_single_by_the_side_table(tmp_path):
     cfg = {"sides_db": str(sdb), "side_title_fit": 90, "exact_artist_ratio": 85}
     hits = vlm.side_hits(cat, {"artist": "Kay Starr", "title": "Kay's Lament"}, cfg)
     assert [(c.id, c.exact) for c in hits] == [(4267907, True)]
+    lament = {"artist": "Kay Starr", "title": "Kay's Lament"}
+    assert vlm.side_hits(cat, {**lament, "label": "CAPITOL", "catalog_number": "1"}, cfg)
+    assert vlm.side_hits(cat, {**lament, "label": "Rca", "catalog_number": "4542"}, cfg)
+    assert vlm.side_hits(cat, {**lament, "label": "Rama", "catalog_number": "RR-220"}, cfg) == []
     assert vlm.side_hits(cat, {"artist": "Pat Boone", "title": "Kay's Lament"}, cfg) == []
     assert vlm.side_hits(cat, {"artist": "Kay Starr", "title": "Wheel Of Fortune"}, cfg) == []
 
@@ -415,3 +419,28 @@ def test_a_record_spelled_out_on_the_cover_passes_in_other_fields():
                                cfg)
     assert not vlm.spelled_out(d, C("master", 4, "Eddy Arnold", "The World Of Eddy Arnold", None, 0),
                                {})
+
+
+def test_one_word_and_no_title_names_nothing():
+    """"ULTRA" read off the back of a Petra LP was named Ultra, "Zoll" (IMG_5962 1:27)."""
+    cfg = {"one_word_needs_title": True}
+
+    def c(artist, title):
+        return catalog.Candidate("master", 1, artist, title, 1990, 0.0)
+    read = {"artist": "ULTRA", "title": "", "other_text": ""}
+    assert not vlm.passes_gates(read, c("Ultra", "Zoll"), cfg)
+    assert vlm.passes_gates({**read, "artist": "Anka"}, c("Paul Anka", "Anka"), cfg)
+    dukes = c("The Dukes Of Dixieland", "The Dukes Of Dixieland")
+    assert not vlm.passes_gates({**read, "artist": "DUKES OF HELLAND"}, dukes, cfg)
+    assert vlm.passes_gates({**read, "artist": "Dukes of Dixieland"}, dukes, cfg)
+    assert vlm.passes_gates({**read, "artist": "Mom Dads"}, c("The Mom And Dads", "Meet"), cfg)
+
+
+def test_greatest_hits_needs_its_artist_on_the_cover():
+    ross = catalog.Candidate("master", 1, "Diana Ross", "Diana Ross' Greatest Hits / 2", 1976, 0.0)
+    text = "YOU DON | BRING ME | FLOWERS | (A DUET WITH NEIL DIAMOND) | ALL | GREATEST HIT"
+    assert vlm.hits_unseen({"ocr_text": text}, ross)
+    assert not vlm.hits_unseen({"ocr_text": text + " | DIANAROSS"}, ross)  # run together
+    assert not vlm.hits_unseen({"ocr_text": "GREATEST HITS"}, ross)  # too little text to judge by
+    surrender = catalog.Candidate("master", 2, "Diana Ross", "Surrender", 1971, 0.0)
+    assert not vlm.hits_unseen({"ocr_text": text}, surrender)  # a title of its own

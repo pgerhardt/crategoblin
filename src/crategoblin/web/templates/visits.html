@@ -7,12 +7,12 @@
 {% if live %}<a class="card live-card" href="{{ dig_url }}"><span class="card-top"><b><span class="dot" aria-hidden="true"></span> {{ live|vname }}</b><span class="quiet">{{ w.live_now }}</span></span><span class="live-go">{{ w.record_crate }} ›</span></a>
 {% else %}<a class="card live-card" href="{{ dig_url }}"><span class="live-go">{{ w.start_visit }} ›</span><span class="quiet">then record a crate</span></a>{% endif %}
 {% for c in cards %}
-<a class="card" href="/visits/{{ c.v.id }}">
+<div class="card"><a class="card-go" href="/visits/{{ c.v.id }}">
   <span class="card-top"><b>{{ c.v|vname }}</b><span class="quiet">{{ c.v.started|weekday }}</span></span>
   {% if c.covers %}<span class="strip">{% for u in c.covers %}<img src="{{ u }}" alt="" width="44" height="44" loading="lazy">{% endfor %}</span>{% endif %}
   <span class="quiet">{{ c.rows|length }} crate{{ '' if c.rows|length == 1 else 's' }} · {{ c.records }} records{% if c.finds %} · {{ c.finds }} find{{ '' if c.finds == 1 else 's' }}{% endif %}{% if c.check %} · {{ c.check }} {{ w.to_review|lower }}{% endif %}{% if c.busy %} · working{% endif %}</span>
-  {% if c.best %}<span class="crate-best">{{ c.best|headline }}<span class="artist">{{ c.best.title }}</span></span>{% endif %}
-</a>
+  </a>{% if c.best %}<a class="crate-best" href="{{ c.best_open }}" data-sheet-open="{{ c.best_sheet }}">{{ c.best|headline }}<span class="artist">{{ c.best.title }}</span></a>{% endif %}
+</div>
 {% else %}
 <p class="quiet">No visits yet.</p>
 {% endfor %}
