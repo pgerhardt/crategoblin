@@ -775,18 +775,21 @@ class Flow:
         def home(request: Request):
             return all_visits(request, request.query_params.get("ended", "")) if self.home == "visits" else dig(request)
 
+        def live_page(request: Request, v: Visit):
+            card = self.visit_card(v)
+            return pages.TemplateResponse(request, "visit.html", {
+                **self.visit_context(request, v, card), "live": True,
+                "tab": "dig", "next": len(card["rows"]) + 1,
+                "chunk": int(web["chunk_mb"]) * 1024 * 1024,
+                "fp_mb": float(web.get("fingerprint_mb", 2)),
+                "wait_s": float(web.get("upload_wait_seconds", 20))})
+
         @app.get("/dig", response_class=HTMLResponse)
         def dig(request: Request):
             who = request.state.user
             v = visits.open(who, self.hours)
             if v:  # the live visit: the capture block on top of the visit screen
-                card = self.visit_card(v)
-                return pages.TemplateResponse(request, "visit.html", {
-                    **self.visit_context(request, v, card), "live": True,
-                    "tab": "dig", "next": len(card["rows"]) + 1,
-                    "chunk": int(web["chunk_mb"]) * 1024 * 1024,
-                    "fp_mb": float(web.get("fingerprint_mb", 2)),
-                    "wait_s": float(web.get("upload_wait_seconds", 20))})
+                return live_page(request, v)
             last = next(iter(visits.all(who)), None)
             return pages.TemplateResponse(request, "start.html", {
                 "tab": "dig", "last": self.visit_card(last) if last else None,
@@ -851,15 +854,15 @@ class Flow:
         @app.get("/visits/{vid}", response_class=HTMLResponse)
         def one_visit(request: Request, vid: str, view: str = "", sort: str = ""):
             v = mine(request, vid)
-            live = visits.open(request.state.user, self.hours)
-            if live and live.id == v.id:  # under way: the one page with its record button
-                return RedirectResponse(self.dig_url, 303)
             if view or sort:  # the old chips and sort links: the same list, a view of it
                 q = dict(request.query_params)
                 q.pop("view", None)
                 by = OLD_SORT.get(q.pop("sort", ""), {})
                 return RedirectResponse(f"/visits/{v.id}" + ("?" + urlencode({**q, **by})
                                                               if q or by else ""), 301)
+            live = visits.open(request.state.user, self.hours)
+            if live and live.id == v.id:  # under way: with its record button and End visit
+                return live_page(request, v)
             return pages.TemplateResponse(request, "visit.html", {
                 **self.visit_context(request, v, self.visit_card(v)), "live": False,
                 "tab": "visits"})

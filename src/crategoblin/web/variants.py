@@ -69,7 +69,7 @@ def foreign(recs: list[dict], data: dict[str, dict], rkey, on: bool, home: str, 
                 continue
             # with its price, in place of the bare name the ranking wrote
             said = _shot(o) if o in away and not on else P.shot(
-                o["editions"][0], o["country"], o.get("note") or "")
+                {"year": o.get("year"), **o["editions"][0]}, o["country"], o.get("note") or "")
             shots = [s for s in shots if s != _shot(o) and s != said] + [said]
         if not pool:
             r["long_shots"] = shots

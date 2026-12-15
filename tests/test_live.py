@@ -396,3 +396,45 @@ def test_a_piece_bigger_than_the_advertised_size_is_still_taken(tmp_path):
     assert c.put(url, content=piece).json() == {"offset": 16 * mb, "complete": False}
     assert c.put(f"/api/live/crates/{job}/video?offset={16 * mb}&size={40 * mb}",
                  content=b"\0" * (33 * mb)).status_code == 413
+
+
+def test_one_still_is_one_row_whichever_batch_names_it():
+    """Basement Books, 2026-12-15: ten pictures stood twice, named and "Not named yet"."""
+    named = {**by_title("Love Is"), "t": 1.0, "crop": "a.jpg", "check": False}
+    ghost = {"t": 1.0, "crop": "a.jpg", "kind": "read", "id": "t10", "artist": "", "title": "",
+             "check": True}
+    other = {**ghost, "t": 5.0, "id": "t50", "crop": "b.jpg"}
+    for have, new in (([], [named, ghost, other]), ([ghost, other], [named]),
+                      ([named, other], [ghost])):
+        recs, added = merge(have, new, 4.0)
+        assert sorted(r["crop"] for r in recs) == ["a.jpg", "b.jpg"], (have, new)
+        assert named in recs and ghost not in recs + added
+
+
+def test_a_record_the_ranking_named_is_not_listed_as_unnamed_too():
+    from crategoblin.price.rank import read_rows
+    e = {"t": 1.0, "crop": "a.jpg", "unnamed": "show"}
+    assert len(read_rows([e], [], {"enabled": True})) == 1
+    assert read_rows([{**e, "master_id": 7, "artist": "A", "title": "B"}], [], {"enabled": True}) == []
+
+
+def test_with_auto_redo_off_the_video_is_kept_and_the_list_stays(tmp_path, filmed, monkeypatch):
+    monkeypatch.setitem(CFG, "live", {**CFG.get("live", {}), "auto_redo": False})
+    app, c, namer = make(tmp_path)
+    job = c.post("/api/live/crates", content=b'{"kind": "lp"}').json()["id"]
+    namer.names = {0: by_title("Concierto")}
+    still(c, job, 0, 1.0)
+    app.state.live.step()
+    crop = json.loads((app.state.store.run_dir(job) / "ranked.json").read_text())[0]["crop"]
+    r = c.get(f"/jobs/{job}/still/{crop}")     # no video yet: the phone's own picture
+    assert r.status_code == 200 and r.content == JPEG
+    assert c.get(f"/jobs/{job}/still/crop_0099_0099.0s.jpg").status_code == 404
+    c.post(f"/api/live/crates/{job}/end?seconds=40")
+    app.state.live.step()
+    data = b"\x00\x00\x00\x18ftypqt  " + b"v" * 30
+    assert c.put(f"/api/live/crates/{job}/video?offset=0&size={len(data)}&name=IMG_1.MOV",
+                 content=data).json()["complete"]
+    s = app.state.store
+    assert s.get(job).status == "done" and not s.get(job).rerun
+    assert not app.state.worker.run_one() and s.video(s.get(job)).exists()
+    assert c.get(f"/api/live/crates/{job}/video").json()["complete"]

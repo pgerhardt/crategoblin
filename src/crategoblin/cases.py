@@ -220,7 +220,15 @@ def run(root: Path, cfg: dict, case: dict) -> tuple[bool, list[str]]:
         with tempfile.TemporaryDirectory() as d:  # the client may not write the fixture
             cache = Path(d) / "discogs_api"
             shutil.copytree(fx / "discogs_api", cache)
-            got = shown(cfg, run_check(cfg, row, replay_client(cfg, cache)))
+            got = run_check(cfg, row, replay_client(cfg, cache))
+        if data.get("variants"):  # what the pages make of run/variants.json on top of it
+            from crategoblin.web import variants, verdicts
+
+            pcfg = cfg["pressing"]
+            got = variants.foreign([got], {verdicts.rkey(row): data["variants"]}, verdicts.rkey,
+                                   True, (pcfg.get("home_countries") or ["US"])[0],
+                                   {**pcfg, **(cfg.get("variants") or {})})[0]
+        got = shown(cfg, got)
     bad = check(got, expect)
     return not bad, bad
 

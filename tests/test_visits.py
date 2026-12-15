@@ -150,15 +150,14 @@ def test_ending_a_visit_goes_to_the_list_and_leaves_no_record_controls(tmp_path,
     assert f'action="/visits/{vid}/end"' in page and 'id="file"' in page
     assert 'class="back" href="/visits" data-up="visits"' in page   # never to an older self
     assert ">Save</button>" not in page                             # a change saves itself
-    r = c.get(f"/visits/{vid}", follow_redirects=False)             # one page for the live one
-    assert r.status_code == 303 and r.headers["location"] == "/"
+    assert 'id="file"' in c.get(f"/visits/{vid}").text              # reopened from the list too
     r = c.post(f"/visits/{vid}/end", follow_redirects=False)
     assert r.headers["location"] == f"/visits?ended={vid}"
     page = c.get(r.headers["location"]).text
     assert "Basement Books: visit ended" in page and "live now" not in page
-    assert "visit ended" not in c.get("/visits").text
+    assert "Basement Books: visit ended" not in c.get("/visits").text
     over = c.get(f"/visits/{vid}").text
-    for gone in ('id="file"', "best-so-far", "/end", "RECORD"):
+    for gone in ('id="file"', 'class="best-so-far', "/end", "RECORD"):
         assert gone not in over, gone
     assert 'data-up="visits"' in over
     store = app.state.store

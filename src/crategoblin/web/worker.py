@@ -225,6 +225,11 @@ class Worker:
                     ruled.save(run, nxt, s.ruled(job.id))
             self.runner(job, s.video(job), nxt,
                         lambda stage, detail: s.update(job.id, stage=stage, detail=detail))
+            # asked again now: an answer may have been given while this ran
+            gone = ruled.lost(run, nxt, s.ruled(job.id))
+            if gone:
+                raise RuntimeError(f"it would lose {len(gone)} of your answers (at "
+                                   f"{', '.join(gone[:5])} s), so the list stays as it was")
             if prev.exists():
                 shutil.rmtree(prev)
             run.replace(prev)

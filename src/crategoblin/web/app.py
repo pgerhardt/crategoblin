@@ -1089,8 +1089,11 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
                              int(web.get("still_quality", 92)),
                              pick_width=int(web.get("still_pick_width", 0)),
                              max_change=float(web.get("still_max_change", 0)))
-        if out is None:
-            raise HTTPException(404)
+        if out is None:  # no video to cut it from (a live crate): the phone's own picture
+            if not (run / name).is_file():
+                raise HTTPException(404)
+            return FileResponse(run / name, media_type="image/jpeg",
+                                headers={"Cache-Control": "no-cache"})
         return FileResponse(out, media_type="image/jpeg",
                             headers={"Cache-Control": "max-age=86400"})
 

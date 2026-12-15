@@ -68,8 +68,9 @@ W = {
     "look_promo": "a white label, or “promotional copy” or “not for sale” on the label or cover",
     "look_misprint": "what is printed wrong on the label or cover",
     "foreign_on": "Flag valuable foreign pressings",
-    "foreign_help": "A pressing from another country can raise Check pressing when it is worth "
-                    "much more than the one from home. Off: it is listed under More instead.",
+    "foreign_help": "A pressing from another country can raise Check pressing when the video shows "
+                    "it is one and it is worth much more than the one from home. Otherwise it is "
+                    "listed under More.",
     "home_country": "Home country",
     "number_read": "not one Discogs lists for this album",
     "added": "Added by you: the app missed this one",

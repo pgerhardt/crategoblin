@@ -247,10 +247,10 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
         when, seconds = await run_in_threadpool(recorded, path)
         fresh = store.get(job.id)
         fields = {"received": got, "fingerprint": fp, "sha256": sha, "recorded": when,
-                  "rerun": "full", "error": ""}
+                  "rerun": "full" if lcfg.get("auto_redo", True) else "", "error": ""}
         if seconds:
             fields["seconds"] = seconds
-        if fresh.status == "done":
+        if fresh.status == "done" and fields["rerun"]:
             fields["status"] = "queued"  # a live crate still naming stills queues on close
         store.update(job.id, **fields)
         live.poke()

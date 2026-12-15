@@ -997,7 +997,7 @@ def read_rows(preds: list[dict], named: list[Priced], cfg: dict) -> list[Priced]
             continue
         read = _clear_read(e, cfg)
         if not read:
-            if e.get("unnamed") == "show":  # seen, not named (identify/unnamed.py)
+            if e.get("unnamed") == "show" and not _key(e):  # seen, not named (identify/unnamed.py)
                 out.append(_unnamed_row(e))
             continue
         artist, title, _ = read
