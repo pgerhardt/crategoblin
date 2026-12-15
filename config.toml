@@ -186,6 +186,8 @@ unsure_needs_title = true  # an answer it is unsure of needs a word of the title
 unsure_rivals = true       # ... and no other record of the act with the words that were read
 spelled_record = true      # a sure reading that picked nothing: the one record it spells out
 soundtrack_title = true    # ... or the one soundtrack with its long title (the cover names the actors)
+same_wording = true        # ... or the one with the same title words in another order ("No. 2" = "Number Two")
+printed_pick = true        # a sure pick worded differently, when its whole title or its number was read
 spelled_label = false      # ... 45s: the one single with the label number, act and side that were read
 
 [claude.effort]
@@ -776,6 +778,8 @@ merge_by_catno = true      # neighbours with the same catalog number read off th
 
 [singles.claude]
 spelled_label = true
+same_wording = false   # not measured on labels
+printed_pick = false
 unsure_rivals = false  # a label names one side of two: part of the filed title is normal
 
 [singles.vlm]

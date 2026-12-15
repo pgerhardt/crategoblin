@@ -400,6 +400,64 @@ def spelled_label(con, d: dict, entry: dict) -> catalog.Candidate | None:
     return next(iter(fits.values())) if len(fits) == 1 else None
 
 
+_NUMERAL = {"one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "i": "1", "ii": "2",
+            "iii": "3", "iv": "4", "v": "5"}
+DIGITS = set("123456789")
+_NO = {"no", "number", "vol", "volume", "the"}
+
+
+def _wording(title: str | None) -> list[str]:
+    """A title's words in any order, its number written one way ("Number Two ..." = "... No. 2")."""
+    return sorted(_NUMERAL.get(w, w) for w in vlm._fold(title or "").split() if w not in _NO)
+
+
+def same_wording(con, d: dict, entry: dict, cfg: dict) -> catalog.Candidate | None:
+    """The one record with the act and exactly the title words of a confident reading, which
+    the checks on close titles miss: "Barry Manilow I", "Number Two Greatest Western Hits"."""
+    said, act = _wording(d.get("title")), vlm._fold(str(d.get("artist") or ""))
+    words = {w for w in said if len(w) > 2}
+    if d.get("confident") is not True or len(said) < 3 or not act \
+            or 2 * len(_seen(entry, words)) < len(words):
+        return None
+    anon = act in vlm._COMPILATION or act == "various artists"
+    fits = {}
+    for q in (f"{d.get('artist')} {d.get('title')}", str(d.get("title"))):
+        for c in catalog.search(con, q, cfg.get("search_candidates", 20),
+                                cfg.get("fts_candidates", 300)):
+            who = vlm._fold(c.artist or "")
+            if not (who in vlm._COMPILATION if anon else fuzz.token_sort_ratio(act, who) >= 90):
+                continue
+            titles = [c.title]
+            # filed as "Barry Manilow", with "Barry Manilow I" only on some pressings
+            if c.kind == "master" and sorted([*_wording(c.title), *(set(said) & DIGITS)]) == said:
+                titles += [t for (t,) in con.execute(
+                    "SELECT DISTINCT title FROM releases WHERE master_id = ?", (int(c.id),))]
+            if any(_wording(t) == said for t in titles):
+                fits[f"{c.kind}{c.id}"] = c
+    return next(iter(fits.values())) if len(fits) == 1 else None
+
+
+def printed_pick(con, d: dict, entry: dict, c: catalog.Candidate) -> bool:
+    """A confident pick whose title the model worded differently, borne out by the print: the
+    text reader has every word of a long title ("Tour De Farce: American History ..."), or the
+    number read is on a pressing and the title read is part of the record's ("Tuxedo Junction")."""
+    from crategoblin.identify import merge
+
+    title, said = _title_words(c.title), _title_words(d.get("title"))
+    if d.get("confident") is not True or not said:
+        return False
+    if len(title) >= 4 and not vlm.edition_differs(d.get("title"), c.title) \
+            and _seen({"ocr_text": entry.get("ocr_text")}, title) == title:
+        return True
+    if len(said) < 2 or not said <= title:
+        return False
+    number = str((entry.get("vlm_read") or {}).get("catalog_number") or "")
+    bare = re.sub(r"^[A-Za-z]{1,3}[ -]?(?=\d{4})", "", number)  # "R 2050" is filed as 2050
+    key = {"release_id" if c.kind == "release" else "master_id": c.id}
+    return any(n and merge.carries_number(con, key, ({"vlm_read": {"catalog_number": n}},))
+               for n in {number, bare})
+
+
 _SCREEN = re.compile(r"soundtrack|motion picture|original cast|\bfilm\b", re.IGNORECASE)
 
 
@@ -451,6 +509,8 @@ def try_model(asker: Asker, con: sqlite3.Connection, crop: Path, entry: dict, cf
                     d, c, cfg.get("min_artist_ratio", 0), cfg.get("min_artist_name_len", 5))) \
                     or (vlm.readable(read) and vlm.spelled_out(read, c, cfg)):
                 return c, d
+            if cfg.get("printed_pick") and printed_pick(con, d, entry, c):
+                return c, d
             return None, {**d, "rejected": c.text}
         if attempt or not vlm.readable(d) or (vlm.readable(read) and _same_read(d, read)):
             return None, d
@@ -488,7 +548,8 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
                 and not d.get("upside_down"):
             c = spelled_record(con, d, e, cfg) or (
                 soundtrack(con, d, e, cfg) if cfg.get("soundtrack_title") else None) or (
-                spelled_label(con, d, e) if cfg.get("spelled_label") else None)
+                spelled_label(con, d, e) if cfg.get("spelled_label") else None) or (
+                same_wording(con, d, e, cfg) if cfg.get("same_wording") else None)
         e["claude_read"] = {k: d.get(k) for k in ("artist", "title", "choice",
                                                   "confident", "rejected")} if d else None
         if c is not None:
