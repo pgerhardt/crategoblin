@@ -1,9 +1,13 @@
+import Combine
 import SwiftUI
 
 /// Opens on Visits; Finds and Review are the web app's pages, Record and Crates the app's.
 struct RootView: View {
     @EnvironmentObject var live: LiveSession
     @State private var tab = "visits"
+    @State private var waiting = 0
+    @Environment(\.scenePhase) private var phase
+    private let tick = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
 
     var body: some View {
         TabView(selection: $tab) {
@@ -18,16 +22,25 @@ struct RootView: View {
                 .tag("record")
             WebTab(path: "/review")
                 .tabItem { Label("Review", systemImage: "checkmark.square") }
+                .badge(waiting)
                 .tag("review")
             CratesView(inSheet: false)
                 .tabItem { Label("Crates", systemImage: "square.stack.3d.up") }
                 .tag("crates")
         }
+        .task { await countWaiting() }
+        .onReceive(tick) { _ in Task { await countWaiting() } }
+        .onChange(of: phase) { _, p in if p == .active { Task { await countWaiting() } } }
         .onChange(of: tab) { _, now in
+            Task { await countWaiting() }
             // the camera runs only on the Record tab (and while a crate is being filmed)
             if now == "record" { live.camera.start() } else if !live.camera.recording {
                 live.camera.stop()
             }
         }
+    }
+
+    private func countWaiting() async {
+        if let n = await API.shared.reviewWaiting() { waiting = n }
     }
 }

@@ -149,6 +149,13 @@ final class API {
         try await call("/api/live/crates/\(id)/video")
     }
 
+    /// Review cards waiting (the web Review tab's red number); nil if the box can't say.
+    func reviewWaiting() async -> Int? {
+        struct W: Decodable { let waiting: Int }
+        let w: W? = try? await call("/api/review/waiting")
+        return w?.waiting
+    }
+
     /// A page of the web app (results, visit), for opening in Safari.
     func pageURL(_ path: String) -> URL? {
         guard let base = Settings.shared.base else { return nil }
