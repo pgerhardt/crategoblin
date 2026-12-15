@@ -19,6 +19,7 @@ import os
 import re
 import tempfile
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 PRICE = re.compile(r"(?:^|[\s\-—–~/])\$\s?(\d{1,3})(?:\.(\d\d))?$")
@@ -78,6 +79,49 @@ def price_of(lines: list[dict], cfg: dict) -> float | None:
     return price if 0 < price <= cfg.get("max_price", 300) else None
 
 
+def two_prices(lines: list[dict], cfg: dict) -> bool:
+    """The record behind shows its price too: nobody can say here which is whose."""
+    return len({m.group(0).strip(" -—–~/") for ln in lines if (m := PRICE.search(ln["text"]))
+                and ln["conf"] >= cfg.get("price_min_conf", 0.7)}) > 1
+
+
+ASK = (
+    "This photo shows records in a shop. Look at the upright record cover at the front. A shop "
+    "may have put a sticker or a small handwritten sticky note on it with its price. Read the "
+    'price on that note. Answer JSON only: {"price": "the price exactly as written, with its '
+    'dollar sign, or empty when there is no note or you cannot read the price"}. Do not guess.')
+PARTS = ((0.0, 1.0, 0.38, 0.85), (0.3, 1.0, 0.4, 0.8))  # x0, x1, y0, y1: the notes' place
+
+
+def ask_price(ask: Callable[[Path, str], str], picture: Path, cfg: dict) -> float | None:
+    """The price as the vision model reads it on two close-ups, when both say the same."""
+    import cv2
+
+    from crategoblin.identify.vlm import parse_json
+
+    im = cv2.imread(str(picture))
+    if im is None:
+        return None
+    h, w = im.shape[:2]
+    said, k = None, cfg.get("ask_scale", 2.2)
+    with tempfile.TemporaryDirectory() as tmp:
+        for n, (x0, x1, y0, y1) in enumerate(PARTS):
+            part = im[int(y0 * h):int(y1 * h), int(x0 * w):int(x1 * w)]
+            f = Path(tmp) / f"{n}.jpg"
+            cv2.imwrite(str(f), cv2.resize(part, None, fx=k, fy=k, interpolation=cv2.INTER_CUBIC),
+                        [cv2.IMWRITE_JPEG_QUALITY, 94])
+            try:
+                said_now = parse_json(ask(f, ASK)).get("price")
+            except OSError:  # the model is away: the price stays unread
+                return None
+            m = PRICE.fullmatch(str(said_now or "").strip())
+            price = int(m[1]) + int(m[2] or 0) / 100 if m else None
+            if not price or price > cfg.get("max_price", 300) or (n and price != said):
+                return None
+            said = price
+    return said
+
+
 def unread(lines: list[dict]) -> bool:
     """A shop's note is there (a grade, or a dollar sign) though no price came off it."""
     return any("$" in ln["text"] or GRADE.search(ln["text"]) for ln in lines)
@@ -119,15 +163,23 @@ def notes_of(lines: list[dict], cfg: dict) -> list[dict]:
                   else -1)
 
 
-def read_run(run: Path, crops: list[str], read: Callable[[Path], list[dict]], cfg: dict) -> dict:
-    """{crop: {"price", "notes", "unread"}} for every picture with a shop's note, kept in
-    run/storenotes.json. Nothing here goes back to the naming steps."""
+def read_run(run: Path, crops: list[str], read: Callable[[Path], list[dict]], cfg: dict,
+             ask: Callable[[Path, str], str] | None = None) -> dict:
+    """{crop: {"price", "notes"}} for every picture with a shop's note, kept in
+    run/storenotes.json. Nothing here goes back to the naming steps. Where the text reader
+    finds no price, `ask` (the vision model) gets a closer look."""
     found = {}
-    for crop in sorted(set(crops)):
-        if not (run / crop).exists():
-            continue
-        lines = look(read, run / crop, cfg)
-        price, notes = price_of(lines, cfg), notes_of(lines, cfg)
+    crops = [c for c in sorted(set(crops)) if (run / c).exists()]
+    seen = {c: look(read, run / c, cfg) for c in crops}
+    prices = {c: price_of(seen[c], cfg) for c in crops}
+    if ask:
+        missed = [c for c in crops if prices[c] is None and not two_prices(seen[c], cfg)]
+        with ThreadPoolExecutor(cfg.get("ask_workers", 2)) as ex:
+            prices.update(zip(missed, ex.map(lambda c: ask_price(ask, run / c, cfg), missed),
+                              strict=True))
+    for crop in crops:
+        lines, price = seen[crop], prices[crop]
+        notes = notes_of(lines, cfg)
         if price is not None or notes or unread(lines):
             found[crop] = {"price": price, "notes": notes}
     tmp = run / f"{FILE}.{os.getpid()}.tmp"

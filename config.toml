@@ -26,6 +26,10 @@ price_twice_from = 100   # from this price on, two of the three looks must read 
 max_price = 300
 note_min_conf = 0.85     # a note word read at least this well ...
 note_reach = 0.08        # ... and sure only this close to a price or a grade (share of the picture)
+ask = true               # where no price was read the vision model gets two close-ups; both must agree
+ask_side = 1280
+ask_scale = 2.2
+ask_workers = 2
 
 [two_pass]  # price in two passes to save Discogs requests (see rank.price_run)
 enabled = true

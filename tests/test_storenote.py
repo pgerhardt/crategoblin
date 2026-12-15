@@ -99,3 +99,27 @@ def test_the_run_keeps_its_notes_apart_from_the_names(tmp_path):
     sn.read_run(tmp_path, [crop, "gone.jpg"], read, {})
     assert json.loads((tmp_path / sn.FILE).read_text()) == {crop: {"price": 12.0, "notes": []}}
     assert sn.load(tmp_path / "nowhere") == {}
+
+
+def test_the_model_looks_closer_only_where_no_price_was_read(tmp_path):
+    np, cv2 = pytest.importorskip("numpy"), pytest.importorskip("cv2")
+    crops = [f"crop_000{i}_000{i}.0s.jpg" for i in range(5)]
+    for i, c in enumerate(crops):
+        cv2.imwrite(str(tmp_path / c), np.full((200, 100, 3), i * 40, np.uint8))
+    shade = lambda f: round(float(cv2.imread(str(f)).mean()) / 40)
+    text = {0: ["$12"], 1: [], 2: ["$4", "$5"], 3: [], 4: []}
+    read = lambda f: [{"text": t, "conf": 0.9, "box": [0.5, 0.5, 0.6, 0.6]}
+                      for t in text[shade(f)]]
+    asked = []
+
+    def ask(f, prompt):
+        i = shade(f)
+        asked.append(i)
+        if i == 4:
+            raise OSError("the model is away")
+        says = "$8" if i == 1 or asked.count(3) == 1 else "$3"     # picture 3: two answers
+        return json.dumps({"price": says})
+
+    got = sn.read_run(tmp_path, crops, read, {"ask_workers": 1}, ask)
+    assert {c: v["price"] for c, v in got.items()} == {crops[0]: 12, crops[1]: 8, crops[2]: None}
+    assert 0 not in asked and 2 not in asked        # read already; two prices: whose is it?

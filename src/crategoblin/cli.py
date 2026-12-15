@@ -255,8 +255,15 @@ def cmd_identify(args: argparse.Namespace) -> int:
         def read_notes() -> None:
             t0 = time.time()
             engine = ocr.rapidocr_engine(cfg["identify"].get("use_cuda", True))
+            near = None
+            if use_vlm and cfg["store_notes"].get("ask"):  # a closer look where no price was read
+                near = vlm.Client({**vcfg, "fill_hole": False,
+                                   "image_long_side": cfg["store_notes"].get("ask_side", 1280)},
+                                  run / "vlm_cache")
             found = storenote.read_run(run, [p["crop"] for p in preds if p.get("crop")], engine,
-                                       cfg["store_notes"])
+                                       cfg["store_notes"], near and near.ask)
+            if near:
+                near.save()
             print(f"store notes: {len(found)} pictures in {time.time() - t0:.1f}s", flush=True)
 
         notes = threading.Thread(target=read_notes, daemon=True, name="cg-store-notes")
