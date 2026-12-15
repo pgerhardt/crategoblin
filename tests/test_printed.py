@@ -16,17 +16,28 @@ def con():
         CREATE TABLE masters (master_id INTEGER PRIMARY KEY, artist TEXT, title TEXT, year INTEGER);
         CREATE TABLE releases (release_id INTEGER PRIMARY KEY, master_id INTEGER, artist TEXT,
             title TEXT, label TEXT, catno TEXT, country TEXT, year INTEGER);
+        CREATE VIRTUAL TABLE masters_fts USING fts5(artist, title);
         CREATE VIRTUAL TABLE releases_fts USING fts5(artist, title, label, catno);
     """)
     both = "Jacques Offenbach / Giacomo Meyerbeer - Boston Pops Orchestra, Arthur Fiedler"
     masters = [(1, both, "Gaîté Parisienne / Les Patineurs", 1955),
                (2, "Arthur Fiedler, Boston Pops Orchestra", "Gaite Parisienne", 1978),
-               (3, "Ray Conniff", "'S Continental", 1962)]
+               (3, "Ray Conniff", "'S Continental", 1962),
+               (4, "Horst Jankowski", "The Genius Of Jankowski!", 1964),
+               (5, "Horst Jankowski Featuring Die Jankowski Singers",
+                "More Genius Of Jankowski", 1965)]
     rows = [(11, 1, both, "Gaîté Parisienne / Les Patineurs", "RCA Victor Red Seal", "LM-1817"),
             (12, 1, "Jacques Offenbach", "Gaîté Parisienne", "RCA Victor Red Seal", "LM-1817"),
             (21, 2, "Arthur Fiedler", "Gaite Parisienne", "RCA Gold Seal", "AGL1-2701"),
-            (31, 3, "Ray Conniff", "'S Continental", "Columbia", "CS 8576")]
+            (31, 3, "Ray Conniff", "'S Continental", "Columbia", "CS 8576"),
+            (41, 4, "Horst Jankowski", "The Genius Of Jankowski!", "Mercury", "SR 60993"),
+            (51, 5, "Horst Jankowski", "More Genius Of Jankowski", "Mercury", "SR 61054"),
+            (52, 5, "Horst Jankowski Featuring Die Jankowski Singers",
+             "The Genius Of Jankowski", "Philips", "PDS-209"),
+            (61, None, "Someone", "Elsewhere", "RCA Victor", "LSP-1817")]
     c.executemany("INSERT INTO masters VALUES (?,?,?,?)", masters)
+    c.executemany("INSERT INTO masters_fts (rowid, artist, title) VALUES (?,?,?)",
+                  [m[:3] for m in masters])
     for r in rows:
         c.execute("INSERT INTO releases VALUES (?,?,?,?,?,?,'US',NULL)", r)
         c.execute("INSERT INTO releases_fts (rowid, artist, title, label, catno) "
@@ -64,3 +75,40 @@ def test_on_for_lps_and_off_for_45s():
     cfg = config.load()
     assert cfg["identify"]["printed_catno"]
     assert not config.for_kind(cfg, "45")["identify"]["printed_catno"]
+
+
+def line(text, x0, x1):
+    return {"text": text, "box": [x0, 0.4, x1, 0.42]}
+
+
+def test_a_number_cut_off_at_the_frame_edge_is_not_used(con):
+    e = named(crop="c.jpg")
+    assert printed.settle(con, [e], CFG, {"c.jpg": [line("LM-1817", 0.93, 0.998)]}) == 0
+    # at the left edge only letters in front can be missing: here no such number exists
+    assert printed.settle(con, [e], CFG, {"c.jpg": [line("LM-1817", 0.002, 0.06)]}) == 1
+
+
+def test_a_number_that_begins_several_longer_ones_on_the_label_is_not_used(con):
+    for i, n in ((71, "LM-18171"), (72, "LM-18172")):
+        con.execute("INSERT INTO releases VALUES (?,NULL,'X','Y','RCA Victor',?,'US',NULL)", (i, n))
+        con.execute("INSERT INTO releases_fts (rowid, artist, title, label, catno) "
+                    "VALUES (?,'X','Y','RCA Victor',?)", (i, n))
+    assert printed.settle(con, [named()], CFG) == 0
+
+
+def jankowski(**kw):
+    return named(artist="Horst Jankowski", title="The Genius Of Jankowski!", master_id="4",
+                 ocr_text="MERCURY | STEREO | THE GENIUS OF JANKOWSKI!", **kw)
+
+
+def test_the_genius_of_jankowski_is_not_more_genius_of_jankowski(con):
+    # neither without a number, nor with the other album's number in view
+    for text in ("MERCURY | STEREO", "MERCURY | SR 61054"):
+        e = {**jankowski(), "ocr_text": text}
+        assert printed.settle(con, [e], CFG) == 0 and e["master_id"] == "4"
+    # a foreign pressing filed under "More Genius ..." carries the title: the album whose own
+    # title it is wins, with the number cut off (IMG_5926 0:37.9) or read (IMG_5961 1:11)
+    for text in ("MERCURY | STEREO", "MERCURY | STEREO SR 60993"):
+        e = {**jankowski(), "artist": "Horst Jankowski Featuring Die Jankowski Singers",
+             "title": "The Genius Of Jankowski", "master_id": "5", "ocr_text": text}
+        assert printed.settle(con, [e], CFG) == 1 and e["master_id"] == "4"
