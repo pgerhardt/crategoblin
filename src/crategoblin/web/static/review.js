@@ -53,20 +53,29 @@
     clearTimeout(timer);
     timer = setTimeout(function () { toast.hidden = true; }, 6000);
   }
+  // only once the card is gone: its height moves everything below it, and a scroll begun
+  // before that ended past the next record
   function next(card) {
     var n = card.nextElementSibling;
     while (n && (n.hidden || n.dataset.v !== "0")) n = n.nextElementSibling;
-    if (n) n.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (n) n.scrollIntoView({ behavior: "instant", block: "start" });
+    return !!n;
   }
+  function chip(d) {  // the "(65)" of the list that is open
+    var a = document.querySelector('.chips [aria-current="true"]');
+    if (a) a.textContent = a.textContent.replace(/\((\d+)\)/, function (_, n) { return "(" + (Number(n) + d) + ")"; });
+  }
+  function unnamed(card) { return card.classList.contains("rv-blank"); }
   // the card leaves; Undo brings it back as it was and clears what was saved
   function leave(card, text, undo) {
-    next(card);
     card.hidden = true;
-    badge(-1); progress(1);
+    if (!next(card)) text += " That was the last one.";
+    badge(-1); progress(1); chip(-1);
     say(text, function () {
       undo().then(function () {
-        card.hidden = false; badge(1); progress(-1);
+        card.hidden = false; badge(1); progress(-1); chip(1);
         pressed(card, 0);
+        if (unnamed(card) && window.cgFixReset) window.cgFixReset(card.querySelector(".rv-fix"));
         card.scrollIntoView({ block: "start" });
       }).catch(function () { say("Not undone: no connection? Try again."); });
     });
@@ -110,8 +119,10 @@
       b.disabled = true;
       done.then(function () {
         b.disabled = false;
-        leave(card, SAID[act], function () {
-          var back = act === "repeat" || act === "none" ? mark(card, "row", "") : Promise.resolve();
+        leave(card, act === "dunno" && blank ? "No name given." : SAID[act], function () {
+          var back = act === "repeat" || act === "none" ? mark(card, "row", "")
+            : act === "unknown" && blank ? post("/jobs/" + card.dataset.job + "/unknown",
+              "remove=1&t=" + encodeURIComponent(card.dataset.rkey)) : Promise.resolve();
           return blank ? back.then(function () { return rate(card, 0); }) : back;
         });
       }).catch(function () { b.disabled = false; say("Not saved: no connection? Tap it again."); });

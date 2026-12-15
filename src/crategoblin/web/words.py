@@ -64,7 +64,6 @@ W = {
     "added_build": "Added from the video frame: the app missed this one, not yet confirmed by you",
     "rv_guess": "The app's guess, read off the cover. Not saved: pick a match or change it.",
     "rv_clear": "Clear the text",
-    "rv_name_it": "Tell us what it is if you know.",
     "rv_marked_wrong": "Marked wrong. Tell us what it is if you know.",
     "rv_what": "What is it?",
     "rv_find_ph": "Title, artist, catalog number or Discogs link",

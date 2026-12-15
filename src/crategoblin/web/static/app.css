@@ -238,7 +238,7 @@ button { font: inherit; }
 .nbrs a { color: inherit; }
 /* Review: one record per card */
 .rv-top { position: sticky; top: 0; background: var(--bg); z-index: 2; }
-.rv { border-bottom: 1px solid var(--line); padding: 8px 0 22px; scroll-margin-top: 60px; }
+.rv { border-bottom: 1px solid var(--line); padding: 8px 0 22px; scroll-margin-top: 78px; }
 .rv-n { margin: 0 0 6px; font-size: 13px; }
 .rv-pics { display: grid; gap: 6px; grid-template-columns: 1fr 1fr; }
 .rv-pics a:first-child { grid-column: 1 / -1; }
@@ -488,8 +488,10 @@ body.sheet-open { overflow: hidden; }
 .fm-preview { border: 1px solid var(--line); border-radius: 8px; padding: .5rem .75rem; margin: .5rem 0; background: var(--card); }
 .fm-preview p { margin: .25rem 0; }
 .fm-typed { text-align: left; }
-.rv-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(5rem + env(safe-area-inset-bottom)); background: var(--fg); color: var(--bg); padding: .6rem 1rem; border-radius: 8px; z-index: 50; max-width: 90vw; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
-.rv-toast .linkish { color: var(--bg); font-weight: 600; margin-left: .5rem; }
+.rv-toast { position: fixed; left: 16px; right: 16px; margin: 0 auto; width: fit-content; bottom: calc(5rem + env(safe-area-inset-bottom)); background: var(--fg); color: var(--bg); padding: .3rem 1rem; border-radius: 8px; z-index: 50; max-width: 560px; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.rv-toast .linkish { color: var(--bg); font-weight: 600; margin-left: .5rem; min-height: 44px; min-width: 44px; }
+.rv .fm-use { width: 100%; min-height: 48px; margin: 8px 0 4px; font-size: 16px; font-weight: 600; border: 0; border-radius: 10px;
+  background: var(--fg); color: var(--bg); }
 
 .rv-press{margin:.75rem 0}
 .rv-press h3{margin:.25rem 0 .5rem}
