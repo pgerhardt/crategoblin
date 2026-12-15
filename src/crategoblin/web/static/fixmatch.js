@@ -48,7 +48,7 @@
       b.className = "fm-item";
       b.dataset.ref = c.ref;
       b.dataset.name = c.artist + " - " + c.title;
-      b.dataset.detail = [c.label, c.year].filter(function (x) { return x; }).join(", ");
+      b.dataset.detail = line(c);
       b.dataset.price = c.price || "";
       if (c.thumb) {
         var img = document.createElement("img");
@@ -73,10 +73,10 @@
     });
     var li2 = document.createElement("li"), typed = document.createElement("button");
     typed.type = "button"; typed.className = "fm-item fm-typed linkish";
-    typed.dataset.ref = ""; typed.dataset.name = q;
+    typed.dataset.ref = ""; typed.dataset.name = q; typed.dataset.detail = "";
     typed.textContent = "Use \u201c" + q + "\u201d as the name (not linked to Discogs)";
     li2.appendChild(typed); ul.appendChild(li2);
-    clearTimeout(form.cgLook);
+    clearTimeout(form.cgLook); form.cgAbout = {};
     form.cgLook = setTimeout(function () { look(form, results); }, 700);  // typing has stopped
   }
   function el(tag, cls, text) {
@@ -100,7 +100,13 @@
       if (g.length < 2) return;
       fetch("/jobs/" + at.job + "/alike?refs=" + g.map(function (c) { return c.ref; }).join(","),
         { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : {}; })
-        .then(function (d) { if (d.each && item(g[0].ref)) alike(ul, g, d, item); }).catch(function () {});
+        .then(function (d) {
+          if (!d.each || !item(g[0].ref)) return;
+          alike(ul, g, d, item);
+          Object.keys(d.each).forEach(function (r) { form.cgAbout[r] = d.each[r]; });
+          var open = ul.querySelector(".fm-preview:not([hidden])");
+          if (open && open.cgRef in form.cgAbout) about(open, form.cgAbout[open.cgRef]);
+        }).catch(function () {});
     });
     results.slice(0, 6).forEach(function (c) {
       var b = item(c.ref), box = b && b.querySelector(".fm-blank");
@@ -118,7 +124,7 @@
     if (d.same) head.appendChild(el("span", "quiet", (n === 2 ? "Both: " : "All: ") + d.same));
     if (d.either) {
       var e = el("button", "fm-either", "Any of these: name it, leave the pressing open");
-      e.type = "button"; e.dataset.ref = d.either; e.dataset.name = g[0].artist + " - " + g[0].title;
+      e.type = "button"; e.dataset.ref = d.either; e.dataset.detail = ""; e.dataset.name = g[0].artist + " - " + g[0].title;
       head.appendChild(e);
     }
     ul.insertBefore(head, top);
@@ -161,7 +167,7 @@
   });
   // `whole`: only entries with every word (for the app's guess); else the closest, with why
   function find(at, q, whole) {
-    return fetch("/jobs/" + at.job + "/fixsearch?q=" + encodeURIComponent(q) + (whole ? "&whole=1" : ""), { credentials: "same-origin" })
+    return fetch("/jobs/" + at.job + "/fixsearch?q=" + encodeURIComponent(q) + (whole ? "&whole=1" : "&rk=" + encodeURIComponent(at.rkey)), { credentials: "same-origin" })
       .then(function (r) { return r.ok ? r.json() : { results: [] }; })
       .then(function (d) { var all = d.results || []; all.heads = d.heads; return all; });
   }
@@ -236,30 +242,50 @@
     }, 200);
   });
   function blank(form) { return !!form.closest(".rv-blank"); }
+  function about(box, x) {
+    var f = box.querySelector(".fm-about"), use = box.querySelector(".fm-use");
+    f.textContent = "";
+    if (x.note) { var d = el("span"); d.appendChild(el("b", "", "Sets it apart: ")); d.appendChild(document.createTextNode(x.note)); f.appendChild(d); }
+    f.appendChild(el("span", "", x.about));
+    f.appendChild(el("span", "", "Matrix: " + (x.matrix || "none listed on Discogs")));
+    var l = el("span", "quiet", x.price ? "From " + x.price + " \u00b7 " : ""), a = el("a", "fm-out", "Release " + x.id);
+    a.href = "https://www.discogs.com/release/" + x.id; a.target = "_blank"; a.rel = "noopener noreferrer";
+    l.appendChild(a); f.appendChild(l);
+    if (use) use.scrollIntoView({ block: "nearest" });
+  }
   function preview(form, b) {
-    var box = form.parentNode.querySelector(".fm-preview");
-    if (!box) {
-      box = document.createElement("div");
-      box.className = "fm-preview";
-      listOf(form).after(box);
-    }
+    // right under the row that was tapped, which stays marked
+    var ul = listOf(form), box = ul.querySelector(".fm-preview") || el("div", "fm-preview"), li = b.closest("li");
+    ul.querySelectorAll("li.on").forEach(function (x) { x.classList.remove("on"); });
+    li.classList.add("on");
+    li.insertBefore(box, b.nextSibling);
     box.textContent = "";
     var p = document.createElement("p");
     var name = b.dataset.name.replace(" - ", " \u2013 ");
     p.appendChild(document.createTextNode(blank(form) ? "Name it: " : "Change to: "));
     var strong = document.createElement("strong"); strong.textContent = name; p.appendChild(strong);
-    if (b.dataset.detail) p.appendChild(document.createTextNode(" (" + b.dataset.detail + ")"));
-    box.appendChild(p);
-    var pr = document.createElement("p"); pr.className = "quiet";
-    pr.textContent = b.dataset.ref ? (b.dataset.price || "Price looked up once you use it.")
-      : "Saved as a name only: no Discogs link and no price.";
-    box.appendChild(pr);
+    box.appendChild(p); box.cgRef = b.dataset.ref;
+    // what to check against the label in hand: label and number, matrix, what sets it apart
+    var facts = el("div", "fm-about"); box.appendChild(facts);
+    facts.appendChild(el("span", "", b.dataset.detail));
+    if (b.dataset.ref[0] === "m") facts.appendChild(el("span", "quiet", "The album; its pressing stays open."));
+    var at = where(form), known = (form.cgAbout || {})[b.dataset.ref];
+    if (known) about(box, known);
+    else if (at && b.dataset.ref[0] === "r") {
+      fetch("/jobs/" + at.job + "/alike?refs=" + b.dataset.ref, { credentials: "same-origin" })
+        .then(function (r) { return r.ok ? r.json() : {}; }).then(function (d) {
+          var x = (d.each || {})[b.dataset.ref];
+          if (x && box.cgRef === b.dataset.ref && !box.querySelector(".fm-out")) about(box, x);
+        }).catch(function () {});
+    }
+    if (!b.dataset.ref) box.appendChild(el("p", "quiet", "Saved as a name only: no Discogs link and no price."));
     var use = document.createElement("button");
     use.type = "button"; use.className = "fm-use"; use.textContent = "Use this match";
     use.dataset.ref = b.dataset.ref; use.dataset.name = b.dataset.name;
     box.appendChild(use);
     box.hidden = false;
     use.focus({ preventScroll: true });
+    use.scrollIntoView({ block: "nearest" });  // clear of the tab bar (scroll-margin, app.css)
   }
   document.addEventListener("click", function (e) {
     var it = e.target.closest && e.target.closest(".fm-item");
@@ -270,8 +296,8 @@
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest(".fm-use");
     if (!b) return;
-    var box = b.closest(".fm-preview"), form = box.parentNode.querySelector("form.sh-fix, form.rv-fix");
-    var ul = listOf(form), at = where(form);
+    var box = b.closest(".fm-preview"), ul = box.closest(".fm-list"), form = ul.previousElementSibling;
+    var at = where(form);
     if (!at) return;
     var said_at = at.host.querySelector(".sh-saved, .rv-saved");
     var body = "rkey=" + encodeURIComponent(at.rkey) + "&verdict=-1&correction=" +

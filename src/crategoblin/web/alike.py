@@ -45,7 +45,7 @@ def _cut(s: str, n: int) -> str:
     """Whole sentences up to `n` letters (at least the first, cut if it must be)."""
     out = ""
     for x in _sentences(s):
-        if out and len(out) + len(x) > n:
+        if out and len(out) + 1 + len(x) > n:
             break
         out = f"{out} {x}".strip()
     return out if len(out) <= n else out[:n].rsplit(" ", 1)[0] + "\u2026"
@@ -71,10 +71,16 @@ def compare(rels: dict[str, dict]) -> dict:
         tell = tell or bool(SEEN.search(own))
         diff = [[k, f[ref][k] or "not given"] for k in differ if k in PARTS]
         if any(_same(x) not in shared for n in notes.values() for x in n):
-            diff.append(["Notes", (own[:420] + ("…" if len(own) > 420 else "")) or "nothing more"])
+            diff.append(["Notes", (own[:420] + ("…" if len(own) > 420 else "")) or "nothing that differs"])
         diff += [[k, f[ref][k] or "not given"] for k in differ if k not in PARTS]
-        com = d.get("community") or {}
-        each[ref] = {"diff": diff, "have": com.get("have") or 0, "want": com.get("want") or 0,
+        com = d.get("community") or {}  # and, for the confirm box, a few lines to check against
+        mx = ", ".join(filter(None, (f[ref]["On the label"], f[ref]["Run-out"])))
+        if not mx and re.search(r"matrix|run.?out", str(d.get("notes") or ""), re.IGNORECASE):
+            mx = "in its notes on Discogs"
+        first = [x for x in _sentences(own) if SEEN.search(x)] or _sentences(own)
+        about = [f[ref]["Label"], f[ref]["Country"], f[ref]["Year"], f[ref]["Format"]]
+        each[ref] = {"about": " \u00b7 ".join(x for x in about if x), "matrix": _cut(mx, 90),
+                     "note": _cut(first[0], 220) if first and len(rels) > 1 else "", "diff": diff, "have": com.get("have") or 0, "want": com.get("want") or 0,
                      "lowest": d.get("lowest_price"), "for_sale": d.get("num_for_sale") or 0,
                      "pictures": min(6, len(d.get("images") or [])), "id": str(d.get("id") or ref[1:])}
     return {"same": " · ".join(same), "tell": tell, "each": each}

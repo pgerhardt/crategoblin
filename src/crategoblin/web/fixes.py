@@ -143,7 +143,8 @@ class Fixes:
         self.near, self.typed, self.ncfg = None, None, ncfg
         if self.has_fmt and ncfg.get("enabled", False):
             self.near = Closest(self.kinds, self._lock, ncfg, root / sides if sides else None)
-            self.typed = Typed(self.near, ncfg)
+            details = (cfg.get("catalog") or {}).get("details_db")
+            self.typed = Typed(self.near, ncfg, root / details if details else None)
 
     def _fts(self, query: str) -> list[tuple]:
         if self.db is None:
@@ -286,13 +287,13 @@ class Fixes:
                 out.append(self._cand({**rs[0], "master_pick": False, "pick": g}, False))
         return out
 
-    def loose(self, q: str, kind: str = "lp", limit: int = 8) -> tuple[list[dict], dict]:
+    def loose(self, q: str, kind: str = "lp", limit: int = 8, seen: str = "") -> tuple[list[dict], dict]:
         """What the owner typed: (entries, {index: heading}), the closest first, each with why
         (web/typed.py); empty only when no word of it is in the catalog."""
         if self.typed is None or parse_ref((q or "").strip()[:200]):
             return self.search(q, kind, limit), {}
         out, whole = [], False
-        for ref, _r, why, every in self.typed.find((q or "")[:400], kind, limit):
+        for ref, _r, why, every in self.typed.find((q or "")[:400], kind, limit, seen):
             e = self.entry(ref, kind)
             if e:
                 whole = every if not out else whole
@@ -314,14 +315,14 @@ class Fixes:
         names the record with the pressing left open, when they are one album."""
         es = [e for e in (self.entry(r, kind) for r in refs) if e]
         rels = {e["pick"]: d for e in es if (d := self.release(e["release_id"]))}
-        if len(rels) < 2:
+        if not rels:
             return {}
         out = alike.compare(rels)
         for x in out["each"].values():
             v = x.pop("lowest")
             x["price"] = f"${v:,.2f}" if v is not None else ""
         albums = {e["master_id"] for e in es}
-        m = albums.pop() if len(albums) == 1 else ""
+        m = albums.pop() if len(albums) == 1 and len(rels) > 1 else ""
         out["either"] = f"m{m}" if m not in ("", "0") else ""
         return out
 

@@ -116,6 +116,9 @@ a { color: inherit; }
 
 /* tabs: Finds · Record · Visits */
 body.tabbed main { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+/* whatever is scrolled or tabbed to stops clear of the tab bar, and of a sheet's own bar */
+html { scroll-padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+.sheet-panel { scroll-padding: 64px 0 calc(104px + env(safe-area-inset-bottom)); }
 .tabs { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-around;
   align-items: center; padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
   background: var(--card); border-top: 1px solid var(--line); z-index: 5; }
@@ -238,7 +241,8 @@ button { font: inherit; }
 .nbrs a { color: inherit; }
 /* Review: one record per card */
 .rv-top { position: sticky; top: 0; background: var(--bg); z-index: 2; }
-.rv { border-bottom: 1px solid var(--line); padding: 8px 0 22px; scroll-margin-top: 78px; }
+html:has(.rv-top) { scroll-padding-top: 66px; }  /* clear of it */
+.rv { border-bottom: 1px solid var(--line); padding: 8px 0 22px; scroll-margin-top: 12px; }
 .rv-n { margin: 0 0 6px; font-size: 13px; }
 .rv-pics { display: grid; gap: 6px; grid-template-columns: 1fr 1fr; }
 .rv-pics a:first-child { grid-column: 1 / -1; }
@@ -269,7 +273,7 @@ button { font: inherit; }
 .rv-fix input:placeholder-shown + .rv-clear { display: none; }
 .rv-guess { margin: 8px 0 0; }
 .rv-guess:not([hidden]) + .rv-fix input { border-style: dashed; font-style: italic; }
-.rv-wrong { scroll-margin-top: 84px; }
+.rv-wrong { scroll-margin-top: 18px; }
 .fm-head { padding: 10px 4px 2px; }
 .rv-fix input { flex: 1; min-width: 0; min-height: 44px; font-size: 16px; padding: 0 44px 0 10px; }
 .rv-saved { min-height: 1em; margin: 6px 0 0; font-size: 13px; }
@@ -448,6 +452,10 @@ body.sheet-open { overflow: hidden; }
 .fm-text { display: flex; flex-direction: column; min-width: 0; }
 .fm-text strong, .fm-text .quiet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fm-none { padding: 8px 4px; }
+.fm-about { display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 1.35; }
+.fm-about .fm-out { padding: 2px 0; }
+.fm-use { scroll-margin: 220px 0 8px; }
+.fm-list li.on { background: #2f6fed1f; box-shadow: inset 4px 0 0 #2f6fed; padding: 0 6px 6px 10px; border-radius: 6px; }
 .fm-alike { display: flex; flex-direction: column; gap: 4px; padding: 10px 4px; }
 .fm-either { min-height: 44px; margin-top: 4px; }
 .fm-diff { font-size: 14px; line-height: 1.35; white-space: normal; }

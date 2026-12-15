@@ -30,6 +30,13 @@ def test_a_song_on_a_45_finds_it(fx):  # noqa: F811
     assert out[0]["ref"] == "m40"
 
 
+def test_a_number_alone_does_not_beat_the_words_and_the_label_read_helps(fx):  # noqa: F811
+    out, _ = fx.loose("420 burgess", "45")  # 420 is George Hamilton IV's number
+    assert out[0]["ref"] == "m60"
+    out, _ = fx.loose("blues", "45", seen="TOPS | 45-R297-49 | 1956")
+    assert out[0]["ref"] == "r4" and out[0]["why"].endswith("45-R297-49 is on yours")
+
+
 def test_numbers_and_one_letter_off():
     assert "ed2001" in typed.numbers("Sam's Song Deca ED 2001") and typed.numbers("Vol. 2") == []
     assert {"decca", "dcea", "dec"} <= typed.one_off("deca") and "deca" not in typed.one_off("deca")
@@ -50,6 +57,20 @@ MESSY = [  # what was typed, the kind of crate, the Discogs entries it may stand
     ("Pickwick SPC 3543", "lp", {"m1365936"}),
     ("spc3543 motown", "lp", {"m1365936"}),
 ]
+
+
+def test_a_matrix_number_with_the_artist_on_the_real_catalog():
+    """pmg, 2026-12-15: "s-102 crosby", on the card whose label also reads ED 2001."""
+    root, cfg = Path(os.environ.get("CG_DATA_ROOT", ROOT)), config.load()
+    if not all((root / cfg["catalog"][k]).exists() for k in ("db_path", "sides_db", "details_db")):
+        pytest.skip("the full catalog is not here")
+    f = Fixes({**cfg, "discogs": {}}, root, client=FakeRel({}), cached=FakeRel({}))
+    seen = "MELODY | (S-102) | DECCA RECORDS, | ED 2001 | THE MOON WAS YELL"
+    for q in ("s-102 crosby", "crosby s102", "S 102 Crosby", "s-102"):
+        out, _ = f.loose(q, "45", seen=seen)
+        assert {c["ref"] for c in out[:2]} == {"r8939276", "r11941887"}, q
+    out, _ = f.loose("s-102 crosby", "45")
+    assert all("Crosby" in c["artist"] for c in out[:3]) and out[0]["why"] == "matrix S-102"
 
 
 def test_messy_text_on_the_real_catalog():

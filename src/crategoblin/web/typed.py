@@ -6,10 +6,12 @@ and a catalog number anywhere in the text lists the pressings that carry it. Eac
 why it is there. Local catalog only; [name_search] in config.toml."""
 from __future__ import annotations
 
+import json
 import math
 import re
 import sqlite3
 from itertools import combinations
+from pathlib import Path
 
 from rapidfuzz import fuzz
 
@@ -28,6 +30,12 @@ def tokens(s: str) -> list[str]:
 
 def _plain(s: str) -> str:
     return " ".join(re.findall(r"[^\W_]+", (s or "").lower()))
+
+
+def as_typed(q: str, k: str) -> str:
+    """The number `k` (spaces and hyphens out) as the text has it: "S-102" for s102."""
+    m = re.search(r"[\W_]*".join(map(re.escape, k)), q, re.IGNORECASE)
+    return m.group().upper() if m else k.upper()
 
 
 def numbers(q: str) -> list[str]:
@@ -54,8 +62,10 @@ def one_off(w: str) -> set[str]:
 
 
 class Typed:
-    def __init__(self, near: Closest, cfg: dict):
+    def __init__(self, near: Closest, cfg: dict, details: Path | None = None):
         self.near, self.cfg = near, cfg
+        self.details = (sqlite3.connect(f"file:{details}?mode=ro", uri=True, check_same_thread=False)
+                        if details and details.is_file() else None)
         self._n: dict[str, int] = {}
         with near.lock:
             try:
@@ -105,9 +115,25 @@ class Typed:
                         rows[r[0]], has[r[0]] = r, k
         return rows, has
 
-    def find(self, q: str, kind: str = "lp", limit: int = 8) -> list[tuple[str, tuple, str, bool]]:
+    def _matrix(self, q: str, ids: list[int]) -> dict[int, tuple[int, str]]:
+        """{release id: (album, number)} of `ids` whose matrix or run-out is in the text."""
+        want, out = {k for k in numbers(q) if any(c.isalpha() for c in k) or len(k) > 4}, {}
+        digits = {max(re.findall(r"\d+", k), key=len) for k in want}
+        if not want or self.details is None:
+            return out
+        like = " or ".join(f"identifiers like '%{d}%'" for d in sorted(digits))
+        for rid, album, js in self._in(self.details, "select release_id, master_id, identifiers "
+                                       f"from details where ({like}) and release_id in", ids):
+            for x in json.loads(js or "[]"):
+                k = _key(x.get("value"))
+                if k in want and "matrix" in (x.get("type") or "").lower():
+                    out[rid] = (album or 0, k)
+        return out
+
+    def find(self, q: str, kind: str = "lp", limit: int = 8, seen: str = "") -> list[tuple[str, tuple, str, bool]]:
         """[(ref, release row, why, has every word)], the closest first; a pressing for a catalog number, else
-        the album."""
+        the album. `seen`: what the app read off the label or cover, parts between "|"; it only
+        helps order what the typed words find."""
         if not self.ok:
             return []
         single = kind == "45"
@@ -132,7 +158,7 @@ class Typed:
                 said.append('"' + " ".join(w) + '"')
         asks = said + asks
         for a in dict.fromkeys(asks + pairs + few):
-            rows.update({r[0]: r for r in self.near._match(a, 300)})
+            rows.update({r[0]: r for r in self.near._match(a, 300, ranked=len(words) < 3)})
         if self.near.sides is not None:
             ids: dict[int, None] = {}
             for a in dict.fromkeys(asks + pairs):
@@ -141,23 +167,74 @@ class Typed:
                     (a,)))
             rows.update({r[0]: r for r in self._in(self.near.con, f"select {COLS} from releases r "
                         "where r.release_id in", [i for i in ids if i not in rows][:3000])})
+        # a matrix number: among the releases that have a typed word
+        pool = set(rows)
+        if numbers(q) and self.details is not None:
+            for w in [x for x in known if not any(c.isdigit() for c in x)][:3]:
+                if n[w] <= self.cfg.get("matrix_words", 12000):
+                    pool |= {r[0] for r in self.near._ask(self.near.con, "select rowid from "
+                             "releases_fts where releases_fts match ?", (alt[w],))}
+        matrix = self._matrix(q, list(pool))
+        albums = {a: k for a, k in matrix.values() if a}
+        on, parts = {}, [p for p in seen.split("|") if any(c.isdigit() for c in p)][:12]
+        for part in parts:  # catalog numbers read off this record
+            got_rows, its = self._numbered(part)
+            for i, k in its.items():
+                if any(c.isalpha() for c in k) or len(k) > 4:  # a bare "2001" may be a year
+                    on[i], rows[i] = as_typed(part, k), got_rows[i]
+        more = [i for i in matrix if i not in rows]
+        rows.update({r[0]: r for r in self._in(self.near.con, f"select {COLS} from releases r "
+                                               "where r.release_id in", more)})
+        rows.update({r[0]: r for r in self._in(self.near.con, f"select {COLS} from releases r "
+                                               "where r.master_id in", list(albums))})
+        read = set(tokens(seen)) - FILLER
         songs = dict(self._in(self.near.sides, "select release_id, tracks from sides where "
                               "release_id in", list(rows))) if self.near.sides is not None else {}
         whole = _plain(q)
-        got = [(*self._score(r, words, spell, weight, songs.get(i, ""), has.get(i, ""), single,
-                               whole), r)
-               for i, r in rows.items()]
+        got, typed_no = [], _key(q)
+        only = typed_no in numbers(q) and any(typed_no in numbers(x) for x in parts)
+        for i, r in rows.items():
+            mine, said = songs.get(i, ""), has.get(i, "")
+            num = self._number(q, i, r, has, matrix, albums)
+            sc, why, every = self._score(r, words, spell, weight, mine, said, num, single, whole)
+            if i in on:
+                # typed only a number that was read off this record: its other number decides
+                sc += (0 if said else 2.5) if only else self.cfg.get("read_number", 0.35) if sc > 0.15 else 0.1
+                why = why if said else f"{on[i]} is on yours" if only else f"{why}, {on[i]} is on yours"
+            if read:
+                t = set(tokens(f"{r[2]} {r[3]} {mine} {r[4]}")) - FILLER
+                sc += self.cfg.get("read_words", 0.15) * len(t & read) / max(3, len(t))
+            got.append((sc, why, every, r))
         got.sort(key=lambda x: (-x[0], x[3][0]))
+        named = {**on, **has}
+        has = {**named, **matrix}  # shown as the pressing, not the album
         out: list[tuple[str, tuple, str, bool]] = []
         for s, why, every, r in got:
             ref = f"m{r[1]}" if r[1] and r[0] not in has else f"r{r[0]}"
             if s <= 0 or s < self.cfg.get("at_least", 0.35) * got[0][0]:
                 break
-            if all(ref != o[0] and (r[0] in has or not r[1] or r[1] != o[1][1]) for o in out):
+            if all(ref != o[0] and (r[0] in has or not r[1] or r[1] != o[1][1]
+                                    or o[1][0] not in named) for o in out):
                 out.append((ref, r, why, every))
                 if len(out) == limit:
                     break
         return out
+
+    def _number(self, q, i, r, has, matrix, albums) -> tuple[float, str]:
+        """What a number in the text is worth on this release, and how to say it."""
+        c = self.cfg
+        if i in has:
+            k = has[i]
+            year = len(k) == 4 and k.isdigit() and k[:2] in ("19", "20")
+            full = any(x.isalpha() for x in k) or len(k) > 4
+            return c.get("number_bonus", 1.0) * (1 if full else 0.2 if year else 0.6), (
+                "same catalog number")
+        if i in matrix:
+            return c.get("matrix_bonus", 0.9), f"matrix {as_typed(q, matrix[i][1])}"
+        if r[1] in albums:
+            return c.get("matrix_album", 0.7), (
+                f"matrix {as_typed(q, albums[r[1]])} on another pressing of it")
+        return 0.0, ""
 
     def _in(self, con, sql: str, ids: list[int]) -> list[tuple]:
         out = []
@@ -167,7 +244,7 @@ class Typed:
         return out
 
     def _score(self, r: tuple, words, spell, weight, songs: str, num: str,
-               single: bool, whole: str) -> tuple[float, str, bool]:
+               number: tuple[float, str], single: bool, whole: str) -> tuple[float, str, bool]:
         c = self.cfg
         where = {"artist": set(tokens(r[2])), "title": set(tokens(r[3])), "song": set(tokens(songs)),
                  "label": set(tokens(r[4])), "number": set(tokens(r[5]))}
@@ -182,11 +259,13 @@ class Typed:
                     break
         total = sum(weight.values()) or 1
         s /= total
-        if num:
-            letters = any(x.isalpha() for x in num)
-            year = len(num) == 4 and num.isdigit() and num[:2] in ("19", "20")
-            s += 1 if num == _key(whole) else 0  # nothing but the number was typed
-            s += c.get("number_bonus", 1.0) * (1 if letters or len(num) > 4 else 0.2 if year else 0.6)
+        if number[0]:
+            if num and num == _key(whole):
+                s += 1  # nothing but the number was typed
+            others = [w for w in words if not any(x.isdigit() for x in w) and not (num and w in num)]
+            alone = others and not any(w in ws for ws in hit.values() for w in others)
+            # a number alone, when other words were typed that this one has none of, says little
+            s += number[0] * (c.get("number_alone", 0.35) if alone else 1)
         text = " ".join(words)
         s += 0.1 * fuzz.token_set_ratio(text, f"{r[2]} {r[3]} {songs}".lower()) / 100
         best = 0.0  # a title or song typed whole, alone or with the artist
@@ -195,11 +274,12 @@ class Typed:
             if x:
                 best = max(best, fuzz.ratio(whole, x), fuzz.ratio(whole, f"{_plain(r[2])} {x}"),
                            95 if len(x) > 5 and f" {x} " in f" {whole} " else 0)
+        best = max(best, 0.9 * fuzz.ratio(whole, _plain(r[2])))
         s += c.get("whole_title", 0.3) * (best / 100) ** 2
         s -= 0.05 * min(1, len(where["title"] | where["artist"]) / 30)  # all else equal, the plainer
         s += c.get("format_bonus", 0.08) if (r[8] == "LP") != single else 0
         s += c.get("home_bonus", 0.03) if r[7] == c.get("home", "US") else 0
-        why = ("same catalog number" if num else "has this song" if len(hit.get("song", [])) > 1
+        why = (number[1] if number[1] else "has this song" if len(hit.get("song", [])) > 1
                else "title and artist match" if "title" in hit and "artist" in hit
                else "title matches" if "title" in hit else "artist matches" if "artist" in hit
                else "label matches" if "label" in hit else "has some of these words")
