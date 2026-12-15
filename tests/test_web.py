@@ -285,3 +285,12 @@ def test_a_misprint_shows_only_for_a_known_misprint_pressing(tmp_path):
             return {"formats": [{"text": "", "descriptions": ["7\"", "Misprint"]}]}
     m2 = Misprints(db, {}, cached=Cached())
     assert m2.why({"kind": "release", "id": "4661894"}).startswith("Discogs lists")
+
+
+def test_a_copy_fact_marks_one_copy_in_one_crate():
+    from crategoblin.web import copyfact
+    cfg = {"rulings": [{"job": "j1", "t": 81.9, "label": "Loose disc", "text": "in front of X"}]}
+    got = copyfact.annotate("j1", [{"t": 81.9}, {"t": 12.0}, {"t": None}], cfg)
+    assert [r.get("copy_fact") for r in got] == ["Loose disc: in front of X", None, None]
+    assert "copy_fact" not in copyfact.annotate("j2", [{"t": 81.9}], cfg)[0]  # another crate
+    assert "copy_fact" not in copyfact.annotate("j1", [{"t": 81.9}], None)[0]

@@ -120,3 +120,18 @@ def test_an_old_cant_tell_answer_reads_as_unanswered():
     upside.rule([r], {"5.0": "held"}, lambda x: "5.0", None)
     assert r["held"] and r["check_pressing"]
     assert [v for v, _ in upside.choices(r)] == ["1", "held"]
+
+
+def test_all_records_lists_the_sure_ones_too(tmp_path):
+    """Review queues only unsure records; "All records" shows a visit's every record."""
+    app, c, job, _ = crate(tmp_path)
+    c.get("/visits", headers=ALICE)  # files the loose video into a visit
+    vid = app.state.store.db.execute("select visit from crates where job = ?",
+                                     (job,)).fetchone()[0]
+    waiting = cards(c.get(f"/review?visit={vid}", headers=ALICE).text)
+    every = cards(c.get(f"/review?visit={vid}&show=all", headers=ALICE).text)
+    assert set(waiting) < set(every)
+    assert every == sorted(every, key=lambda x: float(x[1]))  # in video order
+    r = c.get("/review?show=all", headers=ALICE, follow_redirects=False)  # the newest visit
+    assert r.status_code == 303 and r.headers["location"] == f"/review?visit={vid}&show=all"
+    assert c.get(f"/review?visit={vid}&show=all", headers=BOB).status_code == 404

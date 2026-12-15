@@ -402,6 +402,9 @@ def records(preds: list[dict], ccfg: dict | None = None) -> list[Priced]:
             scored = [(*conf_mod.confidence(e, len(es), ccfg), e) for e in es]
             p.conf, p.why, best = max(scored, key=lambda s: s[0])
             p.crop = best.get("crop") or p.crop
+            own = next((e for e in es if e.get("method") == "added"), None)
+            if own:  # named by the owner (identify/added.py): its own frame, nothing to doubt
+                p.t, p.conf, p.why, p.crop = float(own["t"]), 1.0, [], own.get("crop") or p.crop
         out.append(p)
     return out
 
@@ -957,6 +960,13 @@ def read_rows(preds: list[dict], named: list[Priced], cfg: dict) -> list[Priced]
     ratio, fold = cfg.get("min_ratio", 85), cfg.get("fold_seconds", 2.0)
     out: list[Priced] = []
     for e in sorted(preds, key=lambda e: float(e["t"])):
+        if e.get("method") == "added" and not _key(e):  # the owner's, with no Discogs entry
+            t = float(e["t"])
+            p = Priced(t, e.get("artist") or "", e.get("title") or "", "read", f"t{round(t * 10)}")
+            p.crop, p.check, p.conf = e.get("crop") or "", True, 1.0
+            p.why, p.source = [e.get("why") or "not found on Discogs"], ""
+            out.append(p)
+            continue
         read = _clear_read(e, cfg)
         if not read:
             continue

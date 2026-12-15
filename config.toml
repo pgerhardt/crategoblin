@@ -52,6 +52,7 @@ hwaccel = ""             # "cuda": decode on a GPU's NVDEC (frees CPU, ~20% slow
 hwaccel_device = "0"
 analysis_fps = 10
 analysis_width = 320
+tonemap_after_scale = false  # HDR: tone-map the small analysis frames, not the full-size ones
 min_segment_seconds = 0.3
 still_threshold = 12.0   # max signature change between frames of one cover
 merge_threshold = 14.0   # max signature difference between runs of one cover
@@ -534,6 +535,35 @@ release = "5001621"    # Peter & Gordon - Woman, US Capitol 5579, Scranton
 why = "Credits A. Smith; later copies say Bernard Webb"
 who = "pmg"
 when = "2026-12-14T22:02:22Z"
+
+[[copy_facts.rulings]]  # one copy in one crate (web/copyfact.py): a quiet line on its sheet
+job = "4fab9949f075"   # IMG_5961 at 1:22, The Diamonds
+t = 81.9
+label = "Loose disc"   # "Sleeve mismatch" if pmg says it came out of that jacket: the film
+                       # shows it lying loose in front of it (1:17.8), never coming out
+text = "filmed lying in front of Tennessee Ernie Ford, Nearer The Cross (Capitol ST-1005); its own sleeve is not seen"
+who = "pmg"
+when = "2026-12-15T04:36:29Z"
+
+# What the film shows about a pressing once asked about (pmg 2026-12-15: "we cant tell from
+# our stills?"), read off the frames and compared with Discogs' pictures and notes.
+[[copy_facts.rulings]]
+job = "62be91c58cd5"   # IMG_5955, The In Crowd, frame 13.4
+t = 13.1
+label = "Seen in the video"
+text = "US Cadet cover (horse-head logo, 757, STEREO) at 0:13.4; the UK Chess copy is ruled out"
+
+[[copy_facts.rulings]]
+job = "931245916973"   # IMG_5962, White Nights, 58.5-61.3: front only
+t = 60.5
+label = "Seen in the video"
+text = "front cover only, almost certainly the US version. Long shot: a Greek white-label copy exists. To check: back cover small print (WEA address in Greece) and a plain white disc label"
+
+[[copy_facts.rulings]]
+job = "931245916973"   # IMG_5962, frame 55.6: the disc's own label
+t = 51.4
+label = "Seen in the video"
+text = "the label reads Pisces, Aquarius, Capricorn & Jones Ltd, Colgems, stereo; More Of The Monkees is an advert on the inner sleeve"
 
 [keeper.styles]  # Discogs genres and styles: the best and the worst found count
 Rockabilly = 1.2
