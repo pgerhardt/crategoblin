@@ -1,4 +1,4 @@
-# Nightly price refresh (built 2026-12-14; off until pmg turns it on)
+# Nightly price refresh (built 2026-12-14; turned on 2026-12-14 at pmg's word: 3 AM Chicago, 600 requests)
 
 `cg refresh` (src/crategoblin/price/refresh.py) re-asks Discogs, read-only, for the answers
 the pages price from (each album's master, its common pressings, a pinned pressing) of
