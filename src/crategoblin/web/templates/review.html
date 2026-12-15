@@ -48,7 +48,8 @@
   <div class="rv-wrong"{% if c.verdict != -1 %} hidden{% endif %}>
     <p class="rv-said">{{ w.rv_marked_wrong if r.title else w.rv_name_it }}</p>
     <h3>{{ w.rv_what }}</h3>
-    <form class="rv-fix" autocomplete="off"><input type="hidden" name="pick" value="{{ c.pick }}"><input name="correction" value="{{ c.correction }}" maxlength="200" placeholder="{{ w.rv_find_ph }}" aria-label="{{ w.rv_what }}" enterkeyhint="search"></form>
+    {% if c.guess %}<p class="rv-guess quiet" hidden>{{ w.rv_guess }}</p>{% endif %}
+    <form class="rv-fix" autocomplete="off"{% if c.guess %} data-artist="{{ c.guess.artist }}" data-title="{{ c.guess.title }}"{% endif %}><input type="hidden" name="pick" value="{{ c.pick }}"><input name="correction" value="{{ c.correction }}" maxlength="200" placeholder="{{ w.rv_find_ph }}" aria-label="{{ w.rv_what }}" enterkeyhint="search"><button type="button" class="rv-clear" aria-label="{{ w.rv_clear }}">×</button></form>
     <ul class="rv-alts">
       <li><button type="button" class="linkish" data-act="dunno">{{ w.rv_dunno }}</button><span class="quiet">{{ w.rv_dunno_why }}</span></li>
       <li><button type="button" class="linkish" data-act="unknown">{{ w.rv_not_discogs }}</button><span class="quiet">{{ w.rv_not_discogs_why }}</span></li>

@@ -25,7 +25,8 @@
       .filter(function (x) { return x; });
     return bits.join(" · ");
   }
-  function show(form, results, q) {
+  // `heads`: {index: heading} over the results that follow it
+  function show(form, results, q, heads) {
     var ul = listOf(form);
     ul.textContent = "";
     if (!q) return;
@@ -35,7 +36,12 @@
       none.textContent = "Nothing in the catalog for that.";
       ul.appendChild(none);
     }
-    results.forEach(function (c) {
+    results.forEach(function (c, i) {
+      if (heads && heads[i]) {
+        var h = document.createElement("li");
+        h.className = "quiet fm-head"; h.textContent = heads[i];
+        ul.appendChild(h);
+      }
       var li = document.createElement("li");
       var b = document.createElement("button");
       b.type = "button";
@@ -71,20 +77,65 @@
     typed.textContent = "Use \u201c" + q + "\u201d as the name (not linked to Discogs)";
     li2.appendChild(typed); ul.appendChild(li2);
   }
+  function find(at, q) {
+    return fetch("/jobs/" + at.job + "/fixsearch?q=" + encodeURIComponent(q), { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : { results: [] }; })
+      .then(function (d) { return d.results || []; });
+  }
+  // "Name it" on a record without a name: the app's guess goes in the box and is searched
+  // at once. When no entry fits all of it, those with the title and those by the artist,
+  // under their own headings. Nothing is saved here. True when there was a guess to fill in.
+  window.cgFixGuess = function (form) {
+    var at = where(form), input = form.querySelector("[name=correction]");
+    var artist = form.dataset.artist || "", title = form.dataset.title || "";
+    if (!at || input.value || !(artist || title)) return false;
+    var q = [artist, title].filter(Boolean).join(" - "), mine = ++ask;
+    clearTimeout(timer);
+    input.value = q;
+    note(form, true);
+    find(at, q).then(function (all) {
+      if (mine !== ask) return;
+      if (all.length || !artist || !title) { show(form, all, q); return; }
+      var nobody = /^(various|unknown|unreadable)/i.test(artist);
+      return Promise.all([find(at, title), nobody ? [] : find(at, artist)]).then(function (two) {
+        if (mine !== ask) return;
+        var t = two[0].slice(0, 3), a = two[1].slice(0, 3), heads = {};
+        if (a.length) heads[t.length] = "Nothing fits the whole guess. By the artist only:";
+        if (t.length) heads[0] = "Nothing fits the whole guess. With a title like it:";
+        if (t.length && a.length) heads[t.length] = "By the artist only:";
+        show(form, t.concat(a), q, heads);
+      });
+    }).catch(function () {});
+    return true;
+  };
+  function note(form, on) {  // the line that says the text is a guess
+    var p = form.previousElementSibling;
+    if (p && p.classList.contains("rv-guess")) p.hidden = !on;
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest(".rv-clear");
+    if (!b) return;
+    var form = b.closest("form"), input = form.querySelector("[name=correction]");
+    var box = form.parentNode.querySelector(".fm-preview");
+    if (box) box.hidden = true;
+    input.value = "";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    show(form, [], "");
+    input.focus({ preventScroll: true });
+  });
   document.addEventListener("input", function (e) {
     var input = e.target, form = input.closest && input.closest("form.sh-fix, form.rv-fix");
     if (!form || input.name !== "correction") return;
     var at = where(form);
     if (!at) return;
     var pick = form.querySelector("[name=pick]");
+    note(form, false);
     if (pick) pick.value = "";  // typing again: the earlier pick no longer stands
     clearTimeout(timer);
     var q = input.value.trim(), mine = ++ask;
     timer = setTimeout(function () {
       if (q.length < 2) { show(form, [], ""); return; }
-      fetch("/jobs/" + at.job + "/fixsearch?q=" + encodeURIComponent(q), { credentials: "same-origin" })
-        .then(function (r) { return r.ok ? r.json() : { results: [] }; })
-        .then(function (d) { if (mine === ask) show(form, d.results || [], q); })
+      find(at, q).then(function (d) { if (mine === ask) show(form, d, q); })
         .catch(function () {});
     }, 200);
   });
@@ -125,7 +176,7 @@
     var box = b.closest(".fm-preview"), form = box.parentNode.querySelector("form.sh-fix, form.rv-fix");
     var ul = listOf(form), at = where(form);
     if (!at) return;
-    var note = at.host.querySelector(".sh-saved, .rv-saved");
+    var said_at = at.host.querySelector(".sh-saved, .rv-saved");
     var body = "rkey=" + encodeURIComponent(at.rkey) + "&verdict=-1&correction=" +
       encodeURIComponent(b.dataset.name) + (b.dataset.ref ? "&pick=" + encodeURIComponent(b.dataset.ref) : "");
     b.disabled = true;
@@ -139,9 +190,9 @@
       ul.textContent = "";
       box.hidden = true;
       var said = "Changed to " + b.dataset.name.replace(" - ", " \u2013 ") + ".";
-      if (note) note.textContent = said;
+      if (said_at) said_at.textContent = said;
       if (at.host.classList.contains("rv") && window.cgReviewLeave) {
-        window.cgReviewLeave(at.host, said, function () { return window.cgReviewRate(at.host, -1, "", ""); });
+        window.cgReviewLeave(at.host, said, function () { return window.cgReviewRate(at.host, at.host.classList.contains("rv-blank") ? 0 : -1, "", ""); });
         return;
       }
       // the sheet redraws with the price looked up for it (a moment for a new one)
@@ -150,7 +201,7 @@
       }
     }).catch(function () {
       b.disabled = false;
-      if (note) note.textContent = "Not saved: no connection? Tap it again.";
+      if (said_at) said_at.textContent = "Not saved: no connection? Tap it again.";
     });
   });
 })();

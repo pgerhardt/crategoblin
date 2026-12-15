@@ -1,0 +1,100 @@
+""""Name it" on a record without a name fills in the app's guess and searches it, and saves
+nothing until a match or a choice is tapped: the real Review page in a real browser."""
+import json
+import os
+import re
+import shutil
+import subprocess
+import time
+
+import pytest
+
+pytest.importorskip("jwt")
+from crategoblin.web.review import guess
+from test_accounts import ALICE
+from test_review_queue import crate
+
+CHROME = shutil.which("google-chrome") or shutil.which("chromium")
+
+
+def test_the_guess_is_split_and_only_for_rows_without_a_name():
+    assert guess({"why": ["seen, not named", "may say: Joe E. Parks – Songs"]}) == {
+        "artist": "Joe E. Parks", "title": "Songs"}
+    assert guess({"why": ["may say: Perfect for Dancing"]}) == {
+        "artist": "", "title": "Perfect for Dancing"}
+    assert guess({"why": ["seen, not named"]}) == {}
+    assert guess({"title": "Named", "why": ["may say: A – B"]}) == {}
+
+
+def drive(tmp_path, steps, said="Joe E. Parks – Songs from the Southland", full=True):
+    """The log of every request and what the card showed, after running `steps` on it."""
+    app, c, job, recs = crate(tmp_path)
+    f = app.state.store.run_dir(job) / "ranked.json"
+    f.write_text(json.dumps([{**recs[0], "t": 7.0, "artist": "", "title": "", "kind": "read",
+                              "id": "t70", "check": True, "value": None, "tier": "",
+                              "why": ["seen, not named", f"may say: {said}"]}]))
+    os.utime(f, (time.time() + 5,) * 2)
+    html = c.get("/review?show=unnamed", headers=ALICE).text
+    stub = """<script>var calls=[], FULL=@@;
+window.fetch=function(u,o){var b=(o&&o.body)||""; if(/fixsearch|rate|mark|unknown/.test(u)) calls.push(u.replace(/.*\\//,"")+" "+b);
+ var q=decodeURIComponent((u.split("q=")[1]||"")), hit={ref:"m5",master:true,artist:"Joe E. Parks",title:"Hit for "+q,fmt:"LP"};
+ var r=(/ - /.test(q)&&!FULL)||!q?[]:[hit];
+ return Promise.resolve({ok:true,status:200,json:function(){return Promise.resolve({results:r})}})};</script>""".replace("@@", "true" if full else "false")
+    html = html.replace("<head>", "<head>" + stub, 1).replace("</body>", """<pre id=o></pre><script>
+var $=function(s){return document.querySelector(s)}, nameIt=$('.rv-btns [data-v="-1"]');
+function log(){ calls.push("BOX "+$("[name=correction]").value+"|guess="+!$(".rv-guess").hidden+"|open="+!$(".rv-wrong").hidden
+ +"|items="+document.querySelectorAll(".fm-item:not(.fm-typed)").length+"|heads="+[].map.call(document.querySelectorAll(".fm-head"),function(x){return x.textContent}).join(";")
+ +"|left="+$(".rv").hidden); }
+var steps=[@@], i=0; (function go(){ if(i<steps.length){ steps[i++](); setTimeout(go,400);} else $("#o").textContent=calls.join("\\n"); })();
+</script></body>""".replace("@@", ",".join(f"function(){{{s}}}" for s in steps)))
+    page = tmp_path / "p.html"
+    page.write_text(html)
+    out = subprocess.run([CHROME, "--headless", "--no-sandbox", "--disable-gpu",
+                          f"--user-data-dir={tmp_path / 'c'}", "--virtual-time-budget=8000",
+                          "--dump-dom", page.as_uri()],
+                         capture_output=True, text=True, timeout=60, check=False).stdout
+    log = re.search(r'<pre id="o">(.*?)</pre>', out, re.DOTALL).group(1).replace("&amp;", "&")
+    return log.splitlines()
+
+
+def saved(log):
+    return [x for x in log if re.match(r"(rate|mark|unknown) ", x)]
+
+
+needs_browser = pytest.mark.skipif(CHROME is None, reason="no browser here")
+
+
+@needs_browser
+def test_name_it_searches_the_guess_and_saves_only_what_is_picked(tmp_path):
+    log = drive(tmp_path, ["nameIt.click()", "log()", "$('.fm-item').click()", "log()",
+                           "calls.push('NOW'); $('.fm-use').click()", "log()",
+                           "$('.rv-toast button').click()"])
+    box = "BOX Joe E. Parks - Songs from the Southland|guess=true|open=true|items=1|heads=|left="
+    assert log[0].startswith("fixsearch?q=Joe%20E.%20Parks%20-%20Songs") and log[1] == box + "false"
+    assert saved(log[:log.index("NOW")]) == []            # opened, searched, looked at: not saved
+    after = saved(log)
+    assert "verdict=-1" in after[0] and "pick=m5" in after[0] and "left=true" in log[-2]
+    assert "verdict=0" in after[1] and len(after) == 2    # Undo: waiting again, no answer kept
+
+
+@needs_browser
+def test_clear_empties_the_guess_and_closing_saves_nothing(tmp_path):
+    log = drive(tmp_path, ["nameIt.click()", "$('.rv-clear').click()", "log()", "nameIt.click()", "log()"])
+    assert "BOX |guess=false|open=true|items=0|heads=|left=false" in log
+    assert log[-1] == "BOX |guess=false|open=false|items=0|heads=|left=false" and saved(log) == []
+
+
+@needs_browser
+def test_a_partial_fit_is_called_one(tmp_path):
+    log = drive(tmp_path, ["nameIt.click()", "log()"], full=False)
+    assert "items=2|heads=Nothing fits the whole guess. With a title like it:;By the artist only:" in log[-1]
+    assert saved(log) == []
+
+
+@needs_browser
+@pytest.mark.parametrize("act,first", [("dunno", "rate "), ("unknown", "unknown "),
+                                       ("repeat", "mark "), ("none", "mark ")])
+def test_the_plain_choices_still_take_it_off_the_list(tmp_path, act, first):
+    log = drive(tmp_path, ["nameIt.click()", f"$('[data-act={act}]').click()", "log()"])
+    got = saved(log)
+    assert got[0].startswith(first) and "verdict=-1" in got[-1] and "left=true" in log[-1]
