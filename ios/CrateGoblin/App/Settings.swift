@@ -14,8 +14,11 @@ final class Settings: ObservableObject {
     @Published var accessClientSecret: String {
         didSet { Keychain.set("accessClientSecret", accessClientSecret) }
     }
-    /// "4k60", "4k30" or "1080p60"
+    /// "4k60", "4k30" or "1080p60" (HD). HD by default: the box names a record from a
+    /// 1024 px still, which HD fills as well as 4K, and the file is a quarter the size.
     @Published var quality: String { didSet { save("quality", quality) } }
+    /// "0.5" (ultra wide, sees the whole crate, focuses close) or "1"
+    @Published var lens: String { didSet { save("lens", lens) } }
     @Published var videoOnCellular: Bool { didSet { save("videoOnCellular", videoOnCellular) } }
     @Published var sendVideo: Bool { didSet { save("sendVideo", sendVideo) } }
     @Published var readText: Bool { didSet { save("readText", readText) } }
@@ -25,7 +28,8 @@ final class Settings: ObservableObject {
         boxURL = d.string(forKey: "boxURL") ?? Settings.defaultBox
         accessClientID = d.string(forKey: "accessClientID") ?? ""
         accessClientSecret = Keychain.get("accessClientSecret") ?? ""
-        quality = d.string(forKey: "quality") ?? "4k60"
+        quality = d.string(forKey: "quality") ?? "1080p60"
+        lens = d.string(forKey: "lens") ?? "0.5"
         videoOnCellular = d.object(forKey: "videoOnCellular") as? Bool ?? false
         sendVideo = d.object(forKey: "sendVideo") as? Bool ?? true
         readText = d.object(forKey: "readText") as? Bool ?? true

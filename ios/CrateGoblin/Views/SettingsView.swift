@@ -32,7 +32,11 @@ struct SettingsView: View {
                     Picker("Quality", selection: $settings.quality) {
                         Text("4K 60 fps").tag("4k60")
                         Text("4K 30 fps").tag("4k30")
-                        Text("1080p 60 fps").tag("1080p60")
+                        Text("HD 1080p 60 fps").tag("1080p60")
+                    }
+                    Picker("Lens", selection: $settings.lens) {
+                        Text("0.5x").tag("0.5")
+                        Text("1x").tag("1")
                     }
                     Toggle("Read cover text on the phone", isOn: $settings.readText)
                 }
