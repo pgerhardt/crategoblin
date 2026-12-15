@@ -386,6 +386,112 @@ def spelled_record(con, d: dict, entry: dict, cfg: dict) -> catalog.Candidate | 
     return best[0] if len(best) == 1 else None
 
 
+def spelled_label(con, d: dict, entry: dict) -> catalog.Candidate | None:
+    """The one single with the number the local model read off the label, the act a confident
+    paid reading gives, and that reading's title as one whole side."""
+    number = str((entry.get("vlm_read") or {}).get("catalog_number") or "")
+    act, said = vlm._fold(str(d.get("artist") or "")), vlm._fold(str(d.get("title") or ""))
+    if d.get("confident") is not True or not number or len(act.split()) < 2 or not said:
+        return None
+    # by act and title: the pressings of one single are one record
+    fits = {vlm._fold(c.text): c for c in catalog.by_catno(con, number)
+            if fuzz.token_set_ratio(act, vlm._fold(c.artist or "")) >= 90
+            and any(fuzz.ratio(said, vlm._fold(s)) >= 90 for s in (c.title or "").split(" / "))}
+    return next(iter(fits.values())) if len(fits) == 1 else None
+
+
+_NUMERAL = {"one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "i": "1", "ii": "2",
+            "iii": "3", "iv": "4", "v": "5"}
+DIGITS = set("123456789")
+_NO = {"no", "number", "vol", "volume", "the"}
+
+
+def _wording(title: str | None) -> list[str]:
+    """A title's words in any order, its number written one way ("Number Two ..." = "... No. 2")."""
+    return sorted(_NUMERAL.get(w, w) for w in vlm._fold(title or "").split() if w not in _NO)
+
+
+def same_wording(con, d: dict, entry: dict, cfg: dict) -> catalog.Candidate | None:
+    """The one record with the act and exactly the title words of a confident reading, which
+    the checks on close titles miss: "Barry Manilow I", "Number Two Greatest Western Hits"."""
+    said, act = _wording(d.get("title")), vlm._fold(str(d.get("artist") or ""))
+    words = {w for w in said if len(w) > 2}
+    if d.get("confident") is not True or len(said) < 3 or not act \
+            or 2 * len(_seen(entry, words)) < len(words):
+        return None
+    anon = act in vlm._COMPILATION or act == "various artists"
+    fits = {}
+    for q in (f"{d.get('artist')} {d.get('title')}", str(d.get("title"))):
+        for c in catalog.search(con, q, cfg.get("search_candidates", 20),
+                                cfg.get("fts_candidates", 300)):
+            who = vlm._fold(c.artist or "")
+            if not (who in vlm._COMPILATION if anon else fuzz.token_sort_ratio(act, who) >= 90):
+                continue
+            titles = [c.title]
+            # filed as "Barry Manilow", with "Barry Manilow I" only on some pressings
+            if c.kind == "master" and sorted([*_wording(c.title), *(set(said) & DIGITS)]) == said:
+                titles += [t for (t,) in con.execute(
+                    "SELECT DISTINCT title FROM releases WHERE master_id = ?", (int(c.id),))]
+            if any(_wording(t) == said for t in titles):
+                fits[f"{c.kind}{c.id}"] = c
+    return next(iter(fits.values())) if len(fits) == 1 else None
+
+
+def printed_pick(con, d: dict, entry: dict, c: catalog.Candidate,
+                 cands: list[catalog.Candidate] = ()) -> bool:
+    """A confident pick whose title the model worded differently, borne out by the print: the
+    text reader has every word of a long title ("Tour De Farce: American History ..."), or the
+    number read is on a pressing and the title read is part of the record's ("Tuxedo Junction").
+    Not when the sleeve bears out another record of the act on either reader's list just as well:
+    the print of a Karl Scheit sleeve spelled out a 1978 listing, and the record was the 1967
+    "Concertos For Guitar" beside it."""
+    from crategoblin.identify import merge
+
+    act = vlm._fold(c.artist).removeprefix("the ")
+    printed = {"ocr_text": f"{entry.get('ocr_text') or ''} {d.get('title') or ''}"}
+    for k, i, a, t in [(o.kind, o.id, o.artist, o.title) for o in cands] + [
+            (o["kind"], o["id"], o.get("artist"), o.get("title"))
+            for o in entry.get("candidates") or []]:
+        words = _title_words(t)
+        if (k, str(i)) != (c.kind, str(c.id)) and act not in vlm._COMPILATION and words \
+                and fuzz.token_sort_ratio(act, vlm._fold(a).removeprefix("the ")) >= 90 \
+                and _seen(printed, words) == words:
+            return False
+
+    title, said = _title_words(c.title), _title_words(d.get("title"))
+    if d.get("confident") is not True or not said:
+        return False
+    if len(title) >= 4 and not vlm.edition_differs(d.get("title"), c.title) \
+            and _seen({"ocr_text": entry.get("ocr_text")}, title) == title:
+        return True
+    if len(said) < 2 or not said <= title:
+        return False
+    number = str((entry.get("vlm_read") or {}).get("catalog_number") or "")
+    bare = re.sub(r"^[A-Za-z]{1,3}[ -]?(?=\d{4})", "", number)  # "R 2050" is filed as 2050
+    key = {"release_id" if c.kind == "release" else "master_id": c.id}
+    return any(n and merge.carries_number(con, key, ({"vlm_read": {"catalog_number": n}},))
+               for n in {number, bare})
+
+
+_SCREEN = re.compile(r"soundtrack|motion picture|original cast|\bfilm\b", re.IGNORECASE)
+
+
+def soundtrack(con, d: dict, entry: dict, cfg: dict) -> catalog.Candidate | None:
+    """The one soundtrack with the long title a confident reading gives. Its cover names the
+    film's actors where the catalog has the composer or "Various", so the act can't match."""
+    said = _title_words(d.get("title"))
+    if d.get("confident") is not True or len(said) < 4 or 2 * len(_seen(entry, said)) < len(said):
+        return None
+    text = " ".join(str(x or "") for x in (
+        d.get("title"), entry.get("ocr_text"), *(entry.get("vlm_read") or {}).values()))
+    if not _SCREEN.search(text):
+        return None
+    fits = {f"{c.kind}{c.id}": c for c in catalog.search(
+        con, str(d["title"]), cfg.get("search_candidates", 20), cfg.get("fts_candidates", 300))
+        if said <= _title_words(c.title) and _SCREEN.search(c.title or "")}
+    return next(iter(fits.values())) if len(fits) == 1 else None
+
+
 def try_model(asker: Asker, con: sqlite3.Connection, crop: Path, entry: dict, cfg: dict,
               model: str, lines: list[ocr.Line], escalation: bool = False
               ) -> tuple[catalog.Candidate | None, dict]:
@@ -417,6 +523,8 @@ def try_model(asker: Asker, con: sqlite3.Connection, crop: Path, entry: dict, cf
             if (vlm.title_fits(d, c, cfg.get("min_title_ratio", 0)) and vlm.artist_fits(
                     d, c, cfg.get("min_artist_ratio", 0), cfg.get("min_artist_name_len", 5))) \
                     or (vlm.readable(read) and vlm.spelled_out(read, c, cfg)):
+                return c, d
+            if cfg.get("printed_pick") and printed_pick(con, d, entry, c, cands):
                 return c, d
             return None, {**d, "rejected": c.text}
         if attempt or not vlm.readable(d) or (vlm.readable(read) and _same_read(d, read)):
@@ -451,9 +559,13 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
             c, d = try_model(asker, con, crop, e, cfg, second, lines.get(e["crop"], []),
                              escalation=True)
             used = second
+        if c is None and cfg.get("spelled_label") and d and not d.get("upside_down"):
+            c = spelled_label(con, d, e)  # also a pick refused for its wording
         if c is None and cfg.get("spelled_record") and d and not d.get("rejected") \
                 and not d.get("upside_down"):
-            c = spelled_record(con, d, e, cfg)
+            c = spelled_record(con, d, e, cfg) or (
+                soundtrack(con, d, e, cfg) if cfg.get("soundtrack_title") else None) or (
+                same_wording(con, d, e, cfg) if cfg.get("same_wording") else None)
         e["claude_read"] = {k: d.get(k) for k in ("artist", "title", "choice",
                                                   "confident", "rejected")} if d else None
         if c is not None:

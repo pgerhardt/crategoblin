@@ -58,6 +58,10 @@ glimpse_seconds = 0.15     # also read still moments this short: a record flippe
                            # there, before the one in front falls back over it (docs/notes-2026-12-14.md)
 still_threshold = 12.0   # max signature change between frames of one cover
 merge_threshold = 14.0   # max signature difference between runs of one cover
+merge_min_detail = 0.23  # ... but two covers when they share less of their printed detail than this
+                         # (0: not asked). 11 LP videos: different 0.12-0.21, the same 0.26-0.60
+slide_min_detail = 0.12  # ... and two still moments inside one look: different 0.06, the same 0.14 up
+merge_detail_above = 7.0 # ... asked only when the signatures differ by more than this
 best_frame_trim = 0.2     # ignore this share of each segment's ends when picking its frame
 
 [eval]
@@ -185,6 +189,11 @@ workers = 4               # crops asked side by side (the budget check holds for
 unsure_needs_title = true  # an answer it is unsure of needs a word of the title on the cover
 unsure_rivals = true       # ... and no other record of the act with the words that were read
 spelled_record = true      # a sure reading that picked nothing: the one record it spells out
+soundtrack_title = false   # ... or the one soundtrack with its long title. Off: its one find (IMG_5962 1:25)
+                           # has the composer as the act where the key says Various; pmg to rule
+same_wording = true        # ... or the one with the same title words in another order ("No. 2" = "Number Two")
+printed_pick = true        # a sure pick worded differently, when its whole title or its number was read
+spelled_label = false      # ... 45s: the one single with the label number, act and side that were read
 
 [claude.effort]
 claude-haiku-5-5 = "low"
@@ -767,12 +776,16 @@ alt_frames = 2             # save each sighting's next 2 sharpest frames too (al
 alt_gap_seconds = 0.3      # ... at least this far from the best frame and each other
 
 [singles.identify]
+printed_company = true     # named by title alone, and neither company nor number agrees: no name
 printed_box = true         # a disc whose label prints the name of the label's own box set
 handwriting = false       # not measured on labels
 printed_catno = false      # a label also prints its album's number ("from the LP SP-3412")
 merge_by_catno = true      # neighbours with the same catalog number read off the label are one single
 
 [singles.claude]
+spelled_label = true
+same_wording = false   # not measured on labels
+printed_pick = false
 unsure_rivals = false  # a label names one side of two: part of the filed title is normal
 
 [singles.vlm]

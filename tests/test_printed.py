@@ -175,3 +175,24 @@ def test_a_disc_of_the_labels_own_box_is_named_after_the_box():
     assert (e["master_id"], e["title"]) == ("1", "The RCA Victor Listener's Digest")
     assert "release_id" not in e and e["box_overruled"] == "Edvard Grieg - Concerto"
     assert printed.box_set(con, {"ocr_text": "GRIEG", "vlm_read": {"label": "RCA Victor"}}) is None
+
+
+def test_a_title_alone_does_not_name_a_single_of_another_company():
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE releases (release_id, master_id, label, catno)")
+    db.execute("INSERT INTO releases VALUES (1, 7, 'Golden Records', 'FF1057')")
+
+    def single(**read):
+        return {"t": 87.2, "method": "vlm", "artist": "Mitch Miller & His Orchestra",
+                "title": "Hansel & Gretel", "release_id": "1",
+                "vlm_read": {"artist": "Hansel & Gretel", "title": "Hansel & Gretel",
+                             "label": "Rocking Horse Records", "catalog_number": "KD 14-3A", **read}}
+    assert printed.other_company(db, single())
+    assert not printed.other_company(db, single(artist="Mitch Miller"))
+    assert not printed.other_company(db, single(label="Golden Records"))
+    assert not printed.other_company(db, single(catalog_number="FF 1057"))
+    assert not printed.other_company(db, single(label=""))
+    assert not printed.other_company(db, {**single(), "artist": "Unknown Artist"})
+    preds = [single(), single(label="Golden Records")]
+    assert printed.drop_other_company(db, preds) == 1
+    assert "method" not in preds[0] and preds[1]["method"] == "vlm"

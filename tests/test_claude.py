@@ -1,6 +1,7 @@
 """Claude fallback, replayed from recorded replies (no network)."""
 import json
 import os
+import sqlite3
 from pathlib import Path
 
 import pytest
@@ -183,3 +184,82 @@ def test_an_unsure_answer_takes_the_credit_that_was_read():
     lady = c(4, "Unknown Artist", "My Fair Lady: Words And Music")
     assert not claude.nobody_credited(lady, {"artist": "My Fair Lady"})
     assert not claude.nobody_credited(plain, {"artist": "The Rocking Horse Orchestra"})
+
+
+def test_a_soundtrack_is_found_by_its_long_title(monkeypatch):
+    film = catalog.Candidate("master", 1, "William Goldstein", "Music From The Original Motion "
+                             "Picture Soundtrack Bingo Long Traveling All Stars", None, 0.0)
+    monkeypatch.setattr(catalog, "search", lambda *a, **k: [film])
+    d = {"artist": "Billy Dee Williams", "title": "The Bingo Long Traveling All-Stars",
+         "confident": True}
+    e = {"ocr_text": "Original Motion Picture Soundtrack | BINGO LONG TRAVELING"}
+    assert claude.soundtrack(None, d, e, {}) is film
+    assert claude.soundtrack(None, {**d, "confident": False}, e, {}) is None
+    assert claude.soundtrack(None, d, {"ocr_text": "BINGO LONG TRAVELING"}, {}) is None
+    assert claude.soundtrack(None, {**d, "title": "Bingo Long"}, e, {}) is None
+
+
+def test_a_label_number_act_and_side_name_a_single(monkeypatch):
+    jack = catalog.Candidate("master", 1, "El Boy With The Ralph Sayho Calypso Singers",
+                             "Jack, Jack, Jack / Tonight My Heart She Is Crying", None, 0.0)
+    again = catalog.Candidate("master", 2, jack.artist, jack.title, None, 0.0)  # a pressing
+    monkeypatch.setattr(catalog, "by_catno", lambda *a, **k: [jack, again])
+    d = {"artist": "Ralph Sayho Calypso Singers", "title": "Jack, Jack, Jack", "confident": True}
+    e = {"vlm_read": {"catalog_number": "RR-220"}}
+    assert claude.spelled_label(None, d, e).text == jack.text
+    assert claude.spelled_label(None, d, {}) is None
+    assert claude.spelled_label(None, {**d, "title": "Calypso"}, e) is None
+    assert claude.spelled_label(None, {**d, "artist": "Harry Belafonte"}, e) is None
+
+
+def test_the_same_words_in_another_order_are_the_same_title(monkeypatch):
+    rows = [catalog.Candidate("master", 1, "Various", "Greatest Western Hits, Vol. 1", None, 0.0),
+            catalog.Candidate("master", 2, "Various", "Greatest Western Hits No. 2", None, 0.0)]
+    monkeypatch.setattr(catalog, "search", lambda *a, **k: rows)
+    d = {"artist": "Various Artists", "title": "Number Two Greatest Western Hits",
+         "confident": True}
+    e = {"ocr_text": "Number Two | GREATEST WESTERN HITS"}
+    db = sqlite3.connect(":memory:")
+    db.execute("create table releases (master_id, title)")
+    assert claude.same_wording(db, d, e, {}) is rows[1]
+    assert claude.same_wording(db, {**d, "confident": False}, e, {}) is None
+    assert claude.same_wording(db, {**d, "artist": "Ray Price"}, e, {}) is None
+    assert claude.same_wording(db, d, {"ocr_text": "HAWAII"}, {}) is None
+    rows[:] = [catalog.Candidate("master", i, "Barry Manilow", "Barry Manilow", None, 0.0)
+               for i in (3, 4)]
+    db.executemany("insert into releases values (?, ?)",
+                   [(3, "Barry Manilow I"), (4, "Barry Manilow II")])
+    d = {"artist": "Barry Manilow", "title": "Barry Manilow I", "confident": True}
+    assert claude.same_wording(db, d, {"ocr_text": "BARRY | MANILOW | I"}, {}) is rows[0]
+
+
+def test_a_sure_pick_stands_when_the_print_bears_it_out():
+    farce = catalog.Candidate("master", 1, "Smothers Brothers", "Tour De Farce: American History "
+                              "And Other Unrelated Subjects", None, 0.0)
+    d = {"artist": "The Smothers Brothers", "confident": True,
+         "title": "Ahead of Their Time: American History and Other Unrelated Subjects"}
+    e = {"ocr_text": "TOUR DE FARCE AMERICAN HISTORY AND OTHER UNRELATED SUBJECTS"}
+    assert claude.printed_pick(None, d, e, farce)
+    assert not claude.printed_pick(None, {**d, "confident": False}, e, farce)
+    assert not claude.printed_pick(None, d, {"ocr_text": "AMERICAN HISTORY"}, farce)
+    other = catalog.Candidate("master", 7, "The Smothers Brothers", "American History", None, 0.0)
+    assert claude.printed_pick(None, d, e, farce, [farce])
+    assert not claude.printed_pick(None, d, e, farce, [farce, other])  # which of their records?
+    assert not claude.printed_pick(None, d, {**e, "candidates": [
+        {"kind": "master", "id": "7", "artist": "The Smothers Brothers",
+         "title": "American History"}]}, farce, [farce])
+    best = catalog.Candidate("master", 8, "Smothers Brothers", "Golden Hits", None, 0.0)
+    assert claude.printed_pick(None, d, e, farce, [farce, best])  # not what the sleeve says
+    west = catalog.Candidate("release", 2, "The Longines Symphonette",
+                             "The Treasury Of The Golden West Volume I", None, 0.0)
+    assert not claude.printed_pick(
+        None, {"title": "The Treasury of the Golden West", "confident": True},
+        {"ocr_text": "THE TREASURY | OF THE | GOLDEN WEST | VOLUMETI"}, west)
+    db = sqlite3.connect(":memory:")
+    db.execute("create table releases (release_id, master_id, catno)")
+    db.execute("insert into releases values (9, 3, '2050')")
+    tux = catalog.Candidate("master", 3, "Unknown Artist",
+                            "Tuxedo Junction - A Tribute To Glenn Miller", None, 0.0)
+    d = {"artist": "Unknown Artist", "title": "Tuxedo Junction", "confident": True}
+    assert claude.printed_pick(db, d, {"vlm_read": {"catalog_number": "R 2050"}}, tux)
+    assert not claude.printed_pick(db, d, {"vlm_read": {"catalog_number": "R 2051"}}, tux)

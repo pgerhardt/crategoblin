@@ -259,3 +259,35 @@ def settle(con, entries: list[dict], cfg: dict, lines: dict[str, list] | None = 
             e.update(new)
             moved += 1
     return moved
+
+
+def other_company(con, entry: dict) -> bool:
+    """A single named by its title alone: no act was read (or the title was read as the act), and
+    neither the record company nor the number read is on any pressing of the record. "Hansel &
+    Gretel" on Rocking Horse is not Mitch Miller's on Golden."""
+    from crategoblin.identify import merge
+
+    read = entry.get("vlm_read") or {}
+    label, act = str(read.get("label") or ""), vlm._fold(str(read.get("artist") or ""))
+    credit = vlm._fold(entry.get("artist") or "")
+    i = entry.get("release_id") or entry.get("master_id")
+    if not entry.get("method") or not i or not label or credit in vlm._COMPILATION:
+        return False
+    if act and fuzz.ratio(act, vlm._fold(str(read.get("title") or ""))) < 90 \
+            and fuzz.token_set_ratio(act, credit) >= 70:
+        return False
+    c = catalog.Candidate("release" if entry.get("release_id") else "master", int(i),
+                          entry.get("artist"), entry.get("title"), None, 0.0)
+    return not catalog.on_label(con, label, c) and not merge.carries_number(con, entry, (entry,))
+
+
+def drop_other_company(con, preds: list[dict]) -> int:
+    """Take the name off every such single; the paid model may still name it."""
+    n = 0
+    for p in preds:
+        if other_company(con, p):
+            p["vlm_rejected"] = f"{p.get('artist')} {p.get('title')}"
+            for k in ("artist", "title", "year", "method", "master_id", "release_id"):
+                p.pop(k, None)
+            n += 1
+    return n
