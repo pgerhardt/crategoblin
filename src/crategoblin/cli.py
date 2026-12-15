@@ -198,6 +198,9 @@ def cmd_identify(args: argparse.Namespace) -> int:
         from crategoblin.identify import vlm
 
         vcfg = {**cfg["vlm"], **retitle, **flip}
+        sides_db = cfg["catalog"].get("sides_db")
+        if vcfg.get("side_titles") and sides_db and (ROOT / sides_db).exists():
+            vcfg["sides_db"] = str(ROOT / sides_db)
         vcfg["answer_cache"] = str(ROOT / cfg["vlm"]["answer_cache"])
         if args.model:
             vcfg["model"] = args.model
@@ -528,6 +531,18 @@ def cmd_details_build(args: argparse.Namespace) -> int:
     dump = Path(args.releases) if args.releases else catalog.latest_dump(
         ROOT / "data/discogs", "releases")
     details.build(ROOT / cfg["catalog"]["details_db"], dump)
+    return 0
+
+
+def cmd_sides_build(args: argparse.Namespace) -> int:
+    """The 7-inch side-title table from the Discogs releases dump (identify/sides.py)."""
+    from crategoblin.identify import catalog, sides
+
+    cfg = config.load()
+    dump = Path(args.releases) if args.releases else catalog.latest_dump(
+        ROOT / "data/discogs", "releases")
+    out = Path(args.out) if args.out else ROOT / cfg["catalog"]["sides_db"]
+    sides.build(out, dump)
     return 0
 
 
@@ -876,6 +891,11 @@ def main(argv: list[str] | None = None) -> int:
     db_ = sub.add_parser("details-build", help="release details side table from the dump")
     db_.add_argument("--releases", default="")
     db_.set_defaults(fn=cmd_details_build)
+
+    sb = sub.add_parser("sides-build", help="7-inch side titles side table from the dump")
+    sb.add_argument("--releases", default="")
+    sb.add_argument("--out", default="", help="default: [catalog] sides_db")
+    sb.set_defaults(fn=cmd_sides_build)
 
     st = sub.add_parser("stills", help="every record's full-size still, made once (after rank)")
     st.add_argument("run_dir")

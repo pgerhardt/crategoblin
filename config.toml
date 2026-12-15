@@ -80,6 +80,7 @@ khachaturian = ["chatschaturjan", "khatchaturian", "katchaturian"]
 
 [catalog]
 db_path = "data/discogs/catalog-kinds.db"  # relative to the repo root; built 2026-12-12 with vinyl kinds (catalog.db: the older build, no kinds)
+sides_db = "data/discogs/sides-7in.db"  # every side's title of 7-inch releases (`cg sides-build`): a B-side read finds its single
 details_db = "data/discogs/release-details.db"  # formats, tracks, identifiers per vinyl release (`cg details-build`): not asked of the API
 dump_dir = "data/discogs"
 vinyl_formats = ["Vinyl"]             # release formats kept in the releases table
@@ -621,6 +622,8 @@ exact_artist = true        # ... and if the model picks none (a B-side read), on
 exact_artist_ratio = 85    # artist read vs the credit (rapidfuzz token_set_ratio, folded)
 exact_artist_only = true   # ... among those whose artist fits, when other acts share the number (2026-12-14)
 exact_no_artist = true     # no artist read, number + label find one record: it (an EP lists songs)
+side_titles = false        # (off: 45s keys +1 right, +1 wrong, 2026-12-14) a label's title is looked up among every side of 7-inch singles ([catalog] sides_db)
+side_title_fit = 90        # ... the side read vs a track title (rapidfuzz ratio, folded)
 alt_frames = 2             # a label not settled by its sharpest frame: read 2 more frames, vote label + number
 catno_side_fit = 85        # label reads disagree on a number, both real: the one whose record fits the title/artist read
 catno_prefixes = ["45", "45EP", "EP", "45RPM", "STEREO", "MONO"]  # format marks read before a catalog number ("45EP SPA-7-12")
