@@ -21,8 +21,8 @@ line passed the same check as the gem cards, or is marked as taken from the Disc
 | Al Caiola | Guitarist and arranger, known for "The Magnificent Seven". | Hugo Montenegro, Great Songs From Motion Pictures Vol. 2 (1938 - 1944) | guitar and bass guitar | 2 of 3 | IMG_5926.MOV 0:05.8 | [open](https://app.crategoblin.com/r/c3e8c177dacc/master-749296?t=5.8) |
 | Nelson Riddle | American arranger, composer and bandleader. (from the Discogs profile) | Frank Sinatra, (How Little It Matters) How Little We Know / Five Hundred Guys | his orchestra backs the single | 1 of 1 | IMG_5965.mov 0:43.5 | [open](https://app.crategoblin.com/r/703b2e1a54d0/release-5402703?t=43.5) |
 | Al Kooper | Keyboardist and producer, known for "Like a Rolling Stone". | Mac Davis, I Believe In Music | electric guitar on four songs | 1 of 3 | 283205C9-C4E9-4468-8DDC-AF2A35B9F1DC.MP4 0:14.1 | [open](https://app.crategoblin.com/r/e12e188298b7/master-405635?t=14.1) |
-| Bobby Hackett | Jazz trumpeter and cornet player, known for "I'm Coming Virginia". | Jackie Gleason, Music For Lovers Only | trumpet soloist | 1 of 1 | IMG_5967.mov 0:14.1 | [open](https://app.crategoblin.com/r/2de3c73951fb/release-2669361?t=14.1) |
-| Neal Hefti | Composer and arranger for Woody Herman, known for "Woodchopper's Ball". | Mel Tormé, The Velvet Fog | conducts A4 and B2 | 2 of 3 | IMG_5922.MOV 0:44.1, IMG_5955.mov 0:30.5 | [open](https://app.crategoblin.com/r/9606567ba7b8/master-1015266?t=44.1) |
+| Bobby Hackett | Jazz cornetist, played the solo on Glenn Miller's "A String Of Pearls". (general knowledge) | Jackie Gleason, Music For Lovers Only | trumpet soloist | 1 of 1 | IMG_5967.mov 0:14.1 | [open](https://app.crategoblin.com/r/2de3c73951fb/release-2669361?t=14.1) |
+| Neal Hefti | Composer and arranger, wrote the "Batman" TV theme. (general knowledge) | Mel Tormé, The Velvet Fog | conducts A4 and B2 | 2 of 3 | IMG_5922.MOV 0:44.1, IMG_5955.mov 0:30.5 | [open](https://app.crategoblin.com/r/9606567ba7b8/master-1015266?t=44.1) |
 | David Gates | Singer-songwriter and co-frontman of Bread, known for "Make It with You". | Bobby Vee, Come Back When You Grow Up / Swahili Serenade | produced and arranged the B-side, "Swahili Serenade" | 3 of 3 | IMG_5965.mov 0:36.2 | [open](https://app.crategoblin.com/r/703b2e1a54d0/master-750768?t=36.2) |
 | Jeff Beck | Solo guitarist, known for "Blow by Blow". | Donovan, Barabajagal | The Jeff Beck Group plays on "Barabajagal" and "Trudi" | 3 of 3 | IMG_5955.mov 1:03.7 | [open](https://app.crategoblin.com/r/62be91c58cd5/master-6464?t=63.7) |
 | Charlie McCoy | Harmonica player, known for "Candy Man" by Roy Orbison. | Margo Smith, Don't Break The Heart That Loves You | musician | 1 of 1 | IMG_5926.MOV 2:19.7, IMG_5959.MOV 0:25.0 | [open](https://app.crategoblin.com/r/c3e8c177dacc/master-927512?t=139.7) |
@@ -36,7 +36,7 @@ line passed the same check as the gem cards, or is marked as taken from the Disc
 | Larry Knechtel | Session musician with Simon & Garfunkel, known for "Bridge over Troubled Water". | Richard Harris, The Yard Went On Forever... | harpsichord, organ and keyboards | 3 of 3 | 283205C9-C4E9-4468-8DDC-AF2A35B9F1DC.MP4 0:04.2 | [open](https://app.crategoblin.com/r/e12e188298b7/master-85915?t=4.2) |
 | Jim Keltner | American session drummer. (from the Discogs profile) | Chuck Girard, Written On The Wind | drums on A1 and A4 to B2 | 1 of 1 | IMG_5960.mov 0:11.3 | [open](https://app.crategoblin.com/r/6a15376bd1cb/master-516839?t=11.3) |
 | John Pisano | Jazz guitarist and composer, known for "Makin' It: Guitar Duets with Billy Bean". | Johnny Mathis, The Shadow Of Your Smile | arranged "Michelle" and "A Taste Of Honey" | 1 of 1 | IMG_5955.mov 0:04.5 | [open](https://app.crategoblin.com/r/62be91c58cd5/master-214811?t=4.5) |
-| Babe Russin | Jazz tenor saxophonist, known for soloing on "A String of Pearls". | Frankie Laine, Rockin' | tenor saxophone | 3 of 3 | IMG_5926.MOV 0:32.1, IMG_5961.MOV 1:00.3 | [open](https://app.crategoblin.com/r/c3e8c177dacc/master-1047391?t=32.1) |
+| Babe Russin | Swing tenor saxophonist with Benny Goodman and Tommy Dorsey. (general knowledge) | Frankie Laine, Rockin' | tenor saxophone | 3 of 3 | IMG_5926.MOV 0:32.1, IMG_5961.MOV 1:00.3 | [open](https://app.crategoblin.com/r/c3e8c177dacc/master-1047391?t=32.1) |
 
 ## Hidden star: the ones you marked stay as they are
 
@@ -65,3 +65,15 @@ with no more detail).
   (Peter Nero), The Weavers (Kingston Trio, Stereo Concert).
 - "Curley Williams" as Rusty Draper (John Gary, Kitty Wells): the alias is doubtful.
 - The Tokens on More Of The Monkees: that disc is Pisces, Aquarius, Capricorn & Jones Ltd.
+
+## Which pressing carries the credit (checked 2026-12-15 against the stills)
+
+- **Not on the pressing filmed:** Al Kooper (sleeve reads PC 30926; the credit is on one C 30926 entry,
+  and the PC 30926 entry checked has none; two more PC entries not checked). Leadbelly (DVL2-0755: on the
+  Canadian entry, not on the US one; the sleeve does not show which it is).
+- **Cannot tell from the still:** Doc Severinsen on Ray Conniff (on the stereo entries, not on the mono one
+  checked) and on Marty Gold (on the mono entries, not on the stereo one checked); Julius Wechter and Andres
+  Segovia (on some US entries of the same record, not on others).
+- **On the filmed label itself:** Don Costa ("Produced by Don Costa", Goldies 45 D-2425), though the Discogs
+  entry for that pressing leaves it out.
+- Three "who" lines were wrong and are corrected: Neal Hefti, Bobby Hackett, Babe Russin.
