@@ -1,6 +1,6 @@
 import numpy as np
 
-from crategoblin.video.segment import detail_shared, segments
+from crategoblin.video.segment import detail_shared, gray_band, segments
 
 
 def _video(covers, frames_each=8, flip_frames=2, dim=6, seed=0):
@@ -59,7 +59,17 @@ def test_detail_shared_tells_a_moved_cover_from_another():
 
     def cover(seed_rng):
         small = seed_rng.integers(0, 255, (71, 40, 3), dtype=np.uint8)
-        return np.kron(small, np.ones((8, 8, 1), np.uint8))
+        return gray_band(np.kron(small, np.ones((8, 8, 1), np.uint8)))
     one, two = cover(rng), cover(rng)
     assert detail_shared(one, np.roll(one, 12, axis=1)) > 0.4
     assert detail_shared(one, two) < 0.23
+
+
+def test_a_cover_slid_evenly_off_the_next_makes_two_segments():
+    a, b = np.full(576, 100.0), np.full(576, 130.0)
+    sigs = np.array([a] * 6 + [a + 10, a + 20] + [b] * 6)  # no step over still_threshold
+    ts, sharp = np.arange(14) / 10, np.ones(14)
+    assert len(segments(ts, sigs, sharp, 12, 14)) == 1
+    two = segments(ts, sigs, sharp, 12, 14, slid=lambda x, y: True)
+    assert [(round(s.t_start, 1), round(s.t_end, 1)) for s in two] == [(0.0, 0.6), (0.8, 1.4)]
+    assert len(segments(ts, sigs, sharp, 12, 14, slid=lambda x, y: False)) == 1

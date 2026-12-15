@@ -23,6 +23,8 @@ def cmd_label(args: argparse.Namespace) -> int:
 
 
 def cmd_segment(args: argparse.Namespace) -> int:
+    import cv2
+    import numpy as np
     from PIL import Image
 
     from crategoblin.video import decode, segment
@@ -30,28 +32,33 @@ def cmd_segment(args: argparse.Namespace) -> int:
     cfg = config.load()["video"]
     video, out = Path(args.video), Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    def cut(ts, sigs, sharp, differ=None):
+    def cut(ts, sigs, sharp, differ=None, slid=None):
         return segment.segments(ts, sigs, sharp, cfg["still_threshold"], cfg["merge_threshold"],
                                 cfg["min_segment_seconds"], cfg.get("best_frame_trim", 0.0),
                                 cfg.get("glimpse_seconds", 0.0), differ,
-                                cfg.get("merge_detail_above", 0.0))
+                                cfg.get("merge_detail_above", 0.0), slid)
 
-    def differ(a, b):
-        """Two neighbouring looks with much the same colours: is it another cover?"""
-        shared = segment.detail_shared(*(decode.frame_at(video, t, cfg["analysis_width"])
-                                         for t in (a, b)))
-        if shared < cfg["merge_min_detail"]:
-            print(f"two covers alike at {a:.1f}s and {b:.1f}s ({shared:.2f} shared)", flush=True)
-        return shared < cfg["merge_min_detail"]
+    def apart(least):
+        """Two looks taken for one cover: are they two, sharing less detail than `least`?"""
+        def ask(a, b):
+            shared = segment.detail_shared(*(
+                cv2.imdecode(bands[int(np.abs(ts - t).argmin())], cv2.IMREAD_GRAYSCALE)
+                for t in (a, b)))
+            if shared < least:
+                print(f"two covers at {a:.1f}s and {b:.1f}s ({shared:.2f} shared)", flush=True)
+            return shared < least
+        return ask if least else None
 
     def progress(ts, sigs, sharp):
         print(f"segments so far: {sum(not s.glimpse for s in cut(ts, sigs, sharp))}", flush=True)
 
+    bands: list = []
     ts, sigs, sharp = segment.analyse(
         decode.frames(video, fps=cfg["analysis_fps"], width=cfg["analysis_width"],
                       scale_first=bool(cfg.get("tonemap_after_scale", False))),
-        every=int(cfg["analysis_fps"] * 5), progress=progress)
-    segs = cut(ts, sigs, sharp, differ if cfg.get("merge_min_detail") else None)
+        every=int(cfg["analysis_fps"] * 5), progress=progress, bands=bands)
+    segs = cut(ts, sigs, sharp, apart(cfg.get("merge_min_detail", 0)),
+               apart(cfg.get("slide_min_detail", 0)))
     preds, more = [], []
     n_alt, gap = int(cfg.get("alt_frames", 0)), float(cfg.get("alt_gap_seconds", 0.3))
     for i, s in enumerate(segs):
