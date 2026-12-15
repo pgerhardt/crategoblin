@@ -121,6 +121,25 @@ def master_year(con: sqlite3.Connection, master_id) -> int | None:
     return _num(row[0]) if row and row[0] else None
 
 
+def release_of(r: dict, con: sqlite3.Connection | None) -> tuple[str | None, bool]:
+    """(the release whose facts stand for a record, is it a stand-in?): the release itself,
+    the pressing read or picked, the album's most-owned pressing, else the album's main
+    release in the catalog (a stand-in: an album with no pressing priced had no score)."""
+    if r.get("kind") == "release":
+        return str(r["id"]), False
+    if r.get("kind") != "master":
+        return None, False
+    got = (r.get("common_ids") or r.get("pressing_ids") or [None])[0]
+    if got or con is None:
+        return (str(got) if got else None), False
+    try:
+        row = con.execute("select main_release_id from masters where master_id = ?",
+                          (int(r["id"]),)).fetchone()
+    except (sqlite3.Error, TypeError, ValueError):
+        return None, False
+    return (str(row[0]), True) if row and row[0] else (None, False)
+
+
 def merge(recs: list[dict], run_dir: Path) -> list[dict]:
     """Add each record's keeper fields from run/keepers.json (in place)."""
     f = run_dir / FILE

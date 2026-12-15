@@ -482,18 +482,22 @@ def cmd_keepers(args: argparse.Namespace) -> int:
     for r in recs:
         if r.get("check") or not r.get("id"):
             continue
-        rid = r["id"] if r["kind"] == "release" else (r.get("common_ids") or [None])[0]
+        rid, stand_in = keeper.release_of(r, con)
         if not rid:
             continue
         try:
             rel = client.release(rid)
         except discogs.DiscogsError:
             continue
+        want, have = r.get("want") or 0, r.get("have") or 0
+        if stand_in and not (want or have):  # nothing was priced, so nothing was counted
+            com = rel.get("community") or {}
+            want, have = int(com.get("want") or 0), int(com.get("have") or 0)
         mid = r["id"] if r["kind"] == "master" else rel.get("master_id")
         f = keeper.facts(rel, keeper.master_year(con, mid) if mid else None,
                          keeper.artist_masters(con, r.get("artist") or ""))
-        s, why = keeper.score(f, r.get("want") or 0, r.get("have") or 0, kcfg)
-        gl = listen.score(f["rating"], f["votes"], r.get("want") or 0,
+        s, why = keeper.score(f, want, have, kcfg)
+        gl = listen.score(f["rating"], f["votes"], want,
                           cfg.get("good_listen") or {})
         done[f"{r['kind']}-{r['id']}"] = {"keeper": s, "why": why, "rating": f["rating"],
                                          "votes": f["votes"], "good_listen": gl}

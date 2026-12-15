@@ -17,7 +17,9 @@
   var st = { by: q.get("by") || "value", music: q.get("music") || "all",
              crate: q.get("crate") || "", only: q.get("only") || "" };
 
-  function num(el, k) { return parseFloat(el.dataset[k]); }
+  // a row without this number sorts last (-9, "no score"): NaN in a comparison would leave the
+  // whole list in no particular order
+  function num(el, k) { var n = parseFloat(el.dataset[k]); return isNaN(n) ? -9 : n; }
   function bar(el, c) { return (el.dataset.bar || "").indexOf(c) >= 0; }
   function tpl(name) {
     var t = box.querySelector("template.t-" + name);
