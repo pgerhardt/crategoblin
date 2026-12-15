@@ -442,14 +442,21 @@ def printed_pick(con, d: dict, entry: dict, c: catalog.Candidate,
     """A confident pick whose title the model worded differently, borne out by the print: the
     text reader has every word of a long title ("Tour De Farce: American History ..."), or the
     number read is on a pressing and the title read is part of the record's ("Tuxedo Junction").
-    Not when another record on the list (`cands`) has the same act: the print of a Karl Scheit
-    sleeve spelled out a 1978 listing, and the record was the 1967 one beside it."""
+    Not when the sleeve bears out another record of the act on either reader's list just as well:
+    the print of a Karl Scheit sleeve spelled out a 1978 listing, and the record was the 1967
+    "Concertos For Guitar" beside it."""
     from crategoblin.identify import merge
 
-    act, *others = (vlm._fold(x.artist).removeprefix("the ") for x in (c, *(
-        o for o in cands if (o.kind, str(o.id)) != (c.kind, str(c.id)))))
-    if act not in vlm._COMPILATION and any(fuzz.token_sort_ratio(act, o) >= 90 for o in others):
-        return False
+    act = vlm._fold(c.artist).removeprefix("the ")
+    printed = {"ocr_text": f"{entry.get('ocr_text') or ''} {d.get('title') or ''}"}
+    for k, i, a, t in [(o.kind, o.id, o.artist, o.title) for o in cands] + [
+            (o["kind"], o["id"], o.get("artist"), o.get("title"))
+            for o in entry.get("candidates") or []]:
+        words = _title_words(t)
+        if (k, str(i)) != (c.kind, str(c.id)) and act not in vlm._COMPILATION and words \
+                and fuzz.token_sort_ratio(act, vlm._fold(a).removeprefix("the ")) >= 90 \
+                and _seen(printed, words) == words:
+            return False
 
     title, said = _title_words(c.title), _title_words(d.get("title"))
     if d.get("confident") is not True or not said:

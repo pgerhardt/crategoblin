@@ -73,3 +73,12 @@ def test_a_cover_slid_evenly_off_the_next_makes_two_segments():
     two = segments(ts, sigs, sharp, 12, 14, slid=lambda x, y: True)
     assert [(round(s.t_start, 1), round(s.t_end, 1)) for s in two] == [(0.0, 0.6), (0.8, 1.4)]
     assert len(segments(ts, sigs, sharp, 12, 14, slid=lambda x, y: False)) == 1
+
+
+def test_the_still_before_a_slide_is_taken_while_the_cover_was_held():
+    a, b = np.full(576, 100.0), np.full(576, 130.0)
+    sigs = np.array([a] * 8 + [a + 6, a + 12] + [a + 12] * 2 + [a + 20] + [b] * 6)
+    ts, sharp = np.arange(19) / 10, np.ones(19)
+    sharp[4], sharp[10] = 2, 3  # sharpest while slipping
+    first = segments(ts, sigs, sharp, 12, 14, slid=lambda x, y: y > 1.2)[0]
+    assert (round(first.t_best, 1), round(first.t_end, 1)) == (0.4, 1.2)

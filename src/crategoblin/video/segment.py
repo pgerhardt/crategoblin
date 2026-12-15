@@ -109,7 +109,8 @@ def segments(
     differ by more than differ_above and less than merge_threshold, each min_seconds long:
     whether they are two covers after all (detail_shared).
     slid: the same question, more strictly, about two moments held still (changes up to `calm`)
-    inside one run: a cover slid off the next so evenly that no frame broke the run."""
+    inside one run: a cover slid off the next so evenly that no frame broke the run. The frame
+    of the first one is then picked while it was held still, not while it was slipping."""
     if len(ts) < 2:
         return []
     step = float(ts[1] - ts[0])
@@ -146,7 +147,8 @@ def segments(
         merged.append(run)
         last = run
 
-    def halves(run: list[int]) -> list[list[int]]:
+    def halves(run: list[int]) -> list[tuple[list[int], list[int]]]:
+        """The covers in a run, each with the frames its still may come from."""
         looks = [[run[0]]]
         for i in run[1:]:
             if i == looks[-1][-1] + 1 and change[i - 1] <= calm:
@@ -158,16 +160,18 @@ def segments(
             gap = np.abs(sigs[a].mean(axis=0) - sigs[b].mean(axis=0)).mean()
             if gap > differ_above and slid(*(float(ts[max(r, key=lambda i: sharp[i])])
                                              for r in (a, b))):
-                return [[i for i in run if i <= a[-1]], *halves([i for i in run if i >= b[0]])]
-        return [run]
+                held = max((x for x in looks if x[-1] <= a[-1]), key=len)
+                return [([i for i in run if i <= a[-1]], held),
+                        *halves([i for i in run if i >= b[0]])]
+        return [(run, run)]
 
     out = []
-    for run in (h for m in merged for h in halves(m)) if slid else merged:
+    for run, held in [h for m in merged for h in (halves(m) if slid else [(m, m)])]:
         glimpse = len(run) * step < min_seconds
         if glimpse and not (glimpse_seconds and len(run) * step >= glimpse_seconds):
             continue
-        k = int(len(run) * best_frame_trim)
-        middle = run[k:len(run) - k] or run
+        k = int(len(held) * best_frame_trim)
+        middle = held[k:len(held) - k] or held
         best = max(middle, key=lambda i: sharp[i])
         out.append(Segment(float(ts[run[0]]), float(ts[run[-1]]) + step, float(ts[best]),
                            float(sharp[best]), glimpse))
