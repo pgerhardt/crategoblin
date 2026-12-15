@@ -77,6 +77,30 @@ def test_a_listed_record_a_blur_or_a_disc_adds_nothing(tmp_path, monkeypatch):
     assert crate(tmp_path, monkeypatch, [new])
 
 
+def test_an_empty_crate_is_not_a_record_already_listed(tmp_path, monkeypatch):
+    # Andy Williams flashed by 0.3 s before the empty crate, "the same" to the model
+    entries = [{"t": 1.0, "crop": "a.jpg"}]
+    Image.new("RGB", (60, 80)).save(tmp_path / "a.jpg")
+    Image.new("RGB", (60, 80), (99, 0, 0)).save(tmp_path / "m.jpg")
+    (tmp_path / "moving.json").write_text(json.dumps([{"t": 0.5, "sharpness": 9, "crop": "m.jpg"}]))
+    front = {"a.jpg": "empty"}
+
+    def ask(self, crop, prompt):
+        if prompt == unnamed.SAME:
+            return '{"same": true}'
+        if prompt == unnamed.WHAT:
+            return '{"front": "cover"}'
+        if prompt == unnamed.EMPTY:
+            return json.dumps({"front": front.get(crop.name, "record")})
+        return '{"is_record": true, "artist": "Andy Williams", "title": "Moon River"}'
+
+    monkeypatch.setattr(vlm.Client, "ask", ask)
+    monkeypatch.setattr(vlm, "identify_run", lambda run, con, cfg, new, transport=None: new)
+    assert [e["t"] for e in moving.add(tmp_path, None, entries, CFG)] == [0.5, 1.0]
+    front.clear()  # a record nobody could name stands there: then it is that one
+    assert [e["t"] for e in moving.add(tmp_path, None, entries, CFG)] == [1.0]
+
+
 def test_only_a_sure_name_is_kept(tmp_path, monkeypatch):
     read = [("Mantovani", "All Time Greatest Hits")]
     named = {"method": "vlm", "master_id": "9", "title": "All Time Greatest Hits"}
@@ -95,3 +119,17 @@ def test_the_distance_counts_from_when_a_record_was_in_view():
 def test_on_for_lps_only():
     cfg = config.load()
     assert cfg["moving"]["enabled"] and not config.for_kind(cfg, "45")["moving"]["enabled"]
+
+
+def test_frames_are_read_ahead_into_the_answer_cache(tmp_path):
+    Image.new("RGB", (60, 80)).save(tmp_path / "m.jpg")
+    cfg = {**CFG, "answer_cache": str(tmp_path / "answers")}
+    assert moving.read_ahead(tmp_path, cfg, lambda m, c: "{}") == 0  # no moving.json
+    (tmp_path / "moving.json").write_text(json.dumps([{"t": 0.5, "crop": "m.jpg"}]))
+    assert moving.read_ahead(tmp_path, cfg, lambda m, c: "{}") == 1
+    assert moving.read_ahead(tmp_path, cfg, lambda m, c: "{}") == 0  # known by now
+
+    def away(messages, c):
+        raise OSError("no model")
+    (tmp_path / "answers").rename(tmp_path / "gone")
+    assert moving.read_ahead(tmp_path, cfg, away) == 0  # never stops the run

@@ -267,6 +267,16 @@ def cmd_identify(args: argparse.Namespace) -> int:
 
             print(f"{printed.drop_other_company(con, preds)} singles not on the company read",
                   flush=True)
+    ahead = None
+    if use_vlm and cfg.get("moving", {}).get("enabled"):
+        import threading
+
+        from crategoblin.identify import moving
+
+        mcfg = {**vcfg, **cfg["moving"]}
+        ahead = threading.Thread(target=moving.read_ahead, args=(run, mcfg), daemon=True,
+                                 name="cg-moving-early")
+        ahead.start()
     use_claude = getattr(args, "claude", False) or cfg["claude"]["enabled"]
     if use_claude:
         from crategoblin.identify import claude
@@ -319,11 +329,10 @@ def cmd_identify(args: argparse.Namespace) -> int:
                                    cfg["identify"].get("glimpse_min_artist", 85.0),
                                    cfg["identify"].get("merge_variants", False))
         print(f"added {len(preds) - n} records seen only for a moment", flush=True)
-    if use_vlm and cfg.get("moving", {}).get("enabled"):  # covers that never held still
-        from crategoblin.identify import moving
-
+    if ahead:  # covers that never held still
+        ahead.join()
         n = len(preds)
-        preds = moving.add(run, con, preds, {**vcfg, **cfg["moving"]},
+        preds = moving.add(run, con, preds, mcfg,
                            cfg["identify"].get("glimpse_min_score", 85.0),
                            cfg["identify"].get("glimpse_min_artist", 85.0))
         print(f"added {len(preds) - n} records only seen moving", flush=True)

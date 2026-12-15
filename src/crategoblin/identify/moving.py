@@ -51,6 +51,21 @@ def shared(read: set[str], other: set[str]) -> float:
     return sum(any(fuzz.ratio(w, o) >= 80 for o in other) for w in read) / max(1, len(read))
 
 
+def read_ahead(run: Path, cfg: dict, transport: vlm.Transport | None = None) -> int:
+    """Read the frames into the answer cache while the paid step waits for the network; add()
+    then finds most of its answers there."""
+    try:
+        frames = json.loads((run / FILE).read_text()) if (run / FILE).exists() else []
+        client = vlm.Client(cfg, run / "vlm_cache", transport)
+        with ThreadPoolExecutor(cfg.get("workers", 8)) as ex:
+            list(ex.map(lambda f: client.ask(run / f["crop"], vlm.extract_prompt(cfg)), frames))
+        client.save()
+        return client.calls
+    except Exception as e:  # noqa: BLE001 - only a head start: add() asks again
+        print(f"moving: early reads stopped ({e})", flush=True)
+        return 0
+
+
 def add(run: Path, con: sqlite3.Connection, entries: list[dict], cfg: dict,
         min_score: float = 85.0, min_artist: float = 85.0,
         transport: vlm.Transport | None = None) -> list[dict]:
@@ -75,19 +90,8 @@ def add(run: Path, con: sqlite3.Connection, entries: list[dict], cfg: dict,
 
     def fresh(f: dict) -> dict | None:
         crop, t = run / f["crop"], float(f["t"])
-        if unnamed._ask(client, crop, unnamed.WHAT, "front") != "cover":
-            return None
         around = near(t)
-        for k, e in enumerate([e for e in around
-                               if e.get("crop") and (run / e["crop"]).exists()][:reach]):
-            both = tmp / f"{crop.stem}-{k}.jpg"
-            a, b = (run / e["crop"], crop) if float(e["t"]) < t else (crop, run / e["crop"])
-            unnamed._beside(a, b, both)
-            if unnamed._ask(client, both, unnamed.SAME, "same") is not False:
-                return None  # in doubt it is the record already listed
-        if unnamed._ask(client, crop, unnamed.EMPTY, "front") != "record":
-            return None
-        try:
+        try:  # the title first: for most frames that one question settles it
             read = vlm.read_crop(reader, crop, cfg)
         except Exception:  # noqa: BLE001 - the model is away or answered no JSON
             return None
@@ -95,6 +99,19 @@ def add(run: Path, con: sqlite3.Connection, entries: list[dict], cfg: dict,
         if not _said(read.get("title")) or any(
                 shared(words, _listed(e)) >= most for e in around):
             return None
+        if unnamed._ask(client, crop, unnamed.WHAT, "front") != "cover" \
+                or unnamed._ask(client, crop, unnamed.EMPTY, "front") != "record":
+            return None
+        for k, e in enumerate([e for e in around
+                               if e.get("crop") and (run / e["crop"]).exists()][:reach]):
+            both = tmp / f"{crop.stem}-{k}.jpg"
+            a, b = (run / e["crop"], crop) if float(e["t"]) < t else (crop, run / e["crop"])
+            unnamed._beside(a, b, both)
+            same = unnamed._ask(client, both, unnamed.SAME, "same")
+            if same is False or (not unnamed.is_named(e) and unnamed._ask(
+                    client, run / e["crop"], unnamed.EMPTY, "front") == "empty"):
+                continue  # another record, or only the empty crate
+            return None  # in doubt it is the record already listed
         return {**f, "moving": True, "vlm_read": read}
 
     try:
