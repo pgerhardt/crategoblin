@@ -19,6 +19,10 @@ final class Uploader: NSObject, ObservableObject {
     @Published var online = true
     @Published var onWiFi = false
     @Published var lastError: String?
+    /// Bytes of the piece being sent now, per crate (the stored count moves per piece).
+    @Published var pieceBytes: [UUID: Int] = [:]
+    @Published private(set) var lastMoved = Date()
+    private var samples: [(Date, Int)] = []      // (when, video bytes sent) for the speed
 
     let store = CrateStore.shared
     private let monitor = NWPathMonitor()
@@ -73,11 +77,72 @@ final class Uploader: NSObject, ObservableObject {
     func setActive(_ on: Bool) {
         active = on
         pump()
+        keepAwake()
+    }
+
+    // MARK: what the upload status shows
+
+    enum VideoState: Equatable {
+        case none, sending, off, noConnection, waitingWiFi, coversFirst, stalled
+    }
+
+    /// Full videos still to send, oldest first, with bytes sent and file size.
+    var videoRows: [(crate: Crate, sent: Int, size: Int)] {
+        store.crates.reversed().filter { $0.videoFile != nil && !$0.videoDone }.map { c in
+            let size = c.videoSize > 0 ? c.videoSize : Self.fileSize(c)
+            return (c, min(size, c.videoSent + (pieceBytes[c.id] ?? 0)), size)
+        }
+    }
+
+    var videoTotals: (sent: Int, size: Int) {
+        videoRows.reduce((0, 0)) { ($0.0 + $1.sent, $0.1 + $1.size) }
+    }
+
+    var coversWaiting: Int { store.crates.reduce(0) { $0 + $1.pending } }
+
+    var videoState: VideoState {
+        if videoRows.isEmpty { return .none }
+        if !Settings.shared.sendVideo { return .off }
+        if !online { return .noConnection }
+        if !(onWiFi || Settings.shared.videoOnCellular) { return .waitingWiFi }
+        if videoWaitsForStills { return .coversFirst }
+        if Date().timeIntervalSince(lastMoved) > 90 { return .stalled }
+        return .sending
+    }
+
+    /// Bytes a second over the last two minutes, if known.
+    var speed: Double? {
+        guard let first = samples.first, let last = samples.last,
+              last.0.timeIntervalSince(first.0) > 10, last.1 > first.1 else { return nil }
+        return Double(last.1 - first.1) / last.0.timeIntervalSince(first.0)
+    }
+
+    private func noteProgress() {
+        let sent = videoTotals.sent
+        let now = Date()
+        if let last = samples.last, sent > last.1 { lastMoved = now }
+        if samples.last?.1 != sent || samples.isEmpty { samples.append((now, sent)) }
+        samples.removeAll { now.timeIntervalSince($0.0) > 120 }
+        if samples.isEmpty { samples = [(now, sent)] }
+        keepAwake()
+    }
+
+    /// Keep the screen on while a video is going out with the app open: iOS sends much
+    /// more slowly once the phone locks.
+    private func keepAwake() {
+        UIApplication.shared.isIdleTimerDisabled = active && videoState == .sending
+    }
+
+    static func fileSize(_ c: Crate) -> Int {
+        guard let name = c.videoFile else { return 0 }
+        let url = CrateStore.videosDir.appendingPathComponent(name)
+        return (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int ?? 0
     }
 
     // MARK: the work
 
     func pump() {
+        noteProgress()
         guard online else { return }
         for c in store.crates {
             if c.serverId == nil {
@@ -271,6 +336,7 @@ extension Uploader: URLSessionTaskDelegate, URLSessionDataDelegate {
             let parts = key.split(separator: "/")
             guard parts.count == 2, let crate = UUID(uuidString: String(parts[0])) else { return }
             if parts[1] == "video" {
+                self.pieceBytes[crate] = nil
                 if error == nil, (200..<300).contains(code) {
                     self.store.update(crate) { c in
                         c.videoSent = min(c.videoSize, c.videoSent
@@ -282,6 +348,19 @@ extension Uploader: URLSessionTaskDelegate, URLSessionDataDelegate {
                 if error == nil { self.stillAnswered(crate, seq, code) }
             }
             self.pump()
+        }
+    }
+
+    nonisolated func urlSession(_ session: URLSession, task: URLSessionTask,
+                                didSendBodyData bytesSent: Int64, totalBytesSent: Int64,
+                                totalBytesExpectedToSend: Int64) {
+        let key = task.taskDescription ?? ""
+        Task { @MainActor in
+            let parts = key.split(separator: "/")
+            guard parts.count == 2, parts[1] == "video",
+                  let crate = UUID(uuidString: String(parts[0])) else { return }
+            self.pieceBytes[crate] = Int(totalBytesSent)
+            self.noteProgress()
         }
     }
 
