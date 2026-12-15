@@ -465,13 +465,18 @@ def cmd_keepers(args: argparse.Namespace) -> int:
     tmp.write_text(json.dumps(done))
     tmp.replace(out)
     print(f"keepers: {len(done)} scored ({client.requests} Discogs requests)")
-    _gems(run, recs, client, con, cfg)  # the releases are cached by now: no new requests
+    _gems(run, recs, client, con, cfg, online=True)  # the releases are cached by now
     return 0
 
 
-def _gems(run: Path, recs: list, client, con, cfg: dict) -> int:
-    """run/gems.json from the cached releases (see price/gems.py)."""
-    from crategoblin.price import gems, keeper
+def _gems(run: Path, recs: list, client, con, cfg: dict, online: bool = False) -> int:
+    """run/gems.json from the cached releases (see price/gems.py). `online`: a line about a
+    hidden star not met before may be written (web/who.py); else only lines already kept."""
+    import sqlite3
+
+    from crategoblin.price import gems, keeper, stars
+    from crategoblin.web import who
+    from crategoblin.web.stories import Stories
 
     gcfg = cfg.get("gems") or {}
     if not gcfg.get("enabled", True):
@@ -479,9 +484,27 @@ def _gems(run: Path, recs: list, client, con, cfg: dict) -> int:
         return 0
     tags = gems.load_tags(ROOT / gcfg.get("tags_path", "data/discogs/gems_tags.json.gz"))
     story_dir = ROOT / (cfg.get("stories") or {}).get("cache_dir", "data/stories")
+    st = Stories(cfg, ROOT, client=client) if online and (cfg.get("stories") or {}).get("enabled") \
+        else None
+
+    def said(i: int, name: str) -> str:
+        try:
+            return who.write(st, i, name).get("line") or "" if st else who.line(story_dir, i)
+        except Exception as e:  # noqa: BLE001 - a line about a star is never worth a run
+            print(f"who: {name} not written ({type(e).__name__})", flush=True)
+            return ""
+
+    rule, scfg = None, gcfg.get("stars") or {}
+    if scfg.get("auto") and (ROOT / scfg["artists_path"]).exists():
+        artists = sqlite3.connect(f"file:{ROOT / scfg['artists_path']}?mode=ro", uri=True)
+        fame = stars.vinyl_count(sqlite3.connect(
+            f"file:{ROOT / scfg['catalog_path']}?mode=ro", uri=True))
+
+        def rule(rel: dict) -> list[dict]:
+            return stars.found([rel], artists, fame, float(scfg["min_releases"]))
     found = gems.for_run(recs, lambda rid: client.get(f"/releases/{rid}", max_age_days=1e6),
                          con, gcfg, tags, story_dir,
-                         lambda a: keeper.artist_masters(con, a))
+                         lambda a: keeper.artist_masters(con, a), who=said, stars=rule)
     gems.write(run, found)
     print(f"gems: {len(found)}")
     return len(found)

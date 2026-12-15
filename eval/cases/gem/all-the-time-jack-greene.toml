@@ -1,0 +1,18 @@
+# A star on an obscure record: a significance gem, not a value one.
+id = "all-the-time-jack-greene"
+job = "5b0aecdcd06a"                 # IMG_5959
+t = 48.2
+job_kind = "lp"
+record = "Jack Greene - All The Time (Discogs master 703584)"
+said_then = "a sure name, no hidden-star gem"
+truth = """Asked whether this hidden credit should get the gem mark, pmg: "Probably but I have no
+clue who those people are except for John denver". So: a gem, and its reason says who the star is.
+Discogs release 6527842, B3 "Touch My Heart": written by Aubrey Mayhew and Donny Young (alias of Johnny Paycheck)."""
+who = "pmg"
+when = "2026-12-15T03:52:55Z"
+ruling = "confirmed"
+
+[expect]                             # a gem at any price, from the owner's ruling ([[gems.rulings]])
+gem = true
+gem_signal = "hidden_talent"
+gem_why_has = "Johnny Paycheck"

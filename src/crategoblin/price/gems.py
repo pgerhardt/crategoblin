@@ -16,10 +16,10 @@ Each gem gets one type, the strongest that fits (names in web/words.py, threshol
 - opal, rediscovered: reissued only long after the original, and wanted well beyond its
   haves.
 - garnet, hidden talent (a star on an obscure record): a famous name credited out of
-  sight, as writer or under another name. For now only the owner's rulings ([[gems.rulings]]:
-  Peter & Gordon "Woman", written by Paul McCartney as "A. Smith"); a rule from the dump's
-  credits is measured, not shipped (docs/notes-2026-12-14.md). A significance gem: it
-  holds at any price.
+  sight, as writer or under another name: the owner's rulings ([[gems.rulings]]: Peter &
+  Gordon "Woman", written by Paul McCartney as "A. Smith"), and, when [gems.stars] auto is
+  on, the rule in price/stars.py. A significance gem: it holds at any price. Its second line
+  says who the star is (web/who.py, checked against Wikipedia and Discogs; none if unchecked).
 - diamond, in the rough: well rated, wanted, few own it, by an artist with few records
   in the catalog, and no chart mention in the gathered Wikipedia text.
 
@@ -247,7 +247,7 @@ def merge(recs: list[dict], run_dir: Path) -> list[dict]:
     for r in recs:
         x = k.get(f"{r.get('kind')}-{r.get('id')}") or {}
         if x.get("gem"):
-            for name in ("gem", "gem_type", "gem_why", "gem_score", "gem_signals"):
+            for name in ("gem", "gem_type", "gem_why", "gem_score", "gem_signals", "gem_who"):
                 r[name] = x.get(name)
     return recs
 
@@ -262,11 +262,25 @@ def ruled(r: dict, cfg: dict) -> dict[str, str]:
             and x.get("signal") and x.get("why")}
 
 
+def people(r: dict, cfg: dict) -> list[tuple[int, str]]:
+    """(Discogs artist id, name) of the stars the owner's rulings name on this record."""
+    return [(int(p["id"]), str(p["name"])) for x in cfg.get("rulings") or []
+            if (str(x.get("kind")), str(x.get("id"))) == (str(r.get("kind")), str(r.get("id")))
+            for p in x.get("people") or []]
+
+
+def who_lines(stars: list[tuple[int, str]], who) -> list[str]:
+    """"Dr. John: Singer and pianist, known for ..." for each star with a checked line."""
+    said = [(name, who(i, name)) for i, name in stars] if who else []
+    return [f"{name}: {line}" for name, line in said if line]
+
+
 def for_run(recs: list[dict], release, con, cfg: dict, tags: dict, story_dir: Path,
-            artist_masters) -> dict:
+            artist_masters, who=None, stars=None) -> dict:
     """Gem fields for a run's sure records: {kind-id: {gem, gem_why, gem_score}}.
     `release(rid)` returns the cached Discogs release (or raises); `artist_masters(name)`
-    counts the artist's masters in the catalog."""
+    counts the artist's masters in the catalog; `who(id, name)` gives the checked line about
+    a star; `stars(release)` finds hidden stars in its credits (None: the rule is off)."""
     from crategoblin.price.keeper import facts as kfacts
 
     out: dict[str, dict] = {}
@@ -284,7 +298,8 @@ def for_run(recs: list[dict], release, con, cfg: dict, tags: dict, story_dir: Pa
                 top = next(k for k in SIGNALS if k in got)
                 out[f"{r['kind']}-{r['id']}"] = {
                     "gem": True, "gem_type": gem_type(got, cfg.get("types") or []),
-                    "gem_why": got[top], "gem_score": 0.0, "gem_signals": got}
+                    "gem_why": got[top], "gem_score": 0.0, "gem_signals": got,
+                    "gem_who": who_lines(people(r, cfg), who)}
             continue
         k = kfacts(rel, None, 0)
         mid = r["id"] if r["kind"] == "master" else rel.get("master_id")
@@ -300,13 +315,19 @@ def for_run(recs: list[dict], release, con, cfg: dict, tags: dict, story_dir: Pa
              "sampled": bool(src), "sample_src": src, "compilation": k["compilation"],
              "artist_masters": artist_masters(r.get("artist") or ""),
              "first_year": first, "gap": gap, "wiki": wiki}
-        got = {**ruled(r, cfg), **(classify(f, cfg) or {})} or None
+        got = {**ruled(r, cfg), **(classify(f, cfg) or {})}
+        names = people(r, cfg) if "hidden_talent" in got else []
+        if stars and "hidden_talent" not in got and (hits := stars(rel)):
+            from crategoblin.price import stars as rule
+
+            got["hidden_talent"] = rule.why(hits)
+            names = [(h["id"], h["name"]) for h in hits if h["track"] == hits[0]["track"]]
         if got:
             top = next(k for k in SIGNALS if k in got)
             out[f"{r['kind']}-{r['id']}"] = {
                 "gem": True, "gem_type": gem_type(got, cfg.get("types") or []),
                 "gem_why": got[top], "gem_score": strength(f, cfg),
-                "gem_signals": got,
+                "gem_signals": got, "gem_who": who_lines(names, who),
                 # the raw facts behind it, for the gem types still being designed
                 "gem_facts": {"rating": f["rating"], "votes": f["votes"], "want": f["want"],
                               "have": f["have"], "tags": t, "odd": f["odd"],

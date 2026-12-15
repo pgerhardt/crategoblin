@@ -1,0 +1,18 @@
+# A star on an obscure record: a significance gem, not a value one.
+id = "save-the-last-dance-defranco"
+job = "4fab9949f075"                 # IMG_5961
+t = 3.3
+job_kind = "lp"
+record = "The DeFranco Family Featuring Tony DeFranco - Save The Last Dance For Me (Discogs master 250840)"
+said_then = "a sure name, no hidden-star gem"
+truth = """Asked whether this hidden credit should get the gem mark, pmg: "Probably but I have no
+clue who those people are except for John denver". So: a gem, and its reason says who the star is.
+Discogs release 1859569, B3 "Poor Boy": written by J. Hill and M. Rebennack (Mac Rebennack, alias of Dr. John)."""
+who = "pmg"
+when = "2026-12-15T03:52:55Z"
+ruling = "confirmed"
+
+[expect]                             # a gem at any price, from the owner's ruling ([[gems.rulings]])
+gem = true
+gem_signal = "hidden_talent"
+gem_why_has = "Dr. John"

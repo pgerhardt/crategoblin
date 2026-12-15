@@ -1,0 +1,18 @@
+# A star on an obscure record: a significance gem, not a value one.
+id = "themes-for-young-lovers-percy-faith"
+job = "b47f6116ca16"                 # IMG_5954
+t = 42.7
+job_kind = "lp"
+record = "Percy Faith & His Orchestra - Themes For Young Lovers (Discogs master 407015)"
+said_then = "a sure name, no hidden-star gem"
+truth = """Asked whether this hidden credit should get the gem mark, pmg: "Probably but I have no
+clue who those people are except for John denver". So: a gem, and its reason says who the star is.
+Discogs release 2760555, A1 "I Will Follow You": written by Del Roma and J.W. Stole (aliases of Paul Mauriat and Franck Pourcel), with others."""
+who = "pmg"
+when = "2026-12-15T03:52:55Z"
+ruling = "confirmed"
+
+[expect]                             # a gem at any price, from the owner's ruling ([[gems.rulings]])
+gem = true
+gem_signal = "hidden_talent"
+gem_why_has = "Paul Mauriat"

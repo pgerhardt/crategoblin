@@ -32,7 +32,7 @@ KIND_FMTS = {"45": ('7"',), "lp": ("LP",)}
 PRESSING_GUESS = ("tells", "editions", "suggested", "pressing", "upside_id", "upside_if",
                   "upside_listed", "upside_year", "value_upside", "value_low", "value_high",
                   "reissue_note", "long_shots", "common_id", "common_ids", "value_own")
-WRONG_NAME = ("gem", "gem_type", "gem_why", "gem_score", "gem_signals", "keeper", "keeper_why",
+WRONG_NAME = ("gem", "gem_type", "gem_why", "gem_score", "gem_signals", "gem_who", "keeper", "keeper_why",
               "rating", "votes", "good_listen", "for_you", "for_you_why", "art", "shiny",
               "pressing", "pressing_ids", "common_ids", "mw_score", "mw_why", "want", "have",
               "for_sale", "price_for_sale", "value_low", "value_high", "value_upside",

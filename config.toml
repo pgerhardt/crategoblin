@@ -479,8 +479,51 @@ kind = "master"
 id = "279399"     # Peter & Gordon - Woman (1966)
 signal = "hidden_talent"
 why = "Written by Paul McCartney as \"A. Smith\""
+people = [{id = 35301, name = "Paul McCartney"}]  # Discogs artist ids: who they are (web/who.py)
 who = "pmg"
 when = "2026-12-14T21:46:13Z"
+
+[[gems.rulings]]
+kind = "master"
+id = "250840"     # The DeFranco Family - Save The Last Dance For Me (1974)
+signal = "hidden_talent"
+why = 'Written by Dr. John, credited as "M. Rebennack", on "Poor Boy"'
+people = [{id = 15152, name = "Dr. John"}]
+who = "pmg"
+when = "2026-12-15T03:52:55Z"
+
+[[gems.rulings]]
+kind = "master"
+id = "703584"     # Jack Greene - All The Time (1967)
+signal = "hidden_talent"
+why = 'Written by Johnny Paycheck, credited as "Donny Young", on "Touch My Heart"'
+people = [{id = 716201, name = "Johnny Paycheck"}]
+who = "pmg"
+when = "2026-12-15T03:52:55Z"
+
+[[gems.rulings]]
+kind = "master"
+id = "407015"     # Percy Faith - Themes For Young Lovers (1963)
+signal = "hidden_talent"
+why = 'Written by Paul Mauriat and Franck Pourcel, credited as "Del Roma" and "J.W. Stole", on "I Will Follow You"'
+people = [{id = 252134, name = "Paul Mauriat"}, {id = 281455, name = "Franck Pourcel"}]
+who = "pmg"
+when = "2026-12-15T03:52:55Z"
+
+[[gems.rulings]]
+kind = "release"
+id = "2174551"     # The Happenings - I Got Rhythm (1967, BTP-527); the credit is on the B-side
+signal = "hidden_talent"
+why = "Written by The Tokens, credited as \"Margo-Margo-Medress-Siegel\", on \"You're In A Bad Way\""
+people = [{id = 269092, name = "The Tokens"}]
+who = "pmg"
+when = "2026-12-15T03:52:55Z"
+
+[gems.stars]  # hidden stars found from the credits (price/stars.py): shown to the owner first
+auto = false               # OFF until the owner has seen what it flags (docs/hidden-stars.md)
+min_releases = 420         # the star's vinyl releases in the catalog; the writer of a track only
+artists_path = "data/discogs/artists.db"        # who is who (aliases), from the dump
+catalog_path = "data/discogs/catalog-kinds.db"  # every kind of vinyl, to count releases
 
 [misprints]  # a pressing printed wrong (web/misprint.py): shown when the pressing is known
 enabled = true
