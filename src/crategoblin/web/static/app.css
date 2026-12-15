@@ -242,6 +242,8 @@ button { font: inherit; }
 .rv-n { margin: 0 0 6px; font-size: 13px; }
 .rv-pics { display: grid; gap: 6px; grid-template-columns: 1fr 1fr; }
 .rv-pics a:first-child { grid-column: 1 / -1; }
+/* no name yet: the picture itself first and whole, the label close-up (if any) under it */
+.rv-blank .rv-pics .stepper { grid-column: 1 / -1; order: -1; }
 .rv-pics img { width: 100%; height: auto; display: block; border-radius: 6px; background: var(--line); }
 .rv-name { font-size: 19px; margin: 12px 0 6px; line-height: 1.25; }
 .rv-name span { display: block; font-size: 15px; font-weight: 450; color: var(--muted); }

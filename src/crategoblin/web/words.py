@@ -84,6 +84,7 @@ W = {
     "rv_waiting": "Waiting", "rv_held": "Held", "rv_done": "Reviewed", "rv_all": "All records",
     "rv_none_held": "Nothing held. Hold keeps a record here to look at again.",
     "rv_none_done": "Nothing reviewed yet.",
+    "rv_none_unnamed": "Every record here has a name or your answer.",
     "rv_none_waiting": "Nothing waits for you. Records the app is unsure of land here.",
     "step_earlier": "Earlier frame", "step_later": "Later frame",
     "step_hint": "earlier / later",

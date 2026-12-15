@@ -120,7 +120,8 @@
     rate(card, v, "", "").then(function () {
       if (v === 1 || v === 2) leave(card, SAID[String(v)], function () { return rate(card, 0); });
       else if (v === -1) {
-        say("Marked wrong. Tell us what it is if you know.");
+        say(card.classList.contains("rv-blank") ? "Type what it is, or pick a choice under it."
+          : "Marked wrong. Tell us what it is if you know.");
         card.querySelector(".rv-fix [name=correction]").focus({ preventScroll: true });
       } else say("Cleared.");
     }).catch(function () {
