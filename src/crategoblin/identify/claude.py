@@ -386,6 +386,39 @@ def spelled_record(con, d: dict, entry: dict, cfg: dict) -> catalog.Candidate | 
     return best[0] if len(best) == 1 else None
 
 
+def spelled_label(con, d: dict, entry: dict) -> catalog.Candidate | None:
+    """The one single with the number the local model read off the label, the act a confident
+    paid reading gives, and that reading's title as one whole side."""
+    number = str((entry.get("vlm_read") or {}).get("catalog_number") or "")
+    act, said = vlm._fold(str(d.get("artist") or "")), vlm._fold(str(d.get("title") or ""))
+    if d.get("confident") is not True or not number or len(act.split()) < 2 or not said:
+        return None
+    # by act and title: the pressings of one single are one record
+    fits = {vlm._fold(c.text): c for c in catalog.by_catno(con, number)
+            if fuzz.token_set_ratio(act, vlm._fold(c.artist or "")) >= 90
+            and any(fuzz.ratio(said, vlm._fold(s)) >= 90 for s in (c.title or "").split(" / "))}
+    return next(iter(fits.values())) if len(fits) == 1 else None
+
+
+_SCREEN = re.compile(r"soundtrack|motion picture|original cast|\bfilm\b", re.IGNORECASE)
+
+
+def soundtrack(con, d: dict, entry: dict, cfg: dict) -> catalog.Candidate | None:
+    """The one soundtrack with the long title a confident reading gives. Its cover names the
+    film's actors where the catalog has the composer or "Various", so the act can't match."""
+    said = _title_words(d.get("title"))
+    if d.get("confident") is not True or len(said) < 4 or 2 * len(_seen(entry, said)) < len(said):
+        return None
+    text = " ".join(str(x or "") for x in (
+        d.get("title"), entry.get("ocr_text"), *(entry.get("vlm_read") or {}).values()))
+    if not _SCREEN.search(text):
+        return None
+    fits = {f"{c.kind}{c.id}": c for c in catalog.search(
+        con, str(d["title"]), cfg.get("search_candidates", 20), cfg.get("fts_candidates", 300))
+        if said <= _title_words(c.title) and _SCREEN.search(c.title or "")}
+    return next(iter(fits.values())) if len(fits) == 1 else None
+
+
 def try_model(asker: Asker, con: sqlite3.Connection, crop: Path, entry: dict, cfg: dict,
               model: str, lines: list[ocr.Line], escalation: bool = False
               ) -> tuple[catalog.Candidate | None, dict]:
@@ -453,7 +486,9 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
             used = second
         if c is None and cfg.get("spelled_record") and d and not d.get("rejected") \
                 and not d.get("upside_down"):
-            c = spelled_record(con, d, e, cfg)
+            c = spelled_record(con, d, e, cfg) or (
+                soundtrack(con, d, e, cfg) if cfg.get("soundtrack_title") else None) or (
+                spelled_label(con, d, e) if cfg.get("spelled_label") else None)
         e["claude_read"] = {k: d.get(k) for k in ("artist", "title", "choice",
                                                   "confident", "rejected")} if d else None
         if c is not None:

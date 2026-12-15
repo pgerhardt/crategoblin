@@ -185,6 +185,8 @@ workers = 4               # crops asked side by side (the budget check holds for
 unsure_needs_title = true  # an answer it is unsure of needs a word of the title on the cover
 unsure_rivals = true       # ... and no other record of the act with the words that were read
 spelled_record = true      # a sure reading that picked nothing: the one record it spells out
+soundtrack_title = true    # ... or the one soundtrack with its long title (the cover names the actors)
+spelled_label = false      # ... 45s: the one single with the label number, act and side that were read
 
 [claude.effort]
 claude-haiku-5-5 = "low"
@@ -773,6 +775,7 @@ printed_catno = false      # a label also prints its album's number ("from the L
 merge_by_catno = true      # neighbours with the same catalog number read off the label are one single
 
 [singles.claude]
+spelled_label = true
 unsure_rivals = false  # a label names one side of two: part of the filed title is normal
 
 [singles.vlm]

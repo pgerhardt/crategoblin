@@ -183,3 +183,29 @@ def test_an_unsure_answer_takes_the_credit_that_was_read():
     lady = c(4, "Unknown Artist", "My Fair Lady: Words And Music")
     assert not claude.nobody_credited(lady, {"artist": "My Fair Lady"})
     assert not claude.nobody_credited(plain, {"artist": "The Rocking Horse Orchestra"})
+
+
+def test_a_soundtrack_is_found_by_its_long_title(monkeypatch):
+    film = catalog.Candidate("master", 1, "William Goldstein", "Music From The Original Motion "
+                             "Picture Soundtrack Bingo Long Traveling All Stars", None, 0.0)
+    monkeypatch.setattr(catalog, "search", lambda *a, **k: [film])
+    d = {"artist": "Billy Dee Williams", "title": "The Bingo Long Traveling All-Stars",
+         "confident": True}
+    e = {"ocr_text": "Original Motion Picture Soundtrack | BINGO LONG TRAVELING"}
+    assert claude.soundtrack(None, d, e, {}) is film
+    assert claude.soundtrack(None, {**d, "confident": False}, e, {}) is None
+    assert claude.soundtrack(None, d, {"ocr_text": "BINGO LONG TRAVELING"}, {}) is None
+    assert claude.soundtrack(None, {**d, "title": "Bingo Long"}, e, {}) is None
+
+
+def test_a_label_number_act_and_side_name_a_single(monkeypatch):
+    jack = catalog.Candidate("master", 1, "El Boy With The Ralph Sayho Calypso Singers",
+                             "Jack, Jack, Jack / Tonight My Heart She Is Crying", None, 0.0)
+    again = catalog.Candidate("master", 2, jack.artist, jack.title, None, 0.0)  # a pressing
+    monkeypatch.setattr(catalog, "by_catno", lambda *a, **k: [jack, again])
+    d = {"artist": "Ralph Sayho Calypso Singers", "title": "Jack, Jack, Jack", "confident": True}
+    e = {"vlm_read": {"catalog_number": "RR-220"}}
+    assert claude.spelled_label(None, d, e).text == jack.text
+    assert claude.spelled_label(None, d, {}) is None
+    assert claude.spelled_label(None, {**d, "title": "Calypso"}, e) is None
+    assert claude.spelled_label(None, {**d, "artist": "Harry Belafonte"}, e) is None

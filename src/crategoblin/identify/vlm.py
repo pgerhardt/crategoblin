@@ -703,6 +703,10 @@ def flipped(d: dict, lines: list[ocr.Line], cands: list[catalog.Candidate], cfg:
     return read_upside_down(d, lines, cfg.get("max_upside_down_conf", 1.01))
 
 
+_HITS_ONLY = re.compile(r"^(?:(?:the|very|best|of|greatest|hits?|all|time|more|vol|volume|no|\d+|"
+                   r"i{1,3}|one|two|three)\s*)+$")  # a title many acts have
+
+
 def read_upside_down(d: dict, lines: list[ocr.Line], min_conf: float,
                      min_ratio: float = 85) -> bool:
     """The title the model read is in the OCR's upside-down text and not in its upright
@@ -719,7 +723,15 @@ def read_upside_down(d: dict, lines: list[ocr.Line], min_conf: float,
 
     flipped = [ln for ln in lines if ln.get("upside_down", 0.0) >= min_conf]
     upright = [ln for ln in lines if ln.get("upside_down", 0.0) < min_conf]
-    return seen(flipped) and not seen(upright)
+    if not seen(flipped) or seen(upright):
+        return False
+    act = _fold(str(d.get("artist") or ""))
+    if len(act) >= 4 and _HITS_ONLY.match(title):
+        # "Greatest Hits" is on the flipped Helen Reddy sleeve and on the Streisand behind it:
+        # the act says which one was read
+        return any(fuzz.partial_ratio(act.replace(" ", ""), _fold(ln["text"]).replace(" ", ""))
+                   >= min_ratio for ln in flipped if len(_fold(ln["text"])) >= 4)
+    return True
 
 
 def _one_word(d: dict, c: catalog.Candidate) -> bool:

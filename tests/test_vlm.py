@@ -150,6 +150,15 @@ def test_read_upside_down():
                                     [{"text": "o", "upside_down": 0.98}], 0.95)
 
 
+def test_greatest_hits_behind_a_flipped_greatest_hits():
+    lines = [{"text": "bra", "upside_down": 0.0}, {"text": "GREATESTHIT", "upside_down": 1.0},
+             {"text": "HELENREDDY", "upside_down": 1.0}]
+    def flipped(artist):
+        return vlm.read_upside_down({"artist": artist, "title": "Greatest Hits"}, lines, 0.95)
+    assert flipped("Helen Reddy") and flipped("")
+    assert not flipped("Barbra Streisand")
+
+
 def test_title_read_with_words_skipped_still_fits():
     c = catalog.Candidate("master", 1, "Roger Williams", "More Songs Of The Fabulous Fifties",
                           1959, 0.0)
