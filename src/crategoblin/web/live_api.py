@@ -72,7 +72,8 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
         from crategoblin.web.flow import visit_name
 
         return {"id": v.id, "name": visit_name(v), "named": bool(v.name),
-                "started": v.started, "crates": len(visits.crates(v.id))}
+                "started": v.started, "crates": len(visits.crates(v.id)),
+                "finds": flow.count_finds(flow.visit_sure(v))}
 
     def crate_job(request: Request, job_id: str):
         job = job_or_404(job_id, request)

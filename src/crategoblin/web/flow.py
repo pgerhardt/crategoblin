@@ -480,12 +480,19 @@ class Flow:
     def visit_rows(self, v: Visit) -> list[dict]:
         return [self.crate_row(c) for c in self.visits.crates(v.id)]
 
+    def visit_sure(self, v: Visit) -> list[dict]:
+        return [x for x in self.visit_records(v.owner, v)["sure"] if not x["r"].get("wrong_only")]
+
+    def count_finds(self, recs: list[dict]) -> int:
+        """How many finds a visit has: the one count its card and the phone both show."""
+        return sum(is_find(x["r"], self.min_tier) for x in recs)
+
     def visit_card(self, v: Visit) -> dict:
         """A visit in short. Its best record, covers and count of finds come from the very
         rows its list shows (visit_records), so the owner's verdicts, fixes and pressing
         choices count here too: the best is the list's first sure one, never a wrong one."""
         rows = self.visit_rows(v)
-        recs = [x for x in self.visit_records(v.owner, v)["sure"] if not x["r"].get("wrong_only")]
+        recs = self.visit_sure(v)
         sure = [x for x in recs if not x["r"].get("check") and x["r"].get("kind") != "read"]
         covers = [f"/jobs/{x['job'].id}/thumb/{x['r']['crop']}" for x in sure if x["r"].get("crop")]
         best = sure[0] if sure else None
@@ -493,7 +500,7 @@ class Flow:
         return {"v": v, "rows": rows, "covers": covers[:6],
                 "records": sum(c["records"] for c in rows),
                 "check": sum(c["check"] for c in rows),
-                "finds": sum(is_find(x["r"], self.min_tier) for x in recs),
+                "finds": self.count_finds(recs),
                 "best": r,
                 "best_open": f"/r/{at}/{r.get('kind')}-{r.get('id')}?t={r['t']:.1f}" if r else "",
                 "best_sheet": f"/jobs/{at}/sheet?t={r['t']:.1f}" if r else "",

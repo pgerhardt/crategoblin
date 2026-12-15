@@ -102,6 +102,20 @@ def test_hello_serves_the_segmenter_settings_and_open_visit(tmp_path):
     assert c.get("/api/live/hello").json()["visit"]["id"] == v["id"]
 
 
+def test_the_phone_gets_the_finds_count_of_the_visits_card(tmp_path):
+    app, c, namer = make(tmp_path)
+    v = c.post("/api/live/visits", content=b'{"name": "Books"}').json()
+    assert v["finds"] == 0
+    job = c.post("/api/live/crates", content=json.dumps({"visit": v["id"]})).json()["id"]
+    namer.names = {0: by_title("Love Is"), 1: by_title("Four Centuries")}  # a find, an unsure one
+    still(c, job, 0, 1.0)
+    still(c, job, 1, 9.0)
+    assert app.state.live.step()
+    visit = c.get("/api/live/hello").json()["visit"]
+    assert visit["finds"] == 1 and visit["crates"] == 1
+    assert "1 find<" in c.get("/visits").text.replace("1 find ", "1 find<")
+
+
 def test_stills_are_named_in_batches_and_alerted_once_each(tmp_path):
     sent = []
     app, c, namer = make(tmp_path, sent)
