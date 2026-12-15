@@ -11,6 +11,7 @@
   {% if r.art %}<img class="th" src="/art/{{ r.art }}?t=1" alt="" loading="lazy" width="48" height="48">{% elif r.crop %}<img class="th" src="/jobs/{{ x.job.id }}/thumb/{{ r.crop }}" alt="" loading="lazy" width="48" height="48">{% else %}<span class="th"></span>{% endif %}
   <span class="names"><span class="title">{{ r.title or w.unnamed }}</span><span class="artist">{% if r.series %}{{ r.series }} · {% endif %}{% if x.song %}has “{{ x.song }}” · {% endif %}{{ r.artist or ("maybe " ~ r.spot.maybe if r.spot and r.spot.maybe else "") }}</span><span class="where">
     {%- if x.b %}<span class="own">{% if where == "mine" %}{{ ("Paid " ~ x.b.paid) if x.b.paid else "Price not said" }}, {{ x.b.day }}{% else %}{{ x.b.said }}{% endif %} · </span>{% endif %}
+    {%- if x.set %}<span class="own">{{ x.set }} · </span>{% endif %}
     {%- if r.want or r.have %}<span class="h h-demand">{{ r.want|want_have(r.have) }} · </span>{% endif %}
     {%- if r.keeper_why %}<span class="h h-music">{{ r.keeper_why }} · </span><span class="h h-top">{{ r.keeper_why.split(' · ')[:2]|join(' · ') }} · </span>{% endif %}
     {%- if r.for_you_why %}<span class="h h-foryou">{{ r.for_you_why }} · </span>{% endif %}

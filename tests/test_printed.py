@@ -196,3 +196,41 @@ def test_a_title_alone_does_not_name_a_single_of_another_company():
     preds = [single(), single(label="Golden Records")]
     assert printed.drop_other_company(db, preds) == 1
     assert "method" not in preds[0] and preds[1]["method"] == "vlm"
+
+
+def single(con, **kw):
+    """Three records of one act and song, and the label's number on one of them."""
+    act, song = "Ronnie Self", "Bop-A-Lena"
+    for rid, mid, title, catno in ((71, 7, f"{song} / Date Bait", "4-1111"),
+                                   (81, 8, f"{song} / I Ain't Goin' Nowhere", "4-41101"),
+                                   (91, 9, f"Ain't I'm A Dog / {song}", "322 264 BF"),
+                                   (95, None, "Rocky Road Blues", "4-41166")):
+        con.execute("INSERT INTO releases VALUES (?,?,?,?,'Columbia',?,'US',NULL)",
+                    (rid, mid, act, title, catno))
+        con.execute("INSERT INTO releases_fts (rowid, artist, title, label, catno) "
+                    "VALUES (?,?,?,'Columbia',?)", (rid, act, title, catno))
+        if mid:
+            con.execute("INSERT INTO masters VALUES (?,?,?,1958)", (mid, act, title))
+    return {"t": 29.3, "method": "ocr", "artist": act, "title": song, "master_id": "7",
+            "ocr_text": "4-41101 | JZSP 42815 | BOP-A-LENA | COLUMBIA | 45 RPM | RONNIE SELF", **kw}
+
+
+def test_the_label_number_picks_among_singles_of_one_act_and_song(con):
+    e = single(con)
+    assert printed.settle_singles(con, [e]) == 1
+    assert e["master_id"] == "8" and e["title"].endswith("Goin' Nowhere")
+
+
+@pytest.mark.parametrize("kept", [
+    {"master_id": "8"},                                            # it carries the number already
+    {"master_id": None, "release_id": "81"},
+    {"ocr_text": "BOP-A-LENA | COLUMBIA | RONNIE SELF"},           # no number read
+    {"ocr_text": "BOP-A-LENA | 4-41166"},                          # another song's number
+    {"ocr_text": "BOP-A-LENA | 4-41101 | 4-1111"},                 # its own is there too
+    {"artist": "Someone Else"},
+    {"method": None},
+])
+def test_a_single_stays_when_its_label_number_settles_nothing(con, kept):
+    e = single(con, **kept)
+    before = dict(e)
+    assert printed.settle_singles(con, [e]) == 0 and e == before
