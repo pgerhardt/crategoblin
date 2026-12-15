@@ -464,6 +464,7 @@ body.sheet-open { overflow: hidden; }
   padding: 6px 4px; background: none; border: 0; color: inherit; text-align: left; font: inherit; }
 .fm-item img, .fm-blank { width: 44px; height: 44px; flex: none; object-fit: cover; border-radius: 4px;
   background: #8882; }
+.fm-blank { background: none; }  /* no picture yet: no grey square */
 .fm-text { display: flex; flex-direction: column; min-width: 0; }
 .fm-text strong, .fm-text .quiet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fm-none { padding: 8px 4px; }
@@ -539,6 +540,11 @@ body.sheet-open { overflow: hidden; }
 .rv-alts { list-style: none; padding: 0; margin: .75rem 0 0; }
 .rv-alts li { margin: .5rem 0; }
 .rv-alts li span { display: block; font-size: .85rem; }
+/* above the matches: one short line once there are any */
+.rv-alts:has(+ .fm-list li) { display: flex; flex-wrap: wrap; gap: 0 20px; margin: .25rem 0 0; }
+.rv-alts:has(+ .fm-list li) li { margin: 0; }
+.rv-alts:has(+ .fm-list li) li span { display: none; }
+.rv[data-v="-1"] .rv-at, .rv[data-v="-1"] .rv-was { display: none; }  /* the wrong record's price */
 .fm-preview { border: 1px solid var(--line); border-radius: 8px; padding: .5rem .75rem; margin: .5rem 0; background: var(--card); }
 .fm-preview p { margin: .25rem 0; }
 .fm-typed { text-align: left; }

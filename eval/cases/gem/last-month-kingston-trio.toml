@@ -1,0 +1,17 @@
+# A hidden star on somebody else's record.
+id = "last-month-kingston-trio"
+job = "931245916973"                 # IMG_5962
+t = 43.6
+job_kind = "lp"
+record = "Kingston Trio - The Last Month Of The Year (1960) (Discogs master 440253)"
+said_then = "a sure name, no star"
+truth = """pmg, 2026-12-15 16:35Z, on the open questions: "all defaults". The default for this one: Hidden star.
+Written by The Weavers, credited as "Paul Campbell", on "We Wish You A Merry Christmas"."""
+who = "pmg"
+when = "2026-12-15T16:35:33Z"
+ruling = "confirmed"
+
+[expect]
+gem = true
+gem_signal = "hidden_talent"
+gem_why_has = "The Weavers"

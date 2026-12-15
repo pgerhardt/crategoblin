@@ -25,6 +25,22 @@ docs/star-candidates.md; no rule shows either by itself.
 | Percy Faith, Themes For Young Lovers | Paul Mauriat, Franck Pourcel as "Del Roma", "J.W. Stole", A1 "I Will Follow You" |
 | The Happenings, I Got Rhythm | The Tokens as "Margo-Margo-Medress-Siegel", B "You're In A Bad Way" |
 
+Added 2026-12-15 16:35Z (pmg: "all defaults"):
+
+| Record | Kind | Credit |
+|---|---|---|
+| Ray Price, Talk To Your Heart | Hidden star | Floyd Cramer, piano, marked "Uncredited" |
+| Kingston Trio, ...From The Hungry i | Hidden star | The Weavers as "Paul Campbell", "Wimoweh" |
+| Mitch Miller, Folk Songs Sing Along With Mitch | Hidden star | The Weavers as "Paul Campbell", "Aunt Rhody" |
+| Kingston Trio, The Last Month Of The Year | Hidden star | The Weavers as "Paul Campbell", "We Wish You A Merry Christmas" |
+| Barbra Streisand, Woman In Love | Star | Barry Gibb co-wrote and produced it |
+| Donovan, Barabajagal | Star | Jeff Beck and his group on "Barabajagal" and "Trudi" |
+| Frank Sinatra, (How Little It Matters) How Little We Know | Star | Nelson Riddle's orchestra |
+| Christopher Parkening, Romanza | Star | Andres Segovia transcribed "Andante Cantabile" |
+
+A Star is its own gem type (signal "star"). A who-is line pmg saw in the list can be given with the
+ruling (people[].line); it is used as written where web/who.py has no checked line.
+
 **Not marked: Peter, Paul & Mary, I Dig Rock And Roll Music.** John Denver's credit is for "For
 Baby (For Bobbie)", the B-side of the Spanish single only (release 3666740). The US, Canadian and
 German singles have "The Great Mandella" there, and the crate's title and number (7067) are theirs.

@@ -5,6 +5,17 @@ brackets. Nothing here blocks other work.
 
 ## Morning questions, 2026-12-15
 
+**Answered by pmg, 2026-12-15 16:35Z: "all defaults but flag me what you did".** Applied on branch
+defaults41 to the answer lists (each changed row says so in its notes; `git revert` undoes them):
+1, 2, 4, 5, 6, 8 to 14. Question 3: stars and hidden stars, four and four (docs/hidden-stars.md).
+Waiting for a quiet box, not done yet: 7 (re-running the older crates), the two naming fixes of 14, and
+naming records filed under a performer the cover does not print (6, [vlm] label_as_artist). Each ships
+only if it loses no right name and adds no wrong one on both sets of stills.
+
+Effect of the list edits alone, same saved results scored before and after: fresh stills right 530 ->
+539, wrong 3 -> 2; saved stills right 523 -> 529, wrong 4 -> 3; rows 872 -> 855 (IMG_5965: 17 singles joined, one
+of them from three rows; IMG_5964: two pairs joined; three rows added).
+
 Each has the video file, the time in it and a link. What happens if you never answer is in
 brackets.
 

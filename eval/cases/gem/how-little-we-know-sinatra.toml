@@ -1,0 +1,17 @@
+# A star credited openly on somebody else's record.
+id = "how-little-we-know-sinatra"
+job = "703b2e1a54d0"                 # IMG_5965
+t = 43.5
+job_kind = "45"
+record = "Frank Sinatra - (How Little It Matters) How Little We Know (1956) (Discogs release 5402703)"
+said_then = "a sure name, no star"
+truth = """pmg, 2026-12-15 16:35Z, on the open questions: "all defaults". The default for this one: Star.
+Nelson Riddle's orchestra backs the single."""
+who = "pmg"
+when = "2026-12-15T16:35:33Z"
+ruling = "confirmed"
+
+[expect]
+gem = true
+gem_signal = "star"
+gem_why_has = "Nelson Riddle"

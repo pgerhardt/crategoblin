@@ -67,7 +67,7 @@ def test_the_acts_own_pen_names_open_credits_and_paper_work_are_no_hidden_stars(
 def test_the_rule_ships_off_and_a_ruling_names_its_people():
     cfg = config.load()["gems"]
     assert cfg["stars"]["auto"] is False
-    for r in (x for x in cfg["rulings"] if x["signal"] == "hidden_talent"):
+    for r in (x for x in cfg["rulings"] if x["signal"] in ("hidden_talent", "star")):
         assert r["people"] and all(p["name"] in r["why"] for p in r["people"])
 
 
@@ -82,6 +82,19 @@ def test_a_gem_carries_the_line_about_its_star_or_none():
         return gems.for_run([row], missing, None, cfg, {}, None, lambda a: 0,
                             who=lambda i, n: line)["master-1"]["gem_who"]
     assert made("Singer.") == ["Dr. John: Singer."] and made("") == []
+
+
+def test_a_star_is_its_own_kind_and_brings_the_line_the_owner_saw():
+    cfg = config.load()["gems"]
+
+    def missing(rid):
+        raise KeyError(rid)
+    rows = [{"kind": x["kind"], "id": x["id"], "common_ids": []} for x in cfg["rulings"]]
+    out = gems.for_run(rows, missing, None, cfg, {}, None, lambda a: 0)
+    gibb, cramer = out["release-588644"], out["master-686718"]
+    assert (gibb["gem_type"], cramer["gem_type"]) == ("star", "garnet")
+    assert gibb["gem_who"] == ["Barry Gibb: Guitarist, vocalist and songwriter of the Bee Gees."]
+    assert cramer["gem_who"] == []                        # no checked line read here: none shown
 
 
 WIKI = ('Malcolm John Rebennack, known as Dr. John, was an American singer and pianist from New '

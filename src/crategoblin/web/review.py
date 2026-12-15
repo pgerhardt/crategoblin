@@ -143,7 +143,7 @@ def cards(job, run: Path, recs: list[dict], done: dict[str, dict],
             "changed": bool(d) and not same,  # a re-run named this moment differently
             "seen": [s for s in seen.get((r.get("kind"), str(r.get("id"))), [])] if len(
                 seen.get((r.get("kind"), str(r.get("id"))), [])) > 1 else [],
-            "prev": _before(order, r), "guess": guess(r),
+            "prev": _before(order, r, done), "guess": guess(r),
             # a record without a name: what it stood between in the crate
             "sides": [] if r.get("title") or r.get("artist") else [
                 ("before", _beside(order, r, done, -1)), ("after", _beside(order, r, done, 1))],
@@ -161,23 +161,31 @@ def _beside(order: list[dict], r: dict, done: dict[str, dict], way: int) -> dict
     x = near[-1] if way < 0 else near[0]
     k = verdicts.rkey(x)
     d = done.get(k) or {}
-    said = (d.get("correction") or "") if (d.get("kind"), str(d.get("id"))) == (
-        x.get("kind"), str(x.get("id"))) else ""
+    said = _said(x, done)
     sure = bool(said) or d.get("verdict") == 1 or not (x.get("check") or x.get("wrong_only"))
     return {"rkey": k, "t": float(x.get("t") or 0), "crop": x.get("crop") or "",
             "title": said or x.get("title") or "", "artist": "" if said else x.get("artist") or "",
             "sure": sure}
 
 
-def _before(order: list[dict], r: dict) -> dict | None:
-    """The record seen just before `r` in its crate, and whether it is the same one."""
+def _said(x: dict, done: dict[str, dict]) -> str:
+    """The name the owner gave this record in place of the app's, or ""."""
+    d = done.get(verdicts.rkey(x)) or {}
+    same = (d.get("kind"), str(d.get("id"))) == (x.get("kind"), str(x.get("id")))
+    return (d.get("correction") or "") if same else ""
+
+
+def _before(order: list[dict], r: dict, done: dict[str, dict]) -> dict | None:
+    """The record seen just before `r` in its crate, under the name the owner gave it if any,
+    and whether it is the same one."""
     t = float(r.get("t") or 0)
     prev = [x for x in order if float(x.get("t") or 0) < t]
     if not prev:
         return None
     p = prev[-1]
-    return {"t": float(p.get("t") or 0), "artist": p.get("artist") or "",
-            "title": p.get("title") or "unnamed", "crop": p.get("crop") or "",
+    said = _said(p, done)
+    return {"t": float(p.get("t") or 0), "artist": "" if said else p.get("artist") or "",
+            "title": said or p.get("title") or "unnamed", "crop": p.get("crop") or "",
             "same": (p.get("kind"), str(p.get("id"))) == (r.get("kind"), str(r.get("id"))),
             "close": t - float(p.get("t") or 0) <= 2.0}
 

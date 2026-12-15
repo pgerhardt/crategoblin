@@ -1,0 +1,18 @@
+{
+ "row": {
+  "t": 23.7,
+  "kind": "release",
+  "id": "588644",
+  "artist": "Barbra Streisand",
+  "title": "Woman In Love",
+  "catno": "1-11364",
+  "check": false,
+  "check_pressing": false,
+  "value": 0.18,
+  "tier": "black",
+  "crop": "crop_0017_0023.7s.jpg",
+  "conf": 0.7,
+  "names": [],
+  "pressing_ids": []
+ }
+}

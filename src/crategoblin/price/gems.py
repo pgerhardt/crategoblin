@@ -40,7 +40,9 @@ from itertools import combinations
 from pathlib import Path
 
 FILE = "gems.json"
-SIGNALS = ("hidden_talent", "sampled", "loved_rare", "odd_mix", "rediscovered", "rough")  # strongest first
+# hidden_talent: a star behind another name or not credited; star: one credited openly on
+# somebody else's record (docs/hidden-stars.md)
+SIGNALS = ("hidden_talent", "star", "sampled", "loved_rare", "odd_mix", "rediscovered", "rough")  # strongest first
 SAMPLED = re.compile(r"\b(sampled|samples? (of|from) this|was sampled|interpolat\w+)\b", re.IGNORECASE)
 CHART = re.compile(r"\b(billboard|hot 100|chart(ed|s)?|top (ten|10|40|forty)|number one|"
                    r"no\. ?1|peaked|hit single|gold record|platinum)\b", re.IGNORECASE)
@@ -269,6 +271,13 @@ def people(r: dict, cfg: dict) -> list[tuple[int, str]]:
             for p in x.get("people") or []]
 
 
+def own_lines(r: dict, cfg: dict) -> dict[int, str]:
+    """{artist id: the who-is line the owner saw when ruling} (people[].line), used as given."""
+    return {int(p["id"]): str(p["line"]) for x in cfg.get("rulings") or []
+            if (str(x.get("kind")), str(x.get("id"))) == (str(r.get("kind")), str(r.get("id")))
+            for p in x.get("people") or [] if p.get("line")}
+
+
 def who_lines(stars: list[tuple[int, str]], who) -> list[str]:
     """"Dr. John: Singer and pianist, known for ..." for each star with a checked line."""
     said = [(name, who(i, name)) for i, name in stars] if who else []
@@ -287,6 +296,10 @@ def for_run(recs: list[dict], release, con, cfg: dict, tags: dict, story_dir: Pa
     for r in recs:
         if r.get("check") or not r.get("id"):
             continue
+        own = own_lines(r, cfg)
+
+        def said(i, name, own=own):
+            return own.get(i) or (who(i, name) if who else "")
         rid = r["id"] if r["kind"] == "release" else (r.get("common_ids") or [None])[0]
         try:
             rel = release(rid) if rid else None
@@ -299,7 +312,7 @@ def for_run(recs: list[dict], release, con, cfg: dict, tags: dict, story_dir: Pa
                 out[f"{r['kind']}-{r['id']}"] = {
                     "gem": True, "gem_type": gem_type(got, cfg.get("types") or []),
                     "gem_why": got[top], "gem_score": 0.0, "gem_signals": got,
-                    "gem_who": who_lines(people(r, cfg), who)}
+                    "gem_who": who_lines(people(r, cfg), said)}
             continue
         k = kfacts(rel, None, 0)
         mid = r["id"] if r["kind"] == "master" else rel.get("master_id")
@@ -316,7 +329,7 @@ def for_run(recs: list[dict], release, con, cfg: dict, tags: dict, story_dir: Pa
              "artist_masters": artist_masters(r.get("artist") or ""),
              "first_year": first, "gap": gap, "wiki": wiki}
         got = {**ruled(r, cfg), **(classify(f, cfg) or {})}
-        names = people(r, cfg) if "hidden_talent" in got else []
+        names = people(r, cfg) if {"hidden_talent", "star"} & set(got) else []
         if stars and "hidden_talent" not in got and (hits := stars(rel)):
             from crategoblin.price import stars as rule
 
@@ -327,7 +340,7 @@ def for_run(recs: list[dict], release, con, cfg: dict, tags: dict, story_dir: Pa
             out[f"{r['kind']}-{r['id']}"] = {
                 "gem": True, "gem_type": gem_type(got, cfg.get("types") or []),
                 "gem_why": got[top], "gem_score": strength(f, cfg),
-                "gem_signals": got, "gem_who": who_lines(names, who),
+                "gem_signals": got, "gem_who": who_lines(names, said),
                 # the raw facts behind it, for the gem types still being designed
                 "gem_facts": {"rating": f["rating"], "votes": f["votes"], "want": f["want"],
                               "have": f["have"], "tags": t, "odd": f["odd"],

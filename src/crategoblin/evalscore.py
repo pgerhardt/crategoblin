@@ -33,6 +33,7 @@ class Truth:
     alt_title: str = ""
     exclude: bool = False  # not identified yet: names for it are not scored
     release_id: str = ""   # the pressing (45s keys: many singles have no master)
+    beneath: str = ""      # t_start of the record seen through this one's centre hole
     single: bool = False   # from a 45s key: either side of an "A / B" title matches
 
 
@@ -71,7 +72,7 @@ def load_truth(path: Path) -> list[Truth]:
                   r["title"].strip(), (r.get("master_id") or "").strip(),
                   (r.get("alt_artist") or "").strip(), (r.get("alt_title") or "").strip(),
                   (r.get("exclude") or "").strip().lower() in {"1", "yes", "true", "x"},
-                  (r.get("release_id") or "").strip(), single)
+                  (r.get("release_id") or "").strip(), (r.get("beneath") or "").strip(), single)
             for r in rows
         ]
 
@@ -244,6 +245,10 @@ def score(truth: list[Truth], preds: list[dict], slack: float = 0.5,
         named = [i for i in covering if same_record(truth[i], p, threshold)]
         pool = named or covering
         best = min(pool, key=lambda i: abs((truth[i].t_start + truth[i].t_end) / 2 - t))
+        under = truth[best].beneath
+        if under and not same_record(truth[best], p, threshold):
+            best = next((i for i, tr in enumerate(truth) if tr.t_start == float(under)
+                         and same_record(tr, p, threshold)), best)
         hits.setdefault(best, []).append(p)
     for i, ps in hits.items():
         s.found += 1

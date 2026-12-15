@@ -16,3 +16,8 @@ Fixed:
 
 Left for pmg, since they change how the screen works: naming with one tap on a match (two now), the
 four choices above the matches, hiding the empty picture squares.
+
+Done later that day on pmg's "all defaults": "I don't know" and "not on Discogs" stand above the
+matches, on one line once there are any; a match without a picture shows no grey square. Matches that
+read the same are one tap with Undo; an ordinary match keeps the first tap for its details, as pmg asked.
+A card marked wrong no longer shows the wrong record's price, picture or number, and goes by pmg's name.

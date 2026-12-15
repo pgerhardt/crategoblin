@@ -72,7 +72,7 @@ t_start,t_end,artist,title,alt_artist,alt_title,label,catno,master_id,confidence
 77.9,78.7,Robert Merrill,,,,,,,low,title unreadable,
 78.9,79.7,Various,The Pick of the Country,,,,,,high,second sighting; may be a second copy,
 79.9,80.2,Manhattan Pops Orchestra,Mexico,,,,,,high,,
-80.4,81.2,The Longines Symphonette Society,The Treasury of the Golden West,,,,,,high,,
+80.4,81.2,The Longines Symphonette Society,The Treasury of the Golden West,Ken Carson And The Choraliers,,,,,high,"pmg 2026-12-15 ""all defaults"": the Discogs performer counts",
 81.4,81.7,,The Best of Gilbert & Sullivan,,,,,,low,performers unreadable,
 81.9,82.7,Danny Davis and the Nashville Brass,Down Homers,,,,,918569,high,,
 82.9,83.2,Baja Marimba Band,Greatest Hits,,,,,476922,high,,

@@ -41,7 +41,7 @@
   {% if r.rating or r.keeper_why or r.for_you_why or r.gem %}<h3>{{ w.music }}</h3>
   <p>{% if r.rating %}{{ r|stars }}{% endif %}{% set parts = (r.keeper_why or "").split(" · ")|reject("equalto", "")|select("ne_rating_want")|list %}{% if parts %}{% if r.rating %} · {% endif %}{{ parts|join(" · ") }}{% endif %}</p>
   {% if r.for_you_why %}<p>{{ w.foryou }}: {{ r.for_you_why }}</p>{% endif %}
-  {% if r.gem %}<p>◆ {{ w.gem }}: {{ r.gem_why }}{% for line in r.gem_who or [] %}<br>{{ line }}{% endfor %}</p>{% endif %}{% endif %}
+  {% if r.gem %}<p>◆ {{ (gem_types or {}).get(r.gem_type, {}).get("name") or w.gem }}: {{ r.gem_why }}{% for line in r.gem_who or [] %}<br>{{ line }}{% endfor %}</p>{% endif %}{% endif %}
   {% if r.kind in ("master", "release") and not r.check %}<div class="story sh-story" data-url="/jobs/{{ job.id }}/story?t={{ k }}"></div>{% endif %}
   {% if r.kind != "read" and not r.wrong_only and r.artist and r.title %}<div class="listen" data-url="/jobs/{{ job.id }}/preview?t={{ k }}"><a class="quiet-link" href="{{ r.artist|spotify(r.title) }}" target="_blank" rel="noopener">Spotify</a></div>{% endif %}
 

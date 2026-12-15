@@ -218,3 +218,23 @@ def test_an_unnamed_card_shows_what_it_stood_between_and_discard_is_its_own_stat
     say("discard")
     assert ">Put it back<" in sides("9.0", "done")[1] and "You discarded" in sides("9.0", "done")[1]
     assert say("") == 200 and len(cards(c.get("/review?show=unnamed", headers=ALICE).text)) == 2
+
+
+def test_a_record_marked_wrong_drops_the_old_price_and_goes_by_the_owners_name(tmp_path):
+    app, c, job, recs = crate(tmp_path)
+    f = app.state.store.run_dir(job) / "ranked.json"
+    f.write_text(json.dumps([
+        {**recs[0], "t": 5.0, "title": "The Moon", "artist": "Les", "value": 21.49, "check": True},
+        {**recs[0], "t": 6.0, "id": "99", "title": "Next", "artist": "Him", "check": True}]))
+    os.utime(f, (time.time() + 5,) * 2)
+
+    def card(t, show):
+        page = c.get(f"/review?show={show}", headers=ALICE).text
+        return page.split(f'data-rkey="{t}"', 1)[1].split("</section>")[0]
+    assert "$21" in card("5.0", "all")
+    c.post(f"/jobs/{job}/rate", data={"rkey": "5.0", "verdict": "-1", "correction": "Georges - Tango"},
+           headers=ALICE)
+    got = card("5.0", "done")
+    assert "$" not in got and "Georges - Tango<span>The app said: The Moon" in got
+    near = card("6.0", "all")
+    assert "Georges - Tango" in near and "The Moon" not in near
