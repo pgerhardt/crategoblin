@@ -30,6 +30,8 @@ ask = true               # where no price was read the vision model gets two clo
 ask_side = 1280
 ask_scale = 2.2
 ask_workers = 2
+ask_edge = 0.015         # a price this close to the picture's side is cut off: not read
+cents_min = 4            # $3.98 is an old sticker unless this many prices in the crate, and most, have cents
 
 [two_pass]  # price in two passes to save Discogs requests (see rank.price_run)
 enabled = true
@@ -926,6 +928,7 @@ sold_ratio_min = 2.0   # ... and at least this many times its price
 ask_min_listings = 3   # with no sold-based figure, an asking price counts only from this many copies
 demand_min = 10        # wants per copy for sale ...
 want_gap_min = 25      # ... or this many more wants than the common edition
+plant_ratio = 85       # the plant named on a shop's note against the one in a release's Discogs text
 rare_share = 0.1       # owned by fewer than this share of the common copy's owners (brown vinyl, half-speed
                        # masters): a long shot on the sheet, not Check pressing. 1,761 rows, 2026-12-15:
                        # the seven at 1-9% are such variants; originals next to reissues start at 23%

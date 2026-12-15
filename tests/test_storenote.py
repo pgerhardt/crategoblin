@@ -117,9 +117,51 @@ def test_the_model_looks_closer_only_where_no_price_was_read(tmp_path):
         asked.append(i)
         if i == 4:
             raise OSError("the model is away")
+        if prompt == sn.PRESSED:
+            return json.dumps({"pressing": "Pinckneyville pressing" if i == 1 else ""})
         says = "$8" if i == 1 or asked.count(3) == 1 else "$3"     # picture 3: two answers
-        return json.dumps({"price": says})
+        return json.dumps({"price": says, "box": [400, 400, 600, 600]})
 
     got = sn.read_run(tmp_path, crops, read, {"ask_workers": 1}, ask)
     assert {c: v["price"] for c, v in got.items()} == {crops[0]: 12, crops[1]: 8, crops[2]: None}
-    assert 0 not in asked and 2 not in asked        # read already; two prices: whose is it?
+    assert got[crops[1]]["notes"] == [
+        {"note": "Pinckneyville pressing", "sure": False, "plant": "Pinckneyville"}]
+    assert asked.count(0) == 1 and 2 not in asked   # read already; two prices: whose is it?
+
+
+@pytest.mark.parametrize("box, near, price", [
+    ([400, 400, 600, 600], "$15", 15), ([400, 400, 600, 600], "$75", None),
+    ([960, 400, 999, 600], "$15", None), ([], "$15", None)])
+def test_a_price_is_read_again_where_it_stands(tmp_path, box, near, price):
+    """Cut off by the picture's side, or read differently close by: no price."""
+    np, cv2 = pytest.importorskip("numpy"), pytest.importorskip("cv2")
+    f = tmp_path / "a.jpg"
+    cv2.imwrite(str(f), np.full((200, 100, 3), 99, np.uint8))
+
+    def ask(_, prompt):
+        return json.dumps({"price": near if prompt == sn.CLOSE else "$15", "box": box,
+                           "pressing": ""})
+    assert sn.closer(ask, f, [], None, {}) == (price, [])
+
+
+def test_odd_cents_count_only_in_a_crate_priced_that_way():
+    few = {"a": 3.98, "b": 10.0, "c": None}
+    assert sn.whole_dollars(few, {}) == {"a": None, "b": 10.0, "c": None}
+    many = {str(i): 7.99 for i in range(5)} | {"x": 10.0}
+    assert sn.whole_dollars(many, {}) == many
+
+
+def test_a_plant_on_the_note_picks_the_pressing_discogs_says_was_made_there():
+    """Captain Fantastic, 2026-12-15: "Pinckneyville pressing" $16, not the rare brown vinyl."""
+    def q(i, country="US"):
+        return pressing.Pressing(id=str(i), year=1975, country=country, label="MCA", catno="",
+                                 fmt="LP, Album", have=9, want=0)
+    made = {"1": "", "2": "Pinckneyville", "3": "Gloversville", "4": "Pinckneyville"}
+    all_ = [q(1), q(2), q(3), q(4, "Canada")]
+    note = {"note": "Pinckneyvile Pressing", "sure": False, "plant": "Pinckneyvile"}
+    got = pressing.noted(all_, [note], {"home_countries": ["US"]}, lambda x: made[x.id])
+    assert [x.id for x in got[0]] == ["2"] and got[1] == "Pinckneyville pressing"
+    assert note["sure"]
+    other = {"note": "Teree Hanie Pressing", "sure": False, "plant": "Teree Hanie"}
+    assert pressing.noted(all_, [other], {}, lambda x: made[x.id]) == ([], "")
+    assert sn.line({"store_notes": [other]}) == ""     # nothing on Discogs says so: not shown

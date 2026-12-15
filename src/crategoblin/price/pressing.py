@@ -382,7 +382,7 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
         return p
     if any(x["note"] == "Sealed" and x["sure"] for x in p.store_notes):
         cfg = {**cfg, "sold_grade": cfg.get("sealed_grade", cfg.get("sold_grade", "VG"))}
-    mine, says = noted(pressings, p.store_notes, cfg)
+    mine, says = noted(pressings, p.store_notes, cfg, lambda q: named_plant(client, q))
     if mine:
         if p.rough:
             p = refine(p)
@@ -499,11 +499,30 @@ def settled(client: Client, p, v: Verdict, trust: dict):
     return p
 
 
-def noted(pressings: list[Pressing], notes: list[dict], cfg: dict) -> tuple[list[Pressing], str]:
+def named_plant(client, q: Pressing) -> str:
+    """The pressing plant in a release's own words ("Pinckneyville Pressing, Gatefold")."""
+    local = getattr(client, "local", None)
+    d = (local.release(q.id) if local is not None else None) or {}
+    said = " , ".join(str(f.get("text") or "") for f in d.get("formats") or [])
+    m = re.search(r"([A-Za-z][A-Za-z .]+?)\s+pressing\b", said, re.IGNORECASE)
+    return m[1].strip() if m else ""
+
+
+def noted(pressings: list[Pressing], notes: list[dict], cfg: dict,
+          plant: Callable[[Pressing], str] = lambda q: "") -> tuple[list[Pressing], str]:
     """The pressings a shop's sure note points to (identify/storenote.py): "UK import" the
-    UK ones, "Promo" the promos; none when the album has no such pressing."""
+    UK ones, "Promo" the promos, "Pinckneyville pressing" the ones Discogs says were pressed
+    there (which also makes the note sure); none when the album has no such pressing."""
     left, says = pressings, []
     for x in notes:
+        if x.get("plant"):
+            home = cfg.get("home_countries") or []
+            hit = [q for q in left if (not home or q.country in home) and fuzz.ratio(
+                _alnum(plant(q)), _alnum(x["plant"])) >= int(cfg.get("plant_ratio", 85))]
+            if hit:
+                x.update(note=f"{plant(hit[0])} pressing", sure=True)
+                left, says = hit, [*says, x["note"]]
+            continue
         if not x["sure"]:
             continue
         if x.get("country"):

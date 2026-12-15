@@ -90,36 +90,138 @@ ASK = (
     "may have put a sticker or a small handwritten sticky note on it with its price. Read the "
     'price on that note. Answer JSON only: {"price": "the price exactly as written, with its '
     'dollar sign, or empty when there is no note or you cannot read the price"}. Do not guess.')
+BOX = (
+    "This photo shows records in a shop. Find the price, a number with a dollar sign, on the "
+    "sticker or handwritten sticky note of the upright record cover at the front. Answer JSON "
+    'only: {"price": "as written", "box": [x1, y1, x2, y2]} with the box tight around the price '
+    "itself, in 0-1000 coordinates. Empty price when there is none. Do not guess.")
+CLOSE = (
+    "This is a close-up of a price sticker or a handwritten note on a record in a shop. Read the "
+    'price on it. Answer JSON only: {"price": "exactly as written, with its dollar sign, or empty '
+    'when you cannot read every digit"}. Do not guess.')
+PRESSED = (
+    "This is a close-up of a handwritten sticky note or sticker that a record shop put on a "
+    "record. Does the note say which pressing the record is, with words such as \"UK pressing\", "
+    '"Pinckneyville pressing", "Canadian import" or "1st press"? Answer JSON only: {"pressing": '
+    '"those words exactly as written on the note, or empty when the note has none or you cannot '
+    'read them"}. Do not guess.')
 PARTS = ((0.0, 1.0, 0.38, 0.85), (0.3, 1.0, 0.4, 0.8))  # x0, x1, y0, y1: the notes' place
+NEAR = ((80, 40), (45, 26))  # half the width and height of the two looks at the price alone, px
+PLANT = re.compile(r"^([A-Za-z][A-Za-z .]{3,24}?)\s+press(?:ing)?$", re.IGNORECASE)
 
 
-def ask_price(ask: Callable[[Path, str], str], picture: Path, cfg: dict) -> float | None:
-    """The price as the vision model reads it on two close-ups, when both say the same."""
-    import cv2
+def _dollars(said: object, cfg: dict) -> float | None:
+    m = PRICE.fullmatch(str(said or "").strip())
+    price = int(m[1]) + int(m[2] or 0) / 100 if m else 0
+    return price if 0 < price <= cfg.get("max_price", 300) else None
 
-    from crategoblin.identify.vlm import parse_json
 
-    im = cv2.imread(str(picture))
-    if im is None:
-        return None
-    h, w = im.shape[:2]
-    said, k = None, cfg.get("ask_scale", 2.2)
-    with tempfile.TemporaryDirectory() as tmp:
+class Closer:
+    """The vision model's closer looks at one picture. A price stands when two wide looks say
+    the same, the price can be pointed at, and two looks at that spot alone say it again; a
+    note cut off by the picture's edge shows half a number and gives none (Basement Books: 14
+    of the 16 wrong readings go this way, docs/store-notes-2026-12-15.md)."""
+
+    def __init__(self, ask: Callable[[Path, str], str], picture: Path, cfg: dict, tmp: Path):
+        import cv2
+
+        self.ask, self.cfg, self.tmp, self.n = ask, cfg, tmp, 0
+        self.im = cv2.imread(str(picture))
+
+    def look(self, x0: float, x1: float, y0: float, y1: float, scale: float, q: str) -> dict:
+        import cv2
+
+        from crategoblin.identify.vlm import parse_json
+
+        h, w = self.im.shape[:2]
+        part = self.im[max(0, int(y0)):min(h, int(y1)), max(0, int(x0)):min(w, int(x1))]
+        if not part.size:
+            return {}
+        self.n += 1
+        f = self.tmp / f"{self.n}.jpg"
+        cv2.imwrite(str(f), cv2.resize(part, None, fx=scale, fy=scale,
+                                       interpolation=cv2.INTER_CUBIC),
+                    [cv2.IMWRITE_JPEG_QUALITY, 95])
+        got = parse_json(self.ask(f, q))
+        return got if isinstance(got, dict) else {}
+
+    def price(self) -> tuple[float | None, list[float] | None]:
+        """(the price or None, its box in pixels or None)."""
+        h, w = self.im.shape[:2]
+        k, said = self.cfg.get("ask_scale", 2.2), None
         for n, (x0, x1, y0, y1) in enumerate(PARTS):
-            part = im[int(y0 * h):int(y1 * h), int(x0 * w):int(x1 * w)]
-            f = Path(tmp) / f"{n}.jpg"
-            cv2.imwrite(str(f), cv2.resize(part, None, fx=k, fy=k, interpolation=cv2.INTER_CUBIC),
-                        [cv2.IMWRITE_JPEG_QUALITY, 94])
-            try:
-                said_now = parse_json(ask(f, ASK)).get("price")
-            except OSError:  # the model is away: the price stays unread
-                return None
-            m = PRICE.fullmatch(str(said_now or "").strip())
-            price = int(m[1]) + int(m[2] or 0) / 100 if m else None
-            if not price or price > cfg.get("max_price", 300) or (n and price != said):
-                return None
-            said = price
-    return said
+            now = _dollars(self.look(x0 * w, x1 * w, y0 * h, y1 * h, k, ASK).get("price"), self.cfg)
+            if now is None or (n and now != said):
+                return None, None
+            said = now
+        x0, x1, y0, y1 = PARTS[0]
+        got = self.look(0, w, y0 * h, y1 * h, k, BOX)
+        try:
+            a, b, c, d = (float(v) for v in got.get("box") or [])
+        except (TypeError, ValueError):
+            return None, None
+        edge = self.cfg.get("ask_edge", 0.015) * 1000
+        box = [a / 1000 * w, y0 * h + b / 1000 * (y1 - y0) * h,
+               c / 1000 * w, y0 * h + d / 1000 * (y1 - y0) * h]
+        if _dollars(got.get("price"), self.cfg) != said or a <= edge or c >= 1000 - edge:
+            return None, None
+        cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+        for rx, ry in NEAR:
+            near = self.look(cx - rx, cx + rx, cy - ry, cy + ry, 5, CLOSE)
+            if _dollars(near.get("price"), self.cfg) != said:
+                return None, box
+        return said, box
+
+    def pressing(self, box: list[float]) -> dict | None:
+        """The pressing the note names, as a note: a country's, or a plant's, which counts
+        only once a Discogs entry of the album names that plant too (price/pressing.noted)."""
+        said = str(self.look(box[0] - 130, box[2] + 45, box[1] - 110, box[3] + 20, 4,
+                             PRESSED).get("pressing") or "").strip()
+        m = IMPORT.search(said)
+        if m:
+            return _import(m)
+        m = PLANT.match(said)
+        if not m or m[1].split()[0].lower() in ("first", "second", "third", "stereo", "mono",
+                                                "original", "early", "late", "limited", "new"):
+            return None
+        return {"note": f"{m[1].title()} pressing", "sure": False, "plant": m[1]}
+
+
+def _import(m: re.Match, sure: bool = True) -> dict:
+    land = _LAND[m[1].lower()]
+    return {"note": f"{land} import" if land == "UK" else f"Import, {land}", "sure": sure,
+            "country": land}
+
+
+def closer(ask: Callable[[Path, str], str], picture: Path, lines: list[dict], price: float | None,
+           cfg: dict) -> tuple[float | None, list[dict]]:
+    """(price, notes) with the model's help: the price where the text reader has none, and the
+    pressing named on the note."""
+    with tempfile.TemporaryDirectory() as tmp:
+        c = Closer(ask, picture, cfg, Path(tmp))
+        if c.im is None:
+            return price, []
+        h, w = c.im.shape[:2]
+        try:
+            if price is None:
+                price, box = c.price()
+            else:
+                q = next(ln["box"] for ln in lines if PRICE.search(ln["text"]))
+                box = [q[0] * w, q[1] * h, q[2] * w, q[3] * h]
+            note = c.pressing(box) if box else None
+        except OSError:  # the model is away: what the text reader has stands
+            return price, []
+    return price, [note] if note else []
+
+
+def whole_dollars(prices: dict[str, float | None], cfg: dict) -> dict[str, float | None]:
+    """An odd-cents price ($3.98, printed or left by some shop decades ago) counts only in a
+    crate priced that way: at least `cents_min` of them, and no fewer than the whole ones."""
+    odd = [c for c, p in prices.items() if p is not None and p != int(p)]
+    whole = sum(p is not None for p in prices.values()) - len(odd)
+    if len(odd) >= max(cfg.get("cents_min", 4), whole):
+        return prices
+    return {c: None if c in odd else p for c, p in prices.items()}
 
 
 def unread(lines: list[dict]) -> bool:
@@ -156,8 +258,7 @@ def notes_of(lines: list[dict], cfg: dict) -> list[dict]:
         for text in (ln["text"], *(f"{ln['text']} {t}" for t in below)):
             m = IMPORT.search(re.sub(r"(?i)uk(?=import|press)", "UK ", text))
             if m:
-                land = _LAND[m[1].lower()]
-                add(f"{land} import" if land == "UK" else f"Import, {land}", ln, country=land)
+                add(_import(m)["note"], ln, country=_LAND[m[1].lower()])
     order = [n for n, _ in WORDS]
     return sorted(found.values(), key=lambda f: order.index(f["note"]) if f["note"] in order
                   else -1)
@@ -172,14 +273,23 @@ def read_run(run: Path, crops: list[str], read: Callable[[Path], list[dict]], cf
     crops = [c for c in sorted(set(crops)) if (run / c).exists()]
     seen = {c: look(read, run / c, cfg) for c in crops}
     prices = {c: price_of(seen[c], cfg) for c in crops}
+    said: dict[str, list[dict]] = {}
     if ask:
-        missed = [c for c in crops if prices[c] is None and not two_prices(seen[c], cfg)]
+        todo = [c for c in crops if prices[c] is not None or not two_prices(seen[c], cfg)]
         with ThreadPoolExecutor(cfg.get("ask_workers", 2)) as ex:
-            prices.update(zip(missed, ex.map(lambda c: ask_price(ask, run / c, cfg), missed),
-                              strict=True))
+            got = list(ex.map(lambda c: closer(ask, run / c, seen[c], prices[c], cfg), todo))
+        prices.update({c: p for c, (p, _) in zip(todo, got, strict=True)})
+        said = {c: n for c, (_, n) in zip(todo, got, strict=True)}
+    prices = whole_dollars(prices, cfg)
     for crop in crops:
         lines, price = seen[crop], prices[crop]
         notes = notes_of(lines, cfg)
+        have = {n["note"]: n for n in notes}
+        for n in said.get(crop, []):
+            if n["note"] not in have:
+                notes.append(n)
+            elif n["sure"]:
+                have[n["note"]]["sure"] = True
         if price is not None or notes or unread(lines):
             found[crop] = {"price": price, "notes": notes}
     tmp = run / f"{FILE}.{os.getpid()}.tmp"
@@ -225,7 +335,7 @@ def settle(found: dict, crops: list[str], title: str = "") -> dict:
 def line(r: dict) -> str:
     """"UK import · Promo (possible)" for the record's sheet, or ''."""
     return " · ".join(n["note"] + ("" if n["sure"] else " (possible)")
-                      for n in r.get("store_notes") or [])
+                      for n in r.get("store_notes") or [] if n["sure"] or not n.get("plant"))
 
 
 def money(price: float) -> str:
