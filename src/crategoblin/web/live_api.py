@@ -37,7 +37,7 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
     limit = int(web["max_upload_mb"]) * 1024 * 1024
     max_still = int(float(lcfg.get("still_max_mb", 6)) * 1024 * 1024)
     max_stills = int(lcfg.get("max_stills", 3000))
-    max_piece = int(2 * float(lcfg.get("video_chunk_mb", 16)) * 1024 * 1024)
+    max_piece = int(float(lcfg.get("video_piece_max_mb", 32)) * 1024 * 1024)
 
     async def capped_body(request: Request, cap: int) -> bytes:
         """The request body, refused (413) as soon as it passes `cap` bytes."""

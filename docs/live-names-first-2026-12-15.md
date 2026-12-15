@@ -19,5 +19,8 @@ Not yet timed on a real crate after the change.
 
 In the store the same day, four crates' videos sent 0 bytes in 14 minutes: pieces of 16 MB, one
 per crate side by side, were each cut off and started over, while stills waited (median 6.8 s to
-send one, 10% over 54 s, 46 cut off). Now pieces are 4 MB, and the app starts no piece while any
-still is waiting. The app part needs a new build on the phone; it has not been compiled here.
+send one, 10% over 54 s, 46 cut off). Now the box asks for 4 MB
+pieces, which builds already on a phone follow too (they ask before each piece), and it still
+takes pieces up to 32 MB, so one cut at 16 MB before the change is not refused. A new app build
+also sends every still first, then one video at a time, oldest crate first, from ended crates
+only. The app part has not been compiled here.

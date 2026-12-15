@@ -366,3 +366,19 @@ def test_names_show_before_their_prices(tmp_path):
     assert [(r["title"], r["money"], r["find"]) for r in seen] == [("Love Is...", "…", False)]
     after = c.get(f"/api/live/crates/{job}").json()["records"]
     assert len(after) == 1 and after[0]["money"] != "…"
+
+
+def test_a_piece_bigger_than_the_advertised_size_is_still_taken(tmp_path):
+    """An app build from before the pieces got smaller sends the old size."""
+    cfg = {**CFG, "web": {**CFG["web"], "max_upload_mb": 50},
+           "live": {**CFG["live"], "video_chunk_mb": 4, "video_piece_max_mb": 32}}
+    c = TestClient(create_app(cfg, tmp_path, stub_runner, start_worker=False,
+                              live_runner=Namer()))
+    assert c.get("/api/live/hello").json()["video_chunk_mb"] == 4
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    mb = 1024 * 1024
+    piece = b"\0\0\0\x14ftypqt  " + b"\0" * (16 * mb - 12)
+    url = f"/api/live/crates/{job}/video?offset=0&size={40 * mb}"
+    assert c.put(url, content=piece).json() == {"offset": 16 * mb, "complete": False}
+    assert c.put(f"/api/live/crates/{job}/video?offset={16 * mb}&size={40 * mb}",
+                 content=b"\0" * (33 * mb)).status_code == 413

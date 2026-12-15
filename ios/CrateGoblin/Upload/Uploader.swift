@@ -25,6 +25,7 @@ final class Uploader: NSObject, ObservableObject {
     private var inFlight: Set<String> = []        // "crate/seq" or "crate/video"
     private var timer: Timer?
     private var active = true
+    private var videoFailed: Set<UUID> = []      // could not start a piece: others go first
     private var pieces: [String: URL] = [:]      // "crate/video" -> temporary piece file
     var backgroundDone: (() -> Void)?
 
@@ -89,8 +90,12 @@ final class Uploader: NSObject, ObservableObject {
         // Stills come first: no video while any crate is filming or has a still or end to send.
         guard !videoWaitsForStills, Settings.shared.sendVideo,
               onWiFi || Settings.shared.videoOnCellular else { return }
-        if let c = store.crates.first(where: { $0.videoFile != nil && !$0.videoDone }) {
-            sendVideoPiece(c)  // one video at a time, oldest crate first
+        // One video at a time, oldest crate first (the store lists the newest first). Only an
+        // ended crate's: a file cut off by the app being stopped mid-film may not play.
+        let videos = store.crates.filter { $0.endSent && $0.videoFile != nil && !$0.videoDone }
+        if videos.allSatisfy({ videoFailed.contains($0.id) }) { videoFailed = [] }
+        if let c = videos.last(where: { !videoFailed.contains($0.id) }) {
+            sendVideoPiece(c)
         }
     }
 
@@ -221,6 +226,7 @@ final class Uploader: NSObject, ObservableObject {
                 task.resume()
             } catch {
                 store.update(c.id) { $0.lastError = error.localizedDescription }
+                videoFailed.insert(c.id)
                 inFlight.remove(key)
             }
         }
