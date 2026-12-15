@@ -107,6 +107,9 @@ struct CratesView: View {
         if !uploader.onWiFi && !Settings.shared.videoOnCellular {
             return "Full video waits for Wi-Fi" + (pct > 0 ? " (\(pct)% sent)" : "")
         }
+        if uploader.videoWaitsForStills {
+            return "Full video waits until the covers are sent" + (pct > 0 ? " (\(pct)% sent)" : "")
+        }
         return "Full video: \(pct)%"
     }
 }
