@@ -191,8 +191,8 @@ def search_queries(d: dict) -> list[str]:
                               if q))
 
 
-def candidates_for(con: sqlite3.Connection, d: dict, ocr_cands: list[dict], cfg: dict
-                   ) -> list[catalog.Candidate]:
+def candidates_for(con: sqlite3.Connection, d: dict, ocr_cands: list[dict], cfg: dict,
+                   spelled: bool = True) -> list[catalog.Candidate]:
     """Distinct catalog records for the model's reading, topped up with OCR's candidates.
 
     Searches with artist + title and with the title alone (covers often omit the artist),
@@ -244,6 +244,25 @@ def candidates_for(con: sqlite3.Connection, d: dict, ocr_cands: list[dict], cfg:
             out.append(c)
         if len(out) >= cfg["verify_candidates"]:
             break
+    if not out and spelled:  # nothing fits the fields as read: records the cover spells out
+        whole = [c for c in found if spelled_out(d, c, cfg)]
+        # ... unless another record of the act read also holds every title word read: a
+        # part of a title ("WORLD") is then no evidence for one ("My World" / "The World
+        # Of Eddy Arnold")
+        tw = {w for w in _fold(str(d.get("title") or "")).split() if w not in _FILLER}
+        names = {catalog.normalize(c.text) for c in whole}
+        rival = tw and any(
+            catalog.normalize(c.text) not in names and tw <= set(_fold(c.title or "").split())
+            and fuzz.token_set_ratio(_fold(str(d.get("artist") or "")), _fold(c.artist or ""))
+            >= cfg.get("spelled_rival_artist", 90)
+            for c in found)
+        for c in [] if rival else whole:
+            k = catalog.normalize(c.text)
+            if k and k not in seen:
+                seen.add(k)
+                out.append(c)
+            if len(out) >= cfg["verify_candidates"]:
+                break
     return out
 
 
@@ -400,6 +419,15 @@ def name_crop(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, 
             entry.pop("vlm_rejected", None)
             settle(client, con, crop, entry, merged, cfg, lines)
             d = merged
+        if cfg.get("alt_each") and not (entry.get("master_id") or entry.get("release_id")):
+            # still unnamed: each other frame's own reading, in turn ([vlm] alt_each), for a
+            # cover misread or half hidden in its sharpest frame
+            for a, r in zip(alts, reads):
+                settle(client, con, a, entry, r, cfg, None)
+                if entry.get("master_id") or entry.get("release_id"):
+                    entry["vlm_alt_named"] = a.name
+                    entry.pop("vlm_rejected", None)
+                    break
     if cfg.get("sides_db") and not (entry.get("master_id") or entry.get("release_id")):
         # still unnamed: the title read may be the B-side of a single filed under its A-side
         # ([singles.vlm] side_titles); never used to rename or re-press a named single
@@ -466,11 +494,7 @@ def settle(client: Client, con: sqlite3.Connection, crop: Path, entry: dict, d: 
     if cands[i].exact:  # catalog number and label agree: the pick step was the check
         ocr.name_entry(entry, cands[i], "vlm")
         return
-    if not title_fits(d, cands[i], cfg.get("min_title_ratio", 0), cfg.get("split_sides", False)):
-        entry["vlm_rejected"] = cands[i].text
-        return
-    if not artist_fits(d, cands[i], cfg.get("min_artist_ratio", 0),
-                       cfg.get("min_artist_name_len", 5)):
+    if not (passes_gates(d, cands[i], cfg) or spelled_out(d, cands[i], cfg)):
         entry["vlm_rejected"] = cands[i].text
         return
     spelled = ocr_spelled(entry, d, cands[i], cfg)
@@ -586,10 +610,48 @@ def read_upside_down(d: dict, lines: list[ocr.Line], min_conf: float,
 
 
 def passes_gates(d: dict, c: catalog.Candidate, cfg: dict) -> bool:
-    """Whether a candidate agrees with the title and artist read (see the two checks)."""
-    return title_fits(d, c, cfg.get("min_title_ratio", 0), cfg.get("split_sides", False)) \
-        and artist_fits(
-        d, c, cfg.get("min_artist_ratio", 0), cfg.get("min_artist_name_len", 5))
+    """Whether a candidate agrees with the title and artist read (see the two checks), or
+    is spelled out whole on the cover (spelled_out)."""
+    return (title_fits(d, c, cfg.get("min_title_ratio", 0), cfg.get("split_sides", False))
+            and artist_fits(
+            d, c, cfg.get("min_artist_ratio", 0), cfg.get("min_artist_name_len", 5)))
+
+
+def spelled_out(d: dict, c: catalog.Candidate, cfg: dict) -> bool:
+    """Nearly every word of the record's credit and title is somewhere in what was read
+    ([vlm] spelled_share, at least spelled_words distinct words): the read put the words in
+    other fields than the catalog does ("Mort Garson" / "Symphony For Soul The Total Eclipse"
+    for "The Total Eclipse - Symphony For Soul"; "Beverly Sills" / "Concert" plus the
+    credit's "with artists of the Chamber Music Society of Lincoln Center")."""
+    share = cfg.get("spelled_share", 0)
+    if not share:
+        return False
+    read = " ".join(str(d.get(k) or "") for k in ("artist", "title", "label", "other_text"))
+    rf = _fold(read)
+    rw, squashed = set(rf.split()), rf.replace(" ", "")
+    words = list(dict.fromkeys(w for w in _fold(f"{c.artist or ''} {c.title or ''}").split()
+                               if w not in _FILLER and len(w) > 1))
+    if len(words) < cfg.get("spelled_words", 3):
+        return False
+    hit = sum(1 for w in words if w in rw or (len(w) >= 4 and w in squashed))
+    if hit / len(words) < share:
+        return False
+    # ... and the title read is in the record's name ("My World" is not "The World Of ...")
+    cw = set(_fold(f"{c.artist or ''} {c.title or ''}").split())
+    tw = [w for w in dict.fromkeys(_fold(str(d.get("title") or "")).split())
+          if w not in _FILLER and len(w) > 1]
+    if tw and sum(1 for w in tw if w in cw) / len(tw) < share:
+        return False
+    # numbers and editions must agree with everything read ("Vol. 4" is not "Vol. 1")
+    cand = _fold(c.title or "")
+    rn, cn = set(re.findall(r"\d+", rf)), set(re.findall(r"\d+", cand))
+    if cn and not cn <= rn:
+        return False
+    if _EDITION.search(" ".join(set(cand.split()) - rw)):
+        return False
+    # a credit made of two covers' words ("John Gary Williams")
+    return not stitched(_fold(str(d.get("artist") or "")), _fold(c.artist or ""),
+                        _fold(str(d.get("title") or "")))
 
 
 def series_sleeve(d: dict, cfg: dict) -> bool:

@@ -546,6 +546,18 @@ def cmd_sides_build(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_artists_build(args: argparse.Namespace) -> int:
+    """The alias / group-member table from the Discogs artists dump (identify/artists.py)."""
+    from crategoblin.identify import artists, catalog
+
+    cfg = config.load()
+    dump = Path(args.artists) if args.artists else catalog.latest_dump(
+        ROOT / "data/discogs", "artists")
+    out = Path(args.out) if args.out else ROOT / cfg["catalog"]["artists_db"]
+    artists.build(out, dump)
+    return 0
+
+
 def cmd_stills(args: argparse.Namespace) -> int:
     """Every record's full-size still, made once when a crate finishes, so viewing the
     Review page or a sheet never starts a decoder (web/still.py; on-demand stays the
@@ -896,6 +908,11 @@ def main(argv: list[str] | None = None) -> int:
     sb.add_argument("--releases", default="")
     sb.add_argument("--out", default="", help="default: [catalog] sides_db")
     sb.set_defaults(fn=cmd_sides_build)
+
+    ab = sub.add_parser("artists-build", help="alias / group-member table from the dump")
+    ab.add_argument("--artists", default="")
+    ab.add_argument("--out", default="", help="default: [catalog] artists_db")
+    ab.set_defaults(fn=cmd_artists_build)
 
     st = sub.add_parser("stills", help="every record's full-size still, made once (after rank)")
     st.add_argument("run_dir")
