@@ -21,7 +21,7 @@
     {%- if r.check %}<span class="badge unsure">{{ w.b_unsure }}</span>{% else %}
     {%- if x.badge %}<span class="badge b b-value{% if r.set_badge and x.badge == r.set_badge %} set{% endif %}">{{ x.badge }}</span>{% endif %}
     {%- if r.quest %}<span class="badge b b-demand quest">{{ w.b_wantlist }}</span>{% elif r.mw_hot %}<span class="badge b b-demand">{{ w.b_demand }}</span>{% endif %}
-    {%- if r.rating and (r.votes or r.good_listen is not none) %}<span class="badge b b-music">★ {{ "%.1f"|format(r.rating) }}</span>{% endif %}
+    {%- if r.rating and (r.votes or r.good_listen is not none) %}<span class="badge b b-music">{{ r|stars }}</span>{% endif %}
     {%- if r.gem %}<span class="badge b b-gem gem"{% if gt and gt.colour %} style="--gem: {{ gt.colour }}"{% endif %}>◆ {{ gt.name if gt else w.gem }}</span>{% endif %}{% endif %}
   </span>
 </span></a>

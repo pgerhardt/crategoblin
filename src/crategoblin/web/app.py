@@ -234,6 +234,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     pages = Jinja2Templates(directory=HERE / "templates")
     pages.env.filters["money"] = money
     pages.env.filters["mmss"] = mmss
+    pages.env.filters["stars"] = lambda r: keeper.stars(r.get("rating") or 0, r.get("votes") or 0)
     pages.env.filters["in_crate"] = in_crate
     pages.env.globals["discogs_url"] = discogs_url
     # the sheet's Music line: the Essentials reason without what the line already says

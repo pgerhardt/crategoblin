@@ -431,6 +431,7 @@ m = 10                     # votes a rating needs to count as much as the prior
 prior = 3.7                # rating assumed with no votes
 rating_weight = 2.0        # x (vote-weighted rating - prior)
 want_weight = 0.35         # x log10(1 + wants)
+ratio_min_have = 20        # the next one only from this many owners (pmg, 2026-12-15)
 ratio_weight = 0.8         # x min(wants/haves, 1.5): wanted by few who have it counts more than many
 original = 0.8             # pressing from within original_years of the album's first year
 original_years = 2
