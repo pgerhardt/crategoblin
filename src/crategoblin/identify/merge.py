@@ -46,7 +46,8 @@ def sure_glimpse(entry: dict, min_score: float, min_artist: float) -> bool:
 
 
 def add_glimpses(entries: list[dict], glimpses: list[dict], max_gap: float = 3.0,
-                 min_score: float = 85.0, min_artist: float = 85.0) -> list[dict]:
+                 min_score: float = 85.0, min_artist: float = 85.0,
+                 variants: bool = False) -> list[dict]:
     """The records of a crate plus those only ever seen for a moment ([video]
     glimpse_seconds). `entries` are the settled sightings, already merged. A glimpse counts
     when its name is certain and no settled view (or earlier glimpse) within `max_gap`
@@ -58,7 +59,8 @@ def add_glimpses(entries: list[dict], glimpses: list[dict], max_gap: float = 3.0
         key = identity(g)
         if key is None:
             continue
-        same = next((o for o in out if identity(o) == key and any(
+        same = next((o for o in out if (identity(o) == key or (
+            variants and identity(o) and same_record_filed_twice(o, g))) and any(
             abs(float(t) - float(g["t"])) <= max_gap for t in
             (o["t"], o.get("t_first", o["t"]), *o.get("merged_t", [])))), None)
         if same is not None:  # listed already; the glimpse may still be its best picture

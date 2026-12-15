@@ -279,7 +279,8 @@ def cmd_identify(args: argparse.Namespace) -> int:
         n = len(preds)
         preds = merge.add_glimpses(preds, glimpses, cfg["identify"]["merge_max_gap_seconds"],
                                    cfg["identify"].get("glimpse_min_score", 85.0),
-                                   cfg["identify"].get("glimpse_min_artist", 85.0))
+                                   cfg["identify"].get("glimpse_min_artist", 85.0),
+                                   cfg["identify"].get("merge_variants", False))
         print(f"added {len(preds) - n} records seen only for a moment", flush=True)
     from crategoblin.identify import added, ruled
 

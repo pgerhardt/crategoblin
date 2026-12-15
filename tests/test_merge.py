@@ -71,3 +71,12 @@ def test_the_entry_whose_number_is_on_the_label_names_the_row():
     a, b = row(1.0, "Young World", master_id="7"), row(1.4, "It's Late / Young World", release_id="2")
     out = merge.merge_adjacent([a, b], variants=True, con=con)
     assert len(out) == 1 and out[0]["release_id"] == "2" and "master_id" not in out[0]
+
+
+def test_a_glimpse_of_a_cover_filed_twice_adds_no_row():
+    row = {"t": 40.8, "artist": "Arthur Fiedler / Boston Pops Orchestra", "method": "vlm",
+           "title": "Jalousie: Pure Gold Latin", "master_id": "2"}
+    g = {"t": 38.7, "artist": "Boston Pops Orchestra, Arthur Fiedler", "title": "Jalousie",
+         "master_id": "1", "method": "ocr", "score": 95, "glimpse": True}
+    assert len(merge.add_glimpses([dict(row)], [dict(g)], variants=True)) == 1
+    assert len(merge.add_glimpses([dict(row)], [dict(g)])) == 2
