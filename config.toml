@@ -267,6 +267,7 @@ angles = [60.0, 120.0]     # every corner angle within this, else the plain crop
 max_side = 2048            # straightened cover size before shrinking to [web] thumb_px
 workers = 12               # covers asked of the local model at once (it batches; 1 took 89 s for 63)
 pick_gain = 1.25           # picture a record by another view that names it when its cover shows this much larger there (0: off)
+pick_tilt = 0.15           # ... and its top edge rises less than this share of its width
 
 [web]  # `cg serve`: phone-first web app on the box
 home = "visits"        # first screen: "visits" (the Visits list; Dig, to record, at /dig) or "dig" (Dig at /)

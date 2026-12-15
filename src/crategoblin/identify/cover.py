@@ -201,15 +201,21 @@ def pick_pictures(run: Path, ask, cfg: dict, crops: list[str]) -> dict[str, str]
             views[e["crop"]] = [c for c in dict.fromkeys(more)
                                 if c and c != e["crop"] and (run / c).exists()]
 
-    def size(crop: str) -> float:
+    def size(crop: str, other: bool = False) -> float:
         img = cv2.imread(str(run / crop))
         q = None if img is None else corners_from_answer(ask(run / crop, CORNERS_PROMPT),
                                                          img.shape, cfg)
-        return 0.0 if q is None else float(cv2.contourArea(q)) / (img.shape[0] * img.shape[1])
+        if q is None:
+            return 0.0
+        h, w = img.shape[:2]
+        a, b = sorted(sorted(q.tolist(), key=lambda p: p[1])[:2])  # the two upper corners
+        if other and abs(b[1] - a[1]) > float(cfg.get("pick_tilt", 1)) * abs(b[0] - a[0]):
+            return 0.0  # held at a slant, on its way out of the crate
+        return float(cv2.contourArea(q)) / (h * w)
 
     def one(crop: str) -> str | None:
-        best = max(views[crop], key=size)
-        return best if size(best) > gain * size(crop) else None
+        best = max(views[crop], key=lambda c: size(c, True))
+        return best if size(best, True) > gain * size(crop) else None
 
     todo = [c for c in crops if views.get(c)]
     with ThreadPoolExecutor(max(1, int(cfg.get("workers", 1)))) as ex:
