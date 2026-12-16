@@ -354,3 +354,24 @@ def test_a_price_from_an_entry_hardly_anyone_owns_is_thin():
     assert not market.thin({**r, "price_have": 11, "want": 13}, 1, 5)
     assert not market.thin({**r, "want": 40}, 1, 5)           # rare, and sought: a real price
     assert not market.thin({**r, "price_have": None}, 1, 5)   # not known is not few
+
+
+def test_six_at_a_time_offers_only_names_the_model_agreed_with(tmp_path):
+    from crategoblin.identify import likely
+
+    app, c, job, recs = crate(tmp_path)
+    run = app.state.store.run_dir(job)
+    r = {**recs[0], "check": True, "why": ["artist differs"], "artist": "Dion", "title": "Doo-Wop",
+         "kind": "master", "value": 4.0}
+    rows = [{**r, "t": 1.0, "id": "1"}, {**r, "t": 2.0, "id": "2"}, {**r, "t": 3.0, "id": "3"}]
+    (run / "ranked.json").write_text(json.dumps(rows))
+    assert "show=six" not in c.get("/review", headers=ALICE).text  # nothing to offer, no way in
+    (run / likely.FILE).write_text(json.dumps({
+        "1.0": {"kind": "master", "id": "1", "yes": True},
+        "2.0": {"kind": "master", "id": "2", "yes": False},
+        "3.0": {"kind": "master", "id": "99", "yes": True}}))  # about another match
+    assert "Six at a time (1)" in c.get("/review", headers=ALICE).text
+    page = c.get("/review?show=six", headers=ALICE).text
+    assert cards(page) == [(job, "1.0")] and page.count('class="six-one"') == 1
+    c.post(f"/jobs/{job}/rate", headers=ALICE, data={"rkey": "1.0", "verdict": "1"})
+    assert cards(c.get("/review?show=six", headers=ALICE).text) == []

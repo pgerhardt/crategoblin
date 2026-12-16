@@ -203,7 +203,13 @@ def _same_still(run: Path, p: dict, e: dict, near: float = 1.5) -> bool:
 
 
 def _alike(a: Path, b: Path, share: float = 0.93) -> bool:
-    """The same record in front in two pictures. The bins behind it look the same all along a
+    """The same record in front in two pictures (see `agreement`)."""
+    return (agreement(a, b) or 0.0) >= share
+
+
+def agreement(a: Path, b: Path) -> float | None:
+    """How much of the record in front is the same in two pictures, 0 to 1; None when they do
+    not line up at all. The bins behind it look the same all along a
     crate, so features only line the pictures up; then the middle, where the front record
     stands, must agree patch by patch. On Basement Books the same record gives 0.94 and up
     (20 of 22 pairs), its neighbours 0.89 at most (docs/answers-kept-2026-12-15.md)."""
@@ -212,21 +218,21 @@ def _alike(a: Path, b: Path, share: float = 0.93) -> bool:
 
     ims = [cv2.imread(str(f), cv2.IMREAD_GRAYSCALE) if f.is_file() else None for f in (a, b)]
     if any(i is None for i in ims):
-        return False
+        return None
     ims = [cv2.resize(i, None, fx=(s := 640 / max(i.shape)), fy=s, interpolation=cv2.INTER_AREA)
            for i in ims]
     orb = cv2.ORB_create(1500)
     (ka, da), (kb, db) = (orb.detectAndCompute(i, None) for i in ims)
     if da is None or db is None or len(ka) < 2 or len(kb) < 2:
-        return False
+        return None
     good = [m[0] for m in cv2.BFMatcher(cv2.NORM_HAMMING).knnMatch(da, db, k=2)
             if len(m) == 2 and m[0].distance < 0.75 * m[1].distance]
     if len(good) < 12:
-        return False
+        return None
     to_a, _ = cv2.findHomography(np.float32([kb[m.trainIdx].pt for m in good]),
                                  np.float32([ka[m.queryIdx].pt for m in good]), cv2.RANSAC, 6.0)
     if to_a is None:
-        return False
+        return None
     h, w = ims[0].shape
     other, side, slack, agree = cv2.warpPerspective(ims[1], to_a, (w, h)), 32, 14, []
     for y in range(int(0.36 * h), int(0.72 * h) - side, side // 2):
@@ -235,7 +241,7 @@ def _alike(a: Path, b: Path, share: float = 0.93) -> bool:
             around = other[max(0, y - slack):y + side + slack, max(0, x - slack):x + side + slack]
             if patch.std() >= 14 and (around == 0).mean() <= 0.2:
                 agree.append(cv2.matchTemplate(around, patch, cv2.TM_CCOEFF_NORMED).max() > 0.6)
-    return len(agree) >= 8 and sum(agree) / len(agree) >= share
+    return sum(agree) / len(agree) if len(agree) >= 8 else None
 
 
 def restore(run: Path, preds: list[dict]) -> list[dict]:

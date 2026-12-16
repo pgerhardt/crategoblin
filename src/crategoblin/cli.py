@@ -370,6 +370,11 @@ def cmd_identify(args: argparse.Namespace) -> int:
     from crategoblin.identify import added, ruled
     from crategoblin.price.rank import whole_album
 
+    if use_vlm and cfg.get("unnamed", {}).get("enabled"):  # one record under two names
+        from crategoblin.identify import unnamed
+
+        n = unnamed.join_named(run, preds, {**vcfg, **cfg["unnamed"]})
+        print(f"{n} names taken off a second look at the record next to it", flush=True)
     if n := whole_album(preds, con, cfg):
         print(f"{n} lone catalog entries named as their album", flush=True)
     preds = ruled.restore(run, preds)  # a re-run: rows with a verdict stay as they were
@@ -599,6 +604,17 @@ def cmd_onlabel(args: argparse.Namespace) -> int:
         run = Path(d)
         rows = json.loads((run / "ranked.json").read_text())
         print(f"{run}: {onlabel.mark(run, rows, vcfg)} of {len(rows)}", flush=True)
+    return 0
+
+
+def cmd_likely(args: argparse.Namespace) -> int:
+    """Which unsure names the local model takes for the record in the picture (likely.json)."""
+    from crategoblin.identify import likely
+
+    cfg, run = config.load(), Path(args.run_dir)
+    vcfg = {**cfg["vlm"], "answer_cache": str(ROOT / cfg["vlm"]["answer_cache"])}
+    out = likely.ask(run, json.loads((run / "ranked.json").read_text()), vcfg)
+    print(f"likely right: {sum(x['yes'] for x in out.values())} of {len(out)} unsure names")
     return 0
 
 
@@ -1134,6 +1150,10 @@ def main(argv: list[str] | None = None) -> int:
     st.add_argument("run_dir")
     st.add_argument("--video", required=True)
     st.set_defaults(fn=cmd_stills)
+
+    lk = sub.add_parser("likely", help="unsure names the local model agrees with (after rank)")
+    lk.add_argument("run_dir")
+    lk.set_defaults(fn=cmd_likely)
 
     kp = sub.add_parser("keepers", help="keeper scores for a run's sure records (after rank)")
     kp.add_argument("run_dir")

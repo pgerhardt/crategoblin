@@ -49,6 +49,8 @@ image_long_side = 1280    # the size the questions were measured at
 max_gap_seconds = 3.0     # compared with the views this close to it ...
 reach = 2                 # ... at most this many to each side
 other_print = 0.2         # less of the print in common than this: not a repeat, whatever the picture says
+same_picture = 0.9        # the model says "same" and this much of the front lines up: one record, whatever else
+join_named = true         # such a pair under two names: the name that is not printed on it goes
 workers = 8
 
 [moving]  # a cover moved all the time it is in view has no still moment and so no picture: look at
@@ -455,9 +457,9 @@ llm_max_tokens = 400          # local model (the [vlm] server) writes and checks
 claude_fallback = false       # Haiku writes when the local write-up fails the check (notable records only)
 claude_model = "claude-haiku-5-5"
 claude_max_usd_per_story = 0.005  # plus [claude] max_usd_total, shared with naming
-ahead = true                  # write notable records' stories ahead of time, while no crate is being worked on
+ahead = false                 # write notable records' stories ahead of time, while no crate is being worked on
 claude_max_usd_per_day = 0.25 # Claude spend on stories per local day (data/stories/claude-day.json)
-claude_check = true           # Haiku re-reads each kept sentence against the facts: pass, fix or drop (~$0.0005 a story)
+claude_check = false         # Haiku re-reads each kept sentence (~$0.0005 a story): off until the owner asks for it
 
 [for_you]  # "For you" sort and filter (price/foryou.py): Good listen lifted by your taste
 enabled = true             # the box's Discogs collection and want list, read-only

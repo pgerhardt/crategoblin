@@ -661,3 +661,19 @@ form[action^="/unknown/"] button { min-height: 44px; }
 .src{display:flex;flex-wrap:wrap;gap:0 20px;margin:0}
 .src a{display:inline-flex;align-items:center;min-height:44px;font-size:14px;color:var(--fg);text-underline-offset:3px}
 .src-in{display:inline-block;padding:12px 0;margin:-12px 0}
+
+/* Review, six at a time (static/six.js) */
+.six-why { margin: 0 0 8px; font-size: 14px; }
+.six-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; align-items: start; }
+.six-one { display: flex; flex-direction: column; align-items: stretch; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; font: inherit; }
+.six-one[hidden] { display: none; }
+.six-one img { display: block; width: 100%; height: clamp(84px, calc((100dvh - 395px - var(--tabs, 61px)) / 3), 190px); object-fit: cover; object-position: 50% 57%; border-radius: 8px; background: var(--line); }
+.six-one b, .six-one span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; line-height: 1.25; }
+.six-one b { font-size: 14px; margin-top: 4px; }
+.six-one span { font-size: 13px; color: var(--muted); }
+.six-bar { position: sticky; bottom: calc(var(--tabs, 61px) + env(safe-area-inset-bottom)); background: var(--bg); margin: 10px -16px 0; padding: 8px 16px; }
+.six-all { width: 100%; min-height: 54px; font-size: 17px; font-weight: 650; border: 0; border-radius: 12px; background: var(--fg); color: var(--bg); }
+.six-all[hidden] { display: none; }
+.six-back { min-height: 44px; }
+.six-cards > .rv:not(.open) { display: none; }
+body:has(.six-cards) .rv-toast { bottom: calc(92px + var(--tabs, 61px) + env(safe-area-inset-bottom)); }
