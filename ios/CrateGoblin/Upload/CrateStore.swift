@@ -67,7 +67,12 @@ final class CrateStore: ObservableObject {
     init() {
         if let data = try? Data(contentsOf: file),
            let got = try? JSONDecoder().decode([Crate].self, from: data) {
-            crates = got
+            // a visit check cut off by the app stopping is not waited for after a restart
+            crates = got.map { c in
+                var c = c
+                if c.visitChecked == false { c.visitChecked = nil }
+                return c
+            }
         }
     }
 
