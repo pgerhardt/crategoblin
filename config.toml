@@ -339,7 +339,7 @@ min_value = 25         # USD; at or above this, a low-trust price or an unsure m
 rank = 0.25            # ... and a low-trust one ranks as if worth this fraction
 
 [cover_check]  # an unsure name is settled by its cover (identify/covercheck.py, docs/cover-check-2026-12-15.md)
-enabled = false             # not measured on whole crates yet
+enabled = false             # rehearsed on every crate; waits for pmg's yes
 dir = "data/cover-check"    # Discogs' picture of each album compared, fetched once
 side = 600                  # px of the catalog cover
 photo_side = 1024           # px of the camera's picture
