@@ -94,7 +94,7 @@ def measure(client, r: dict, reads: list[dict], text: str, cfg: dict, trust: dic
     value = r.get("value_own") if r.get("value") is None else r["value"]
     for q in cands.values():
         c = against(q)
-        if not P.could_be(q, c, cfg):
+        if not P.could_be(q, c, cfg) or not P.worth(client, q, trust, cfg):
             continue
         for x in (q, c):
             if x is not None and x.ask is None and x.for_sale is None:
