@@ -348,7 +348,7 @@ min_value = 25         # USD; at or above this, a low-trust price or an unsure m
 rank = 0.25            # ... and a low-trust one ranks as if worth this fraction
 
 [cover_check]  # an unsure name is settled by its cover (identify/covercheck.py, docs/cover-check-2026-12-15.md)
-enabled = false             # rehearsed on every crate; waits for pmg's yes
+enabled = true             # rehearsed on every crate; pmg's yes of 2026-12-16
 dir = "data/cover-check"    # Discogs' picture of each album compared, fetched once
 side = 600                  # px of the catalog cover
 photo_side = 1024           # px of the camera's picture
@@ -424,8 +424,8 @@ max_upload_mb = 4000
 poll_seconds = 2           # how often the progress view refreshes
 use_vlm = true             # identify with the local vision model
 use_claude = true          # Claude fallback, under [budget] max_usd_per_video
-divider_rows = false       # "Divider: Misc" for a blank bin divider, not counted as a record; waits for pmg's yes
-album_unread = false       # only the artist read: "Album not read", the guess as "maybe" (web/unread.py)
+divider_rows = true       # "Divider: Misc" for a blank bin divider, not counted as a record; pmg's yes of 2026-12-16
+album_unread = true       # only the artist read: "Album not read", the guess as "maybe" (web/unread.py)
 stream = true              # straighten covers while prices are fetched (they need only the names)
 front_px = 216            # a crate's front record beside each row: the whole frame, longest side
 front_big_px = 1000       # ... and tapped
@@ -781,7 +781,7 @@ catalog_path = "data/discogs/catalog-kinds.db"  # every kind of vinyl, to count 
 
 [variants]  # notable pressings (price/variants.py, web/variants.py; docs/notable-pressings.md)
 enabled = true
-picture_disc = false        # "Possible Picture disc" (identify/picdisc.py); waits for pmg's yes
+picture_disc = true        # "Possible Picture disc" (identify/picdisc.py); pmg's yes of 2026-12-16
 # Settings > Home country: what "foreign" is measured from (Discogs' country names)
 countries = ["US", "Canada", "UK", "Ireland", "Australia", "New Zealand", "Germany", "France",
              "Italy", "Spain", "Netherlands", "Sweden", "Japan", "Mexico", "Brazil"]
@@ -1128,10 +1128,10 @@ enabled = false
 enabled = false
 
 [singles.label_print]
-enabled = false            # measured, waits for pmg's yes
+enabled = true            # pmg's yes of 2026-12-16
 
 [singles.label_check]
-enabled = false            # waits for pmg's yes
+enabled = true            # pmg's yes of 2026-12-16
 
 [singles.variants]
 picture_disc = false       # measured on LPs only
