@@ -154,6 +154,54 @@ class Covers:
             return None  # asked again next time
         return f if art.save(data, f, int(self.cfg.get("side", 600)), 80) else None
 
+    def others(self, kind: str, rid: str) -> list[Path]:
+        """The entry's other pictures ([cover_check] all_pictures): another sleeve, the back,
+        a picture filed second. Never one of a disc: a label stands for its whole series."""
+        from crategoblin.price import art
+        from crategoblin.price.discogs import DiscogsError
+
+        try:
+            d = self.client.master(rid) if kind == "master" else self.client.release(rid)
+        except (DiscogsError, OSError):
+            return []
+        urls = [i["uri"] for i in d.get("images") or [] if i.get("uri")]
+        out = []
+        for n, url in enumerate(urls[: int(self.cfg.get("pictures", 10))]):
+            f = self.dir / f"{kind}-{rid}-{n}.jpg"
+            if url == art.pick(d):
+                continue
+            try:
+                if not f.exists() and not art.save(self.fetch(url), f,
+                                                   int(self.cfg.get("side", 600)), 80):
+                    continue
+            except OSError:
+                continue  # asked again next time
+            if not looks_like_disc(f):
+                out.append(f)
+        return out
+
+
+def looks_like_disc(path: Path) -> bool:
+    """A round thing fills the picture, or a spindle hole is in its middle: a record or its
+    label. Too many are called so (covers with a circle on them), never too few."""
+    import cv2
+
+    g = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
+    if g is None:
+        return True
+    s = 240 / max(g.shape)
+    g = cv2.GaussianBlur(cv2.resize(g, None, fx=s, fy=s, interpolation=cv2.INTER_AREA), (5, 5), 1)
+    h, w = g.shape
+    m = min(h, w)
+
+    def round_at(low: float, high: float, perfect: float, off: float) -> bool:
+        c = cv2.HoughCircles(g, cv2.HOUGH_GRADIENT_ALT, 1.5, 8, param1=150, param2=perfect,
+                             minRadius=max(2, int(low * m)), maxRadius=int(high * m))
+        return c is not None and any(abs(x - w / 2) < off * w and abs(y - h / 2) < off * h
+                                     for x, y, _ in c[0])
+
+    return round_at(.2, .75, .7, .2) or round_at(0, .06, .6, .08)
+
 
 def sure(m: Match, cfg: dict) -> bool:
     """Enough points on the cover in the middle of the picture. A cover seen only along the
@@ -276,7 +324,18 @@ def check(photo: Path, names: list[tuple], covers: Covers, cfg: dict) -> tuple |
     if first[0].points >= int(cfg.get("alone_points", 60)) and sure(first[0], cfg):
         return first
     with ThreadPoolExecutor(int(cfg.get("workers", 4))) as ex:
-        return choose([first, *ex.map(one, names[1:])], cfg)
+        found = [first, *ex.map(one, names[1:])]
+    hit = choose(found, cfg)
+    if hit or not cfg.get("all_pictures") or sure(max(found, key=lambda f: f[0].points)[0], cfg):
+        return hit  # settled, or two albums alike: more pictures would not part them
+
+    def rest(f: tuple) -> tuple:
+        ms = [f[0], *(match(seen, features(p, side, cfg), cfg) for p in covers.others(*f[1][:2]))]
+        return max(ms, key=lambda m: (sure(m, cfg), m.points)), f[1]
+
+    few = found[: int(cfg.get("pictures_names", 10))]
+    with ThreadPoolExecutor(2) as ex:  # the image host refuses more at a time
+        return choose([*ex.map(rest, few), *found[len(few):]], cfg)
 
 
 # --- on a finished list -------------------------------------------------------------------

@@ -364,6 +364,9 @@ albums = 15                 # albums of the act compared, title read first, then
 title_matches = 5           # closest by a title read, whoever it is filed under
 most = 30                   # covers compared per record
 by_words = 8                # and this many found by the rarest words printed, in any catalog field
+all_pictures = false        # still unsure: the entries' other pictures too, never a disc's (asked of pmg)
+pictures = 10               # ... of each entry at most
+pictures_names = 10         # ... for this many of the closest names
 by_words_points = 40        # ... which must agree this much (wrong ones had 21, right ones 50 and up)
 workers = 4
 
