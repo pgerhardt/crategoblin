@@ -332,6 +332,24 @@ def settle(found: dict, crops: list[str], title: str = "") -> dict:
             "store_unread": bool(got) and price is None}
 
 
+def fill(rows: list[dict], preds: list[dict], found: dict) -> int:
+    """The store fields on rows that are already priced (a live crate after it closes): price,
+    notes and "not read" only, never a name or a value. A row's pictures are its own and those
+    of every view that named the same record. How many rows have a price."""
+    stamp(preds, found)
+    by: dict[object, dict] = {}
+    for e in preds:
+        keys = [f"{float(e['t']):.1f}"]
+        keys += [(k, str(e[f"{k}_id"])) for k in ("master", "release") if e.get(f"{k}_id")][:1]
+        for k in keys:
+            by.setdefault(k, {}).update(e["store"])
+    for r in rows:
+        mine = {**by.get(f"{float(r['t']):.1f}", {}), **by.get((r.get("kind"), str(r.get("id"))), {})}
+        crops = [*mine, *([r["crop"]] if r.get("crop") else [])]
+        r.update(settle(found, crops, r.get("title") or ""))
+    return sum(r["store_price"] is not None for r in rows)
+
+
 def line(r: dict) -> str:
     """"UK import · Promo (possible)" for the record's sheet, or ''."""
     return " · ".join(n["note"] + ("" if n["sure"] else " (possible)")

@@ -256,7 +256,8 @@ def cmd_identify(args: argparse.Namespace) -> int:
             t0 = time.time()
             engine = ocr.rapidocr_engine(cfg["identify"].get("use_cuda", True))
             near = None
-            if use_vlm and cfg["store_notes"].get("ask"):  # a closer look where no price was read
+            if use_vlm and cfg["store_notes"].get("ask") and not getattr(args, "quick", False):
+                # a closer look where no price was read
                 near = vlm.Client({**vcfg, "fill_hole": False,
                                    "image_long_side": cfg["store_notes"].get("ask_side", 1280)},
                                   run / "vlm_cache")
@@ -278,7 +279,8 @@ def cmd_identify(args: argparse.Namespace) -> int:
             from crategoblin.identify import sleeve
 
             print(f"sleeve: {sleeve.mark(run, preds, vcfg)} answered", flush=True)
-        if vcfg.get("on_label"):  # 45s: a sticker, writing or stamp on the label
+        # 45s: a sticker, writing or stamp on the label (a live crate's after it closes)
+        if vcfg.get("on_label") and not getattr(args, "quick", False):
             from crategoblin.identify import onlabel
 
             print(f"on the label: {onlabel.mark(run, preds, vcfg)} with something added",
@@ -615,6 +617,38 @@ def cmd_likely(args: argparse.Namespace) -> int:
     vcfg = {**cfg["vlm"], "answer_cache": str(ROOT / cfg["vlm"]["answer_cache"])}
     out = likely.ask(run, json.loads((run / "ranked.json").read_text()), vcfg)
     print(f"likely right: {sum(x['yes'] for x in out.values())} of {len(out)} unsure names")
+    return 0
+
+
+def cmd_storenotes(args: argparse.Namespace) -> int:
+    """The shop's stickers of a finished run, with the closer look live naming has no time for
+    (it shares the vision model's card): the store fields of ranked.json, nothing else."""
+    from crategoblin.identify import ocr, storenote, vlm
+
+    cfg, run = config.load(), Path(args.run_dir)
+    ncfg = cfg.get("store_notes") or {}
+    if not ncfg.get("enabled"):
+        print("store notes: off")
+        return 0
+    f = run / "ranked.json"
+    rows = json.loads(f.read_text())
+    pred = next((run / n for n in ("predictions_claude.json", "predictions_vlm.json",
+                                   "predictions_ocr.json") if (run / n).exists()), None)
+    preds = json.loads(pred.read_text()) if pred else []
+    near = vlm.Client({**cfg["vlm"], "answer_cache": str(ROOT / cfg["vlm"]["answer_cache"]),
+                       "fill_hole": False, "image_long_side": ncfg.get("ask_side", 1280)},
+                      run / "vlm_cache") if ncfg.get("ask") else None
+    found = storenote.read_run(run, [e["crop"] for e in [*preds, *rows] if e.get("crop")],
+                               ocr.rapidocr_engine(cfg["identify"].get("use_cuda", True)), ncfg,
+                               near and near.ask)
+    if near:
+        near.save()
+    rows = json.loads(f.read_text())  # as it is now: the reading took a minute or two
+    n = storenote.fill(rows, preds, found)
+    tmp = f.with_name("ranked.json.notes.tmp")
+    tmp.write_text(json.dumps(rows, indent=1))
+    tmp.replace(f)
+    print(f"store notes: a price on {n} of {len(rows)} rows")
     return 0
 
 
@@ -1043,7 +1077,7 @@ def cmd_live_worker(args: argparse.Namespace) -> int:
             with contextlib.redirect_stdout(sys.stderr):
                 cmd_identify(argparse.Namespace(run_dir=str(run), out=None, db=None,
                                                 vlm=bool(req.get("vlm", True)), claude=False,
-                                                model=None, base_url=None))
+                                                model=None, base_url=None, quick=True))
                 pred = next((run / n for n in ("predictions_vlm.json", "predictions_ocr.json")
                              if (run / n).exists()), None)
                 cmd_rank(argparse.Namespace(run_dir=str(run), predictions=str(pred) if pred
@@ -1155,13 +1189,17 @@ def main(argv: list[str] | None = None) -> int:
     lk.add_argument("run_dir")
     lk.set_defaults(fn=cmd_likely)
 
+    sn = sub.add_parser("storenotes", help="the shop's stickers on a finished run's rows")
+    sn.add_argument("run_dir")
+    sn.set_defaults(fn=cmd_storenotes)
+
     kp = sub.add_parser("keepers", help="keeper scores for a run's sure records (after rank)")
     kp.add_argument("run_dir")
     kp.set_defaults(fn=cmd_keepers)
     ol = sub.add_parser("onlabel", help="stickers and writing on the labels of finished 45s runs")
     ol.add_argument("run_dirs", nargs="+")
     ol.add_argument("--workers", type=int, default=2)
-    ol.set_defaults(func=cmd_onlabel)
+    ol.set_defaults(fn=cmd_onlabel)
     va = sub.add_parser("variants", help="foreign, promo and misprint pressings of finished runs")
     va.add_argument("run_dirs", nargs="+")
     va.set_defaults(fn=cmd_variants)

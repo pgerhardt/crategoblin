@@ -18,7 +18,7 @@ default_shelf_price = 1.0
 [store_notes]  # the shop's own stickers and sticky notes (identify/storenote.py): its price is the
                # shelf price above, Sealed / Promo / UK import show on the sheet and narrow the
                # pressing. Never used to name a record (docs/store-notes-2026-12-15.md)
-enabled = false          # on once the checked price reading is measured on all Basement Books pictures
+enabled = true           # 403 of 407 checked prices right (docs/store-notes-2026-12-15.md)
 top = 0.15               # the part of the picture read again enlarged ...
 bottom = 0.85
 price_min_conf = 0.7     # a price line read at least this well; two different prices give none
@@ -26,6 +26,7 @@ price_twice_from = 100   # from this price on, two of the three looks must read 
 max_price = 300
 note_min_conf = 0.85     # a note word read at least this well ...
 note_reach = 0.08        # ... and sure only this close to a price or a grade (share of the picture)
+                         # (not while a live crate is named: it would take 73% longer; after it closes)
 ask = true               # where no price was read the vision model gets two close-ups; both must agree
 ask_side = 1280
 ask_scale = 2.2
