@@ -128,6 +128,7 @@ class Spares:
         self.on = bool(cfg.get("second_still"))
         self.edge = float(cfg.get("cut_edge", 0.01))
         self.wait = float(cfg.get("second_wait", 12))
+        self.batch = int(cfg.get("second_batch", 2))
         self._asked: dict[tuple[str, int], float] = {}  # (job, seq) -> first asked
         self._why: dict[tuple[str, str], tuple[str, str]] = {}  # what runs off a picture
 

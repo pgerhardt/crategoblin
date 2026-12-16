@@ -42,7 +42,7 @@ class Namer:
             raise RuntimeError("model server down")
         out = []
         for p in preds:
-            seq = int(p["crop"].split("_")[1])
+            seq = int(p["crop"][5:9])
             if seq in self.names:
                 out.append({**self.names[seq], "t": p["t"], "crop": p["crop"]})
         return out
@@ -794,7 +794,8 @@ def test_a_record_that_needs_another_picture_is_asked_for_and_settled_by_it(tmp_
     p.full = {0: row("Get Rhythm", 4.0)}
     while live.step(name):
         pass
-    assert live.price_step(p) and not live.price_step(p)
+    while live.price_step(p):
+        pass
     got = c.get(f"/api/live/crates/{job}").json()["records"]
     assert {(r["title"], r["seq"], r["t"], r["store"]) for r in got} == {
         ("Get Rhythm", 0, 0.0, None), ("Plain", 1, 10.0, 8.0), ("Sure", 2, 20.0, None), ("Ruled", 3, 30.0, None)}
@@ -933,3 +934,52 @@ def test_a_price_on_the_cover_behind_is_not_this_records():
     assert not own_sticker(r, behind) and own_sticker({"artist": "", "title": "Tarkus"}, behind)
     assert own_sticker(r, [ln("A Winter's Solstice", 0.6), ln("$3", 0.64)])
     assert not own_sticker(r, [ln("SOLSTICE", 0.6)])
+
+
+def test_spares_never_hold_up_the_next_record(tmp_path):
+    app, c, namer = make(tmp_path)
+    live = app.state.live
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    for n in range(5):
+        still(c, job, n, 10.0 * n)
+    while live.step(namer):
+        pass
+    for n in range(5):
+        spare(c, job, n, 10.0 * n + 1)
+    namer.calls.clear()
+    seen = []
+
+    def during(j, batch):  # another worker, while this one reads spares
+        still(c, job, 5, 60.0)
+        seen.append((live.step(namer), live.step(namer)))
+        return []
+    assert live.step(during)
+    assert seen == [(True, False)]  # the new record is read; no second batch of spares
+    assert namer.calls == [["crop_0005_0060.0s.jpg"]]
+    while live.step(namer):
+        pass
+    assert [len(x) for x in namer.calls[1:]] == [2, 1]
+
+
+def test_a_spares_record_shows_its_quick_price_before_the_full_one(tmp_path):
+    app, c, _ = make(tmp_path)
+    live = app.state.live
+    live.spares.on = live.rough_first = True
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    first = {0: {**row("Rhythm", 1.0, check=True, why=["no title read"]), "artist": "Ry Cooder"}}
+    p = Pricer(first, first)
+    live.pricers = [p]
+    still(c, job, 0, 5.0)
+    while live.step(lambda j, b: []) or live.price_step(p):
+        pass
+    spare(c, job, 0, 5.5)
+    live.confidence = None
+    p.quick = {0: {**row("Get Rhythm", 4.0), "artist": "Ry Cooder"}}
+    p.full = {0: {**row("Get Rhythm", 3.0), "artist": "Ry Cooder"}}
+    assert live.step(spare_batches({0: ("Get Rhythm", None)})) and live.price_step(p)
+
+    def shown():
+        return [(r["title"], r["money"], r["seq"], r["t"])
+                for r in c.get(f"/api/live/crates/{job}").json()["records"]]
+    assert shown() == [("Get Rhythm", "~$4", 0, 5.0)]
+    assert live.price_step(p) and shown() == [("Get Rhythm", "$3", 0, 5.0)]

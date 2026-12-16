@@ -362,9 +362,11 @@ class Live:
                 held = self._inflight.setdefault(job.id, set())
                 todo = [s for s in self._stills(job.id)
                         if s["seq"] not in done and s["seq"] not in held][: self.batch_max]
-                if not todo:  # every record's first picture before any second one
-                    todo = [s for s in self.spares.all(job.id)
-                            if s["seq"] not in done and s["seq"] not in held][: self.batch_max]
+                spares = self.spares.all(job.id) if not todo else []
+                if spares and not any(q >= ALT for q in held):
+                    # second pictures: after every first one, few at a time, on one worker, so
+                    # the next record never waits for them
+                    todo = [s for s in spares if s["seq"] not in done][: self.spares.batch]
                 closing = (not todo and not held and not st.get("unpriced")
                            and not self._closed(job.id))
                 if todo:
@@ -453,9 +455,11 @@ class Live:
             got = []
         with self._lock:
             self._add_usage(job.id, bdir, again=True)
-            if got:
-                self._write_ranked(job.id, merge(self._ranked(job.id), got,
-                                                 self.same_seconds)[0])
+            have, new = self._ranked(job.id), got
+            if "of" in todo[0]:
+                have, new = self.spares.swap(job.id, todo, got, have)
+            if new:
+                self._write_ranked(job.id, merge(have, new, self.same_seconds)[0])
             st = self._state(job.id)
             for u in st.get("unpriced", []):
                 if u["batch"] == n:
@@ -541,8 +545,7 @@ class Live:
                     st["batches"] = max(int(st.get("batches", 0)), n)
                     st.setdefault("unpriced", []).append(
                         {"batch": n, "seqs": [s["seq"] for s in todo],
-                         "read_at": round(time.time(), 2),
-                         **({"rough": self.hope} if spare else {})})  # its full price at once
+                         "read_at": round(time.time(), 2)})
                     self._save_state(job.id, st)
                 print(f"live {job.id} b{n:04d}: {len(todo)} stills read in "
                       f"{time.time() - t0:.1f}s", flush=True)
