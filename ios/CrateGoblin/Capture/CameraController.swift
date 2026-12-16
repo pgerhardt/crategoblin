@@ -9,6 +9,17 @@ struct SeenCover {
     let t: Double
     let sharpness: Double
     let jpeg: Data
+    /// a second view of the same cover, framed differently, kept in case the box asks
+    /// (the first one may have the cover cut off)
+    var spare: Data?
+}
+
+/// A frame kept while its cover is in view.
+private struct Candidate {
+    let sharp: Double
+    let jpeg: Data
+    let signature: [Float]
+    let t: Double
 }
 
 /// Films the crate to a file (HEVC, SDR) and, at the same time, spots each new cover
@@ -53,8 +64,8 @@ final class CameraController: NSObject, ObservableObject {
     private var segmenter = CoverSegmenter()
     private var index = 0
     private var seq = 0
-    /// frame index -> (sharpness, jpeg): the sharpest frames of the cover still open
-    private var candidates: [Int: (Double, Data)] = [:]
+    /// frame index -> the sharpest frames of the cover still open
+    private var candidates: [Int: Candidate] = [:]
     private let keep = 6
 
     // MARK: setup
@@ -285,29 +296,38 @@ final class CameraController: NSObject, ObservableObject {
         // keep this frame's picture if it is among the sharpest of the run it is in
         let run = segmenter.runIndexes
         let kept = candidates.filter { run.contains($0.key) }
-        if kept.count < keep || sharp > (kept.values.map { $0.0 }.min() ?? 0),
+        if kept.count < keep || sharp > (kept.values.map(\.sharp).min() ?? 0),
            let jpeg = analyzer.jpeg(buffer) {
-            candidates[i] = (sharp, jpeg)
+            candidates[i] = Candidate(sharp: sharp, jpeg: jpeg, signature: sig, t: t)
         }
         if let s = done { hand(s) }
         // forget pictures of covers reported, and all but the sharpest of each open set
         for set in [segmenter.groupIndexes, segmenter.runIndexes] {
             let mine = candidates.filter { set.contains($0.key) }
-                .sorted { $0.value.0 > $1.value.0 }
+                .sorted { $0.value.sharp > $1.value.sharp }
             for (k, _) in mine.dropFirst(keep) { candidates[k] = nil }
         }
         let open = segmenter.groupIndexes.union(segmenter.runIndexes)
         candidates = candidates.filter { open.contains($0.key) }
     }
 
+    private static func distance(_ a: [Float], _ b: [Float]) -> Float {
+        zip(a, b).reduce(0) { $0 + abs($1.0 - $1.1) }
+    }
+
     private func hand(_ s: CoverSegment) {
         // the best frame's picture, else the sharpest one kept from that cover
-        let pick = candidates[s.bestIndex] ?? candidates
-            .filter { (s.firstIndex...s.lastIndex).contains($0.key) }
-            .max { $0.value.0 < $1.value.0 }?.value
+        let mine = candidates.filter { (s.firstIndex...s.lastIndex).contains($0.key) }
+        let pick = candidates[s.bestIndex] ?? mine.max { $0.value.sharp < $1.value.sharp }?.value
         guard let picked = pick else { return }
-        let (sharp, jpeg) = picked
-        let cover = SeenCover(seq: seq, t: s.tBest, sharpness: sharp, jpeg: jpeg)
+        // The spare: at least 0.3 s away from the pick, reasonably sharp, and framed most
+        // differently from it (a cover cut off in one frame is often whole in another).
+        let spare = mine.values
+            .filter { abs($0.t - picked.t) >= 0.3 && $0.sharp >= picked.sharp * 0.5 }
+            .max { Self.distance($0.signature, picked.signature)
+                    < Self.distance($1.signature, picked.signature) }
+        let cover = SeenCover(seq: seq, t: s.tBest, sharpness: picked.sharp, jpeg: picked.jpeg,
+                              spare: spare?.jpeg)
         seq += 1
         DispatchQueue.main.async { self.covers += 1 }
         onCover?(cover)

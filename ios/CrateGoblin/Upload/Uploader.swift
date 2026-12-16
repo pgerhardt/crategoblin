@@ -205,9 +205,10 @@ final class Uploader: NSObject, ObservableObject {
         }
     }
 
-    private func stillRequest(_ c: Crate, _ s: StillItem) throws -> URLRequest {
+    private func stillRequest(_ c: Crate, _ s: StillItem, alt: Bool = false) throws -> URLRequest {
         var r = try API.shared.request(
-            "/api/live/crates/\(c.serverId!)/stills?seq=\(s.seq)&t=\(s.t)&sharp=\(s.sharpness)",
+            "/api/live/crates/\(c.serverId!)/stills?seq=\(s.seq)&t=\(s.t)&sharp=\(s.sharpness)"
+                + (alt ? "&alt=1" : ""),
             method: "POST")
         r.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
         if !s.text.isEmpty, let data = try? JSONSerialization.data(withJSONObject: s.text) {
@@ -218,19 +219,26 @@ final class Uploader: NSObject, ObservableObject {
     }
 
     private func sendStills(_ c: Crate) {
-        let waiting = c.stills.filter { !$0.sent && !inFlight.contains("\(c.id)/\($0.seq)") }
+        // covers first, then the second views the box asked for ("a" keys)
+        let firsts = c.stills.filter { !$0.sent }.map { ($0, false) }
+        let spares = c.stills.filter { $0.spareWanted == true && $0.spareSent != true }
+            .map { ($0, true) }
+        let waiting = (firsts + spares).filter {
+            !inFlight.contains("\(c.id)/\($0.1 ? "a" : "")\($0.0.seq)")
+        }
         let busy = inFlight.filter { $0.hasPrefix("\(c.id)/") }.count
-        for s in waiting.prefix(active ? max(0, 3 - busy) : waiting.count) {
-            let key = "\(c.id)/\(s.seq)"
-            guard let req = try? stillRequest(c, s) else { return }
-            let file = CrateStore.stillFile(c.id, s.seq)
+        for (s, alt) in waiting.prefix(active ? max(0, 3 - busy) : waiting.count) {
+            let key = "\(c.id)/\(alt ? "a" : "")\(s.seq)"
+            guard let req = try? stillRequest(c, s, alt: alt) else { return }
+            let file = alt ? CrateStore.spareFile(c.id, s.seq) : CrateStore.stillFile(c.id, s.seq)
             inFlight.insert(key)
             if active {
                 Task {
                     defer { inFlight.remove(key) }
                     do {
                         let (_, resp) = try await foreground.upload(for: req, fromFile: file)
-                        stillAnswered(c.id, s.seq, (resp as? HTTPURLResponse)?.statusCode ?? 0)
+                        stillAnswered(c.id, s.seq, (resp as? HTTPURLResponse)?.statusCode ?? 0,
+                                      alt: alt)
                     } catch {
                         lastError = error.localizedDescription
                     }
@@ -243,8 +251,19 @@ final class Uploader: NSObject, ObservableObject {
         }
     }
 
-    private func stillAnswered(_ crate: UUID, _ seq: Int, _ code: Int) {
-        // 2xx: here; 409: that crate is closed on the box (nothing more to do)
+    private func stillAnswered(_ crate: UUID, _ seq: Int, _ code: Int, alt: Bool = false) {
+        // 2xx: here; 409: that crate is closed on the box (nothing more to do).
+        // A spare refused for any other reason is not tried again (it is only extra help).
+        if alt {
+            if code != 0 {
+                store.update(crate) { c in
+                    if let i = c.stills.firstIndex(where: { $0.seq == seq }) {
+                        c.stills[i].spareSent = true
+                    }
+                }
+            }
+            return
+        }
         if (200..<300).contains(code) || code == 409 {
             store.update(crate) { c in
                 if let i = c.stills.firstIndex(where: { $0.seq == seq }) { c.stills[i].sent = true }
@@ -391,6 +410,8 @@ extension Uploader: URLSessionTaskDelegate, URLSessionDataDelegate {
                     }
                 }
                 // a 409 (offset moved) or an error: the next pump asks the box where it is
+            } else if parts[1].hasPrefix("a"), let seq = Int(parts[1].dropFirst()) {
+                if error == nil { self.stillAnswered(crate, seq, code, alt: true) }
             } else if let seq = Int(parts[1]) {
                 if error == nil { self.stillAnswered(crate, seq, code) }
             }
