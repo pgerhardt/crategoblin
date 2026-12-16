@@ -378,6 +378,12 @@ later = 3                   # ... and are still there this much later, over anot
 cut = [0.08, 0.65]          # share of the picture cut off from the top: less, or more, is not tried
 join = 10                   # seconds: the same record beside it, not a second copy
 
+[printed]  # an unnamed 45 by the number and a song on its label (identify/printed.py, docs/unnamed-45s-2026-12-16.md)
+enabled = false             # 45s only: [singles.printed]
+song = 90                   # a song counts as printed at this likeness (rapidfuzz ratio)
+title_words = 5             # no number read: a song title at least this long, and the company
+home = "US"                 # of several entries with the number, this country's
+
 [label_check]  # which pressing a 45 is, by its label (identify/labelcheck.py, docs/label-match-2026-12-15.md)
 enabled = false             # LPs: settles 1 of 102, left off; 45s: [singles.label_check]
 dir = "data/pressing-labels" # Discogs' pictures of each entry compared, fetched and read once
@@ -1120,6 +1126,9 @@ enabled = false
 
 [singles.behind]  # a stack lies flat: nothing stands behind
 enabled = false
+
+[singles.printed]
+enabled = false            # measured, waits for pmg's yes
 
 [singles.label_check]
 enabled = false            # waits for pmg's yes

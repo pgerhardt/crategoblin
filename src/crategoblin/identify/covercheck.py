@@ -435,7 +435,7 @@ def put_back(run: Path, priced: list[dict], settled: list[dict]) -> int:
         else:
             shop = {k: v for k, v in recs[at].items() if k.startswith("store_") and v}
             recs[at] = {**rows[key], **shop, "t": recs[at]["t"], "crop": recs[at]["crop"],
-                        **({"cover_ok": e["cover_ok"]} if "cover_ok" in e else {})}
+                        **{k: e[k] for k in ("cover_ok", "print_ok") if k in e}}
             if "join" in e and not recs[at].get("check"):  # its own unsure second view, now known
                 now = recs[at]
                 for x in [x for x in recs if x is not now and x.get("check")

@@ -95,6 +95,8 @@ def other_year(e: dict) -> bool:
 
 def confidence(e: dict, sightings: int, cfg: dict) -> tuple[float, list[str]]:
     """Score in [0, 1] and the reasons it was lowered (short, most telling first)."""
+    if e.get("print_ok"):  # number and song printed on the label (identify/printed.py)
+        return 1.0, []
     if e.get("cover_ok"):  # the cover itself matches Discogs' picture (identify/covercheck.py)
         return 1.0, []
     pen = cfg["penalty"]

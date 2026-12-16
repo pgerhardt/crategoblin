@@ -1,4 +1,4 @@
-"""Questions 1 to 4 and 9 to 11 of 2026-12-16, applied in one tested step (docs/rollout-2026-12-16.md).
+"""Questions 1 to 4 and 9 to 12 of 2026-12-16, applied in one tested step (docs/rollout-2026-12-16.md).
 
     rollout.py switch   --yes 1,2,3,9,11             config.toml of this checkout: those switches on
     rollout.py apply    --yes 1,3,4,9,10,11 --web W  back the lists up, then change them
@@ -27,7 +27,7 @@ HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE / "src"))
 SWITCHES = {1: ("cover_check", "enabled"), 2: ("web", "album_unread"),
             3: ("singles.label_check", "enabled"), 9: ("web", "divider_rows"),
-            11: ("variants", "picture_disc")}
+            11: ("variants", "picture_disc"), 12: ("singles.printed", "enabled")}
 # question 10: the photo is another album or edition than the sure name (docs/unnamed-2026-12-16.md):
 # crate, moment, the entry listed now, the one on the photo, points of its cover that agree
 WRONG = [("518fe4b90597", 178.0, "master", "74510", "master", "74511", 125),
@@ -40,6 +40,10 @@ WRONG = [("518fe4b90597", 178.0, "master", "74510", "master", "74511", 125),
          ("e12e188298b7", 41.8, "master", "408830", "master", "1048776", 82),
          ("62be91c58cd5", 80.0, "master", "563167", "master", "538660", 80),
          ("5b0aecdcd06a", 5.0, "master", "3346840", "master", "381640", 392)]
+# question 12: sure 45s whose label prints the number and the songs of another entry
+WRONG_45 = [("31bcd4a504b1", 57.9, "master", "554329", "release", "4783150", "EPAT-405"),
+            ("31bcd4a504b1", 65.0, "master", "1165560", "release", "3550364", "ED 2124"),
+            ("31bcd4a504b1", 83.8, "master", "309138", "release", "2478148", "EPA-5008")]
 
 
 def jobs(web: Path) -> list[tuple[str, str]]:
@@ -95,16 +99,19 @@ def cg(web_root: Path, kind: str, step: str, run: Path) -> str:
     return r.stdout
 
 
-def correct(job: str, run: Path, root: Path) -> list[str]:
-    """Question 10: the album on the photo in place of the sure name, priced like any other."""
+def correct(job: str, run: Path, root: Path, wrong: list[tuple], ok: str) -> list[str]:
+    """The record on the photo in place of the sure name, priced like any other."""
     from crategoblin import cli, config
     from crategoblin.identify import catalog, covercheck
 
     cli.ROOT, cfg = root, config.load()
+    if ok == "print_ok":
+        os.environ["CG_KIND"] = "45"
+        cfg = config.for_kind(cfg, "45")
     con = catalog.connect(root / cfg["catalog"]["db_path"], cfg["formats"]["allowed"])
     rows, keep, todo, said = json.loads((run / "ranked.json").read_text()), covercheck.ruled(run), [], []
     preds = covercheck.predictions(run)
-    for j, t, kind, was, kind2, now, points in WRONG:
+    for j, t, kind, was, kind2, now, proof in wrong:
         if j != job:
             continue
         key = f"{t:.1f}"
@@ -117,9 +124,8 @@ def correct(job: str, run: Path, root: Path) -> list[str]:
         if got is None:
             raise SystemExit(f"{kind2} {now} is not in the catalog")
         e = dict(preds.get(r["crop"]) or {"crop": r["crop"]})
-        e.update(artist=got[0], title=got[1], master_id=None, release_id=None, cover_ok=points,
-                 t=r["t"], row=key, behind=True)
-        e[f"{kind2}_id"] = int(now)
+        e.update(artist=got[0], title=got[1], master_id=None, release_id=None, t=r["t"], row=key, behind=True)
+        e[f"{kind2}_id"], e[ok] = int(now), proof
         e.pop("unnamed", None)
         todo.append(e)
         said.append(f"{job} {key}: {r['title']} ${r.get('value')}")
@@ -144,13 +150,16 @@ def apply(web: Path, root: Path, yes: set[int], to: Path | None) -> None:
             raise SystemExit(f"a crate or upload is running: stopped. Go on with --backup {to}")
         run, t0, said = web / "jobs" / job / "run", time.time(), []
         steps = ([("behind", 4)] if kind != "45" else []) + (
-            [("covercheck", 1)] if kind != "45" else [("labelcheck", 3)])
+            [("covercheck", 1)] if kind != "45" else [("printed", 12), ("labelcheck", 3)])
         for step, q in steps:
             if q in yes:
                 said += [x for x in cg(root, kind, step, run).splitlines()
-                         if x.startswith(("behind:", "cover check:", "label check:", "covers "))]
+                         if x.startswith(("behind:", "printed:", "cover check:", "label check:", "covers "))]
         if 10 in yes and kind != "45":
-            said += correct(job, run, root)
+            said += correct(job, run, root, WRONG, "cover_ok")
+        if 12 in yes and kind == "45":
+            said += correct(job, run, root, WRONG_45, "print_ok")
+            os.environ.pop("CG_KIND", None)
         if 9 in yes:
             cg(root, kind, "bins", run)
         for step in ("likely", "keepers", "variants", "art"):

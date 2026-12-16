@@ -735,6 +735,33 @@ def _price_apart(run: Path, preds: list[dict]) -> tuple[int, list[dict]]:
     return rc, rows
 
 
+def cmd_printed(args: argparse.Namespace) -> int:
+    """Unnamed and unsure 45s named by the number and a song printed on the label
+    (identify/printed.py), priced and put back as sure. Nothing the owner ruled on changes."""
+    import sqlite3
+
+    from crategoblin.identify import catalog, covercheck, printed
+
+    cfg, run = config.load(), Path(args.run_dir)
+    pcfg = cfg.get("printed") or {}
+    db = ROOT / cfg["catalog"].get("sides_db", "")
+    if not pcfg.get("enabled") or not db.is_file():
+        covercheck.save(run / printed.FILE, {})
+        print("printed: off")
+        return 0
+    con = catalog.connect(ROOT / cfg["catalog"]["db_path"], cfg["formats"]["allowed"])
+    sides = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    settled = printed.settle(run, con, sides, pcfg)
+    if not settled:
+        return 0
+    rc, priced = _price_apart(run, settled)
+    if rc == 0:
+        n = covercheck.put_back(run, priced, settled)
+        covercheck.remember(run, settled)
+        print(f"printed: {n} records named by their label")
+    return rc
+
+
 def cmd_labelcheck(args: argparse.Namespace) -> int:
     """Which of several pressings a 45 is, by its label beside Discogs' pictures of each
     (identify/labelcheck.py); a pressing that changes is priced again. Nothing the owner ruled
@@ -1361,6 +1388,9 @@ def main(argv: list[str] | None = None) -> int:
     bh = sub.add_parser("behind", help="read again what was read off a record standing behind")
     bh.add_argument("run_dir")
     bh.set_defaults(fn=cmd_behind)
+    pr = sub.add_parser("printed", help="name unsure 45s by number and song printed (after rank)")
+    pr.add_argument("run_dir")
+    pr.set_defaults(fn=cmd_printed)
     lc = sub.add_parser("labelcheck", help="which pressing a 45 is, by its label (after rank)")
     lc.add_argument("run_dir")
     lc.set_defaults(fn=cmd_labelcheck)

@@ -2,6 +2,8 @@
 Misprint and Promo (pmg, 2026-12-15). Offline."""
 import json
 
+from PIL import Image
+
 from crategoblin import config
 from crategoblin.price import variants as measure
 from crategoblin.web import variants
@@ -185,8 +187,8 @@ def test_a_picture_disc_is_possible_when_seen_and_listed(tmp_path, monkeypatch):
     from crategoblin.identify import picdisc
     from crategoblin.price import rank
 
-    (tmp_path / "a.jpg").write_bytes(b"a")
-    (tmp_path / "b.jpg").write_bytes(b"b")
+    for n, shade in (("a", 20), ("b", 200)):
+        Image.new("L", (32, 32), shade).save(tmp_path / f"{n}.jpg")
     asked = []
 
     def model(messages, cfg):
