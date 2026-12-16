@@ -136,7 +136,7 @@ final class LiveSession: NSObject, ObservableObject, CLLocationManagerDelegate {
             UIApplication.shared.isIdleTimerDisabled = false
             if let v = self.visit {
                 self.visit = VisitInfo(id: v.id, name: v.name, named: v.named,
-                                       started: v.started, crates: v.crates + 1)
+                                       started: v.started, crates: v.crates + 1, finds: v.finds)
             }
         }
     }

@@ -37,7 +37,10 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
     limit = int(web["max_upload_mb"]) * 1024 * 1024
     max_still = int(float(lcfg.get("still_max_mb", 6)) * 1024 * 1024)
     max_stills = int(lcfg.get("max_stills", 3000))
-    max_piece = int(2 * float(lcfg.get("video_chunk_mb", 16)) * 1024 * 1024)
+    max_piece = int(float(lcfg.get("video_piece_max_mb", 8192)) * 1024 * 1024)
+    save_every = int(float(lcfg.get("video_save_mb", 4)) * 1024 * 1024)
+    free_floor = float(lcfg.get("video_free_gb", 10)) * 1e9
+    piece_gen: dict[str, int] = {}  # job -> number of its newest piece request
 
     async def capped_body(request: Request, cap: int) -> bytes:
         """The request body, refused (413) as soon as it passes `cap` bytes."""
@@ -72,7 +75,8 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
         from crategoblin.web.flow import visit_name
 
         return {"id": v.id, "name": visit_name(v), "named": bool(v.name),
-                "started": v.started, "crates": len(visits.crates(v.id))}
+                "started": v.started, "crates": len(visits.crates(v.id)),
+                "finds": flow.count_finds(flow.visit_sure(v))}
 
     def crate_job(request: Request, job_id: str):
         job = job_or_404(job_id, request)
@@ -91,6 +95,9 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
                 "still": {"long_side": int(lcfg.get("still_px", 1024)),
                           "quality": float(lcfg.get("still_quality", 0.85))},
                 "video_chunk_mb": int(lcfg.get("video_chunk_mb", 16)),
+                # over Cloudflare a request may carry 100 MB at most
+                "video_piece_max_mb": min(int(max_piece // (1024 * 1024)),
+                                          90 if request.state.via_access else 1 << 20),
                 "tiers": cfg.get("tiers", {}), "alert_tier": flow.min_tier}
 
     @app.post("/api/live/visits")
@@ -167,17 +174,23 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
     @app.get("/api/live/crates/{job_id}")
     def crate(request: Request, job_id: str):
         job = crate_job(request, job_id)
+        early = live.named(job.id) if job.status == STATUS else []  # before the ranked list
         recs = market.annotate(flow.ranked(job), flow.thin_listings)
         received, waiting = live.counts(job.id)
         from crategoblin.price.rank import money
         from crategoblin.web.flow import badge, is_find
 
-        rows = []
+        # named, the price still on its way: on top, never a find or an alert yet
+        rows = [{"t": r["t"], "artist": r["artist"], "title": r["title"], "value": None,
+                 "money": "…", "tier": None, "badge": "", "check": True, "find": False,
+                 "thin": False, "thumb": f"/jobs/{job.id}/thumb/{r['crop']}",
+                 "url": f"/jobs/{job.id}/results?open={r['kind']}-{r['id']}"} for r in early]
         for r in recs[: int(lcfg.get("list_max", 60))]:
             rows.append({"t": r.get("t"), "artist": r.get("artist"), "title": r.get("title"),
                          "value": r.get("value"), "money": money(r.get("value")),
                          "tier": r.get("tier"), "badge": badge(r), "check": bool(r.get("check")),
                          "find": is_find(r, flow.min_tier), "thin": bool(r.get("thin")),
+                         "store": r.get("store_price"),
                          "thumb": f"/jobs/{job.id}/thumb/{r['crop']}" if r.get("crop") else "",
                          "url": f"/jobs/{job.id}/results?open={r.get('kind')}-{r.get('id')}"})
         return {"id": job.id, "status": job.status, "received": received, "waiting": waiting,
@@ -189,6 +202,82 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
                 "url": f"/jobs/{job.id}/results"}
 
     # ---- the full video, in pieces (tus-like: the offset must match what is here) -----
+
+    def room(more: int) -> None:
+        """Refuse (507) when `more` bytes would leave the disk under [live] video_free_gb:
+        what is here stays, and the phone tries again later."""
+        import shutil
+
+        if shutil.disk_usage(store.root).free - more < free_floor:
+            raise HTTPException(507, "no room on the box")
+
+    async def write_piece(request: Request, job, offset: int, size: int) -> int:
+        """Write a piece to the video file as it arrives and return the new offset.
+
+        Progress is saved every `video_save_mb`, and again if the phone's connection drops,
+        so a long piece cut off half way keeps what arrived. A newer request for the same
+        crate takes over: an older one still streaming stops writing."""
+        import asyncio
+
+        from starlette.requests import ClientDisconnect
+
+        room(size - offset)
+        gen = piece_gen[job.id] = piece_gen.get(job.id, 0) + 1
+        got, saved = offset, offset
+        head = b""
+
+        def mine() -> None:
+            if piece_gen.get(job.id) != gen:
+                raise HTTPException(409, "a newer piece took over")
+
+        def save(n: int) -> None:
+            now = store.get(job.id)
+            if piece_gen.get(job.id) == gen and now and not now.deleted_at and n != now.received:
+                store.update(job.id, received=n)
+
+        try:
+            with store.video(job).open("r+b") as fh:
+                fh.seek(offset)
+                async for chunk in request.stream():
+                    if not chunk:
+                        continue
+                    mine()
+                    if got + len(head) + len(chunk) - offset > max_piece:
+                        raise HTTPException(413, "too large")
+                    if got + len(head) + len(chunk) > size:
+                        raise HTTPException(413, "more bytes than size")
+                    if offset == 0 and got == 0 and len(head) + len(chunk) < 12:
+                        head += chunk  # the first 12 bytes decide if this is a video
+                        continue
+                    if offset == 0 and got == 0:
+                        chunk, head = head + chunk, b""
+                        if not video_magic(chunk[:12]):
+                            raise HTTPException(415, "not a video file")
+                    fh.write(chunk)
+                    got += len(chunk)
+                    if got - saved >= save_every:
+                        fh.flush()
+                        save(got)
+                        saved = got
+                        room(0)
+                if head:  # a whole piece under 12 bytes
+                    if offset == 0 and not video_magic(head):
+                        raise HTTPException(415, "not a video file")
+                    fh.write(head)
+                    got += len(head)
+        except ClientDisconnect:
+            save(got)
+            print(f"live {job.id} video piece cut off at {got} of {size}", flush=True)
+            raise HTTPException(400, "connection dropped") from None
+        except asyncio.CancelledError:  # the app restarts: the phone goes on from here
+            save(got)
+            raise
+        except OSError as e:
+            print(f"live {job.id} video piece not written: {e.strerror}", flush=True)
+            raise HTTPException(507, "no room on the box") from None
+        mine()  # its last bytes may come after the newer one began: only that one completes
+        save(got)
+        return got
 
     @app.get("/api/live/crates/{job_id}/video")
     def video_offset(request: Request, job_id: str):
@@ -219,19 +308,18 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
             raise HTTPException(409, "size changed")
         if offset != job.received:
             return JSONResponse({"offset": job.received}, status_code=409)
-        body = await capped_body(request, max_piece)
-        if offset + len(body) > size:
+        try:
+            declared = int(request.headers.get("content-length") or 0)
+        except ValueError:
+            raise HTTPException(400, "bad Content-Length") from None
+        if declared > max_piece:
+            raise HTTPException(413, "too large")
+        if offset + declared > size:
             raise HTTPException(413, "more bytes than size")
-        path = store.video(job)
-        if offset == 0 and len(body) >= 12 and not video_magic(body[:12]):
-            raise HTTPException(415, "not a video file")
-        with path.open("r+b") as fh:
-            fh.seek(offset)
-            fh.write(body)
-        got = offset + len(body)
+        got = await write_piece(request, job, offset, size)
         if got < size:
-            store.update(job.id, received=got)
             return {"offset": got, "complete": False}
+        path = store.video(job)
         from starlette.concurrency import run_in_threadpool
 
         from crategoblin.video.decode import recorded
@@ -241,10 +329,10 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
         when, seconds = await run_in_threadpool(recorded, path)
         fresh = store.get(job.id)
         fields = {"received": got, "fingerprint": fp, "sha256": sha, "recorded": when,
-                  "rerun": "full", "error": ""}
+                  "rerun": "full" if lcfg.get("auto_redo", True) else "", "error": ""}
         if seconds:
             fields["seconds"] = seconds
-        if fresh.status == "done":
+        if fresh.status == "done" and fields["rerun"]:
             fields["status"] = "queued"  # a live crate still naming stills queues on close
         store.update(job.id, **fields)
         live.poke()

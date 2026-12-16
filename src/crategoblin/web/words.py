@@ -68,8 +68,9 @@ W = {
     "look_promo": "a white label, or “promotional copy” or “not for sale” on the label or cover",
     "look_misprint": "what is printed wrong on the label or cover",
     "foreign_on": "Flag valuable foreign pressings",
-    "foreign_help": "A pressing from another country can raise Check pressing when it is worth "
-                    "much more than the one from home. Off: it is listed under More instead.",
+    "foreign_help": "A pressing from another country can raise Check pressing when the video shows "
+                    "it is one and it is worth much more than the one from home. Otherwise it is "
+                    "listed under More.",
     "home_country": "Home country",
     "number_read": "not one Discogs lists for this album",
     "added": "Added by you: the app missed this one",
@@ -79,6 +80,8 @@ W = {
     "rv_clear": "Clear the text",
     "rv_not_this": "Not this record",
     "on_label": "On the label",
+    "store": "Store",
+    "store_unread": "Store note: not read",
     "rv_app_said": "The app said:",
     "rv_marked_wrong": "Marked wrong. Tell us what it is if you know.",
     "rv_what": "What is it?",
@@ -116,7 +119,7 @@ W = {
     "crate": "Crate", "best_so_far": "Best so far", "lps": "LPs", "s45": "45s",
     "new": "new", "below_bar": "Below the bar", "more": "More",
     "rename": "Rename", "same_store": "Same store as…", "short_clips": "Short clips",
-    "end_visit": "End visit", "delete_visit": "Delete visit", "name_crate": "Name this crate",
+    "end_visit": "End visit", "visit_ended": "{name}: visit ended", "delete_visit": "Delete visit", "name_crate": "Name this crate",
     "rerun": "Re-run", "rerun_45": "Re-run as 45s", "rerun_lp": "Re-run as LPs",
     "refresh_prices": "Refresh prices", "delete_crate": "Delete this crate",
     "crate_page_old": "Crate page (old)", "play": "Play", "empty": "Nothing here yet.",

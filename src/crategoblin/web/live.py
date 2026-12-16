@@ -48,6 +48,10 @@ def order_key(r: dict):
             else -(r.get("score") or 0))
 
 
+def _named(r: dict) -> int:
+    return 0 if not (r.get("artist") or r.get("title")) else 1 if r.get("check") else 2
+
+
 def merge(have: list[dict], new: list[dict], same_seconds: float) -> tuple[list[dict], list[dict]]:
     """Add a batch's records to the crate's list. A sure record naming the same album as a
     sure one already there within `same_seconds` is the same cover sent twice: one row
@@ -55,6 +59,13 @@ def merge(have: list[dict], new: list[dict], same_seconds: float) -> tuple[list[
     first when several are named side by side). Returns (the whole list in ranking
     order, the records really added)."""
     have, added = list(have), []
+    # one still is one record: a row with a name (a sure one first) stands for its picture
+    best: dict[str, int] = {}
+    for r in [*have, *new]:
+        if r.get("crop"):
+            best[r["crop"]] = max(best.get(r["crop"], 0), _named(r))
+    have, new = ([r for r in rows if not r.get("crop") or _named(r) == best[r["crop"]]]
+                 for rows in (have, new))
 
     def same(h: dict, r: dict) -> bool:
         return (not h.get("check") and (h.get("kind"), str(h.get("id"))) ==
@@ -250,6 +261,34 @@ class Live:
             stills = self._stills(job_id)
             done = set(self._state(job_id).get("done", []))
         return len(stills), sum(1 for s in stills if s["seq"] not in done)
+
+    def named(self, job_id: str) -> list[dict]:
+        """Records named in batches still being priced, newest first: the phone shows the
+        name at once and the price when it comes. Not in ranked.json, no alerts."""
+        with self._lock:
+            held = set(self._inflight.get(job_id, set()))
+            have = self._ranked(job_id)
+            crops = {s["crop"] for s in self._stills(job_id) if s["seq"] in held}
+        out = []
+        for d in sorted(self.dir(job_id).glob("b[0-9]*"))[-2 * len(self.runners):]:
+            f = next((d / n for n in ("predictions_vlm.json", "predictions_ocr.json")
+                      if (d / n).exists()), None)
+            try:
+                preds = json.loads(f.read_text()) if f else []
+            except (OSError, ValueError):
+                continue
+            for e in preds:
+                kind = "master" if e.get("master_id") else "release"
+                rid = e.get("master_id") or e.get("release_id")
+                if e.get("crop") not in crops or not rid or not e.get("title"):
+                    continue
+                if any((h.get("kind"), str(h.get("id"))) == (kind, str(rid))
+                       and abs((h.get("t") or 0) - (e.get("t") or 0)) <= self.same_seconds
+                       for h in have + out):
+                    continue
+                out.append({"t": e.get("t"), "artist": e.get("artist"), "title": e["title"],
+                            "kind": kind, "id": str(rid), "crop": e["crop"]})
+        return sorted(out, key=lambda r: -(r["t"] or 0))
 
     def failures(self, job_id: str) -> dict:
         """What went wrong naming a crate: failed batch tries, stills given up, the last error."""

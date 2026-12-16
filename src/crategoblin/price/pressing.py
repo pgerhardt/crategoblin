@@ -380,6 +380,15 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
     pressings = vinyl(versions, cfg.get("formats"))
     if len(pressings) < 2:
         return p
+    if any(x["note"] == "Sealed" and x["sure"] for x in p.store_notes):
+        cfg = {**cfg, "sold_grade": cfg.get("sealed_grade", cfg.get("sold_grade", "VG"))}
+    mine, says = noted(pressings, p.store_notes, cfg, lambda q: named_plant(client, q))
+    if mine:
+        if p.rough:
+            p = refine(p)
+        v = Verdict(upside=None, common=None)
+        v.identified, v.how = mine, f"the store's note ({says})"
+        return settled(client, p, v, trust)
     n = int(cfg.get("common_pressings", 3))
     common_ids = set(p.common_ids) or {q.id for q in sorted(
         pressings, key=lambda q: (-q.have, q.id))[:n]}
@@ -429,6 +438,11 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
         sold(client, q, cfg)
 
     high = [q for q in maybe if opportunity(q, against(q), p.value, cfg)]
+    rare = [q for q in high if (c := against(q)) and rare_variant(
+        q.have, c.have, q.year, c.year, cfg)]
+    if rare:
+        p.long_shots = [*(p.long_shots or []), *(shot(q.__dict__, q.country) for q in rare)]
+        high = [q for q in high if q not in rare]
     if not high:
         return pin(client, p, pressings, cfg, trust)
     up = max(high, key=lambda q: (ref(q) or 0, q.want))
@@ -450,23 +464,7 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
         # a catalog number can be shared by several pressings (repressings, other
         # countries): price the most-owned of them
         v.identified, v.how = sorted(found, key=lambda q: (-q.have, q.id))[:cap], how
-        for q in v.identified:
-            if q.ask is None:
-                price(client, q, trust)
-        asks = [q for q in v.identified if q.ask is not None]
-        if asks:
-            cheap = min(asks, key=lambda q: q.ask)
-            p.value, p.price_have = cheap.ask, sum(q.have for q in asks)
-            p.price_for_sale = sum(q.for_sale or 0 for q in asks)
-            p.price_want = sum(q.want for q in asks)
-            p.value_high = max(q.ask for q in asks)
-            p.source = f"lowest asking price, pressing identified from {how}"
-        p.pressing = f"pressing identified from {how}"
-        p.pressing_ids = [str(q.id) for q in v.identified]
-        if not asks:
-            vars(p).update(other_price(vars(p)))
-        p.tells = tells(client, v)
-        return p
+        return settled(client, p, v, trust)
     p.check_pressing = True
     p.value_upside = ref(up)  # what it ranks by: the sought-after edition's sold-based value
     mark_upside(p, up, common)
@@ -478,6 +476,68 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
     p.upside_if = f"if {p.editions[0]['name']}"
     p.tells = tells(client, v)
     return p
+
+
+def settled(client: Client, p, v: Verdict, trust: dict):
+    """The record priced as the pressings it was identified as (v.identified)."""
+    for q in v.identified:
+        if q.ask is None:
+            price(client, q, trust)
+    asks = [q for q in v.identified if q.ask is not None]
+    if asks:
+        cheap = min(asks, key=lambda q: q.ask)
+        p.value, p.price_have = cheap.ask, sum(q.have for q in asks)
+        p.price_for_sale = sum(q.for_sale or 0 for q in asks)
+        p.price_want = sum(q.want for q in asks)
+        p.value_high = max(q.ask for q in asks)
+        p.source = f"lowest asking price, pressing identified from {v.how}"
+    p.pressing = f"pressing identified from {v.how}"
+    p.pressing_ids = [str(q.id) for q in v.identified]
+    if not asks:
+        vars(p).update(other_price(vars(p)))
+    p.tells = tells(client, v)
+    return p
+
+
+def named_plant(client, q: Pressing) -> str:
+    """The pressing plant in a release's own words ("Pinckneyville Pressing, Gatefold")."""
+    local = getattr(client, "local", None)
+    d = (local.release(q.id) if local is not None else None) or {}
+    said = " , ".join(str(f.get("text") or "") for f in d.get("formats") or [])
+    m = re.search(r"([A-Za-z][A-Za-z .]+?)\s+pressing\b", said, re.IGNORECASE)
+    return m[1].strip() if m else ""
+
+
+def noted(pressings: list[Pressing], notes: list[dict], cfg: dict,
+          plant: Callable[[Pressing], str] = lambda q: "") -> tuple[list[Pressing], str]:
+    """The pressings a shop's sure note points to (identify/storenote.py): "UK import" the
+    UK ones, "Promo" the promos, "Pinckneyville pressing" the ones Discogs says were pressed
+    there (which also makes the note sure); none when the album has no such pressing."""
+    left, says = pressings, []
+    for x in notes:
+        if x.get("plant"):
+            home = cfg.get("home_countries") or []
+            hit = [q for q in left if (not home or q.country in home) and fuzz.ratio(
+                _alnum(plant(q)), _alnum(x["plant"])) >= int(cfg.get("plant_ratio", 85))]
+            if hit:
+                x.update(note=f"{plant(hit[0])} pressing", sure=True)
+                left, says = hit, [*says, x["note"]]
+            continue
+        if not x["sure"]:
+            continue
+        if x.get("country"):
+            hit = [q for q in left if x["country"] in (q.country or "")]
+        elif x["note"] == "Promo":
+            hit = [q for q in left if special(q, {"long_shot_formats": ["Promo", "White Label"]})]
+        else:
+            continue
+        if not hit:
+            return [], ""
+        left, says = hit, [*says, x["note"]]
+    if not says:
+        return [], ""
+    return (sorted(left, key=lambda q: (-q.have, q.id))[:int(cfg.get("identified_max", 4))],
+            ", ".join(says))
 
 
 # ---- opportunity ----------------------------------------------------------------------
@@ -540,11 +600,63 @@ _PROMO = ("promo", "promotional", "not for sale", "audition", "dj copy", "test p
           "white label", "demonstration")
 
 
+def country_seen(country: str, text: str) -> bool:
+    """The text read off the record says it was made in `country`. England and the like need
+    "made in" or "printed in": US labels of British acts say "Recorded in England"."""
+    low = (text or "").lower()
+    if not country:
+        return False
+    if country == "UK":
+        return bool(re.search(r"\b(made|printed|manufactured|pressed) (and \w+ )?in (the )?"
+                              r"(england|great britain|gt\.? britain|u\.?k\b)", low))
+    return any(re.search(rf"\b{re.escape(w)}\b", low)
+               for w in (country.lower(), *_SAYS.get(country, ())))
+
+
+def rare_variant(have: int | None, common_have: int | None, year: int | None,
+                 common_year: int | None, cfg: dict) -> bool:
+    """A pressing so much scarcer than the common copy ([pressing] rare_share of its owners:
+    brown vinyl, a half-speed master, an audiophile disc) that the copy in the bin is hardly
+    ever it: a long shot, not a reason to head the list (Captain Fantastic, 2026-12-15). Not
+    an original next to a much later reissue: the label tells those apart."""
+    if have is None or not common_have:
+        return False
+    if year and common_year and common_year >= year + int(cfg.get("reissue_gap") or 15):
+        return False
+    return have < float(cfg.get("rare_share", 0)) * common_have
+
+
+def shot(e: dict, country: str, note: str = "") -> str:
+    """A long shot on one line: which pressing, its price, what to look for."""
+    from crategoblin.price.rank import money
+
+    s = " ".join(str(x) for x in (e.get("year"), e.get("label"), country, e.get("catno")) if x)
+    if e.get("sold") is not None:
+        s += f": {money(e['sold'])} sold-based"
+    elif e.get("ask") is not None:
+        s += f": {money(e['ask'])} asking"
+    return s + (f" ({note})" if note else "")
+
+
+def told_apart(eds: list[dict]) -> bool:
+    """Give two editions of one name what differs between them (catalog number, country);
+    False when the data shows no difference, so nobody could say which it is."""
+    if len(eds) < 2 or eds[0]["name"] != eds[1]["name"]:
+        return True
+    a, b = eds[0], eds[1]
+    for k in ("catno", "country"):
+        if a.get(k) and b.get(k) and _alnum(a[k]) != _alnum(b[k]):
+            for e in (a, b):
+                e["name"] = f"{e['name']} {e[k]}"
+            return True
+    return False
+
+
 def long_shot_seen(q: Pressing, text: str, reads: list[dict]) -> bool:
     """The video gives a long shot a reason: its catalog number or label read with it (the
     identify step settles those), its country or a promo mark in the text read."""
     low = " ".join([text or "", *(str(v) for r in reads for v in r.values())]).lower()
-    if q.country and any(w in low for w in (q.country.lower(), *_SAYS.get(q.country, ()))):
+    if country_seen(q.country, low):
         return True
     return bool(special(q, {"long_shot_formats": ["Promo", "Test Pressing", "White Label"]})
                 ) and any(w in low for w in _PROMO)
@@ -597,6 +709,7 @@ def editions(up: Pressing, common: Pressing | None, cfg: dict) -> list[dict]:
                     "sold": q.sold, "grade": cfg.get("sold_grade", "VG"), "ask": q.ask,
                     "for_sale": q.for_sale, "want": q.want, "have": q.have,
                     "choice": choice(q, other)})
+    told_apart(out)
     return out
 
 

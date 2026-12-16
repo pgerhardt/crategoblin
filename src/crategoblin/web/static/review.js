@@ -26,8 +26,8 @@
   }
   function badge(d) {  // the Review tab's count
     document.querySelectorAll('a[data-tab="review"] .badge').forEach(function (b) {
-      var n = Math.max(0, (parseInt(b.textContent, 10) || 0) + d);
-      b.textContent = n; b.hidden = !n;  // kept, for Undo
+      var n = Math.max(0, (Number(b.dataset.n) || 0) + d);  // the text may be "99+"
+      b.dataset.n = n; b.textContent = n < 100 ? n : "99+"; b.hidden = !n;  // kept, for Undo
     });
   }
   function progress(d) {
@@ -100,7 +100,7 @@
   }
   var list = document.querySelector(".rv-list");
   list.addEventListener("click", function (e) {
-    var b = e.target.closest(".rv-btns button, .rv-alts button, .rv-pick, .rv-as");
+    var b = e.target.closest(".rv-btns button:not(.rv-yes, .rv-skip), .rv-alts button, .rv-pick, .rv-as");
     if (!b) return;
     var card = b.closest(".rv");
     if (b.classList.contains("rv-pick")) {  // this pressing: the name is right too
@@ -201,14 +201,16 @@
         box.querySelector(".rv-isit-why").textContent = fits.length === 2 ? "Same label and number as yours."
           : fits[0] === "catno" ? "Same number as yours." : d.catno ? "Yours reads " + d.catno + ": check the number." : fits[0] === "label" ?
             "Same label as yours. No number read." : "Only the name matches. No number read.";
-        var yes = box.querySelector(".rv-yes");
-        yes.textContent = fits.length ? "Yes, that\u2019s it" : "Looks right";
+        var yes = card.querySelector(".rv-yes");  // in the thumb bar
+        // the button says what it saves: the box with the name may be below the screen
+        yes.innerHTML = "<span></span><small></small>";
+        yes.firstChild.textContent = "Yes: " + c.title; yes.lastChild.textContent = c.artist;
         yes.dataset.ref = c.ref; yes.dataset.name = c.artist + " - " + c.title;
         img.onload = function () { img.hidden = false; };
         img.src = c.thumb ? "/art/" + c.release_id : "/art/" + c.release_id + "/0";
         var name = card.querySelector('.rv-btns [data-v="-1"]');
         name.dataset.was = name.textContent; name.textContent = "No, search";
-        box.hidden = false;
+        yes.hidden = card.querySelector(".rv-skip").hidden = box.hidden = false;
       }).catch(function () { delete box.dataset.asked; });  // asked again when it is next near
   }
   if (window.IntersectionObserver) {

@@ -52,12 +52,18 @@ def back_to(url: str, default: str) -> str:
     return url if url.startswith("/visits/") and "//" not in url else default
 
 
+def overpriced(r: dict) -> bool:
+    """The shop's sticker asks as much as the record goes for online, or more: money alone
+    does not make it a find (it stays in its crate's list)."""
+    return bool(r.get("store_price")) and (r.get("value") or 0) <= r["store_price"]
+
+
 def is_find(r: dict, min_tier: str) -> bool:
     """Worth a look: a flip, a want-list hit, a dearer pressing to check, or min_tier+.
     One disc of a set whose other discs were not seen is none (its price is the set's)."""
     return wanted(r) or not r.get("check") and not r.get("set_missing") and bool(
         r.get("flip") or r.get("check_pressing")
-        or not r.get("thin") and rank(r.get("tier")) >= rank(min_tier))
+        or not overpriced(r) and not r.get("thin") and rank(r.get("tier")) >= rank(min_tier))
 
 
 def badge(r: dict) -> str:
@@ -147,7 +153,8 @@ class Flow:
         from crategoblin.web.misprint import Misprints
         self.misprints = Misprints(None, cfg.get("misprints") or {})  # the app gives the dump
         from crategoblin.web import variants
-        self.vcfg = cfg.get("variants") or {}
+        self.vcfg = {**{k: v for k, v in (cfg.get("pressing") or {}).items()
+                        if k in ("rare_share", "reissue_gap")}, **(cfg.get("variants") or {})}
         self.variant_runs = variants.Runs()  # run/variants.json of each crate
         self.foryou = None  # web/foryou.ForYou, set by the app
         self.keys_dir: Path | None = None  # eval/truth, set by the app
@@ -480,12 +487,19 @@ class Flow:
     def visit_rows(self, v: Visit) -> list[dict]:
         return [self.crate_row(c) for c in self.visits.crates(v.id)]
 
+    def visit_sure(self, v: Visit) -> list[dict]:
+        return [x for x in self.visit_records(v.owner, v)["sure"] if not x["r"].get("wrong_only")]
+
+    def count_finds(self, recs: list[dict]) -> int:
+        """How many finds a visit has: the one count its card and the phone both show."""
+        return sum(is_find(x["r"], self.min_tier) for x in recs)
+
     def visit_card(self, v: Visit) -> dict:
         """A visit in short. Its best record, covers and count of finds come from the very
         rows its list shows (visit_records), so the owner's verdicts, fixes and pressing
         choices count here too: the best is the list's first sure one, never a wrong one."""
         rows = self.visit_rows(v)
-        recs = [x for x in self.visit_records(v.owner, v)["sure"] if not x["r"].get("wrong_only")]
+        recs = self.visit_sure(v)
         sure = [x for x in recs if not x["r"].get("check") and x["r"].get("kind") != "read"]
         covers = [f"/jobs/{x['job'].id}/thumb/{x['r']['crop']}" for x in sure if x["r"].get("crop")]
         best = sure[0] if sure else None
@@ -493,7 +507,7 @@ class Flow:
         return {"v": v, "rows": rows, "covers": covers[:6],
                 "records": sum(c["records"] for c in rows),
                 "check": sum(c["check"] for c in rows),
-                "finds": sum(is_find(x["r"], self.min_tier) for x in recs),
+                "finds": self.count_finds(recs),
                 "best": r,
                 "best_open": f"/r/{at}/{r.get('kind')}-{r.get('id')}?t={r['t']:.1f}" if r else "",
                 "best_sheet": f"/jobs/{at}/sheet?t={r['t']:.1f}" if r else "",
@@ -637,10 +651,14 @@ class Flow:
     # ---- events -----------------------------------------------------------------------
 
     def filed(self, job, vid: str) -> None:
-        """A new upload goes into the visit it was sent from, else the open one."""
+        """A new upload goes into the visit it was sent from; when that one is over, into
+        the open one, and with none open still into its own (the phone had not heard)."""
         v = self.visits.get(vid) if vid else None
-        if not v or v.owner != job.owner or v.ended:
-            v = self.visits.open(job.owner, self.hours)
+        if v and (v.owner != job.owner or time.time() - (v.ended or time.time())
+                  > self.hours * 3600):
+            v = None
+        if not v or v.ended:
+            v = self.visits.open(job.owner, self.hours) or v
         if v:
             self.visits.add(job.id, v.id)
 
@@ -761,20 +779,23 @@ class Flow:
 
         @app.get("/", response_class=HTMLResponse)
         def home(request: Request):
-            return all_visits(request) if self.home == "visits" else dig(request)
+            return all_visits(request, request.query_params.get("ended", "")) if self.home == "visits" else dig(request)
+
+        def live_page(request: Request, v: Visit):
+            card = self.visit_card(v)
+            return pages.TemplateResponse(request, "visit.html", {
+                **self.visit_context(request, v, card), "live": True,
+                "tab": "dig", "next": len(card["rows"]) + 1,
+                "chunk": int(web["chunk_mb"]) * 1024 * 1024,
+                "fp_mb": float(web.get("fingerprint_mb", 2)),
+                "wait_s": float(web.get("upload_wait_seconds", 20))})
 
         @app.get("/dig", response_class=HTMLResponse)
         def dig(request: Request):
             who = request.state.user
             v = visits.open(who, self.hours)
             if v:  # the live visit: the capture block on top of the visit screen
-                card = self.visit_card(v)
-                return pages.TemplateResponse(request, "visit.html", {
-                    **self.visit_context(request, v, card), "live": True,
-                    "tab": "dig", "next": len(card["rows"]) + 1,
-                    "chunk": int(web["chunk_mb"]) * 1024 * 1024,
-                    "fp_mb": float(web.get("fingerprint_mb", 2)),
-                    "wait_s": float(web.get("upload_wait_seconds", 20))})
+                return live_page(request, v)
             last = next(iter(visits.all(who)), None)
             return pages.TemplateResponse(request, "start.html", {
                 "tab": "dig", "last": self.visit_card(last) if last else None,
@@ -792,7 +813,12 @@ class Flow:
         @app.post("/visits/{vid}/end")
         def end(request: Request, vid: str):
             visits.end(mine(request, vid).id)
-            return RedirectResponse(f"/visits/{vid}", 303)
+            return RedirectResponse(f"/visits?ended={vid}", 303)
+
+        @app.post("/visits/{vid}/reopen")
+        def reopen(request: Request, vid: str):
+            visits.reopen(mine(request, vid).id)
+            return RedirectResponse(self.dig_url, 303)
 
         @app.post("/visits/{vid}/name")
         async def rename(request: Request, vid: str):
@@ -809,7 +835,7 @@ class Flow:
             return RedirectResponse(back_to(f.get("back", ""), f"/jobs/{job.id}/results"), 303)
 
         @app.get("/visits", response_class=HTMLResponse)
-        def all_visits(request: Request):
+        def all_visits(request: Request, ended: str = ""):
             cards = []
             for v in visits.all(request.state.user):
                 card = {**self.visit_card(v), "check": self.to_review(request.state.user, v)}
@@ -817,8 +843,11 @@ class Flow:
                     self.name_soon(v, card["rows"][0]["job"])
                 cards.append(card)
             live = visits.open(request.state.user, self.hours)
+            over = visits.get(ended) if ended else None  # just ended, maybe with no crate in it
             return pages.TemplateResponse(request, "visits.html", {
-                "tab": "visits", "cards": cards, "live": live,
+                "tab": "visits", "live": live,
+                "cards": cards,
+                "ended": over if over and over.owner == request.state.user and over.ended else None,
                 "n_deleted": len(visits.deleted(request.state.user))})
 
         @app.get("/visits/deleted", response_class=HTMLResponse)
@@ -838,6 +867,9 @@ class Flow:
                 by = OLD_SORT.get(q.pop("sort", ""), {})
                 return RedirectResponse(f"/visits/{v.id}" + ("?" + urlencode({**q, **by})
                                                               if q or by else ""), 301)
+            live = visits.open(request.state.user, self.hours)
+            if live and live.id == v.id:  # under way: with its record button and End visit
+                return live_page(request, v)
             return pages.TemplateResponse(request, "visit.html", {
                 **self.visit_context(request, v, self.visit_card(v)), "live": False,
                 "tab": "visits"})
@@ -1036,7 +1068,8 @@ class Flow:
             if show == "unnamed":  # a guess to say yes to first; else crate and video order
                 cards.sort(key=lambda c: not c.get("guess"))
             elif show != "all":
-                cards.sort(key=lambda c: -self.stake(c))
+                # names first; "which pressing?" is the slower question, asked at the end
+                cards.sort(key=lambda c: (upside.open_check(c["r"]), -self.stake(c)))
             return pages.TemplateResponse(request, "review.html", {
                 "tab": "review", "only": "", "at": "", "queue": True, "show": show,
                 "visit": v, "heading": visit_name(v) if v else "", "n_all": n_all,

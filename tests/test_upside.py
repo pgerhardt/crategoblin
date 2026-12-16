@@ -127,9 +127,8 @@ def test_review_waits_for_the_pressing_and_counts_its_upside(crate):  # noqa: F8
     before = flow.waiting(owner, fresh=True)
     rv = c.get("/review", headers=ALICE_H).text
     assert "Firesides And Guitars" in rv and LINE in rv
-    first = rv.index('<section class="rv"')
-    assert "Firesides And Guitars" in rv[first:rv.find('<section class="rv"', first + 1)]
-    card = rv[first:rv.find('<section class="rv"', first + 1)]
+    card = rv[rv.rindex('<section class="rv"'):]   # pressing questions come last (2026-12-15)
+    assert "Firesides And Guitars" in card
     # one question: which pressing (tapping one also says the name is right), else
     # Wrong record or Hold; no Right next to it, and no form for a script to swallow
     assert "Which pressing is it?" in card and card.count('class="rv-pick"') == 2

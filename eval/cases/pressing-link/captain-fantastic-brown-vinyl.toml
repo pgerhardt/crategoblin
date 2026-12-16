@@ -1,0 +1,18 @@
+# A rare variant led the list: "1975 MCA Records $760 / 1975 MCA Records $26".
+id = "captain-fantastic-brown-vinyl"
+job = "9db7b4517ca8"                 # Basement Books, Crate 1
+t = 72.78
+record = "Elton John - Captain Fantastic And The Brown Dirt Cowboy"
+said_then = """Check pressing "1975 MCA Records $760 / 1975 MCA Records $26": the upside was release
+3916987, 2,000 copies on brown vinyl signed by both writers (362 have it, 20,748 have the
+common one). The two editions had the same name, and the value list was led by it."""
+truth = """The store's note on the sleeve says "Pinckneyville pressing", $16: release 7793128, $16
+suggested in VG. Nothing in the video says brown vinyl or signatures."""
+who = "pmg"
+when = "2026-12-15T21:33:07Z"
+ruling = "confirmed"
+
+[expect]
+check_pressing = false
+clears_value_bar = false
+long_shots_has = "MCA 2142: $760 sold-based (Brown)"

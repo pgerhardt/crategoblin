@@ -16,7 +16,8 @@ struct CrateGoblinApp: App {
                 .environmentObject(Uploader.shared)
         }
         .onChange(of: phase) { _, now in
-            Uploader.shared.setActive(now == .active)
+            // .inactive (Control Center, a notification pulled down) changes nothing
+            if now != .inactive { Uploader.shared.setActive(now == .active) }
             if now == .active { Task { await LiveSession.shared.connect() } }
         }
     }

@@ -28,6 +28,7 @@ struct RootView: View {
                 .tabItem { Label("Crates", systemImage: "square.stack.3d.up") }
                 .tag("crates")
         }
+        .safeAreaInset(edge: .top, spacing: 0) { UploadStatusBar() }
         .task { await countWaiting() }
         .onReceive(tick) { _ in Task { await countWaiting() } }
         .onChange(of: phase) { _, p in if p == .active { Task { await countWaiting() } } }

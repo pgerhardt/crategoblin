@@ -25,20 +25,54 @@ def rec(**kw):
     return {"kind": "master", "id": "7", "t": 10.0, "title": "The In Crowd", "value": 2.0, **kw}
 
 
+HAVE = {"rare_share": 0.1, "reissue_gap": 15}
+
+
 def foreign(r, data, on=True, home="US", cfg=None, answers=None):
     return variants.foreign([r], data, rkey, on, home, cfg or {}, answers, "job")[0]
 
 
 def test_a_foreign_pressing_flags_only_with_the_switch_and_says_where_it_is_from():
     uk = entry(option("1", "UK"))
-    r = foreign(rec(), uk)
+    made = {"text": "CHESS | MADE IN ENGLAND"}
+    r = foreign(rec(**made), uk)
     assert r["check_pressing"] and r["foreign"] == "UK"
     assert [e["name"] for e in r["editions"]] == ["UK pressing", "US pressing"]
     assert r["editions"][0]["choice"] == "UK: Chess CRL 4511"
-    off = foreign(rec(), uk, on=False)
+    read = foreign(rec(), entry(option("1", "UK"), settled=["1"]))  # its number was read
+    assert read["check_pressing"] and read["foreign"] == "UK"
+    off = foreign(rec(**made), uk, on=False)
     assert not off["check_pressing"] and off["long_shots"] == ["1965 Chess UK CRL 4511"]
     home = foreign(rec(), uk, home="UK", on=False)  # at home in the UK it is no foreign copy
     assert home["check_pressing"] and "foreign" not in home
+
+
+def test_a_foreign_pressing_nothing_points_to_is_a_long_shot_with_its_price():
+    """The Who, See Me, Feel Me: "Turkey pressing $917 / US pressing $4" led the list."""
+    r = foreign(rec(text="THE WHO | 732729 | Recorded in England",
+                    long_shots=["1965 Chess UK CRL 4511", "1970 Polydor Italy 2121 010"]),
+                entry(option("1", "UK", value=917.0)))
+    assert not r["check_pressing"] and not r.get("editions") and not r.get("value_upside")
+    assert r["long_shots"] == ["1970 Polydor Italy 2121 010",
+                               "1965 Chess UK CRL 4511: $917 sold-based"]
+
+
+def test_a_rare_variant_is_a_long_shot_but_an_original_beside_its_reissue_is_not():
+    """Captain Fantastic: 2,000 signed copies on brown vinyl, against 20,748 ordinary ones."""
+    def pair(have, year, common_year, catno="MCA 2142"):
+        o = option("1", "US", value=760.0)
+        up, home = o["editions"]
+        up.update(have=have, year=year, catno=catno, label="MCA", name=f"{year} MCA")
+        home.update(have=20748, year=common_year, catno="MCA-2142", label="MCA",
+                    name=f"{common_year} MCA")
+        return entry({**o, "note": "Brown", "year": year})
+    r = foreign(rec(), pair(362, 1975, 1975), cfg=HAVE)
+    assert not r["check_pressing"] and r["long_shots"] == [
+        "1975 MCA US MCA 2142: $760 sold-based (Brown)"]
+    assert foreign(rec(), pair(362, 1975, 2014, "X 1"), cfg=HAVE)["check_pressing"]
+    assert foreign(rec(), pair(9000, 1975, 1975, "X 1"), cfg=HAVE)["check_pressing"]
+    # as many owners, but nothing in the data tells the two apart: no question to ask
+    assert not foreign(rec(), pair(9000, 1975, 1975), cfg=HAVE)["check_pressing"]
 
 
 def test_what_the_video_or_the_owner_ruled_out_never_flags_and_an_old_flag_goes():

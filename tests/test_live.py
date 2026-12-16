@@ -102,6 +102,39 @@ def test_hello_serves_the_segmenter_settings_and_open_visit(tmp_path):
     assert c.get("/api/live/hello").json()["visit"]["id"] == v["id"]
 
 
+def test_the_phone_gets_the_finds_count_of_the_visits_card(tmp_path):
+    app, c, namer = make(tmp_path)
+    v = c.post("/api/live/visits", content=b'{"name": "Books"}').json()
+    assert v["finds"] == 0
+    job = c.post("/api/live/crates", content=json.dumps({"visit": v["id"]})).json()["id"]
+    namer.names = {0: by_title("Love Is"), 1: by_title("Four Centuries")}  # a find, an unsure one
+    still(c, job, 0, 1.0)
+    still(c, job, 1, 9.0)
+    assert app.state.live.step()
+    visit = c.get("/api/live/hello").json()["visit"]
+    assert visit["finds"] == 1 and visit["crates"] == 1
+    assert "1 find<" in c.get("/visits").text.replace("1 find ", "1 find<")
+
+
+def test_the_shops_price_and_notes_show_on_the_row_and_the_sheet(tmp_path):
+    app, c, namer = make(tmp_path)
+    vid = c.post("/api/live/visits", content=b'{"name": "Books"}').json()["id"]
+    job = c.post("/api/live/crates", content=json.dumps({"visit": vid})).json()["id"]
+    uk = {"note": "UK import", "sure": True, "country": "UK"}
+    namer.names = {0: {**by_title("Love Is"), "store_price": 12.0,
+                       "store_notes": [uk, {"note": "Promo", "sure": False}]},
+                   1: {**by_title("Concierto"), "store_unread": True}}
+    still(c, job, 0, 1.0)
+    still(c, job, 1, 9.0)
+    assert app.state.live.step()
+    assert "Store $12" in c.get(f"/visits/{vid}").text
+    row = next(r for r in c.get(f"/api/live/crates/{job}").json()["records"] if r["store"])
+    assert row["store"] == 12.0 and row["title"].startswith("Love Is")
+    sheet = c.get(f"/jobs/{job}/sheet?t=1.0").text
+    assert "Store: $12, online from $" in sheet and "UK import · Promo (possible)" in sheet
+    assert "Store note: not read" in c.get(f"/jobs/{job}/sheet?t=9.0").text
+
+
 def test_stills_are_named_in_batches_and_alerted_once_each(tmp_path):
     sent = []
     app, c, namer = make(tmp_path, sent)
@@ -341,3 +374,134 @@ def test_each_live_request_leaves_one_journal_line_without_identities(tmp_path, 
     assert any(" 415 " in x and "refused=bad content type" in x for x in lines)
     assert any(" 404 " in x and "refused=" in x for x in lines)
     assert all("@" not in x and "127.0.0.1" not in x and "testclient" not in x for x in lines)
+
+
+def test_names_show_before_their_prices(tmp_path):
+    """A batch named but still being priced: its names are on the phone already, once, and
+    give way to the priced rows."""
+    app, c, namer = make(tmp_path)
+    live = app.state.live
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    namer.names = {0: by_title("Love Is")}
+    still(c, job, 0, 1.0)
+    still(c, job, 1, 9.0)
+    seen = []
+
+    def slow(j, batch):
+        pred = json.loads((batch / "predictions.json").read_text())
+        named = {"artist": "A", "title": "Love Is...", "master_id": "7"}
+        assert c.get(f"/api/live/crates/{job}").json()["records"] == []
+        (batch / "predictions_vlm.json").write_text(json.dumps([{**pred[0], **named}, pred[1]]))
+        seen.extend(c.get(f"/api/live/crates/{job}").json()["records"])
+        return namer(j, batch)
+
+    assert live.step(slow)
+    assert [(r["title"], r["money"], r["find"]) for r in seen] == [("Love Is...", "…", False)]
+    after = c.get(f"/api/live/crates/{job}").json()["records"]
+    assert len(after) == 1 and after[0]["money"] != "…"
+
+
+def test_a_piece_bigger_than_the_advertised_size_is_still_taken(tmp_path):
+    """An app build from before the pieces got smaller sends the old size."""
+    cfg = {**CFG, "web": {**CFG["web"], "max_upload_mb": 50},
+           "live": {**CFG["live"], "video_chunk_mb": 4, "video_piece_max_mb": 32}}
+    c = TestClient(create_app(cfg, tmp_path, stub_runner, start_worker=False,
+                              live_runner=Namer()))
+    assert c.get("/api/live/hello").json()["video_chunk_mb"] == 4
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    mb = 1024 * 1024
+    piece = b"\0\0\0\x14ftypqt  " + b"\0" * (16 * mb - 12)
+    url = f"/api/live/crates/{job}/video?offset=0&size={40 * mb}"
+    assert c.put(url, content=piece).json() == {"offset": 16 * mb, "complete": False}
+    assert c.put(f"/api/live/crates/{job}/video?offset={16 * mb}&size={40 * mb}",
+                 content=b"\0" * (33 * mb)).status_code == 413
+
+
+def test_one_still_is_one_row_whichever_batch_names_it():
+    """Basement Books, 2026-12-15: ten pictures stood twice, named and "Not named yet"."""
+    named = {**by_title("Love Is"), "t": 1.0, "crop": "a.jpg", "check": False}
+    ghost = {"t": 1.0, "crop": "a.jpg", "kind": "read", "id": "t10", "artist": "", "title": "",
+             "check": True}
+    other = {**ghost, "t": 5.0, "id": "t50", "crop": "b.jpg"}
+    for have, new in (([], [named, ghost, other]), ([ghost, other], [named]),
+                      ([named, other], [ghost])):
+        recs, added = merge(have, new, 4.0)
+        assert sorted(r["crop"] for r in recs) == ["a.jpg", "b.jpg"], (have, new)
+        assert named in recs and ghost not in recs + added
+
+
+def test_a_record_the_ranking_named_is_not_listed_as_unnamed_too():
+    from crategoblin.price.rank import read_rows
+    e = {"t": 1.0, "crop": "a.jpg", "unnamed": "show"}
+    assert len(read_rows([e], [], {"enabled": True})) == 1
+    assert read_rows([{**e, "master_id": 7, "artist": "A", "title": "B"}], [], {"enabled": True}) == []
+
+
+def test_with_auto_redo_off_the_video_is_kept_and_the_list_stays(tmp_path, filmed, monkeypatch):
+    monkeypatch.setitem(CFG, "live", {**CFG.get("live", {}), "auto_redo": False})
+    app, c, namer = make(tmp_path)
+    job = c.post("/api/live/crates", content=b'{"kind": "lp"}').json()["id"]
+    namer.names = {0: by_title("Concierto")}
+    still(c, job, 0, 1.0)
+    app.state.live.step()
+    crop = json.loads((app.state.store.run_dir(job) / "ranked.json").read_text())[0]["crop"]
+    r = c.get(f"/jobs/{job}/still/{crop}")     # no video yet: the phone's own picture
+    assert r.status_code == 200 and r.content == JPEG
+    assert c.get(f"/jobs/{job}/still/crop_0099_0099.0s.jpg").status_code == 404
+    c.post(f"/api/live/crates/{job}/end?seconds=40")
+    app.state.live.step()
+    data = b"\x00\x00\x00\x18ftypqt  " + b"v" * 30
+    assert c.put(f"/api/live/crates/{job}/video?offset=0&size={len(data)}&name=IMG_1.MOV",
+                 content=data).json()["complete"]
+    s = app.state.store
+    assert s.get(job).status == "done" and not s.get(job).rerun
+    assert not app.state.worker.run_one() and s.video(s.get(job)).exists()
+    assert c.get(f"/api/live/crates/{job}/video").json()["complete"]
+
+
+def test_the_whole_rest_of_a_video_goes_in_one_piece(tmp_path):
+    """In the background the app sends everything left as one request."""
+    cfg = {**CFG, "web": {**CFG["web"], "max_upload_mb": 50},
+           "live": {**CFG["live"], "video_chunk_mb": 4, "video_save_mb": 1}}
+    c = TestClient(create_app(cfg, tmp_path, stub_runner, start_worker=False,
+                              live_runner=Namer()))
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    mb = 1024 * 1024
+    data = b"\0\0\0\x14ftypqt  " + bytes(range(256)) * (40 * mb // 256) + b"tail"
+    size = len(data)
+    url = f"/api/live/crates/{job}/video?offset=0&size={size}&name=IMG_2.MOV"
+    assert c.put(url, content=data[:4 * mb]).json() == {"offset": 4 * mb, "complete": False}
+
+    def pieces():  # streamed, as iOS sends a file
+        rest = data[4 * mb:]
+        for i in range(0, len(rest), 300_000):
+            yield rest[i:i + 300_000]
+
+    r = c.put(f"/api/live/crates/{job}/video?offset={4 * mb}&size={size}&name=IMG_2.MOV",
+              content=pieces())
+    assert r.json()["complete"]
+    assert c.get(f"/api/live/crates/{job}/video").json()["complete"]
+
+
+def test_a_tiny_first_piece_must_still_look_like_a_video(tmp_path):
+    c = TestClient(create_app(CFG, tmp_path, stub_runner, start_worker=False,
+                              live_runner=Namer()))
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    r = c.put(f"/api/live/crates/{job}/video?offset=0&size=100&name=a.mov", content=b"<html>")
+    assert r.status_code == 415
+
+
+def test_a_video_that_would_fill_the_disk_is_not_taken(tmp_path, monkeypatch):
+    import shutil
+    from collections import namedtuple
+
+    c = TestClient(create_app(CFG, tmp_path, stub_runner, start_worker=False,
+                              live_runner=Namer()))
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    disk = namedtuple("disk", "total used free")
+    monkeypatch.setattr(shutil, "disk_usage", lambda p: disk(0, 0, 10e9 + 50))
+    url = f"/api/live/crates/{job}/video?offset=0&size=100&name=a.mov"
+    piece = b"\0\0\0\x14ftypqt  "
+    assert c.put(url, content=piece).status_code == 507          # 100 to come, 50 to spare
+    monkeypatch.setattr(shutil, "disk_usage", lambda p: disk(0, 0, 11e9))
+    assert c.put(url, content=piece).json() == {"offset": 12, "complete": False}
