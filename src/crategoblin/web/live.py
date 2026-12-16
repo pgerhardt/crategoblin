@@ -430,9 +430,12 @@ class Live:
 
     def _roughly(self, job: Job, todo: list[dict], n: int, quick, bdir: Path) -> None:
         """A batch's quick prices go on the list marked provisional: shown, never a find nor
-        an alert. A try that fails leaves the batch to its full price."""
+        an alert. A quick price that would make a find is not shown, only that it is being
+        looked at: most come down (2026-12-16: $74.74 was $0.99 a minute later). A try that
+        fails leaves the batch to its full price."""
         try:
-            got = [{**r, "provisional": True} for r in quick(job, bdir)]
+            got = [{**r, "provisional": "look" if (r.get("value") or 0) >= self.hope else "quick"}
+                   for r in quick(job, bdir)]
         except Exception as e:  # noqa: BLE001
             print(f"live {job.id} b{n:04d}: no quick price: {e}", flush=True)
             got = []
@@ -455,7 +458,8 @@ class Live:
         shop's note read before it goes on the list, not when the crate is long closed."""
         look = getattr(runner, "check", None) if self.check_first else None
         crops = [r["crop"] for r in got if r.get("crop")
-                 and (r.get("check") or not r.get("store_price")) and (r.get("quest") or r.get("flip") or r.get("check_pressing")
+                 and (r.get("check") or not r.get("store_price"))
+                 and (r.get("quest") or r.get("flip") or r.get("check_pressing")
                       or (r.get("value") or 0) >= self.hope)]
         if not look or not crops:
             return got

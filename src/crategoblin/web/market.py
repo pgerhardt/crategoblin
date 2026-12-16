@@ -83,10 +83,20 @@ def long(r: dict) -> str:
     return f"{said} · thin market (little sales data)"
 
 
+def quick(r: dict) -> str:
+    """A live record's price as the phone prints it: "~" a quick first one, "checking…" when
+    that could make a find (most of those come down: the number would mislead)."""
+    if r.get("provisional") == "look":
+        return "checking…"
+    return ("~" if r.get("provisional") and r.get("value") else "") + money(r.get("value"))
+
+
 def price_html(r: dict) -> Markup:
     """The list row's price span: a thin market drops the tier colour and says so."""
     if r.get("pending"):  # named, price still being looked up (a crate being priced)
         return Markup('<span class="price unknown pending">pricing…</span>')
+    if r.get("provisional") == "look":  # may be a find: its full price comes next
+        return Markup('<span class="price unknown pending">checking…</span>')
     if r.get("pstate") == "investigate":
         return Markup('<span class="price pcheck">Check pressing</span>')
     if r.get("approx"):

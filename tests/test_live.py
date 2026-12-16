@@ -629,7 +629,7 @@ def test_every_record_gets_a_quick_price_first_and_a_possible_find_is_worked_out
         assert live.price_step(p)
     got = c.get(f"/api/live/crates/{job}").json()["records"]
     assert [(r["title"], r["money"], r["find"]) for r in got] == [
-        ("Dear", "~$29", False), ("Plain", "~$4", False), ("Cheap", "~$3", False)]
+        ("Dear", "checking…", False), ("Plain", "~$4", False), ("Cheap", "~$3", False)]
     assert live.price_step(p) and live.price_step(p) and live.price_step(p)
     assert p.did == [("rough", "b0001"), ("rough", "b0002"), ("rough", "b0003"),
                      ("full", "b0002"), ("check", "b0002", 1), ("full", "b0001"),
@@ -655,6 +655,17 @@ def test_a_crate_goes_on_without_quick_prices_or_the_closer_look(tmp_path):
     assert live.price_step(p) and live.price_step(p) and not live.price_step(p)
     got = c.get(f"/api/live/crates/{job}").json()["records"]
     assert [(r["title"], r["money"], r["find"]) for r in got] == [("Dear", "$28", True)]
+
+
+def test_a_cheap_listed_find_leads_the_phones_list_and_is_never_cut_off(tmp_path):
+    app, c, _ = make(tmp_path)
+    live = app.state.live
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    rows = [{**row(f"R{n}", 9.0 - n / 10), "t": float(n)} for n in range(70)]
+    rows += [{**row("Song Book", 1.5), "t": 80.0, "check_pressing": {"value": 79.0}}]
+    live._write_ranked(job, rows)
+    got = c.get(f"/api/live/crates/{job}").json()["records"]
+    assert (got[0]["title"], got[0]["find"], got[1]["title"]) == ("Song Book", True, "R0")
 
 
 def test_a_crate_is_listed_with_its_first_picture_whole(tmp_path):
