@@ -15,6 +15,19 @@ minutes_per_record = 30
 fee_rate = 0.13          # eBay / Discogs all-in
 default_shelf_price = 1.0
 
+[bins]  # the shop's bin divider as the crate's name (identify/bins.py, docs/bins-2026-12-15.md);
+        # a name the person typed always wins
+enabled = true
+sections = ["Rock", "Jazz", "R&B/Soul", "Country", "Classical", "Misc", "Christian", "Gospel",
+            "Soundtracks", "Golden Oldies", "New Arrivals", "Christmas", "Bluegrass", "Comedy",
+            "Reggae", "Hip Hop", "Easy Listening", "Spoken Word", "Folk", "Blues"]
+ratio = 75               # a long name may be misread this much ("Claceical")
+lowest = 0.5             # text below the middle of the picture is on a cover, not on a tab
+min_conf = 0.6
+crate_share = 0.6        # this much of the crate's pictures must show the section ...
+same_share = 0.6         # ... spelled one way ("Rock G-M", a few "Rock G-N")
+min_pictures = 4
+
 [store_notes]  # the shop's own stickers and sticky notes (identify/storenote.py): its price is the
                # shelf price above, Sealed / Promo / UK import show on the sheet and narrow the
                # pressing. Never used to name a record (docs/store-notes-2026-12-15.md)

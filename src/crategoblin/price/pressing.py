@@ -428,7 +428,7 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
 
     # only an edition whose wants could pass the demand test is priced (with what it is
     # set against): the rest can never be an opportunity whatever they cost
-    maybe = [q for q in cands if could_be(q, against(q), cfg)]
+    maybe = [q for q in cands if could_be(q, against(q), cfg) and worth(client, q, trust, cfg)]
     # (the common copies as before: a scarce original's own reissue is set against
     # unpriced, as it always was)
     todo = {q.id: q for q in [*maybe, *([common] if common and maybe else [])]}
@@ -553,6 +553,17 @@ def sold(client, q: Pressing, cfg: dict) -> None:
 
     g = suggest.for_client(client, cfg.get("suggestions") or {}).get(q.id)
     q.sold = (g or {}).get(cfg.get("sold_grade", "VG"))
+
+
+def worth(client, q: Pressing, trust: dict, cfg: dict) -> bool:
+    """Whether `q` itself brings the least gap opportunity() asks for, so the pair is worth
+    the rest of its requests: below it, no price of the common copy could make it one. Asks
+    for the sold-based figure first, and for the listings only when there is none."""
+    if q.sold is None:
+        sold(client, q, cfg)
+    if q.sold is None and q.ask is None and q.for_sale is None:
+        price(client, q, trust)
+    return (ref(q) or 0) >= float(cfg.get("sold_gap_min", cfg.get("min_upside", 15)))
 
 
 def ref(q: Pressing) -> float | None:

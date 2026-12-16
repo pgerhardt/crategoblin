@@ -559,6 +559,15 @@ body.sheet-open { overflow: hidden; }
 .rv-alts:has(+ .fm-list li) li { margin: 0; }
 .rv-alts:has(+ .fm-list li) li span { display: none; }
 .rv[data-v="-1"] .rv-at, .rv[data-v="-1"] .rv-was { display: none; }  /* the wrong record's price */
+/* choosing the record: the camera's picture stays pinned beside the covers to pick from */
+.rv:has(.fm-list .fm-item) .rv-pics { position: sticky; top: 66px; z-index: 1; display: block; background: var(--bg); padding: 4px 0 6px; border-bottom: 1px solid var(--line); }
+.rv:has(.fm-list .fm-item) .rv-pics > a { display: none; }
+.rv:has(.fm-list .fm-item) .rv-pics .stepper { display: flex; align-items: center; gap: 10px; }
+.rv:has(.fm-list .fm-item) .rv-pics .stepper img { width: 190px; max-width: none; height: 190px; max-height: none; object-fit: cover; object-position: 50% 62%; }
+.rv:has(.rv-fix input:focus) .rv-pics { position: static; }  /* the keyboard is up: room for the matches */
+.rv :is(.fm-item, .fm-use) { scroll-margin-top: 290px; }  /* clear of the pinned picture */
+.rv .fm-item img, .rv .fm-blank { width: 88px; height: 88px; }
+.rv .fm-text strong { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .fm-preview { border: 1px solid var(--line); border-radius: 8px; padding: .5rem .75rem; margin: .5rem 0; background: var(--card); }
 .fm-preview p { margin: .25rem 0; }
 .fm-typed { text-align: left; }

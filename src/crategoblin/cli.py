@@ -395,6 +395,10 @@ def cmd_identify(args: argparse.Namespace) -> int:
         warmer.stop()
     if notes:
         notes.join()
+    if not getattr(args, "quick", False):
+        from crategoblin.identify import bins
+
+        bins.write(run, cfg.get("bins") or {})
     by = {m: sum(1 for p in preds if p.get("method") == m) for m in ("ocr", "vlm")}
     print(f"named {sum(by.values())}/{len(preds)} crops (ocr {by['ocr']}, vlm {by['vlm']}) "
           f"in {time.time() - t:.1f}s -> {out}")
@@ -617,6 +621,15 @@ def cmd_likely(args: argparse.Namespace) -> int:
     vcfg = {**cfg["vlm"], "answer_cache": str(ROOT / cfg["vlm"]["answer_cache"])}
     out = likely.ask(run, json.loads((run / "ranked.json").read_text()), vcfg)
     print(f"likely right: {sum(x['yes'] for x in out.values())} of {len(out)} unsure names")
+    return 0
+
+
+def cmd_bins(args: argparse.Namespace) -> int:
+    """The section on the bin's divider, for crates without a name (bins.json)."""
+    from crategoblin.identify import bins
+
+    for d in args.run_dirs:
+        print(f"{d}: {bins.write(Path(d), config.load().get('bins') or {}) or 'no divider'}")
     return 0
 
 
@@ -1188,6 +1201,10 @@ def main(argv: list[str] | None = None) -> int:
     lk = sub.add_parser("likely", help="unsure names the local model agrees with (after rank)")
     lk.add_argument("run_dir")
     lk.set_defaults(fn=cmd_likely)
+
+    bn = sub.add_parser("bins", help="the section on the bin's divider, as the crate's name")
+    bn.add_argument("run_dirs", nargs="+")
+    bn.set_defaults(fn=cmd_bins)
 
     sn = sub.add_parser("storenotes", help="the shop's stickers on a finished run's rows")
     sn.add_argument("run_dir")

@@ -23,3 +23,10 @@ Crosby, two covers in view).
 
 Phone size, all taps checked at 390 x 844, 714, 678 (the app) and 664 (Safari): all six names and
 the button are on the screen without scrolling.
+
+## Choosing the right record by its cover (2026-12-15)
+
+After Wrong, the search results already had covers, at 44 px, and the camera's picture scrolled
+away. While there are results the picture now stays pinned on top, cropped to the record, and the
+covers are 88 px. It lets go while typing, so the keyboard leaves room for the matches. Styling
+only: the same search, the same buttons. Walked at 390 x 750: search, choose, clear, save, undo.

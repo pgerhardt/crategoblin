@@ -247,3 +247,30 @@ def test_a_foreign_promo_is_a_long_shot_unless_the_video_says_so():
     assert not long_shot(uk_promo, {})                 # off with no home country
     assert long_shot_seen(uk_promo, "MADE IN GT. BRITAIN", [])
     assert not long_shot_seen(uk_promo, "CAPITOL 5579 WOMAN", [{"label": "Capitol"}])
+
+
+def test_an_edition_under_the_least_gap_costs_one_request():
+    """$15 is the least gap that counts: a suggested price below it settles the pair, and only
+    an edition with no suggested price has its listings read."""
+    from crategoblin.price import pressing as P
+
+    class Asked:
+        def __init__(self, vg=None, ask=None):
+            self.vg, self.ask, self.calls = vg, ask, []
+
+        def price_suggestions(self, rid):
+            self.calls.append("suggested")
+            return {"Very Good (VG)": {"value": self.vg, "currency": "USD"}} if self.vg else {}
+
+        def marketplace_stats(self, rid):
+            self.calls.append("listings")
+            return {"lowest_price": {"value": self.ask} if self.ask else None, "num_for_sale": 4}
+
+    cfg, trust = {"sold_gap_min": 15.0, "sold_grade": "VG"}, {"min_have": 0, "max_listings": -1}
+    for vg, ask, worth, calls in [(14.99, None, False, ["suggested"]), (15.0, None, True, ["suggested"]),
+                                  (None, 14.0, False, ["suggested", "listings"]),
+                                  (None, 40.0, True, ["suggested", "listings"]),
+                                  (None, None, False, ["suggested", "listings"])]:
+        c = Asked(vg, ask)
+        q = P.Pressing(id="1", year=1965, country="US", label="A", catno="1", fmt="LP", have=9, want=90)
+        assert (P.worth(c, q, trust, cfg), c.calls) == (worth, calls)
