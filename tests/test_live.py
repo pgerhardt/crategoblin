@@ -602,3 +602,15 @@ def test_a_crate_is_listed_with_its_first_picture_whole(tmp_path):
         assert c.get(u).headers["content-type"] == "image/jpeg"
     for page in (f"/visits/{vid}", f"/visits/{vid}/crates", f"/jobs/{job}/results", "/upload"):
         assert f'data-front="{url}?big=1"' in c.get(page).text, page
+
+
+def test_a_worker_does_not_hoard_memory_per_thread(tmp_path, monkeypatch):
+    """2026-12-16: naming workers grew to 7 GB in nine minutes of filming."""
+    import sys
+
+    from crategoblin.web.live import Resident
+
+    monkeypatch.delenv("MALLOC_ARENA_MAX", raising=False)
+    r = Resident({"web": {}}, cmd=[sys.executable, "-c",
+                                   "import os; print(os.environ.get('MALLOC_ARENA_MAX'))"])
+    assert r._start().communicate()[0].strip() == "2"
