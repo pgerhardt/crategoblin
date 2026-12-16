@@ -41,9 +41,9 @@ struct FirstStill: View {
 
     static func image(_ path: String) async -> UIImage? {
         guard let req = try? API.shared.request(path),
-              let (data, resp) = try? await URLSession.shared.data(for: req),
-              (resp as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return UIImage(data: data)
+              let got = try? await URLSession.shared.data(for: req),
+              (got.1 as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return UIImage(data: got.0)
     }
 }
 
