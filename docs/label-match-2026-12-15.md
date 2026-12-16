@@ -34,4 +34,4 @@ cannot tell them apart.
 
 In the rehearsal (`docs/behind-2026-12-16.md` has the totals) 12 unruled rows were settled, 11 of
 them priced again. The largest move: Betty Johnson "The Song You Heard When You Fell In Love"
-(IMG_5964 0:49), $0.18 to $5.19.
+(IMG_5964 0:49), $0.18 to $5.19 (5 for sale).
