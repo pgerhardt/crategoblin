@@ -59,3 +59,15 @@ def test_undo_puts_the_lists_back_and_leaves_the_answers(tmp_path, capsys):
     assert not (run / "dividers.json").exists()
     assert con.execute("select count(*) from ratings").fetchone() == (1,)
     assert "answered since the change: j1 at 3.0" in capsys.readouterr().out
+
+
+def test_a_renamed_row_never_joins_the_album_its_owner_rejected():
+    """IMG_5959 0:43: "a Cadence Records disc" was left out once Soft Lights was sure."""
+    from crategoblin.web.flow import listed_as
+
+    box = {"kind": "master", "id": 3870469}
+    assert listed_as(box) == ("master", "3870469")
+    assert listed_as({**box, "renamed": True}) == ("read", "")  # stands alone, like an unread one
+    assert listed_as({**box, "renamed": True, "fixed_release": 5, "fixed_master": 7}) == (
+        "master", "7")
+    assert listed_as({**box, "renamed": True, "fixed_release": 5}) == ("release", "5")

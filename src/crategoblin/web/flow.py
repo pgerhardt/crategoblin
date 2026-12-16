@@ -71,6 +71,18 @@ def is_find(r: dict, min_tier: str) -> bool:
         or not overpriced(r) and not r.get("thin") and rank(r.get("tier")) >= rank(min_tier))
 
 
+def listed_as(r: dict) -> tuple[str, str]:
+    """(kind, Discogs id) of the album a row is listed as. The id under a row the owner renamed
+    is the name they rejected, so it never joins that album's row: it goes by their own entry,
+    or stands alone ("read") when they gave none (a Cadence disc, IMG_5959 0:43, vanished into
+    Soft Lights Warm Mood once that was listed for sure)."""
+    if not r.get("renamed"):
+        return str(r.get("kind")), str(r.get("id"))
+    if r.get("fixed_master"):
+        return "master", str(r["fixed_master"])
+    return ("release", str(r["fixed_release"])) if r.get("fixed_release") else ("read", "")
+
+
 def badge(r: dict) -> str:
     """The one small word a find gets."""
     if r.get("quest"):
@@ -627,7 +639,7 @@ class Flow:
                                  x["n"], x["r"].get("t") or 0))
         by, once = {}, []
         for x in rows:  # an album seen in two crates (or twice in one) is listed once
-            k = (x["v"].id, x["r"].get("kind"), x["r"].get("id"))
+            k = (x["v"].id, *listed_as(x["r"]))
             if every or k[1] == "read":  # its id is only its moment: two crates can have the same
                 k += (x["job"].id, x["r"].get("t"))
             if k in by:
