@@ -6,14 +6,21 @@ import WebKit
 @MainActor final class WebModel: ObservableObject {
     weak var view: WKWebView?
     @Published var canGoBack = false
-    private var watch: NSKeyValueObservation?
+    @Published var path = ""
+    private var watches: [NSKeyValueObservation] = []
 
     func attach(_ v: WKWebView) {
         view = v
-        watch = v.observe(\.canGoBack, options: [.initial, .new]) { [weak self] v, _ in
-            let can = v.canGoBack
-            Task { @MainActor in self?.canGoBack = can }
-        }
+        watches = [
+            v.observe(\.canGoBack, options: [.initial, .new]) { [weak self] v, _ in
+                let can = v.canGoBack
+                Task { @MainActor in self?.canGoBack = can }
+            },
+            v.observe(\.url, options: [.initial, .new]) { [weak self] v, _ in
+                let path = v.url?.path ?? ""
+                Task { @MainActor in self?.path = path }
+            },
+        ]
     }
 }
 
@@ -28,15 +35,18 @@ struct WebTab: View {
     var body: some View {
         if let url = API.shared.pageURL(path) {
             WebPage(url: url, headers: settings.authHeaders, home: home, model: model)
-                .overlay(alignment: .topLeading) {
-                    if model.canGoBack {
-                        Button { model.view?.goBack() } label: {
-                            Label("Back", systemImage: "chevron.left")
-                                .font(.subheadline.bold())
-                                .padding(.horizontal, 12).padding(.vertical, 8)
-                                .background(.regularMaterial, in: Capsule())
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    // its own slim row, never over the page; not on the tab's start page
+                    if model.canGoBack && model.path != url.path {
+                        HStack {
+                            Button { model.view?.goBack() } label: {
+                                Label("Back", systemImage: "chevron.left")
+                                    .font(.subheadline.bold())
+                            }
+                            Spacer()
                         }
-                        .padding(.leading, 10).padding(.top, 6)
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .background(.bar)
                     }
                 }
         } else {
