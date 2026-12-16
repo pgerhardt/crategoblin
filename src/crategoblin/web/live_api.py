@@ -193,7 +193,10 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
                          "store": r.get("store_price"),
                          "thumb": f"/jobs/{job.id}/thumb/{r['crop']}" if r.get("crop") else "",
                          "url": f"/jobs/{job.id}/results?open={r.get('kind')}-{r.get('id')}"})
+        first = flow.first_still(job)
         return {"id": job.id, "status": job.status, "received": received, "waiting": waiting,
+                # the crate's first picture, whole: small for a list, large for a tap ("": none)
+                "first_still": first, "first_still_big": f"{first}?big=1" if first else "",
                 "ended": live.ended(job.id), "records": rows,
                 # failed naming batches (each is retried) and stills given up: never silent
                 "failed": live.failures(job.id),

@@ -35,3 +35,5 @@
 {# Where this record's claims can be checked: its Discogs page, its price's, and each pressing
    a question is between. Words, not buttons: never taken for an answer. #}
 {% macro sources(r, job) %}{% set pg = link_page(r) %}{% set pr = link_price(r, job) %}{% if pg[0] %}<p class="src">{% for e in link_editions(r) %}<a href="{{ e[0] }}" target="_blank" rel="noopener">{{ e[1] }} on Discogs ↗</a>{% else %}<a href="{{ pg[0] }}" target="_blank" rel="noopener">{{ pg[1] }} ↗</a>{% endfor %}{% if pr[0] %}<a href="{{ pr[0] }}" target="_blank" rel="noopener">{{ pr[1] }} ↗</a>{% endif %}</p>{% endif %}{% endmacro %}
+{#- A crate's first picture, small and whole; a tap shows it large (static/front.js). -#}
+{% macro first_pic(url, name) %}{% if url %}<img class="cfirst" src="{{ url }}" alt="First picture of {{ name }}. Tap to enlarge" loading="lazy" role="button" tabindex="0" data-front="{{ url }}?big=1" data-front-name="{{ name }}">{% endif %}{% endmacro %}
