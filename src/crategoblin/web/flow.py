@@ -52,6 +52,9 @@ def back_to(url: str, default: str) -> str:
     return url if url.startswith("/visits/") and "//" not in url else default
 
 
+ONE_LISTING = "price from one listing"  # a doubt about the price, not the name (price/rank.py)
+
+
 def overpriced(r: dict) -> bool:
     """The shop's sticker asks as much as the record goes for online, or more: money alone
     does not make it a find (it stays in its crate's list)."""
@@ -149,6 +152,8 @@ class Flow:
         self.top_min = float((cfg.get("good_listen") or {}).get("top_min", 4.2))
         self.keeper_alert = float((cfg.get("push") or {}).get("keeper_min", 3.0))
         self.thin_listings = int((cfg.get("price_trust") or {}).get("thin_listings", 1))
+        self.few_owners = int((cfg.get("price_trust") or {}).get("few_owners", 0))
+        self.ask_from = float((cfg.get("review") or {}).get("ask_from", 10.0))
         self.unknowns = None  # web/unknown.Unknowns, set by the app
         from crategoblin.web.misprint import Misprints
         self.misprints = Misprints(None, cfg.get("misprints") or {})  # the app gives the dump
@@ -186,13 +191,13 @@ class Flow:
 
     # ---- reading results --------------------------------------------------------------
 
-    def review_groups(self, owner: str, only=None, every: bool = False) -> tuple[list[dict], int, int]:
-        """[{label, cards}] per crate in the Review queue (newest visit first), and how many
-        records are in it in all and already rated. `every`: the records the app is sure of
+    def review_groups(self, owner: str, only=None, every: bool = False) -> list[dict]:
+        """[{label, cards}] per crate with records the app is unsure of (newest visit
+        first), answered or not. `every`: the records the app is sure of
         too (they never queue: pmg, 2026-12-15, White Nights was not in the 226 reviewed)."""
         from crategoblin.web import review
 
-        groups, n_all, n_rated = [], 0, 0
+        groups = []
         for v in ([only] if only else self.visits.all(owner)):
             for c in self.visits.crates(v.id):
                 if c.job.status != "done" or c.job.deleted_at:
@@ -206,20 +211,47 @@ class Flow:
                 q.sort(key=lambda pr: pr[0])  # unsure first, then key doubts; by time within
                 cards = review.cards(c.job, self.store.run_dir(c.job.id), [r for _, r in q],
                                      self.store.reviewed(owner, c.job.id), crate=recs)
-                n_all += len(cards)
-                n_rated += sum(1 for x in cards if not self.waits(x))
                 kind = " · 45s" if c.job.kind == "45" else ""
-                label = f"{visit_name(v)} · Crate {c.n}{kind}"
+                label = f"Crate {c.n}{kind}"  # the page is about one visit
                 for x in cards:
                     x["where"] = label
                 groups.append({"label": label, "cards": cards})
-        return groups, n_all, n_rated
+        return groups
 
     def to_review(self, owner: str, v) -> int:
-        """How many of this visit's records wait for a verdict: the cards its "N to review"
-        link opens (not every unsure name: a labeled one has left the queue)."""
-        groups, _, _ = self.review_groups(owner, only=v)
-        return sum(self.waits(c) for g in groups for c in g["cards"])
+        """How many of this visit's records Review asks about: its "N to review"."""
+        return self.review_counts(owner, v)[0]
+
+    def review_counts(self, owner: str, v) -> tuple[int, int]:
+        """(records Review asks about, everything else unsure or not named) of one visit."""
+        left = [c for g in self.review_groups(owner, only=v) for c in g["cards"]
+                if self.waits(c)]
+        n = sum(map(self.asks, left))
+        return n, len(left) - n
+
+    def latest(self, owner: str):
+        """The newest visit with a finished crate: the one the Review tab is about."""
+        return next((v for v in self.visits.all(owner) if any(
+            c.job.status == "done" and not c.job.deleted_at
+            for c in self.visits.crates(v.id))), None)
+
+    def asks(self, card: dict) -> bool:
+        """Could this answer change what to buy? A want-list hit, a pressing question with
+        money in it, or an unsure name worth ask_from or more if right. A sure name whose
+        price is the only doubt is no question: nothing to answer (pmg, 2026-12-15: a few
+        hundred records to review by hand "kind of blew up my app")."""
+        r = card["r"]
+        if not self.waits(card) or not (r.get("title") or r.get("artist")):
+            return False
+        if r.get("quest") or upside.open_check(r):  # on the want list, however sure the name
+            return bool(r.get("quest")) or self.stake(card) >= self.ask_from
+        doubts = [w for w in r.get("why") or [] if w != ONE_LISTING]
+        return bool(r.get("check") and doubts) and (r.get("value") or 0) >= self.ask_from
+
+    def in_turn(self, card: dict) -> tuple:
+        """Names first, the most money first; a price few copies or owners back later; "which
+        pressing?" is the slower question, asked at the end."""
+        return upside.open_check(card["r"]), bool(card["r"].get("thin")), -self.stake(card)
 
     @staticmethod
     def waits(card: dict) -> bool:
@@ -236,13 +268,13 @@ class Flow:
         return max(r.get("value") or 0, up or 0)
 
     def waiting(self, owner: str, fresh: bool = False) -> int:
-        """How many cards wait in this person's Review: the tab's badge, here and in the
-        phone app (pmg, 2026-12-15; until then only those that could be worth something)."""
+        """The Review tab's badge, here and in the phone app: the cards its page asks about,
+        those of the latest visit (one number, one meaning: pmg, 2026-12-15)."""
         return self.waiting_counts(owner, fresh)[0]
 
     def waiting_counts(self, owner: str, fresh: bool = False) -> tuple[int, int]:
-        """(cards waiting, those of them not named yet). Polled by the phone app, so counted
-        again only after an answer or a change to the crates, or once a minute."""
+        """review_counts of the latest visit. Polled by the phone app, so counted again only
+        after an answer or a change to the crates, or once a minute."""
         with self.store._lock:
             now_is = tuple(self.store.db.execute(
                 "select (select count(*) || '/' || coalesce(max(at), 0) from ratings where owner = ?),"
@@ -252,8 +284,8 @@ class Flow:
         hit = self._waiting.get(owner)
         if hit and not fresh and hit[1] == now_is and time.time() - hit[0] < 60:
             return hit[2]
-        left = [c for g in self.review_groups(owner)[0] for c in g["cards"] if self.waits(c)]
-        out = (len(left), sum(not (c["r"].get("title") or c["r"].get("artist")) for c in left))
+        v = self.latest(owner)
+        out = self.review_counts(owner, v) if v else (0, 0)
         self._waiting[owner] = (time.time(), now_is, out)
         return out
 
@@ -470,7 +502,7 @@ class Flow:
         gems.merge(recs, f.parent)
         most_wanted.annotate(art.merge(keeper.merge(recs, f.parent), f.parent), self.mw)
         self.shiny.annotate(recs)
-        market.annotate(recs, self.thin_listings)
+        market.annotate(recs, self.thin_listings, self.few_owners)
         with self._lock:
             self._ranked[f] = (mtime, recs)
         return recs
@@ -617,8 +649,8 @@ class Flow:
     def visit_context(self, request, v: Visit, card: dict) -> dict:
         """What the visit screen shows, live or past."""
         who = request.state.user
-        card = {**card, "check": self.to_review(who, v)}
-        return {"card": card, "poll": self.web["poll_seconds"],
+        ask, rest = self.review_counts(who, v)
+        return {"card": {**card, "check": ask, "rest": rest}, "poll": self.web["poll_seconds"],
                 "hidden": self.visits.hidden(v.id), "show": request.query_params.get("all"),
                 "repeat": self.repeat(v),
                 "others": [x for x in self.visits.all(who) if x.id != v.id],
@@ -738,7 +770,8 @@ class Flow:
         on = {**DEFAULTS, **self.push.settings(job.owner)}
         where = self.visits.crate_of(job)
         crate = f"Crate {where[1].n}" if where else "Live crate"
-        recs = market.annotate([dict(r) for r in added], self.thin_listings)
+        recs = market.annotate([dict(r) for r in added], self.thin_listings,
+                               self.few_owners)
         self.shiny.annotate(most_wanted.annotate(recs, self.mw))
         self.notable(job, self.foreign(job.owner, job, recs))
         upside.annotate(recs, self.pcfg, self.tiers, self.min_tier)
@@ -1039,42 +1072,48 @@ class Flow:
 
         @app.get("/review", response_class=HTMLResponse)
         def review_queue(request: Request, visit: str = "", rated: str = "", show: str = ""):
-            """Everything waiting for this person's verdict, across all visits: the app's
-            unsure records and those the answer key is unsure of, the most money at stake
-            first. Rated records leave the queue ("Rated" shows them again)."""
-            v = mine(request, visit) if visit else None
+            """What the app asks this person, one visit at a time, the latest first: only
+            records whose answer could change what to buy (asks). The visit's other unsure
+            and unnamed records are under "Everything else", older visits below the list."""
+            who = request.state.user
             show = "done" if rated else show  # old links: ?rated=1
-            show = show if show in ("unnamed", "held", "done", "all") else ""
-            if show == "all" and v is None:  # every record: one visit at a time, newest first
-                first = next((x for x in self.visits.all(request.state.user)
-                              if self.visits.crates(x.id)), None)
-                return RedirectResponse(f"/review?visit={first.id}&show=all" if first
-                                        else "/review", 303)
-            groups, n_all, n_rated = self.review_groups(request.state.user, v, every=show == "all")
-            # money at stake first: the price if the name is right, dearest first
-
-            def wanted(c):
-                ruled = bool(c["r"].get("row_ruled"))
-                if show == "held":
-                    return bool(c["r"].get("held")) and not ruled
-                if show == "done":
-                    return ruled or bool(c["verdict"]) and not c["r"].get("held")
-                return show == "all" or self.waits(c) and (show != "unnamed" or not named(c))
+            show = show if show in ("rest", "unnamed", "held", "done", "all") else ""
+            newest = self.latest(who)
+            v = mine(request, visit) if visit else newest
+            if show == "all" and not visit:  # every record of the newest visit
+                return RedirectResponse(f"/review?visit={v.id}&show=all" if v else "/review", 303)
+            groups = self.review_groups(who, v, every=show == "all") if v else []
+            every = [c for g in groups for c in g["cards"]]
+            ask = [c for c in every if self.asks(c)]
+            rest = [c for c in every if self.waits(c) and not self.asks(c)]
 
             def named(c):
                 return bool(c["r"].get("title") or c["r"].get("artist"))
-            cards = [c for g in groups for c in g["cards"] if wanted(c)]
-            n_unnamed = sum(self.waits(c) and not named(c) for g in groups for c in g["cards"])
-            if show == "unnamed":  # a guess to say yes to first; else crate and video order
-                cards.sort(key=lambda c: not c.get("guess"))
+            held = [c for c in every if c["r"].get("held") and not c["r"].get("row_ruled")]
+            done = [c for c in every if c["r"].get("row_ruled")
+                    or c["verdict"] and not c["r"].get("held")]
+            cards = {"": ask, "rest": rest, "unnamed": [c for c in rest if not named(c)],
+                     "held": held, "done": done, "all": every}[show]
+            if show in ("rest", "unnamed"):  # names by money, then guesses to say yes to
+                cards.sort(key=lambda c: (not named(c), not c.get("guess") if not named(c) else 0,
+                                          self.in_turn(c) if named(c) else ()))
             elif show != "all":
-                # names first; "which pressing?" is the slower question, asked at the end
-                cards.sort(key=lambda c: (upside.open_check(c["r"]), -self.stake(c)))
+                cards.sort(key=self.in_turn)
+            older = []
+            if not show and v and newest and v.id == newest.id:
+                for o in self.visits.all(who):
+                    if o.id != v.id:
+                        n, m = self.review_counts(who, o)
+                        if n or m:
+                            older.append({"v": o, "n": n, "rest": m})
             return pages.TemplateResponse(request, "review.html", {
                 "tab": "review", "only": "", "at": "", "queue": True, "show": show,
-                "visit": v, "heading": visit_name(v) if v else "", "n_all": n_all,
-                "n_rated": n_rated, "n_unnamed": n_unnamed, "back": f"/visits/{v.id}" if v else "",
-                "base": "/review" + (f"?visit={v.id}" if v else ""), "cards": cards})
+                "visit": v, "heading": visit_name(v) if v else "", "n_ask": len(ask),
+                "n_rest": len(rest), "n_held": len(held), "older": older,
+                # the tab's badge counts these very cards, so it follows the answers here
+                "counted": not show and bool(v and newest and v.id == newest.id),
+                "back": f"/visits/{v.id}" if visit and v else "",
+                "base": "/review" + (f"?visit={v.id}" if visit and v else ""), "cards": cards})
 
         @app.get("/review/count")
         def review_count(request: Request):
@@ -1084,8 +1123,8 @@ class Flow:
         @app.get("/api/review/waiting")
         def review_waiting(request: Request):
             """For the phone app's Review badge: the same number as the web tab."""
-            n, blank = self.waiting_counts(request.state.user)
-            return JSONResponse({"waiting": n, "unnamed": blank}, headers={"Cache-Control": "no-store"})
+            n, rest = self.waiting_counts(request.state.user)
+            return JSONResponse({"waiting": n, "rest": rest}, headers={"Cache-Control": "no-store"})
 
         # ---- deleting: soft (hidden everywhere, kept on disk), confirmed, undoable ----
 

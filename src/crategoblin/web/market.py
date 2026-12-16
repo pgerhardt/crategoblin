@@ -9,19 +9,23 @@ from crategoblin.price.pressing import OTHER, other_price
 from crategoblin.price.rank import money
 
 
-def thin(r: dict, listings: int = 1) -> bool:
-    """The price rests on `listings` copies or fewer, or the ranker judged it low trust."""
+def thin(r: dict, listings: int = 1, few: int = 0) -> bool:
+    """The price rests on `listings` copies or fewer, on a catalog entry that at most `few`
+    people own and as few want, or the ranker judged it low trust."""
     if r.get("value") is None or r.get("rough") or r.get("sold_based"):
         return False  # sold_based: Discogs' suggestion for the pressing the owner named
     n = r.get("price_for_sale")
+    if few and r.get("price_have") is not None and r["price_have"] <= few and (
+            r.get("want") or 0) <= few:
+        return True
     return r.get("trust") == "low" or (n is not None and 0 < n <= listings)
 
 
-def annotate(recs: list[dict], listings: int = 1) -> list[dict]:
+def annotate(recs: list[dict], listings: int = 1, few: int = 0) -> list[dict]:
     """Mark thin-market records (in place) and take FLIP and the money tier away from them:
     one asking price does not make a record "mythic" (pmg's review, 2026-12-13)."""
     for r in recs:
-        if thin(r, listings) and not r.get("thin"):
+        if thin(r, listings, few) and not r.get("thin"):
             r["thin"] = True
             r["flip"] = False
             if r.get("tier"):

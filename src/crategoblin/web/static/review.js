@@ -24,7 +24,8 @@
     return post("/jobs/" + card.dataset.job + "/mark", "rkey=" + encodeURIComponent(card.dataset.rkey) +
       "&name=" + name + "&value=" + encodeURIComponent(value));
   }
-  function badge(d) {  // the Review tab's count
+  function badge(d) {  // the Review tab's count: the cards of its own first page only
+    if (!list.hasAttribute("data-counted")) return;
     document.querySelectorAll('a[data-tab="review"] .badge').forEach(function (b) {
       var n = Math.max(0, (Number(b.dataset.n) || 0) + d);  // the text may be "99+"
       b.dataset.n = n; b.textContent = n < 100 ? n : "99+"; b.hidden = !n;  // kept, for Undo
@@ -33,8 +34,7 @@
   function progress(d) {
     var p = document.getElementById("rv-progress");
     if (!p) return;
-    var m = /^(\d+) of (\d+)/.exec(p.textContent);
-    if (m) p.textContent = (Number(m[1]) + d) + " of " + m[2];
+    p.textContent = p.textContent.replace(/^\d+/, function (n) { return Math.max(0, Number(n) - d); });
   }
   var toast = document.createElement("div");
   toast.className = "rv-toast"; toast.hidden = true; toast.setAttribute("role", "status");

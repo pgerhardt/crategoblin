@@ -80,7 +80,8 @@ def shown(cfg: dict, r: dict) -> dict:
     from crategoblin.web.push import rank
 
     min_tier = (cfg.get("push") or {}).get("min_tier", "gold")
-    market.annotate([r], int((cfg.get("price_trust") or {}).get("thin_listings", 1)))
+    trust = cfg.get("price_trust") or {}
+    market.annotate([r], int(trust.get("thin_listings", 1)), int(trust.get("few_owners", 0)))
     upside.annotate([r], cfg.get("pressing"), cfg.get("tiers"), min_tier)
     r["clears_value_bar"] = not r.get("check") and not r.get("thin") and (
         rank(r.get("tier")) >= rank(min_tier) or bool(r.get("upside_clears")))

@@ -312,6 +312,8 @@ artist_unread = 0.4      # OCR pick: artist nowhere in the cover text, same titl
 min_have = 20          # fewer collectors than this own it ...
 max_listings = 2       # ... and this many copies or fewer are for sale
 thin_listings = 1      # a price from this many listings or fewer: "1 copy at $50", thin market, never FLIP
+few_owners = 3         # nor one from an entry this few people own (price_have) and as few want, however many
+                       # copies are listed: "Best Of The Pointer Sisters", $1,043, 1 owner, 3 want it
 
 [price_guard]  # a high price must be backed: by more than one ambitious listing, and a sure match
 min_value = 25         # USD; at or above this, a low-trust price or an unsure match goes to "check these"
@@ -326,6 +328,10 @@ max_side = 2048            # straightened cover size before shrinking to [web] t
 workers = 12               # covers asked of the local model at once (it batches; 1 took 89 s for 63)
 pick_gain = 1.25           # picture a record by another view that names it when its cover shows this much larger there (0: off)
 pick_tilt = 0.15           # ... and its top edge rises less than this share of its width
+
+[review]  # the Review tab asks only what could change what you buy (pmg, 2026-12-15)
+ask_from = 10.0        # an unsure name is asked about from this value, if right (the Finds line); a want-list
+                       # hit and an open pressing question with this much at stake always. The rest is "Everything else"
 
 [web]  # `cg serve`: phone-first web app on the box
 home = "visits"        # first screen: "visits" (the Visits list; Dig, to record, at /dig) or "dig" (Dig at /)

@@ -4,19 +4,20 @@
 {% block body %}
 {% if queue %}
 <header class="top rv-top">{% if back %}<a class="back" href="{{ back }}" aria-label="Back">‹</a>{% endif %}<h1>{{ w.review }}{% if heading %} · {{ heading }}{% endif %}</h1>{% if not back %}{{ gear() }}{% endif %}
-  <span class="count" id="rv-progress" aria-live="polite" data-rated="{{ n_rated - (cards|selectattr('verdict')|list|length) }}" data-all="{{ n_all }}">{{ n_rated }} of {{ n_all }}</span></header>
-<nav class="chips" aria-label="Which records">{% set sep = "&" if visit else "?" %}<a href="{{ base }}"{% if not show %} aria-current="true"{% endif %}>{{ w.rv_waiting }}</a>{% if n_unnamed or show == "unnamed" %}<a href="{{ base }}{{ sep|safe }}show=unnamed"{% if show == "unnamed" %} aria-current="true"{% endif %}>{{ w.unnamed }} ({{ n_unnamed }})</a>{% endif %}<a href="{{ base }}{{ sep|safe }}show=held"{% if show == "held" %} aria-current="true"{% endif %}>{{ w.rv_held }}</a><a href="{{ base }}{{ sep|safe }}show=done"{% if show == "done" %} aria-current="true"{% endif %}>{{ w.rv_done }}</a><a href="{{ base }}{{ sep|safe }}show=all"{% if show == "all" %} aria-current="true"{% endif %}>{{ w.rv_all }}</a>{% if visit %}<a href="/review">All visits</a>{% endif %}</nav>
-{% if not cards %}<p class="quiet">{% if show == "held" %}{{ w.rv_none_held }}{% elif show == "done" %}{{ w.rv_none_done }}{% elif show == "unnamed" %}{{ w.rv_none_unnamed }}{% else %}{{ w.rv_none_waiting }}{% endif %}</p>{% endif %}
+  <span class="count" id="rv-progress" aria-live="polite">{% if show %}{{ cards|length }}{% else %}{{ n_ask }} {{ w.to_review_n }}{% endif %}</span></header>
+<nav class="chips" aria-label="Which records">{% set sep = "&" if "?" in base else "?" %}<a href="{{ base }}"{% if not show %} aria-current="true"{% endif %}>{{ w.to_review }}</a>{% if n_rest or show in ("rest", "unnamed") %}<a href="{{ base }}{{ sep|safe }}show=rest"{% if show in ("rest", "unnamed") %} aria-current="true"{% endif %}>{{ w.rv_rest }} ({{ n_rest }})</a>{% endif %}{% if n_held or show == "held" %}<a href="{{ base }}{{ sep|safe }}show=held"{% if show == "held" %} aria-current="true"{% endif %}>{{ w.rv_held }}</a>{% endif %}<a href="{{ base }}{{ sep|safe }}show=done"{% if show == "done" %} aria-current="true"{% endif %}>{{ w.rv_done }}</a></nav>
+{% if show == "rest" %}<p class="quiet">{{ w.rv_rest_why }}{% if visit %} <a href="/review?visit={{ visit.id }}&show=all">{{ w.rv_all }}</a>{% endif %}</p>{% endif %}
+{% if not cards %}<p class="quiet">{% if show == "held" %}{{ w.rv_none_held }}{% elif show == "done" %}{{ w.rv_none_done }}{% elif show %}{{ w.rv_none_unnamed }}{% else %}{{ w.rv_none_waiting }}{% endif %}</p>{% endif %}
 {% else %}
 <header class="top rv-top"><a class="back" href="{{ back }}" aria-label="Back">‹</a><h1>Review · {{ heading }}</h1>
   <span class="count" id="rv-progress" aria-live="polite">{{ cards|selectattr("verdict")|list|length }} of {{ cards|length }}</span></header>
 <nav class="chips" aria-label="Which records"><a href="{{ base }}"{% if only != 'unsure' and not at %} aria-current="true"{% endif %}>All</a><a href="{{ base }}?only=unsure"{% if only == 'unsure' %} aria-current="true"{% endif %}>{{ w.to_review }}</a>{% if at %}<a aria-current="true">Picked</a>{% endif %}</nav>
 {% if not cards %}<p class="quiet">Nothing to review here.</p>{% endif %}
 {% endif %}
-<div class="rv-list">
+<div class="rv-list"{% if queue and counted %} data-counted{% endif %}>
 {% for c in cards %}{% set r = c.r %}{% set no = c.verdict == -1 and (r.title or r.artist) %}{# marked wrong: the price, picture and name of the wrong record go #}
 <section class="rv{% if not (r.title or r.artist) %} rv-blank{% endif %}" id="rv-{{ c.job.id }}-{{ c.rkey }}" data-job="{{ c.job.id }}" data-rkey="{{ c.rkey }}" data-v="{{ c.verdict }}"{% if r.row_ruled %} data-ruled="{{ r.row_ruled }}"{% endif %}>
-  <p class="rv-n quiet">{% if not queue %}{{ loop.index }} of {{ cards|length }} · {% else %}{% if (r.title or r.artist) and not no %}<b class="rv-at">{{ r|price }}{% if r.tier and not r.thin %} · {{ r.tier }}{% endif %}{% if r.pstate != "investigate" %} if right{% endif %}{% if r.upside_line %} · {{ r.upside_line }}{% endif %}</b><br>{% endif %}{% if not visit %}{{ c.where }} · {% endif %}{% endif %}{{ r.t|mmss }} in the video{% if queue and not no and (r.check or r.check_pressing) and (r.title or r.artist) %} · {{ (r.why or ["unsure"])|join(", ") }}{% endif %}</p>
+  <p class="rv-n quiet">{% if not queue %}{{ loop.index }} of {{ cards|length }} · {% else %}{% if (r.title or r.artist) and not no %}<b class="rv-at">{{ r|price }}{% if r.tier and not r.thin %} · {{ r.tier }}{% endif %}{% if r.pstate != "investigate" %} if right{% endif %}{% if r.upside_line %} · {{ r.upside_line }}{% endif %}</b><br>{% endif %}{% if c.where %}{{ c.where }} · {% endif %}{% endif %}{{ r.t|mmss }} in the video{% if queue and not no and (r.check or r.check_pressing) and (r.title or r.artist) %} · {{ (r.why or ["unsure"])|join(", ") }}{% endif %}</p>
   <div class="rv-pics">
     {% if c.label_img %}<a href="/jobs/{{ c.job.id }}/labelimg/{{ c.label_img }}" target="_blank"><img src="/jobs/{{ c.job.id }}/labelimg/{{ c.label_img }}" alt="Label" loading="lazy"></a>{% endif %}
     {% if c.crop %}{{ stepper(c.job, c.crop, "/jobs/" ~ c.job.id ~ "/still/" ~ c.crop ~ "?v=2") }}{% endif %}
@@ -73,5 +74,7 @@
 </section>
 {% endfor %}
 </div>
+{% if queue and older %}<section class="rv-older"><h2 class="section">{{ w.rv_older }}</h2>
+{% for o in older %}<a href="/review?visit={{ o.v.id }}{% if not o.n %}&show=rest{% endif %}"><b>{{ o.v|vname }}</b><span class="quiet">{{ o.v.started|weekday }} · {% if o.n %}{{ o.n }} {{ w.to_review_n }}{% else %}{{ o.rest }} {{ w.rv_rest_n }}{% endif %}</span></a>{% endfor %}</section>{% endif %}
 {% endblock %}
 {% block scripts %}<script>{{ inline("review.js") }}</script>{% endblock %}
