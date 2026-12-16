@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from crategoblin.identify import added, onlabel, storenote
+from crategoblin.identify import added, labelcheck, onlabel, storenote
 from crategoblin.price import art, gems, keeper
 from crategoblin.price import wanted as most_wanted
 from crategoblin.web import copyfact, market, place, review, upside, verdicts
@@ -255,6 +255,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     pages.env.globals["unread"] = unread
     pages.env.globals["w"] = W  # one name per thing (words.W)
     pages.env.globals["nav_home"] = lambda: flow.home  # [web] home: which tab is first
+    labels_on = bool(((cfg.get("singles") or {}).get("label_check") or {}).get("enabled"))
     limit = int(web["max_upload_mb"]) * 1024 * 1024
     fp_mb = float(web.get("fingerprint_mb", 2))
     stale_days = float((cfg.get("discogs") or {}).get("cache_days", 7))
@@ -629,6 +630,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         recs = market.annotate(flow.rule(request.state.user, job, fixes.apply(
             recs, store.reviewed(request.state.user, job.id), rkey, job.kind or "lp")), thin_n)
         upside.annotate(recs, flow.pcfg, flow.tiers, flow.min_tier)  # the pressing state
+        labelcheck.annotate(f.parent, recs, job.kind == "45" and labels_on)
         onlabel.annotate(f.parent, recs)  # "On the label: sticker"
         copyfact.annotate(job.id, recs, copyfact.load(cfg, root), job.carried)  # "Loose disc: ..."
         flow.shiny.annotate(most_wanted.annotate(recs, cfg.get("most_wanted")))

@@ -13,6 +13,7 @@ once from Discogs (read-only, [discogs] requests_per_minute) and kept under [cov
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -21,6 +22,7 @@ from pathlib import Path
 from rapidfuzz import fuzz
 
 FILE = "covercheck.json"
+NUMBER = re.compile(r"\b[A-Z]{1,4}\d?[ -]?\d{4,6}\b")
 NOBODY = {"", "various", "various artists", "unknown", "unknown artist", "no artist"}
 
 
@@ -202,11 +204,26 @@ def candidates(con, e: dict, kinds: set[str], cfg: dict) -> list[tuple]:
             e.get("release_id"), e.get("artist"), e.get("title"))
     for c in (e.get("candidates") or [])[: int(cfg.get("text_matches", 4))]:
         add(c.get("kind"), c.get("id"), c.get("artist"), c.get("title"))
+    # a title some reader gave, whoever it is filed under: the cover says "Richard Betts", the
+    # catalog "Dickey Betts"; seven players' names, the catalog "Traffic"
+    from crategoblin.identify import catalog
+
+    for d in (e.get("vlm_read"), e.get("claude_read")):
+        title = str((d or {}).get("title") or "")
+        if len(catalog.normalize(title)) >= 5:
+            for q in (f"{d.get('artist') or ''} {title}", title):
+                for c in catalog.search(con, q, int(cfg.get("title_matches", 5)),
+                                        int(cfg.get("title_rows", 300))):
+                    add(c.kind, c.id, c.artist, c.title)
+    # and a long catalog number printed on it ("APL1-1167"), though spines show theirs too
+    for n in list(dict.fromkeys(NUMBER.findall(str(e.get("ocr_text") or "").upper())))[:4]:
+        for c in catalog.by_catno(con, n)[:2]:
+            add(c.kind, c.id, c.artist, c.title)
     acts, text = reads(e)
     for act in acts:
         for c in albums(con, act, kinds, int(cfg.get("albums", 15)), text):
             add(*c)
-    return list(out.values())[: int(cfg.get("most", 22))]
+    return list(out.values())[: int(cfg.get("most", 30))]
 
 
 def check(photo: Path, names: list[tuple], covers: Covers, cfg: dict) -> tuple | None:
@@ -230,6 +247,13 @@ def check(photo: Path, names: list[tuple], covers: Covers, cfg: dict) -> tuple |
 
 
 # --- on a finished list -------------------------------------------------------------------
+def save(f: Path, what, indent: int = 0) -> None:
+    """Written whole or not at all: a page may be reading it."""
+    tmp = f.with_name(f.name + ".tmp")
+    tmp.write_text(json.dumps(what, indent=indent))
+    tmp.replace(f)
+
+
 def _rkey(r: dict) -> str:
     return f"{float(r['t']):.1f}"
 
@@ -309,9 +333,7 @@ def settle(run: Path, con, client, kinds: set[str], cfg: dict, folder: Path,
         e[f"{kind}_id"] = int(rid)
         e.pop("unnamed", None)
         out.append(e)
-    tmp = run / (FILE + ".tmp")
-    tmp.write_text(json.dumps(said, indent=0))
-    tmp.replace(run / FILE)
+    save(run / FILE, said)
     n = sum(bool(x and x["same"]) for x in said.values())
     log(f"covers compared for {len(said)} unsure records: {n} names confirmed, "
         f"{len(out) - n} albums found by their cover")
@@ -330,15 +352,14 @@ def remember(run: Path, settled: list[dict]) -> None:
            if e["row"] not in keep}
     preds = [{**new[e["crop"]], "t": e["t"]} if e.get("crop") in new else e
              for e in json.loads(f.read_text())]
-    tmp = f.with_name(f.name + ".tmp")
-    tmp.write_text(json.dumps(preds, indent=1))
-    tmp.replace(f)
+    save(f, preds, 1)
 
 
 def put_back(run: Path, priced: list[dict], settled: list[dict]) -> int:
     """The priced rows in place of the unsure ones they settle; how many went in. The list is
     read again first (the owner may have answered meanwhile: such a row stays as it is). A
-    record the list already has as a sure row is not listed twice."""
+    record the list already has as a sure row is not listed twice (one read again from under a
+    cover that stands behind, identify/behind.py: only when seen within [behind] join seconds)."""
     from crategoblin.web.live import order_key
 
     f = run / "ranked.json"
@@ -349,11 +370,12 @@ def put_back(run: Path, priced: list[dict], settled: list[dict]) -> int:
         kind = "master" if e.get("master_id") else "release"
         key = (kind, str(e[f"{kind}_id"]))
         at = next((i for i, r in enumerate(recs) if _rkey(r) == e["row"]
-                   and r.get("crop") == e["crop"] and r.get("check")), None)
+                   and r.get("crop") == e["crop"] and (r.get("check") or e.get("behind"))), None)
         if at is None or key not in rows or e["row"] in keep:
             continue
         twin = next((r for i, r in enumerate(recs) if i != at and not r.get("check")
-                     and (r.get("kind"), str(r.get("id"))) == key), None)
+                     and (r.get("kind"), str(r.get("id"))) == key
+                     and ("join" not in e or abs(r["t"] - recs[at]["t"]) <= e["join"])), None)
         if twin is not None:
             twin["sightings"] = int(twin.get("sightings") or 1) + int(
                 recs[at].get("sightings") or 1)
@@ -361,9 +383,7 @@ def put_back(run: Path, priced: list[dict], settled: list[dict]) -> int:
         else:
             shop = {k: v for k, v in recs[at].items() if k.startswith("store_") and v}
             recs[at] = {**rows[key], **shop, "t": recs[at]["t"], "crop": recs[at]["crop"],
-                        "cover_ok": e["cover_ok"]}
+                        **({"cover_ok": e["cover_ok"]} if "cover_ok" in e else {})}
         n += 1
-    tmp = f.with_suffix(".tmp")
-    tmp.write_text(json.dumps(sorted(recs, key=order_key), indent=1))
-    tmp.replace(f)
+    save(f, sorted(recs, key=order_key), 1)
     return n

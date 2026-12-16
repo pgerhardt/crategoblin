@@ -192,3 +192,18 @@ def test_a_row_without_its_own_reading_is_compared_by_the_name_it_shows(tmp_path
     row = json.loads((run / "ranked.json").read_text())[0]
     (run / "ranked.json").write_text(json.dumps([{**row, "kind": "read", "id": None}]))
     assert settle(run, catalog, tmp_path, Discogs())[0]["master_id"] == 2
+
+
+def test_a_title_read_is_looked_up_whoever_it_is_filed_under(monkeypatch):
+    from crategoblin.identify import catalog
+
+    found = catalog.Candidate("master", 7, "Dick Example", "Long Road Home", 1974, 90.0)
+    monkeypatch.setattr(catalog, "search", lambda con, q, *a: [found] if q == "Long Road Home"
+                        else [])
+    monkeypatch.setattr(catalog, "by_catno", lambda con, n, *a: [catalog.Candidate(
+        "release", 9, "Two Guitars", "Side By Side", 1976, 100.0)] if n == "APL1-1167" else [])
+    monkeypatch.setattr(cc, "albums", lambda *a: [])
+    e = {"claude_read": {"artist": "Richard Example", "title": "Long Road Home"},
+         "ocr_text": "RCA | STEREO APL1-1167"}
+    assert [c[:2] for c in cc.candidates(None, e, {"LP"}, {})] == [("master", "7"),
+                                                                  ("release", "9")]
