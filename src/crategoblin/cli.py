@@ -243,7 +243,7 @@ def cmd_identify(args: argparse.Namespace) -> int:
                                      name="cg-vlm-early")
             early.start()
     preds = ocr.identify_run(run, con, {**cfg["identify"], **retitle})
-    warmer = _price_warmer(cfg, con, run)
+    warmer = _price_warmer(cfg, con, run) if getattr(args, "warm", True) else None
     if warmer:
         warmer.add(preds)
     notes = None
@@ -626,6 +626,46 @@ def cmd_likely(args: argparse.Namespace) -> int:
     out = likely.ask(run, json.loads((run / "ranked.json").read_text()), vcfg)
     print(f"likely right: {sum(x['yes'] for x in out.values())} of {len(out)} unsure names")
     return 0
+
+
+def cmd_covercheck(args: argparse.Namespace) -> int:
+    """Compare each unsure record's picture with Discogs' cover of it and of the act's other
+    albums (identify/covercheck.py); the ones a cover settles are priced again and go back
+    into ranked.json as sure. Nothing the owner ruled on changes."""
+    import shutil
+
+    from crategoblin.identify import catalog, covercheck, storenote
+    from crategoblin.identify.claude import load_env
+    from crategoblin.price import art, discogs
+
+    cfg, run = config.load(), Path(args.run_dir)
+    ccfg = cfg.get("cover_check") or {}
+    if not ccfg.get("enabled"):
+        print("cover check: off")
+        return 0
+    load_env(ROOT / ".env")
+    client = discogs.Client(cfg["discogs"], ROOT / cfg["discogs"]["cache_dir"])
+    allowed = cfg["formats"]["allowed"]
+    con = catalog.connect(ROOT / cfg["catalog"]["db_path"], allowed)
+    settled = covercheck.settle(run, con, client, set(allowed), ccfg, ROOT / ccfg["dir"],
+                                art.http_fetch, log=lambda s: print(s, flush=True))
+    if not settled:
+        return 0
+    tmp = run / "cover_rank"  # priced apart, like a live batch
+    shutil.rmtree(tmp, ignore_errors=True)
+    tmp.mkdir()
+    (tmp / "predictions_vlm.json").write_text(json.dumps(settled, indent=1))
+    if (run / storenote.FILE).exists():
+        shutil.copy(run / storenote.FILE, tmp / storenote.FILE)
+    for e in settled:
+        shutil.copy(run / e["crop"], tmp / e["crop"])
+    rc = cmd_rank(argparse.Namespace(run_dir=str(tmp), predictions=None, details=False,
+                                     no_liquidity=False, no_guard=False, limit=None, video=None))
+    if rc == 0:
+        n = covercheck.put_back(run, json.loads((tmp / "ranked.json").read_text()), settled)
+        print(f"cover check: {n} records made sure")
+    shutil.rmtree(tmp, ignore_errors=True)
+    return rc
 
 
 def cmd_bins(args: argparse.Namespace) -> int:
@@ -1072,7 +1112,8 @@ def _keep_open() -> None:
 
 def cmd_live_worker(args: argparse.Namespace) -> int:
     """Name and price batches of live stills, one request per stdin line, for the web app
-    (web/live.py): {"run": batch folder, "kind": "lp" or "45", "vlm": bool}. Answers each
+    (web/live.py): {"run": batch folder, "kind": "lp" or "45", "vlm": bool, "do": "name",
+    "price" or both}. Answers each
     with one line '@@live {"ok": ...}' after the batch's ranked.json is written. Local
     naming only: the Claude fallback comes with the crate's full video."""
     import contextlib
@@ -1091,15 +1132,19 @@ def cmd_live_worker(args: argparse.Namespace) -> int:
                 os.environ["CG_KIND"] = "45"
             else:
                 os.environ.pop("CG_KIND", None)
+            do = req.get("do", "")  # "name" or "price": the other half is another process's
             with contextlib.redirect_stdout(sys.stderr):
-                cmd_identify(argparse.Namespace(run_dir=str(run), out=None, db=None,
-                                                vlm=bool(req.get("vlm", True)), claude=False,
-                                                model=None, base_url=None, quick=True))
+                if do != "price":
+                    cmd_identify(argparse.Namespace(run_dir=str(run), out=None, db=None,
+                                                    vlm=bool(req.get("vlm", True)), claude=False,
+                                                    model=None, base_url=None, quick=True,
+                                                    warm=do != "name"))
                 pred = next((run / n for n in ("predictions_vlm.json", "predictions_ocr.json")
                              if (run / n).exists()), None)
-                cmd_rank(argparse.Namespace(run_dir=str(run), predictions=str(pred) if pred
-                                            else None, details=True, no_liquidity=False,
-                                            no_guard=False, limit=None, video=None))
+                if do != "name":
+                    cmd_rank(argparse.Namespace(run_dir=str(run), predictions=str(pred) if pred
+                                                else None, details=True, no_liquidity=False,
+                                                no_guard=False, limit=None, video=None))
             print("@@live " + json.dumps({"ok": True}), flush=True)
         except Exception as e:  # noqa: BLE001 - answer and wait for the next batch
             traceback.print_exc(file=sys.stderr)
@@ -1205,6 +1250,10 @@ def main(argv: list[str] | None = None) -> int:
     lk = sub.add_parser("likely", help="unsure names the local model agrees with (after rank)")
     lk.add_argument("run_dir")
     lk.set_defaults(fn=cmd_likely)
+
+    vc = sub.add_parser("covercheck", help="settle unsure names by their cover (after rank)")
+    vc.add_argument("run_dir")
+    vc.set_defaults(fn=cmd_covercheck)
 
     bn = sub.add_parser("bins", help="the section on the bin's divider, as the crate's name")
     bn.add_argument("run_dirs", nargs="+")

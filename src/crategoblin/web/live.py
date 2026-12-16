@@ -2,10 +2,12 @@
 
 The phone spots each new cover, keeps its sharpest frame and posts it here (about 1024 px,
 the size that named as well as 4K in the stills-only test). Each still is saved into the
-crate's run folder like a segmenter crop; a background thread names and prices whatever
-has arrived, a few stills at a time, through one long-lived `cg live-worker` process (OCR
-engine, catalog and Discogs client stay open between batches), merges the results into
-the crate's ranked.json and sends an alert per new find at once. The full video can follow
+crate's run folder like a segmenter crop; background threads name whatever has arrived, a
+few stills at a time, through long-lived `cg live-worker` processes (OCR engine, catalog and
+Discogs client stay open between batches). Named batches are priced by processes of their
+own, so a new picture never waits for the prices of the ones before it (Discogs allows 60
+requests a minute); priced ones are merged into the crate's ranked.json, with an alert per
+new find at once. The full video can follow
 later (on Wi-Fi): it re-runs the crate the normal way, with the Claude fallback, and its
 results replace the live ones when they are ready.
 
@@ -13,7 +15,7 @@ Files of a live crate, under the job's folder:
   run/crop_SSSS_TTTT.Ts.jpg  one still per record, named like segmenter crops
   run/ranked.json            the live list so far (the full run replaces it)
   live/stills.jsonl          one line per still: seq, crop, t, sharpness, phone text
-  live/state.json            which stills are done, batches run, failures
+  live/state.json            which stills are named, batches run or still to be priced, failures
   live/ended                 the phone said the crate is over (its length inside)
   live/bNNNN/                one batch as `cg identify` / `cg rank` see it
 """
@@ -90,8 +92,10 @@ class Resident:
     """One `cg live-worker` child, kept running between batches, so the OCR engine, the
     catalog and the Discogs client are opened once. Restarted if it dies."""
 
-    def __init__(self, cfg: dict, timeout: float = 300.0, cmd: list[str] | None = None):
-        self.cfg, self.timeout = cfg, timeout
+    def __init__(self, cfg: dict, timeout: float = 300.0, cmd: list[str] | None = None,
+                 do: str = ""):
+        """`do`: "name" or "price" for a process that does only that; "" for both."""
+        self.cfg, self.timeout, self.do = cfg, timeout, do
         self.cmd = cmd or [sys.executable, "-m", "crategoblin.cli", "live-worker"]
         self.p: subprocess.Popen | None = None
         self._lock = threading.Lock()
@@ -107,7 +111,8 @@ class Resident:
             if self.p is None or self.p.poll() is not None:
                 self.p = self._start()
             req = {"run": str(batch), "kind": getattr(job, "kind", "lp") or "lp",
-                   "vlm": bool((self.cfg.get("web") or {}).get("use_vlm", True))}
+                   "vlm": bool((self.cfg.get("web") or {}).get("use_vlm", True)),
+                   **({"do": self.do} if self.do else {})}
             self.p.stdin.write(json.dumps(req) + "\n")
             self.p.stdin.flush()
             t0 = time.time()
@@ -138,22 +143,28 @@ class Live:
     def __init__(self, cfg: dict, store: Store, runner: BatchRunner,
                  on_find: Callable[[Job, list[dict]], None] | None = None,
                  on_end: Callable[[Job], None] | None = None,
-                 after: Callable[[Job], None] | None = None):
-        """`on_find(job, records)`: records just added (alerts); `on_end(job)`: the crate
+                 after: Callable[[Job], None] | None = None,
+                 pricers: list[BatchRunner] | None = None):
+        """`runner`: names a batch, and prices it too unless `pricers` do. `on_find(job, records)`: records just added (alerts); `on_end(job)`: the crate
         is over and every still is named; `after(job)`: the slow extras (keepers, art)."""
         self.cfg = cfg.get("live") or {}
         # one runner per worker thread ([live] workers resident processes, side by side:
         # the model server batches their requests, the catalog has a connection each)
         self.runners = list(runner) if isinstance(runner, (list, tuple)) else [runner]
+        self.pricers = list(pricers or [])
+        self._pricing: set[tuple[str, int]] = set()  # (job, batch) a pricer holds
         self.store = store
         self._inflight: dict[str, set[int]] = {}   # job -> stills a worker is naming
         self._numbered: dict[str, int] = {}       # job -> last batch number handed out
         self.on_find, self.on_end, self.after = on_find, on_end, after
+        self.confidence = cfg.get("confidence") or None
         self.batch_max = int(self.cfg.get("batch_max", 6))
         self.same_seconds = float(self.cfg.get("same_seconds", 4.0))
         self.retries = int(self.cfg.get("retries", 2))
         self._lock = threading.Lock()
         self._wake = threading.Event()
+        self._to_price = threading.Event()
+        self._extras = threading.Lock()
         self._stop = threading.Event()
         self.threads: list[threading.Thread] = []
 
@@ -267,10 +278,15 @@ class Live:
         name at once and the price when it comes. Not in ranked.json, no alerts."""
         with self._lock:
             held = set(self._inflight.get(job_id, set()))
+            unpriced = self._state(job_id).get("unpriced", [])
+            held.update(q for u in unpriced for q in u["seqs"])
             have = self._ranked(job_id)
             crops = {s["crop"] for s in self._stills(job_id) if s["seq"] in held}
         out = []
-        for d in sorted(self.dir(job_id).glob("b[0-9]*"))[-2 * len(self.runners):]:
+        dirs = sorted(self.dir(job_id).glob("b[0-9]*"))
+        wait = {f"b{u['batch']:04d}" for u in unpriced}
+        for d in [d for d in dirs[:-2 * len(self.runners)] if d.name in wait] + dirs[
+                -2 * len(self.runners):]:
             f = next((d / n for n in ("predictions_vlm.json", "predictions_ocr.json")
                       if (d / n).exists()), None)
             try:
@@ -307,8 +323,10 @@ class Live:
         return [Job(*r) for r in rows]
 
     def busy(self) -> bool:
-        """Stills waiting anywhere: the video worker holds back between videos meanwhile."""
-        return any(self.counts(j.id)[1] for j in self.jobs())
+        """Stills waiting for a name or a price anywhere: the video worker and the closed
+        crates' extras hold back meanwhile (one Discogs allowance for all)."""
+        return any(self.counts(j.id)[1] or self._state(j.id).get("unpriced")
+                   for j in self.jobs())
 
     def step(self, runner: BatchRunner | None = None) -> bool:
         """Name one batch of one live crate, or close a crate that is over. False when
@@ -322,7 +340,8 @@ class Live:
                 held = self._inflight.setdefault(job.id, set())
                 todo = [s for s in self._stills(job.id)
                         if s["seq"] not in done and s["seq"] not in held][: self.batch_max]
-                closing = not todo and not held and not self._closed(job.id)
+                closing = (not todo and not held and not st.get("unpriced")
+                           and not self._closed(job.id))
                 if todo:
                     held.update(s["seq"] for s in todo)
                     n = max(int(st.get("batches", 0)), self._numbered.get(job.id, 0)) + 1
@@ -347,6 +366,53 @@ class Live:
                 self._close(job)
                 return True
         return False
+
+    def price_step(self, runner: BatchRunner) -> bool:
+        """Price one named batch, the crate being filmed first. False when none waits."""
+        for job in sorted(self.jobs(), key=lambda j: (self.ended(j.id), j.created)):
+            with self._lock:
+                u = next((u for u in self._state(job.id).get("unpriced", [])
+                          if (job.id, u["batch"]) not in self._pricing), None)
+                if u is None:
+                    continue
+                self._pricing.add((job.id, u["batch"]))
+            n, bdir = u["batch"], self.dir(job.id) / f"b{u['batch']:04d}"
+            todo = [s for s in self._stills(job.id) if s["seq"] in set(u["seqs"])]
+            t0 = time.time()
+            try:
+                try:
+                    got = runner(job, bdir)
+                except Exception as e:  # noqa: BLE001 - one bad batch never stops the crate
+                    print(f"ERROR live {job.id} batch b{n:04d} not priced: {e}", flush=True)
+                    with self._lock:
+                        tried = self._failed(job, todo, n, e)
+                    if tried <= self.retries:
+                        self._stop.wait(1.0)
+                        return True
+                    got = self._unpriced_rows(bdir)  # named all the same: listed, no price
+                    if not got:
+                        return True
+                self._named(job, todo, n, got, t0, bdir)
+            finally:
+                with self._lock:
+                    self._pricing.discard((job.id, n))
+                self._wake.set()  # it may have been the last one: the crate can close
+            return True
+        return False
+
+    def _unpriced_rows(self, bdir: Path) -> list[dict]:
+        """The names of a batch whose pricing kept failing, as rows without a price."""
+        from crategoblin.identify.ruled import NAMES
+        from crategoblin.price import rank
+
+        f = next((bdir / n for n in NAMES if (bdir / n).exists()), None)
+        if f is None:
+            return []
+        ccfg = self.confidence
+        rows = rank.records(json.loads(f.read_text()), ccfg)
+        for p in rows:
+            p.check = bool(ccfg) and p.conf < ccfg["min"]
+        return [dict(p.__dict__) for p in rows]
 
     def _closed(self, job_id: str) -> bool:
         return (self.dir(job_id) / "closing").exists()
@@ -376,6 +442,19 @@ class Live:
         t0 = time.time()
         try:
             got = runner(job, bdir)
+            if self.pricers:
+                with self._lock:
+                    st = self._state(job.id)
+                    st["done"] = sorted(set(st.get("done", [])) | {s["seq"] for s in todo})
+                    st["batches"] = max(int(st.get("batches", 0)), n)
+                    st.setdefault("unpriced", []).append(
+                        {"batch": n, "seqs": [s["seq"] for s in todo],
+                         "read_at": round(time.time(), 2)})
+                    self._save_state(job.id, st)
+                print(f"live {job.id} b{n:04d}: {len(todo)} stills read in "
+                      f"{time.time() - t0:.1f}s", flush=True)
+                self._to_price.set()
+                return
         except Exception as e:  # noqa: BLE001 - one bad batch never stops the crate
             with self._lock:
                 self._failed(job, todo, n, e)
@@ -388,7 +467,7 @@ class Live:
             return
         self._named(job, todo, n, got, t0, bdir)
 
-    def _failed(self, job: Job, todo: list[dict], n: int, e: Exception) -> None:
+    def _failed(self, job: Job, todo: list[dict], n: int, e: Exception) -> int:
         """Under the lock: count the try; past [live] retries the stills are given up."""
         st = self._state(job.id)
         tries = st.setdefault("tries", {})
@@ -399,7 +478,9 @@ class Live:
         if tries[key] > self.retries:  # give up on these stills; they stay on disk
             st["done"] = sorted(set(st.get("done", [])) | {s["seq"] for s in todo})
             st["failed"] = st.get("failed", 0) + len(todo)
+            st["unpriced"] = [u for u in st.get("unpriced", []) if u["batch"] != n]
         self._save_state(job.id, st)
+        return tries[key]
 
     def _named(self, job: Job, todo: list[dict], n: int, got: list[dict], t0: float,
                bdir: Path) -> None:
@@ -411,8 +492,10 @@ class Live:
             st = self._state(job.id)
             st["done"] = sorted(set(st.get("done", [])) | {s["seq"] for s in todo})
             st["batches"] = max(int(st.get("batches", 0)), n)
+            read = next((u["read_at"] for u in st.get("unpriced", []) if u["batch"] == n), None)
+            st["unpriced"] = [u for u in st.get("unpriced", []) if u["batch"] != n]
             st.setdefault("timing", []).append(
-                {"batch": n, "stills": len(todo), "seconds": round(time.time() - t0, 2),
+                {"batch": n, **({"read_at": read} if read else {}), "stills": len(todo), "seconds": round(time.time() - t0, 2),
                  "first_arrived": min(s.get("at", t0) for s in todo), "named_at": time.time()})
             self._save_state(job.id, st)
         waiting = self.counts(job.id)[1]
@@ -459,20 +542,44 @@ class Live:
             except Exception as e:  # noqa: BLE001
                 print(f"live end for {job.id}: {e}", flush=True)
         if self.after and job.status == "done":
-            threading.Thread(target=self.after, args=(job,), daemon=True,
-                             name="cg-live-after").start()
+            (self.dir(job.id) / "extras_due").touch()
+            self._start_after(job)
+
+    def _start_after(self, job: Job) -> None:
+        threading.Thread(target=self._after, args=(job,), daemon=True,
+                         name="cg-live-after").start()
+
+    def _after(self, job: Job) -> None:
+        """A closed crate's extras, once no live crate waits for a name or a price: they ask
+        Discogs about 200 times a crate, from the same allowance."""
+        while self.busy():
+            if self._stop.wait(5.0):
+                return  # still due: the next start picks it up
+        with self._extras:  # one crate's at a time
+            if self._stop.is_set():
+                return
+            self.after(job)
+            (self.dir(job.id) / "extras_due").unlink(missing_ok=True)
 
     def start(self) -> None:
+        if self.after:  # cut off by a restart
+            for f in sorted(self.store.root.glob("jobs/*/live/extras_due")):
+                job = self.store.get(f.parent.parent.name)
+                if job and job.status == "done" and not job.deleted_at:
+                    self._start_after(job)
         self.threads = [threading.Thread(target=self._loop, args=(r,), daemon=True,
                                          name=f"cg-live-{i}")
-                        for i, r in enumerate(self.runners)]
+                        for i, r in enumerate(self.runners)] + [
+            threading.Thread(target=self._price_loop, args=(r,), daemon=True,
+                             name=f"cg-live-price-{i}") for i, r in enumerate(self.pricers)]
         for t in self.threads:
             t.start()
 
     def stop(self) -> None:
         self._stop.set()
         self._wake.set()
-        for r in self.runners:
+        self._to_price.set()
+        for r in [*self.runners, *self.pricers]:
             stop = getattr(r, "stop", None)
             if stop:
                 stop()
@@ -490,6 +597,18 @@ class Live:
             if not busy:
                 self._wake.wait(1.0)
                 self._wake.clear()
+
+
+    def _price_loop(self, runner: BatchRunner) -> None:
+        while not self._stop.is_set():
+            try:
+                busy = self.price_step(runner)
+            except Exception as e:  # noqa: BLE001 - the loop must outlive any one crate
+                print(f"live price loop: {e}", flush=True)
+                busy = False
+            if not busy:
+                self._to_price.wait(1.0)
+                self._to_price.clear()
 
 
 def extras(store: Store) -> Callable[[Job], None]:

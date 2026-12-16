@@ -338,6 +338,22 @@ few_owners = 3         # nor one from an entry this few people own (price_have) 
 min_value = 25         # USD; at or above this, a low-trust price or an unsure match goes to "check these"
 rank = 0.25            # ... and a low-trust one ranks as if worth this fraction
 
+[cover_check]  # an unsure name is settled by its cover (identify/covercheck.py, docs/cover-check-2026-12-15.md)
+enabled = false             # not measured on whole crates yet
+dir = "data/cover-check"    # Discogs' picture of each album compared, fetched once
+side = 600                  # px of the catalog cover
+photo_side = 1024           # px of the camera's picture
+features = 3000             # points looked for in each
+ratio = 0.75                # a point counts when its best match is this much nearer than the next
+points = 20                 # points that must agree on one flat cover
+spread = 0.02               # share of the cover they must span (a logo alone spans less)
+lead = 2.0                  # ... and this many times the next best cover's points
+alone_points = 60           # the name read, this clear: the act's other albums are not looked at
+text_matches = 4            # closest text matches compared
+albums = 15                 # albums of the act compared, title read first, then most pressed
+most = 22                   # covers compared per record
+workers = 4
+
 [cover]  # `cg covers`: list thumbnails straightened from the cover's corners (display only)
 straight_thumbs = true     # off: the list shows the plain centre crop
 min_area = 0.12            # corners enclosing less of the frame than this are not a cover
@@ -406,6 +422,9 @@ still_max_mb = 6           # a still bigger than this is refused
 max_stills = 3000          # stills one crate may hold (a whole long bin is a few hundred)
 batch_max = 6              # stills named together at most (more waiting: the next batch)
 workers = 3                # batches named side by side (one resident process each; 1: median 39 s, 3: 8 s)
+pricers = 3                # processes that price the named batches, apart from the ones that name:
+                           # 2026-12-15 a still waited 171 s (worst tenth 35 min) for a worker that
+                           # was waiting for Discogs (docs/live-speed-2026-12-15.md); 0: together
 same_seconds = 4.0         # the same album named again this close in time is the same cover
 close_minutes = 30         # a crate with no still this long is over (the app closed mid-crate)
 auto_redo = false          # the full video runs by itself when it arrives. Off since 2026-12-15: rows change

@@ -85,6 +85,8 @@ def artist_unread(e: dict, artist: str, title: str, cfg: dict) -> str:
 
 def confidence(e: dict, sightings: int, cfg: dict) -> tuple[float, list[str]]:
     """Score in [0, 1] and the reasons it was lowered (short, most telling first)."""
+    if e.get("cover_ok"):  # the cover itself matches Discogs' picture (identify/covercheck.py)
+        return 1.0, []
     pen = cfg["penalty"]
     artist, title = e.get("artist") or "", e.get("title") or ""
     method = str(e.get("method") or "")

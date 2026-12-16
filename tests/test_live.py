@@ -401,6 +401,84 @@ def test_names_show_before_their_prices(tmp_path):
     assert len(after) == 1 and after[0]["money"] != "…"
 
 
+def test_naming_runs_ahead_of_pricing(tmp_path):
+    """With pricers of their own, stills are named while the ones before them wait for
+    Discogs; the crate closes, and its extras start, only when all are priced."""
+    app, c, namer = make(tmp_path)
+    live = app.state.live
+    live.batch_max = 1
+    ran = []
+    live.after = lambda j: ran.append(j.id)
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    namer.names = {0: by_title("Love Is"), 1: next(r for r in RANKED if not r["title"].startswith("Love Is"))}
+
+    def name(j, batch):
+        pred = json.loads((batch / "predictions.json").read_text())
+        (batch / "predictions_vlm.json").write_text(json.dumps(
+            [{**p, "artist": "A", "title": f"T{p['t']:.0f}", "master_id": f"9{p['t']:.0f}"} for p in pred]))
+        return []
+
+    live.pricers = [namer]
+    for n, t in ((0, 1.0), (1, 20.0)):
+        still(c, job, n, t)
+    c.post(f"/api/live/crates/{job}/end", json={"seconds": 30, "stills": 2})
+    assert live.step(name) and live.step(name)          # both named, none priced
+    got = c.get(f"/api/live/crates/{job}").json()
+    assert (got["waiting"], [r["money"] for r in got["records"]]) == (0, ["…", "…"])
+    assert not live.step(name) and live.busy()          # not closed: prices are still due
+    boom = live.price_step(lambda j, b: 1 / 0)          # a failed try is tried again
+    assert boom and len(live._state(job)["unpriced"]) == 2
+    assert live.price_step(namer) and live.price_step(namer) and not live.price_step(namer)
+    assert not live.busy() or live.step(name)
+    live.step(name)
+    assert live.store.get(job).status == "done"
+    rows = c.get(f"/api/live/crates/{job}").json()["records"]
+    assert len(rows) == 2 and all(r["money"] != "…" for r in rows)
+    for _ in range(50):
+        if ran:
+            break
+        time.sleep(0.02)
+    assert ran == [job]
+
+
+def test_a_batch_that_cannot_be_priced_still_lists_its_names(tmp_path):
+    app, c, _ = make(tmp_path)
+    live = app.state.live
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    still(c, job, 0, 1.0)
+
+    def name(j, batch):
+        pred = json.loads((batch / "predictions.json").read_text())
+        (batch / "predictions_vlm.json").write_text(json.dumps(
+            [{**p, "artist": "A", "title": "T", "master_id": 9} for p in pred]))
+        return []
+
+    live.pricers = [lambda j, b: 1 / 0]
+    assert live.step(name)
+    while live.price_step(live.pricers[0]):
+        pass
+    row = c.get(f"/api/live/crates/{job}").json()["records"][0]
+    assert (row["title"], row["value"]) == ("T", None)
+    assert live._state(job)["unpriced"] == []
+
+
+def test_extras_cut_off_by_a_restart_run_at_the_next_start(tmp_path):
+    app, c, _ = make(tmp_path)
+    live = app.state.live
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    live.store.update(job, status="done")
+    due = live.dir(job) / "extras_due"
+    due.touch()
+    ran = []
+    live.after, live.runners = (lambda j: ran.append(j.id)), []
+    live.start()
+    for _ in range(100):
+        if not due.exists():
+            break
+        time.sleep(0.02)
+    assert ran == [job] and not due.exists()
+
+
 def test_a_piece_bigger_than_the_advertised_size_is_still_taken(tmp_path):
     """An app build from before the pieces got smaller sends the old size."""
     cfg = {**CFG, "web": {**CFG["web"], "max_upload_mb": 50},

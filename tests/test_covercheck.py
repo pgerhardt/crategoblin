@@ -1,0 +1,166 @@
+"""The cover check, offline: drawn covers, a small catalog, a stubbed Discogs."""
+import json
+import sqlite3
+from pathlib import Path
+
+import cv2
+import numpy as np
+import pytest
+
+from crategoblin.identify import covercheck as cc
+
+CFG = {"points": 20, "spread": 0.02, "lead": 2.0, "albums": 5}
+
+
+def cover(seed: int) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    im = np.full((600, 600, 3), 235, np.uint8)
+    for _ in range(90):
+        x, y, r = rng.integers(20, 580, 2).tolist() + [int(rng.integers(8, 45))]
+        color = rng.integers(0, 220, 3).tolist()
+        if rng.random() < .5:
+            cv2.circle(im, (x, y), r, color, -1)
+        else:
+            cv2.rectangle(im, (x, y), (x + r, y + r // 2 + 4), color, -1)
+    return im
+
+
+def photo(im: np.ndarray, shown: float = 1.0) -> np.ndarray:
+    """The cover held a little turned in a crate; `shown`: its upper part, the rest hidden."""
+    out = np.full((1024, 576, 3), 120, np.uint8)
+    src = np.float32([[0, 0], [600, 0], [600, 600], [0, 600]])
+    dst = np.float32([[60, 300], [520, 330], [510, 780], [50, 760]])
+    m = cv2.getPerspectiveTransform(src, dst)
+    warped = cv2.warpPerspective(im, m, (576, 1024))
+    mask = cv2.warpPerspective(np.full((600, 600), 255, np.uint8), m, (576, 1024)) > 0
+    out[mask] = warped[mask]
+    out[int(300 + 470 * shown):] = 90
+    return out
+
+
+def save(p: Path, im: np.ndarray) -> Path:
+    cv2.imwrite(str(p), im)
+    return p
+
+
+def feats(p: Path, side: int = 600):
+    return cc.features(p, side, {})
+
+
+def test_the_right_cover_matches_and_another_does_not(tmp_path):
+    seen = feats(save(tmp_path / "p.jpg", photo(cover(1))), 1024)
+    right = cc.match(seen, feats(save(tmp_path / "a.jpg", cover(1))), {})
+    wrong = cc.match(seen, feats(save(tmp_path / "b.jpg", cover(2))), {})
+    assert cc.sure(right, CFG) and not cc.sure(wrong, CFG)
+    half = feats(save(tmp_path / "h.jpg", photo(cover(1), 0.55)), 1024)
+    assert cc.match(half, feats(tmp_path / "a.jpg"), {}).points >= 20
+
+
+def test_two_covers_that_look_alike_settle_nothing():
+    m = cc.Match(80, .3, True, .3)
+    assert cc.choose([(m, "a"), (cc.Match(30, .3, True, .3), "b")], CFG)[1] == "a"
+    assert cc.choose([(m, "a"), (cc.Match(50, .3, True, .3), "b")], CFG) is None
+    assert cc.choose([(cc.Match(80, .3, False, .3), "behind")], CFG) is None
+
+
+@pytest.fixture
+def catalog():
+    con = sqlite3.connect(":memory:", check_same_thread=False)
+    con.executescript("""
+        create table masters (master_id integer primary key, artist, title, year, fmts);
+        create table releases (release_id integer primary key, master_id, artist, title, fmt);
+        create virtual table masters_fts using fts5(artist, title, content='masters',
+            content_rowid='master_id');
+        create virtual table releases_fts using fts5(artist, title, content='releases',
+            content_rowid='release_id');
+        insert into masters values (1,'The Comets','The Comets',1970,'LP'),
+            (2,'The Comets','Second Orbit',1972,'LP'), (3,'The Comets','A Single',1971,'7"'),
+            (4,'Comets On Fire','Blue',1990,'LP');
+        insert into releases values (11,1,'The Comets','The Comets','LP'),
+            (12,2,'The Comets','Second Orbit','LP'), (13,2,'The Comets','Second Orbit','LP'),
+            (14,null,'The Comets','Live Promo','LP');
+        insert into masters_fts(masters_fts) values ('rebuild');
+        insert into releases_fts(releases_fts) values ('rebuild');""")
+    return con
+
+
+def test_an_acts_albums_the_title_read_first_then_most_pressed(catalog):
+    got = cc.albums(catalog, "The Comets", {"LP"}, 5)
+    assert [g[3] for g in got][:2] == ["Second Orbit", "The Comets"]
+    assert "A Single" not in [g[3] for g in got] and "Blue" not in [g[3] for g in got]
+    assert cc.albums(catalog, "The Comets", {"LP"}, 5, "live promo copy")[0][3] == "Live Promo"
+    assert cc.albums(catalog, "Various", {"LP"}, 5) == []
+
+
+class Discogs:
+    def __init__(self):
+        self.asked = []
+
+    def master(self, i):
+        self.asked.append(("master", str(i)))
+        return {"images": [{"type": "primary", "uri": f"img:{i}"}]}
+
+    def release(self, i):
+        self.asked.append(("release", str(i)))
+        return {}
+
+
+def fetch(url):
+    return cv2.imencode(".jpg", cover(int(url.split(":")[1])))[1].tobytes()
+
+
+def crate(tmp_path, shown: int, title="The Comets", mid=1):
+    run = tmp_path / "jobs" / "j1" / "run"
+    run.mkdir(parents=True)
+    save(run / "crop_0001_0002.0s.jpg", photo(cover(shown)))
+    row = {"t": 2.04, "crop": "crop_0001_0002.0s.jpg", "kind": "master", "id": mid, "check": True,
+           "artist": "The Comets", "title": title, "why": ["no title read"], "store_price": 6.0}
+    (run / "ranked.json").write_text(json.dumps([row]))
+    (run / "predictions_vlm.json").write_text(json.dumps([{
+        "t": 2.04, "crop": row["crop"], "artist": "The Comets", "title": title, "master_id": mid,
+        "method": "vlm", "vlm_read": {"artist": "THE COMETS", "title": ""}}]))
+    return run
+
+
+def settle(run, con, tmp_path, client):
+    return cc.settle(run, con, client, {"LP"}, CFG, tmp_path / "covers", fetch, lambda s: None)
+
+
+def test_the_name_read_is_made_sure_with_one_request(tmp_path, catalog):
+    run, client = crate(tmp_path, 1), Discogs()
+    got = settle(run, catalog, tmp_path, client)
+    assert got[0]["master_id"] == 1 and got[0]["cover_ok"] >= 60
+    assert client.asked == [("master", "1")]
+    assert json.loads((run / cc.FILE).read_text())["2.0"]["same"] is True
+
+
+def test_the_cover_picks_the_right_album_and_the_row_keeps_its_place(tmp_path, catalog):
+    run = crate(tmp_path, 2)
+    got = settle(run, catalog, tmp_path, Discogs())
+    assert (got[0]["master_id"], got[0]["title"]) == (2, "Second Orbit")
+    priced = [{"t": 2.04, "kind": "master", "id": "2", "title": "Second Orbit", "check": False,
+               "value": 12.0, "score": 12.0, "store_price": None}]
+    assert cc.put_back(run, priced, got) == 1
+    row = json.loads((run / "ranked.json").read_text())[0]
+    assert (row["title"], row["check"], row["store_price"], row["t"]) == ("Second Orbit", False,
+                                                                          6.0, 2.04)
+
+
+def test_a_cover_nobody_knows_changes_nothing(tmp_path, catalog):
+    assert settle(crate(tmp_path, 9), catalog, tmp_path, Discogs()) == []
+
+
+def test_a_row_the_owner_ruled_on_is_left_alone(tmp_path, catalog):
+    run = crate(tmp_path, 2)
+    got = settle(run, catalog, tmp_path, Discogs())
+    with sqlite3.connect(tmp_path / "jobs.db") as db:
+        db.execute("create table ratings (job, rkey)")
+        db.execute("insert into ratings values ('j1', '2.0')")
+    priced = [{"kind": "master", "id": "2", "title": "Second Orbit", "check": False, "t": 2.04}]
+    assert cc.put_back(run, priced, got) == 0
+    assert settle(run, catalog, tmp_path, Discogs()) == []
+
+
+def test_a_matched_cover_leaves_no_doubt_about_the_name():
+    from crategoblin.price.confidence import confidence
+    assert confidence({"cover_ok": 80, "method": "vlm"}, 1, {"penalty": {}}) == (1.0, [])
