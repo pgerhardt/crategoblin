@@ -652,6 +652,7 @@ def cmd_covercheck(args: argparse.Namespace) -> int:
     client = discogs.Client(cfg["discogs"], ROOT / cfg["discogs"]["cache_dir"])
     allowed = cfg["formats"]["allowed"]
     con = catalog.connect(ROOT / cfg["catalog"]["db_path"], allowed)
+    ccfg["leave"] = (cfg.get("bins") or {}).get("sections") or []  # words on the dividers
     settled = covercheck.settle(run, con, client, set(allowed), ccfg, ROOT / ccfg["dir"],
                                 art.http_fetch, log=lambda s: print(s, flush=True))
     if not settled:

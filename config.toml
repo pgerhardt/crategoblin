@@ -363,6 +363,8 @@ text_matches = 4            # closest text matches compared
 albums = 15                 # albums of the act compared, title read first, then most pressed
 title_matches = 5           # closest by a title read, whoever it is filed under
 most = 30                   # covers compared per record
+by_words = 8                # and this many found by the rarest words printed, in any catalog field
+by_words_points = 40        # ... which must agree this much (wrong ones had 21, right ones 50 and up)
 workers = 4
 
 [behind]  # a record or divider behind, read in place of the one looked at (identify/behind.py, docs/behind-2026-12-16.md)

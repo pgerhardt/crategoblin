@@ -224,15 +224,21 @@ def candidates(con, e: dict, kinds: set[str], cfg: dict) -> list[tuple]:
     for act in acts:
         for c in albums(con, act, kinds, int(cfg.get("albums", 15)), text):
             add(*c)
-    out = dict(list(out.items())[: int(cfg.get("most", 30))])
-    if int(cfg.get("by_words", 0)):  # the rarest words on it, in any field: "SHURE TEST RECORD"
-        said = [str(d.get(k) or "") for d in (e.get(r) or {} for r in READS)
-                for k in ("artist", "title", "label", "other_text")]
-        for c in catalog.by_words(con, [e.get("artist"), e.get("title"), *said,
-                                        *str(e.get("ocr_text") or "").split(" | ")],
-                                  int(cfg["by_words"]), leave=cfg.get("leave") or ()):
-            add(c.kind, c.id, c.artist, c.title)
-    return list(out.values())
+    return list(out.values())[: int(cfg.get("most", 30))]
+
+
+def by_print(con, e: dict, cfg: dict) -> list[tuple]:
+    """More albums to compare: by the rarest words on the picture, in any field of the catalog
+    ("SHURE TEST RECORD"). The words may be a cover's that stands behind."""
+    from crategoblin.identify import catalog
+
+    if not int(cfg.get("by_words", 0)):
+        return []
+    said = [str(d.get(k) or "") for d in (e.get(r) or {} for r in READS)
+            for k in ("artist", "title", "label", "other_text")]
+    texts = [e.get("artist"), e.get("title"), *said, *str(e.get("ocr_text") or "").split(" | ")]
+    return [(c.kind, str(c.id), c.artist or "", c.title or "") for c in catalog.by_words(
+        con, texts, int(cfg["by_words"]), leave=cfg.get("leave") or ())]
 
 
 def check(photo: Path, names: list[tuple], covers: Covers, cfg: dict) -> tuple | None:
@@ -328,6 +334,7 @@ def settle(run: Path, con, client, kinds: set[str], cfg: dict, folder: Path,
     or the right album of the act. Writes run/covercheck.json: what was said of each row."""
     recs = json.loads((run / "ranked.json").read_text())
     preds, covers, out, said = predictions(run), Covers(client, folder, cfg, fetch), [], {}
+    listed = {(r.get("kind"), str(r.get("id"))) for r in recs if not r.get("check")}
     for r in doubted(recs, ruled(run)):
         e = preds.get(r["crop"])
         if not (run / r["crop"]).is_file() or (e is None and not r.get("artist")):
@@ -338,9 +345,15 @@ def settle(run: Path, con, client, kinds: set[str], cfg: dict, folder: Path,
         if r.get("kind") in ("master", "release"):  # the row's name: the ranking may have set it
             e.update(artist=r["artist"], title=r["title"], master_id=None, release_id=None)
             e[f"{r['kind']}_id"] = int(r["id"])
-        hit = check(run / r["crop"], candidates(con, e, kinds, cfg), covers, cfg)
+        names = candidates(con, e, kinds, cfg)
+        known = {n[:2] for n in names}
+        more = [n for n in by_print(con, e, cfg) if n[:2] not in known]
+        hit = check(run / r["crop"], names + more, covers, cfg)
         said[_rkey(r)] = None
-        if hit is None:
+        # found by its words alone: it must agree more, and when the crate has that album anyway
+        # it stands behind this one
+        if hit is None or (hit[1] in more and (
+                hit[0].points < int(cfg.get("by_words_points", 0)) or hit[1][:2] in listed)):
             continue
         m, (kind, rid, artist, title) = hit
         same = (r.get("kind"), str(r.get("id"))) == (kind, rid)

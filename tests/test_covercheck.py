@@ -256,3 +256,23 @@ def test_the_rarest_words_find_an_entry_whatever_field_they_are_in(tmp_path):
     assert ids("SHURE", "TEST", "RECORD") == [("release", 12)]
     assert ids("SHURE", "TEST", leave=["Test"]) == []  # a divider's tab behind it
     assert ids("VAPOR", "STEREO") == []  # one word says nothing
+
+
+def test_an_album_found_by_its_print_alone(tmp_path, catalog):
+    """Named by it, unless the crate lists that album anyway: then it stands behind this one."""
+    run = crate(tmp_path, 4, title="", mid=None)
+    row = json.loads((run / "ranked.json").read_text())[0] | {"kind": "read", "artist": "",
+                                                               "id": "t20"}
+    (run / "ranked.json").write_text(json.dumps([row]))
+    (run / "predictions_vlm.json").write_text(json.dumps([{
+        "t": 2.04, "crop": row["crop"], "ocr_text": "COMETS | BURNING FIRE"}]))
+
+    def names(**kw):
+        got = cc.settle(run, catalog, Discogs(), {"LP"}, {**CFG, "by_words": 8, **kw},
+                        tmp_path / "covers", fetch, lambda s: None)
+        return [e["master_id"] for e in got]
+
+    assert names() == [4] and names(by_words=0) == [] and names(by_words_points=9999) == []
+    other = {**row, "t": 9.0, "kind": "master", "id": "4", "check": False, "crop": "x.jpg"}
+    (run / "ranked.json").write_text(json.dumps([row, other]))
+    assert names() == []
