@@ -54,6 +54,7 @@ struct CrateRecord: Decodable, Identifiable, Equatable {
     let thin: Bool
     let thumb: String
     let url: String
+    let own: String?   // "You own this" / "You own this album" / "" (newer boxes)
 }
 
 struct CrateState: Decodable {

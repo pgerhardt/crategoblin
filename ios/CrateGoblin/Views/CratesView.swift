@@ -11,6 +11,14 @@ struct CratesView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    NavigationLink {
+                        WebTab(path: "/mine").navigationTitle("My records")
+                            .navigationBarTitleDisplayMode(.inline)
+                    } label: {
+                        Label("My records", systemImage: "opticaldisc")
+                    }
+                }
                 if !live.finds.isEmpty {
                     Section("Finds this visit") {
                         ForEach(live.finds) { r in
@@ -37,6 +45,9 @@ struct CratesView: View {
                                         Text(r.title ?? "?").lineLimit(1)
                                         Text(r.check ? "check this one" : (r.artist ?? ""))
                                             .font(.caption).foregroundStyle(.secondary)
+                                        if let own = r.own, !own.isEmpty {
+                                            Text(own).font(.caption.bold()).foregroundStyle(.green)
+                                        }
                                     }
                                     Spacer()
                                     if !r.badge.isEmpty { Text(r.badge).font(.caption.bold()) }
