@@ -28,7 +28,7 @@ NOBODY = {"", "various", "various artists", "unknown", "unknown artist", "no art
 class Match:
     points: int = 0       # matching points that agree on one flat cover
     area: float = 0.0     # share of the picture that cover fills
-    centre: bool = False  # the middle of the picture lies on it
+    centre: bool = False  # it lies across the middle of the picture
     spread: float = 0.0   # share of the cover those points span (a logo alone spans little)
 
 
@@ -80,7 +80,8 @@ def match(photo, cover, cfg: dict) -> Match:
         return Match()
     spread = float(cv2.contourArea(cv2.convexHull(src[on]))) / (h * w)
     return Match(points, round(area, 3),
-                 cv2.pointPolygonTest(box, (pw / 2, ph / 2), False) >= 0, round(spread, 3))
+                 any(cv2.pointPolygonTest(box, (pw / 2, ph * y), False) >= 0
+                     for y in (0.35, 0.5, 0.65)), round(spread, 3))
 
 
 def albums(con, artist: str, kinds: set[str], cap: int, read: str = "") -> list[tuple]:
@@ -156,13 +157,24 @@ def sure(m: Match, cfg: dict) -> bool:
 
 
 def choose(found: list[tuple[Match, tuple]], cfg: dict) -> tuple[Match, tuple] | None:
-    """The album whose cover is in the picture: sure, and clearly ahead of every other."""
-    found = sorted(found, key=lambda f: -f[0].points)
-    if not found or not sure(found[0][0], cfg):
+    """The album whose cover is in the picture: sure, and clearly ahead of every other. Of
+    covers that match alike (an album entered twice, a reissue) the name read, the first in
+    `found`, wins; else they must be one title; else nothing is said."""
+    from crategoblin.identify import catalog
+
+    if not found:
         return None
-    if len(found) > 1 and found[1][0].points * float(cfg.get("lead", 2.0)) > found[0][0].points:
-        return None  # two covers that look alike: say nothing
-    return found[0]
+    best = max(found, key=lambda f: f[0].points)
+    if not sure(best[0], cfg):
+        return None
+    lead = float(cfg.get("lead", 2.0))
+    near = [f for f in found if f[0].points * lead > best[0].points]
+    if found[0] in near and sure(found[0][0], cfg):
+        return found[0]
+    title = catalog.normalize(best[1][3])
+    if all(fuzz.ratio(title, catalog.normalize(f[1][3])) >= 85 for f in near):
+        return best
+    return None
 
 
 def reads(e: dict) -> tuple[list[str], str]:
@@ -298,6 +310,23 @@ def settle(run: Path, con, client, kinds: set[str], cfg: dict, folder: Path,
     log(f"covers compared for {len(said)} unsure records: {n} names confirmed, "
         f"{len(out) - n} albums found by their cover")
     return out
+
+
+def remember(run: Path, settled: list[dict]) -> None:
+    """The settled names in the run's own predictions, so a later pricing keeps them."""
+    from crategoblin.identify.ruled import NAMES
+
+    f = next((run / n for n in NAMES if (run / n).exists()), None)
+    if f is None:  # a live crate: its rows are the record
+        return
+    keep = ruled(run)
+    new = {e["crop"]: {k: v for k, v in e.items() if k != "row"} for e in settled
+           if e["row"] not in keep}
+    preds = [{**new[e["crop"]], "t": e["t"]} if e.get("crop") in new else e
+             for e in json.loads(f.read_text())]
+    tmp = f.with_name(f.name + ".tmp")
+    tmp.write_text(json.dumps(preds, indent=1))
+    tmp.replace(f)
 
 
 def put_back(run: Path, priced: list[dict], settled: list[dict]) -> int:

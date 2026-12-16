@@ -641,6 +641,7 @@ def cmd_covercheck(args: argparse.Namespace) -> int:
     cfg, run = config.load(), Path(args.run_dir)
     ccfg = cfg.get("cover_check") or {}
     if not ccfg.get("enabled"):
+        (run / covercheck.FILE).write_text("{}")
         print("cover check: off")
         return 0
     load_env(ROOT / ".env")
@@ -663,6 +664,7 @@ def cmd_covercheck(args: argparse.Namespace) -> int:
                                      no_liquidity=False, no_guard=False, limit=None, video=None))
     if rc == 0:
         n = covercheck.put_back(run, json.loads((tmp / "ranked.json").read_text()), settled)
+        covercheck.remember(run, settled)
         print(f"cover check: {n} records made sure")
     shutil.rmtree(tmp, ignore_errors=True)
     return rc
