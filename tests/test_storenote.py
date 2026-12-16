@@ -195,16 +195,16 @@ def test_live_naming_reads_stickers_without_the_model_and_the_rest_after_the_cra
     ran = []
     monkeypatch.setattr(live.subprocess, "run", lambda cmd, **kw: ran.append(cmd[3]))
     live.extras(SimpleNamespace(run_dir=lambda j: tmp_path))(SimpleNamespace(id="x", kind="lp"))
-    assert ran == ["storenotes", "likely", "keepers", "variants", "art"]
+    assert ran == ["bins", "storenotes", "likely", "keepers", "variants", "art"]
     ran.clear()
     live.extras(SimpleNamespace(run_dir=lambda j: tmp_path))(SimpleNamespace(id="x", kind="45"))
-    assert ran[:2] == ["storenotes", "onlabel"]
+    assert ran[:3] == ["bins", "storenotes", "onlabel"]
 
 
 def test_every_command_after_a_live_crate_runs_its_function(monkeypatch, tmp_path):
     from crategoblin import cli
 
-    for step in ("storenotes", "onlabel", "likely", "keepers", "variants", "art"):
+    for step in ("bins", "storenotes", "onlabel", "likely", "keepers", "variants", "art"):
         called = []
         monkeypatch.setattr(cli, f"cmd_{step}", lambda a, called=called: called.append(a) or 0)
         assert cli.main([step, str(tmp_path)]) == 0 and len(called) == 1, step

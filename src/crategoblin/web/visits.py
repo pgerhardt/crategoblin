@@ -13,6 +13,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from crategoblin.identify import bins
 from crategoblin.web.store import Job, Store
 
 SCHEMA = """
@@ -190,7 +191,9 @@ class Visits:
             seen.add(same)
             kept.append((job, label))
         crates = kept
-        return [Crate(j, i + 1, label) for i, (j, label) in enumerate(crates)]
+        # a crate without a name of the person's own goes by the shop's divider ("Rock G-M")
+        return [Crate(j, i + 1, label or bins.load(self.s.run_dir(j.id)))
+                for i, (j, label) in enumerate(crates)]
 
     def hidden(self, vid: str) -> list[Job]:
         """Clips in this visit too short to be a crate."""
