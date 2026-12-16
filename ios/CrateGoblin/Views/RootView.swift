@@ -35,7 +35,10 @@ struct RootView: View {
         .onChange(of: tab) { _, now in
             Task { await countWaiting() }
             // the camera runs only on the Record tab (and while a crate is being filmed)
-            if now == "record" { live.camera.start() } else if !live.camera.recording {
+            if now == "record" {
+                live.camera.start()
+                Task { await live.connect() }  // notices a visit ended on the web
+            } else if !live.camera.recording {
                 live.camera.stop()
             }
         }

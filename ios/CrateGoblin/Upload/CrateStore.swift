@@ -27,6 +27,8 @@ struct Crate: Codable, Identifiable, Equatable {
     var videoSent: Int = 0
     var videoDone = false
     var lastError: String?
+    /// false until the box was asked which visit is open (nil: older crates, done)
+    var visitChecked: Bool?
 
     var pending: Int { stills.filter { !$0.sent }.count }
     var label: String { n.map { "Crate \($0)" } ?? "Crate" }
