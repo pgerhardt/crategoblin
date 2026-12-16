@@ -821,7 +821,7 @@ def cmd_bins(args: argparse.Namespace) -> int:
 
 def cmd_untitled(args: argparse.Namespace) -> int:
     """Which covers without a title are none to look at again (web/untitled.py)."""
-    from crategoblin.identify import dividers, ocr, vlm
+    from crategoblin.identify import catalog, covercheck, dividers, ocr, vlm
     from crategoblin.web import untitled
 
     cfg, run = config.load(), Path(args.run_dir)
@@ -835,8 +835,17 @@ def cmd_untitled(args: argparse.Namespace) -> int:
                          **cfg["unnamed"], "fill_hole": False}, run / "vlm_cache")
     recs = json.loads((run / "ranked.json").read_text())
     dividers.annotate(run, recs, True)
+    ccfg, allowed = cfg["cover_check"], cfg["formats"]["allowed"]
+    con = catalog.connect(ROOT / cfg["catalog"]["db_path"], allowed)
+
+    def its_cover(p: Path, r: dict) -> bool:
+        name, own = (r["kind"], str(r["id"]), r["artist"], r["title"]), catalog.normalize(r["title"])
+        others = [a for a in covercheck.albums(con, r["artist"], set(allowed), int(ccfg["albums"]))
+                  if catalog.normalize(a[3]) != own]  # not another entry of the same album
+        return covercheck.strip_of(p, name, others, ROOT / ccfg["dir"], ccfg)
+
     out = untitled.look(run, recs, ocr._load_cache(run / ocr.CACHE_NAME), client,
-                        cfg.get("untitled") or {})
+                        cfg.get("untitled") or {}, its_cover)
     client.save()
     print(f"covers without a title left out: {out}")
     return 0

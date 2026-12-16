@@ -11,11 +11,13 @@ a title we could read", and the line opens their pictures. [web] untitled_line t
   by the model and the two pictures line up. The model alone says yes to another Stones album too.
   Or a record with a title within seconds of it is the same, asked both ways round (the Kinks'
   Sleepwalker read as "Les Walker" a second later);
-- "self": the name is the act's and most of the cover can be seen: there is no other title to show.
+- "self": the name is the act's and most of the cover can be seen, or the strip
+  that shows is on the catalog cover of that album: there is no other title to show.
 """
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 FILE = "untitled.json"
@@ -58,8 +60,8 @@ def load(run: Path) -> dict[str, str]:
         return {}
 
 
-def look(run: Path, recs: list[dict], lines: dict[str, list[dict]], client, cfg: dict
-         ) -> dict[str, str]:
+def look(run: Path, recs: list[dict], lines: dict[str, list[dict]], client, cfg: dict,
+         its_cover: Callable[[Path, dict], bool] = lambda p, r: False) -> dict[str, str]:
     """{crop: why it is left out} for the crate's covers without a title, kept in run/untitled.json."""
     import tempfile
 
@@ -116,7 +118,8 @@ def look(run: Path, recs: list[dict], lines: dict[str, list[dict]], client, cfg:
             out[r["crop"]] = "wall"
         elif again(r, p, act):
             out[r["crop"]] = "again"
-        elif set(_tell(r.get("title"))) == act and ask(p, SEEN, "seen") == "most":
+        elif set(_tell(r.get("title"))) == act and (
+                ask(p, SEEN, "seen") == "most" or its_cover(p, r)):
             out[r["crop"]] = "self"
     tmp = run / (FILE + ".tmp")
     tmp.write_text(json.dumps(out, indent=1))

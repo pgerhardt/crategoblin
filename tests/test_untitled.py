@@ -84,3 +84,12 @@ def test_what_is_no_cover_to_look_at_again(tmp_path, monkeypatch):
         assert go([{**kinks, "t": r["t"] - 9}, r], same=True, **bare) == {}   # too long before
         unread = {**kinks, "check": True, "why": ["title not read"]}
         assert go([unread, r], same=True, **bare) == {}                       # that has none either
+
+    # only a strip of it shows, and that is on the album's own catalog cover
+    flash = row(66.2, "Quarterflash", ["name only"], title="Quarterflash", crop="i.jpg")
+    Image.new("RGB", (40, 60)).save(tmp_path / "i.jpg")
+    for yes in (True, False):
+        got = U.look(tmp_path, [flash], {}, Model(**bare), {}, lambda p, r, yes=yes: yes)
+        assert got == ({"i.jpg": "self"} if yes else {})
+    other = {**flash, "title": "Take Another Picture"}
+    assert U.look(tmp_path, [other], {}, Model(**bare), {}, lambda p, r: True) == {}
