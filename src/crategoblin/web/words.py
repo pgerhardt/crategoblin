@@ -42,13 +42,20 @@ W = {
     "search": "Search", "search_ph": "Artist, title, song or number",
     "search_hint": "Looks through every record in every crate you filmed.",
     "search_songs": "Has that song",
-    "save": "Save", "undo": "Undo", "bought": "Bought", "price_paid": "Price paid (optional)", "mine": "My records",
+    "save": "Save", "undo": "Undo", "edit": "Edit", "bought": "Bought", "price_paid": "Price paid (optional)", "mine": "My records",
     "paid": "Paid", "worth": "Worth now",
-    "mine_empty": "Nothing yet. Open a record and tap Bought.",
+    "mine_empty": "Nothing yet. Open a record and tap Bought, or add one you own.",
+    "mine_add": "Add a record I own", "mine_ph": "Artist, title or catalog number",
+    "mine_hint": "A catalog number finds the exact pressing; a name finds the album.",
+    "mine_as_typed": "Add it as typed", "mine_day": "Date (optional)",
+    "mine_from": "Where from (optional)", "mine_remove": "Remove from My records",
+    "mine_discogs": "Also in your Discogs collection",
+    "own_this": "You own this", "own_album": "You own this album",
     "worth_note": "Worth is the lowest Discogs asking price, or a price from sales where you "
                   "chose the pressing, as last looked up. With no copy to go by it is what "
-                  "Discogs suggests for a copy in very good condition, the lowest counted. Unsure "
-                  "names are left out of the total.",
+                  "Discogs suggests for a copy in very good condition, the lowest counted. Until "
+                  "the pressing is settled the cheaper one counts. Unsure names are left out of "
+                  "the total.",
     "by_more": "Everything by", "by_none": "Nothing by this artist in your crates.",
     "by_not_here": "Nothing by this artist here.",
     "by_seen": "The name was read on these, but the app is not sure of the record:",

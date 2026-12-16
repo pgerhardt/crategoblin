@@ -1,15 +1,15 @@
 {% extends "base.html" %}
-{% from "_ui.html" import gear, stepper, sources, by with context %}
+{% from "_ui.html" import gear, mine_link, stepper, sources, by with context %}
 {% block title %}Review · {{ heading }} · crategoblin{% endblock %}
 {% block body %}
 {% if queue %}
-<header class="top rv-top">{% if back %}<a class="back" href="{{ back }}" aria-label="Back">‹</a>{% endif %}<h1>{{ w.review }}{% if heading %} · {{ heading }}{% endif %}</h1>{% if not back %}{{ gear() }}{% endif %}
+<header class="top rv-top">{% if back %}<a class="back" href="{{ back }}" aria-label="Back">‹</a>{% endif %}<h1>{{ w.review }}{% if heading %} · {{ heading }}{% endif %}</h1>{% if back %}{{ mine_link() }}{% else %}{{ gear() }}{% endif %}
   <span class="count" id="rv-progress" aria-live="polite">{% if show %}{{ cards|length }}{% if show == "six" %} {{ w.six_n }}{% endif %}{% else %}{{ n_ask }} {{ w.to_review_n }}{% endif %}</span></header>
 <nav class="chips" aria-label="Which records">{% set sep = "&" if "?" in base else "?" %}<a href="{{ base }}"{% if not show %} aria-current="true"{% endif %}>{{ w.to_review }}</a>{% if n_likely or show == "six" %}<a href="{{ base }}{{ sep|safe }}show=six"{% if show == "six" %} aria-current="true"{% endif %}>{{ w.six_go }} ({{ n_likely }})</a>{% endif %}{% if n_rest or show in ("rest", "unnamed") %}<a href="{{ base }}{{ sep|safe }}show=rest"{% if show in ("rest", "unnamed") %} aria-current="true"{% endif %}>{{ w.rv_rest }} ({{ n_rest }})</a>{% endif %}{% if n_held or show == "held" %}<a href="{{ base }}{{ sep|safe }}show=held"{% if show == "held" %} aria-current="true"{% endif %}>{{ w.rv_held }}</a>{% endif %}<a href="{{ base }}{{ sep|safe }}show=done"{% if show == "done" %} aria-current="true"{% endif %}>{{ w.rv_done }}</a></nav>
 {% if show == "rest" %}<p class="quiet">{{ w.rv_rest_why }}{% if visit %} <a href="/review?visit={{ visit.id }}&show=all">{{ w.rv_all }}</a>{% endif %}</p>{% endif %}
 {% if not cards %}<p class="quiet">{% if show == "six" %}{{ w.six_none }}{% elif show == "held" %}{{ w.rv_none_held }}{% elif show == "done" %}{{ w.rv_none_done }}{% elif show %}{{ w.rv_none_unnamed }}{% else %}{{ w.rv_none_waiting }}{% endif %}</p>{% endif %}
 {% else %}
-<header class="top rv-top"><a class="back" href="{{ back }}" aria-label="Back">‹</a><h1>Review · {{ heading }}</h1>
+<header class="top rv-top"><a class="back" href="{{ back }}" aria-label="Back">‹</a><h1>Review · {{ heading }}</h1>{{ mine_link() }}
   <span class="count" id="rv-progress" aria-live="polite">{{ cards|selectattr("verdict")|list|length }} of {{ cards|length }}</span></header>
 <nav class="chips" aria-label="Which records"><a href="{{ base }}"{% if only != 'unsure' and not at %} aria-current="true"{% endif %}>All</a><a href="{{ base }}?only=unsure"{% if only == 'unsure' %} aria-current="true"{% endif %}>{{ w.to_review }}</a>{% if at %}<a aria-current="true">Picked</a>{% endif %}</nav>
 {% if not cards %}<p class="quiet">Nothing to review here.</p>{% endif %}

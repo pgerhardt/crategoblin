@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_ui.html" import mine_link with context %}
 {% block title %}{{ card.v|vname }} · crategoblin{% endblock %}
 {% block body %}
 {#- One screen for a visit, live (the Dig tab) or past: header, sub-line, the capture
@@ -6,7 +7,7 @@
 {% set v = card.v %}
 <header class="top visit-top"{% if live %} data-live{% endif %}><a class="back" href="/visits" data-up="visits" aria-label="{{ w.visits }}">‹</a>
   <h1>{{ v|vname }}</h1>{% if live %}<form method="post" action="/visits/{{ v.id }}/end"><button class="ghost">{{ w.end_visit }}</button></form>{% endif %}
-  <details class="menu"><summary aria-label="{{ w.more }}">⋯</summary>
+  {{ mine_link() }}<details class="menu"><summary aria-label="{{ w.more }}">⋯</summary>
     <div class="menu-box">
       <form method="post" action="/visits/{{ v.id }}/name" data-save><label class="quiet" for="vname">{{ w.rename }}</label><input id="vname" name="name" value="{{ v.name }}" maxlength="80" placeholder="Store name" enterkeyhint="done"></form>
       {% if others %}<form method="post" action="/visits/{{ v.id }}/store" data-save><label class="quiet" for="same-store">{{ w.same_store }}</label> <select id="same-store" name="to"><option value=""{% if not same_store %} selected{% endif %}>Found automatically</option><option value="-"{% if same_store == '-' %} selected{% endif %}>A store of its own</option>{% for o in others %}<option value="{{ o.id }}"{% if same_store == o.id %} selected{% endif %}>{{ o|vname }} · {{ o.started|when }}</option>{% endfor %}</select></form>{% endif %}

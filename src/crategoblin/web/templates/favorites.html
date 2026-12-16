@@ -1,8 +1,9 @@
 {% extends "base.html" %}
+{% from "_ui.html" import mine_link with context %}
 {% from "_ui.html" import gear %}
 {% block title %}{{ w.favorites }} · crategoblin{% endblock %}
 {% block body %}
-<header class="top"><a class="back" href="/finds" aria-label="Back">‹</a><h1>{{ w.favorites }}{% if visit %} · {{ visit|vname }}{% endif %}</h1><span class="count">{{ rows|length }}</span></header>
+<header class="top"><a class="back" href="/finds" aria-label="Back">‹</a><h1>{{ w.favorites }}{% if visit %} · {{ visit|vname }}{% endif %}</h1><span class="count">{{ rows|length }}</span>{{ mine_link() }}</header>
 {% if rows %}<p><button type="button" class="play-list" data-play-list="main .list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>{{ w.play }}</button></p>{% endif %}
 <div class="list">
 {% for x in rows %}{% set r = x.r %}

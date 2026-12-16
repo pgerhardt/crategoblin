@@ -1,0 +1,3 @@
+<label>{{ w.price_paid }} <span class="sh-dollar">$<input type="number" name="price" min="0" max="{{ most }}" step="0.01" inputmode="decimal" value="{{ "%.2f"|format(b.price) if b and b.price is not none else "" }}" placeholder="0.00" autocomplete="off"></span></label>
+  <label>{{ w.mine_day }}<input type="date" name="day" value="{{ b.iso if b else "" }}"></label>
+  <label>{{ w.mine_from }}<input name="store" maxlength="80" value="{{ b.store if b else "" }}" autocomplete="off"></label>

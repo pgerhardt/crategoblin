@@ -37,6 +37,7 @@ class ForYou:
         self._lock = threading.Lock()
         self._memo: dict[str, tuple[float, foryou.Profile | None]] = {}
         self._info: dict[str, dict] = {}
+        self._owned: dict[str, list[dict]] = {}
 
     @property
     def on(self) -> bool:
@@ -51,12 +52,16 @@ class ForYou:
             at, prof = self._memo.get(owner, (0.0, None))
             if time.time() - at < ttl:
                 return prof
-            prof = self._load()
+            prof = self._load(owner)
             # a failed read is tried again after a few minutes, not on every page
             self._memo[owner] = (time.time() - (ttl - 300 if prof is None else 0), prof)
             return prof
 
-    def _load(self) -> foryou.Profile | None:
+    def collection(self, owner: str) -> list[dict]:
+        """The person's Discogs collection as Discogs lists it, the latest added first."""
+        return self._owned.get(owner, []) if self.profile(owner) else []
+
+    def _load(self, owner: str) -> foryou.Profile | None:
         c = self.client
         age = float(self.quest.get("refresh_hours", 24)) / 24
         try:
@@ -67,6 +72,7 @@ class ForYou:
         except (DiscogsError, OSError, KeyError, ValueError) as e:
             print(f"for you: lists not read ({type(e).__name__})", flush=True)
             return None
+        self._owned[owner] = sorted(owned, key=lambda e: str(e.get("date_added") or ""), reverse=True)
         return foryou.Profile.build(owned, wants)
 
     def _pages(self, path: str, key: str, age: float) -> list[dict]:

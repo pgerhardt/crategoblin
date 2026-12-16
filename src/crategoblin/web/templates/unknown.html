@@ -1,7 +1,8 @@
 {% extends "base.html" %}
+{% from "_ui.html" import mine_link with context %}
 {% block title %}Unknown covers · crategoblin{% endblock %}
 {% block body %}
-<header class="top"><a class="back" href="/settings" aria-label="Settings">‹</a><h1>Unknown covers</h1><span class="count">{{ rows|length }}</span></header>
+<header class="top"><a class="back" href="/settings" aria-label="Settings">‹</a><h1>Unknown covers</h1><span class="count">{{ rows|length }}</span>{{ mine_link() }}</header>
 {% if not rows %}<p class="quiet">None yet. Save one from a record that was "not found on Discogs", or one you marked wrong on the Review page.</p>{% endif %}
 <div class="list">
 {% for u in rows %}

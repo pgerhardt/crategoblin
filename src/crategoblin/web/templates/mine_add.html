@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_ui.html" import gear with context %}
+{% block title %}{{ w.mine_add }} · crategoblin{% endblock %}
+{% block body %}
+<header class="top"><a class="back" href="/mine" aria-label="Back">‹</a><h1>{{ w.mine_add }}</h1>{{ gear() }}</header>
+{% if pick %}
+<div class="mine-pick"><img src="/art/{{ pick.release_id }}/0?t=1" alt="" width="72" height="72" onerror="this.remove()"><div><b>{{ pick.title }}</b><span>{{ pick.artist }}</span><span class="quiet">{{ "The album, pressing not said" if pick.master else pick.line }}</span>{% if pick.own %}<span class="own">{{ pick.own }} already</span>{% endif %}</div></div>
+<form class="mine-form" method="post" action="/mine/add"><input type="hidden" name="ref" value="{{ pick.ref }}">{% if s45 %}<input type="hidden" name="s45" value="1">{% endif %}
+  {% include "_mine_form.html" %}
+  <button>{{ w.save }}</button></form>
+<p><a class="quiet-link" href="/mine/add?{{ {"q": q, "s45": s45}|urlencode }}">Not this one</a></p>
+{% else %}
+<form class="finder" action="/mine/add" method="get" role="search"><input type="search" name="q" value="{{ q }}" maxlength="200" placeholder="{{ w.mine_ph }}" aria-label="{{ w.mine_ph }}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><button>{{ w.search }}</button>
+  <label class="mine-45"><input type="checkbox" name="s45" value="1"{% if s45 %} checked{% endif %}> It's a 45</label></form>
+{% if not q %}<p class="quiet">{{ w.mine_hint }}</p>{% endif %}
+{% if q %}<div class="list hits">{% for c in found %}<a class="rec" href="{{ c.go }}"><span class="sum"><img class="th" src="/art/{{ c.release_id }}/0?t=1" alt="" loading="lazy" width="48" height="48" onerror="this.style.visibility='hidden'"><span class="names"><span class="title">{{ c.title }}</span><span class="artist">{{ c.artist }}</span><span class="where">{% if c.own %}<span class="own">{{ c.own }} · </span>{% endif %}{% if c.master %}{{ "Album" if not s45 else "Single" }}{% if c.year %} · {{ c.year }}{% endif %}{% if c.pressings > 1 %} · {{ c.pressings }} pressings{% endif %}{% else %}{{ c.line }}{% endif %}</span></span></span></a>{% else %}<p class="quiet">Nothing like “{{ q }}” on Discogs.</p>{% endfor %}</div>
+<details class="mine-typed"><summary>{{ w.mine_as_typed }}: “{{ q }}”</summary><form class="mine-form" method="post" action="/mine/add"><input type="hidden" name="name" value="{{ q }}">
+  {% include "_mine_form.html" %}
+  <button>{{ w.save }}</button></form></details>{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,7 +1,8 @@
 {% extends "base.html" %}
+{% from "_ui.html" import mine_link with context %}
 {% from "_ui.html" import first_pic %}
 {% block body %}
-<header class="top"><h1>crategoblin</h1></header>
+<header class="top"><h1>crategoblin</h1>{{ mine_link() }}</header>
 
 <label class="pick" id="pick">
   <input type="file" accept="video/*" id="file" multiple hidden>
