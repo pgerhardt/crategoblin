@@ -355,6 +355,7 @@ class Live:
         there was nothing to do. Several workers may call this at once: each takes stills
         no other worker holds."""
         runner = runner or self.runners[0]
+        later: list[tuple[Job, list[dict]]] = []
         for job in self.jobs():
             with self._lock:
                 st = self._state(job.id)
@@ -362,12 +363,11 @@ class Live:
                 held = self._inflight.setdefault(job.id, set())
                 todo = [s for s in self._stills(job.id)
                         if s["seq"] not in done and s["seq"] not in held][: self.batch_max]
-                spares = self.spares.all(job.id) if not todo else []
-                if spares and not any(q >= ALT for q in held):
-                    # second pictures: after every first one, few at a time, on one worker, so
-                    # the next record never waits for them
-                    todo = [s for s in spares if s["seq"] not in done][: self.spares.batch]
-                closing = (not todo and not held and not st.get("unpriced")
+                spares = [s for s in self.spares.all(job.id) if s["seq"] not in done
+                          and s["seq"] not in held] if not todo else []
+                if spares:
+                    later.append((job, spares))
+                closing = (not todo and not held and not spares and not st.get("unpriced")
                            and not self._closed(job.id))
                 if todo:
                     held.update(s["seq"] for s in todo)
@@ -392,6 +392,29 @@ class Live:
                     (self.dir(job.id) / "closing").touch()
                 self._close(job)
                 return True
+        return self._second(later, runner)
+
+    def _second(self, later: list[tuple[Job, list[dict]]], runner: BatchRunner) -> bool:
+        """Read second pictures: only while no picture of any crate is being read, a few at a
+        time, so the next record finds the other workers free. (2026-12-16: spares read beside
+        first pictures cost those 2 to 4 seconds.)"""
+        for job, spares in later:
+            with self._lock:
+                if any(self._inflight.values()):
+                    return False
+                done = set(self._state(job.id).get("done", []))
+                todo = [s for s in spares if s["seq"] not in done][: self.spares.batch]
+                if not todo:
+                    continue
+                self._inflight.setdefault(job.id, set()).update(s["seq"] for s in todo)
+                n = max(int(self._state(job.id).get("batches", 0)), self._numbered.get(job.id, 0)) + 1
+                self._numbered[job.id] = n
+            try:
+                self._batch(job, todo, n, runner)
+            finally:
+                with self._lock:
+                    self._inflight.get(job.id, set()).difference_update(s["seq"] for s in todo)
+            return True
         return False
 
     def price_step(self, runner: BatchRunner) -> bool:

@@ -41,6 +41,10 @@ or gone within 0.3 s). 21 records get a sure name while filming that they had no
 today none is fixed, nor is Ry Cooder's, and Foreign Tongues has no second frame: what hides them
 is there in every frame.
 
+Spares never hold up the next record: they are read two at a time
+(`second_batch`) and only while no picture of any crate is being read, so mostly in the pauses and
+right after the crate. Read beside first pictures they cost those 2 to 5 seconds in the replay.
+
 A crate that is over waits `second_wait` seconds for the spares it asked for, only when its phone
 has sent one before.
 
@@ -59,3 +63,8 @@ So `near_find = 0.7`: those 14 rows are priced right after the possible finds. T
 under $10 cost the others a short wait and are shown as what they are, "~$7": nothing says find
 until the full price does.
 
+## Seen on the way, not changed
+
+Six Christmas LPs of crate 8 carry $16 on the live list: the price on Tarkus, whose cover stands
+behind them in every picture. `own_sticker` would catch them, and also an unread sticker's right
+price now and then (Stormwatch, $8); using it on first pictures needs its own measurement.
