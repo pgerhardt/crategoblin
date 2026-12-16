@@ -28,6 +28,9 @@ struct CaptureView: View {
             }
         }
         .environment(\.colorScheme, .dark)  // this tab only, not the whole window
+        .toolbarBackground(.black, for: .tabBar)  // and a dark tab bar while it shows
+        .toolbarBackground(.visible, for: .tabBar)
+        .toolbarColorScheme(.dark, for: .tabBar)
         .task {
             _ = await AVCaptureDevice.requestAccess(for: .video)
             live.camera.configure(quality: settings.quality, lens: settings.lens)
