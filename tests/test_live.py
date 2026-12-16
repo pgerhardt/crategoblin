@@ -614,8 +614,10 @@ class Pricer:
         self.quick, self.full, self.did = quick, full, []
 
     def _rows(self, batch, table):
-        return [{**table[int(p["crop"].split("_")[1])], "t": p["t"], "crop": p["crop"]}
-                for p in json.loads((batch / "predictions.json").read_text())]
+        f = batch / "predictions_vlm.json"
+        f = f if f.exists() else batch / "predictions.json"
+        return [{**table[int(p["crop"][5:9])], "t": p["t"], "crop": p["crop"]}
+                for p in json.loads(f.read_text())]
 
     def rough(self, job, batch):
         self.did.append(("rough", batch.name))
@@ -735,3 +737,199 @@ def test_a_worker_does_not_hoard_memory_per_thread(tmp_path, monkeypatch):
     r = Resident({"web": {}}, cmd=[sys.executable, "-c",
                                    "import os; print(os.environ.get('MALLOC_ARENA_MAX'))"])
     assert r._start().communicate()[0].strip() == "2"
+
+
+def spare_batches(reads):
+    """A naming worker that reads spares: {seq: (title or "", price on the sticker)}."""
+    def run(job, batch):
+        preds = json.loads((batch / "predictions.json").read_text())
+        notes, lines = {}, {}
+        for p in preds:
+            title, price = reads.get(int(p["crop"][5:9]), ("", None)) if "b_" in p["crop"] else ("", None)
+            if title:
+                p.update(artist="Ry Cooder", title=title, master_id=77, method="vlm", score=100,
+                         ocr_text=f"RY COODER {title}")
+            if price:
+                notes[p["crop"]] = {"price": price, "notes": []}
+                lines[p["crop"]] = [{"text": title, "box": [0.6, 0.5, 0.8, 0.52]},
+                                    {"text": f"${price:.0f}", "box": [0.8, 0.54, 0.9, 0.56]}]
+        (batch / "predictions_vlm.json").write_text(json.dumps(preds))
+        (batch / "storenotes.json").write_text(json.dumps(notes))
+        (batch / "ocr_cache_v2.json").write_text(json.dumps(lines))
+        return []
+    return run
+
+
+def spare(c, job, seq, t, **more):
+    return c.post(f"/api/live/crates/{job}/stills", params={"seq": seq, "t": t, "sharp": 9, "alt": 1, **more},
+                  content=JPEG, headers={"Content-Type": "image/jpeg"})
+
+
+def test_a_record_that_needs_another_picture_is_asked_for_and_settled_by_it(tmp_path):
+    app, c, _ = make(tmp_path)
+    live = app.state.live
+    live.spares.on = True
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    unsure = {"check": True, "why": ["no title read"]}
+    full = {0: row("Got Rhythm", 1.0, **unsure), 1: row("Plain", 3.0, store_unread=True), 2: row("Sure", 2.0),
+            3: row("Ruled", 1.0, **unsure)}
+    p = Pricer({}, full)
+    live.pricers = [p]
+    for n in range(4):
+        still(c, job, n, 10.0 * n)
+    while live.step(lambda j, b: []):
+        pass
+    while live.price_step(p):
+        pass
+    c.post(f"/jobs/{job}/rate", data={"rkey": "30.0", "verdict": "1"})
+    got = c.get(f"/api/live/crates/{job}").json()
+    assert got["want"] == [{"seq": 0, "why": "title not read"}, {"seq": 1, "why": "price sticker not read"}]
+    assert {r["title"]: r["seq"] for r in got["records"]} == {"Got Rhythm": 0, "Plain": 1, "Sure": 2, "Ruled": 3}
+    for n, new in ((0, True), (0, False), (1, True), (2, True)):  # 2 was never asked for: taken too
+        assert spare(c, job, n, 10.0 * n).json() == {"ok": True, "new": new}
+    got = c.get(f"/api/live/crates/{job}").json()
+    assert "want" not in got and (got["received"], got["waiting"]) == (4, 0)  # the spares are not counted
+    live.confidence = None  # every name read here is sure
+    name = spare_batches({0: ("Get Rhythm", None), 1: ("Plain", 8.0), 2: ("Other", None)})
+    p.full = {0: row("Get Rhythm", 4.0)}
+    while live.step(name):
+        pass
+    assert live.price_step(p) and not live.price_step(p)
+    got = c.get(f"/api/live/crates/{job}").json()["records"]
+    assert {(r["title"], r["seq"], r["t"], r["store"]) for r in got} == {
+        ("Get Rhythm", 0, 0.0, None), ("Plain", 1, 10.0, 8.0), ("Sure", 2, 20.0, None), ("Ruled", 3, 30.0, None)}
+    thumb = next(r["thumb"] for r in got if r["title"] == "Get Rhythm")
+    assert "crop_0000b_" in thumb and c.get(thumb).status_code == 200
+
+
+def test_a_spare_after_the_crate_closed_is_taken_and_changes_nothing(tmp_path):
+    app, c, _ = make(tmp_path)
+    live = app.state.live
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    still(c, job, 0, 1.0)
+    namer = Namer()
+    namer.names[0] = row("Debut", 1.0, check=True, why=["no title read"])
+    assert live.step(namer)
+    assert "want" not in c.get(f"/api/live/crates/{job}").json()  # off in this config
+    c.post(f"/api/live/crates/{job}/end", params={"seconds": 5, "stills": 1})
+    assert live.step(namer) and not live.step(namer)
+    assert spare(c, job, 0, 1.0).json() == {"ok": True, "new": True}
+    assert not live.step(namer) and len(namer.calls) == 1
+    assert [r["title"] for r in c.get(f"/api/live/crates/{job}").json()["records"]] == ["Debut"]
+
+
+def test_a_crate_waits_a_moment_for_the_spares_it_asked_for(tmp_path):
+    app, c, _ = make(tmp_path)
+    live = app.state.live
+    live.spares.on = True
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    namer = Namer()
+    for n in range(2):
+        still(c, job, n, 10.0 * n)
+        namer.names[n] = row(f"R{n}", 1.0, check=True, why=["no title read"])
+    assert live.step(namer)
+    c.post(f"/api/live/crates/{job}/end", params={"seconds": 5, "stills": 2})
+    assert len(c.get(f"/api/live/crates/{job}").json()["want"]) == 2
+    spare(c, job, 0, 0.0)  # this phone sends spares, so the other one is on its way
+    assert live.step(spare_batches({})) and not live.step(namer)
+    live.spares.wait = 0
+    assert live.step(namer) and app.state.store.get(job).status == "done"
+
+
+def test_a_quick_price_near_a_finds_is_worked_out_before_the_rest(tmp_path):
+    app, c, _ = make(tmp_path)
+    live = app.state.live
+    live.batch_max, live.rough_first, live.near = 1, True, 7.0
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    full = {0: row("Cheap", 2.0), 1: row("Gold", 10.75), 2: row("Dear", 28.0)}
+    p = Pricer({0: row("Cheap", 2.0), 1: row("Gold", 7.0), 2: row("Dear", 28.0)}, full)
+    live.pricers = [p]
+    for n in range(3):
+        still(c, job, n, 10.0 * n)
+        assert live.step(lambda j, b: [])
+    for _ in range(3):
+        assert live.price_step(p)
+    got = {r["title"]: r for r in c.get(f"/api/live/crates/{job}").json()["records"]}
+    assert (got["Gold"]["money"], got["Gold"]["find"], got["Gold"].get("checking")) == ("~$7", False, None)
+    assert (got["Dear"]["checking"], got["Dear"]["find"]) == (True, False)
+    while live.price_step(p):
+        pass
+    assert [b for k, b in p.did if k == "full"] == ["b0003", "b0002", "b0001"]
+
+
+def test_a_spare_that_shows_the_next_record_takes_nothing_from_this_one(tmp_path):
+    app, c, _ = make(tmp_path)
+    live = app.state.live
+    live.spares.on = True
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    p = Pricer({}, {0: {**row("Martika", 1.0, check=True, why=["no title read"]), "artist": "Martika"},
+                    1: {**row("Plain", 3.0, store_unread=True), "artist": "Somebody"}})
+    live.pricers = [p]
+    for n in range(2):
+        still(c, job, n, 10.0 * n)
+    while live.step(lambda j, b: []) or live.price_step(p):
+        pass
+    for n in range(2):
+        assert spare(c, job, n, 10.0 * n + 0.6).json()["new"]
+    live.confidence = None
+    name = spare_batches({0: ("Get Rhythm", 9.0), 1: ("Bop Till You Drop", 8.0)})
+    p.full = {0: {**row("Get Rhythm", 4.0), "artist": "Ry Cooder"}}
+    while live.step(name) or live.price_step(p):
+        pass
+    got = c.get(f"/api/live/crates/{job}").json()["records"]
+    assert {(r["title"], r["t"], r["store"]) for r in got} == {
+        ("Martika", 0.0, None), ("Get Rhythm", 0.6, None), ("Plain", 10.0, None)}
+
+
+def test_a_cover_that_gave_no_name_is_asked_for_too(tmp_path):
+    app, c, _ = make(tmp_path)
+    live = app.state.live
+    live.spares.on = True
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    still(c, job, 4, 2.0)
+    assert "want" not in c.get(f"/api/live/crates/{job}").json()  # not read yet
+    p = Pricer({}, {})
+    live.pricers = [p]
+    while live.step(spare_batches({})):
+        pass
+    assert c.get(f"/api/live/crates/{job}").json()["want"] == [{"seq": 4, "why": "cover not read"}]
+    spare(c, job, 4, 2.5)
+    live.confidence, p.full = None, {4: row("Get Rhythm", 4.0)}
+    while live.step(spare_batches({4: ("Get Rhythm", None)})) or live.price_step(p):
+        pass
+    got = c.get(f"/api/live/crates/{job}").json()
+    assert [(r["title"], r["seq"]) for r in got["records"]] == [("Get Rhythm", 4)] and "want" not in got
+
+
+def test_a_spares_name_must_be_all_there_in_print():
+    from crategoblin.web.spare import spelled
+
+    def r(artist, title):
+        return {"artist": artist, "title": title}
+    assert spelled(r("Steely Dan", "Gold"), "STEELY DAN GOLD mca")
+    assert spelled(r("Mason Proffit", "Wanted"), "MASON PROFFITT WANTED")
+    assert spelled(r("Jan & Dean", "The Little Old Lady (From Pasadena)"), "jan dean little old lady")
+    assert spelled(r("Unknown Artist", "90 Minutes Of Christmas Music"), "90 Minutes of Christmas Music")
+    assert not spelled(r("Joe Stereo", "Stereotyp"), "STEREO VANGUARD")
+    assert not spelled(r("The Christmas Strings", "Merry Christmas"), "Merry Christmas Capitol")
+    assert not spelled(r("Mom's Apple Pie", "Mom's Apple Pie"), "MOM'S APPLE PIE #2")
+
+
+def test_the_act_alone_does_not_make_two_pictures_one_record():
+    from crategoblin.web.spare import read_on, same_record
+    walls = {"artist": "Dan Fogelberg", "title": "Windows And Walls"}
+    assert not same_record(walls, {"artist": "Dan Fogelberg", "title": "Dan Fogelberg"})
+    assert same_record({"artist": "The Kinks", "title": "Low Budget"},
+                       read_on({"why": ["seen, not named", "may say: THE KINKS – FROM BUDGET"]}))
+
+
+def test_a_price_on_the_cover_behind_is_not_this_records():
+    from crategoblin.web.spare import own_sticker
+
+    def ln(text, y):
+        return {"text": text, "box": [0.7, y, 0.8, y + 0.02]}
+    r = {"artist": "Windham Hill Artists", "title": "A Winter's Solstice"}
+    behind = [ln('"Tarkus"', 0.35), ln("$16", 0.37), ln("AWINTER'S SOLSTICE", 0.54)]
+    assert not own_sticker(r, behind) and own_sticker({"artist": "", "title": "Tarkus"}, behind)
+    assert own_sticker(r, [ln("A Winter's Solstice", 0.6), ln("$3", 0.64)])
+    assert not own_sticker(r, [ln("SOLSTICE", 0.6)])

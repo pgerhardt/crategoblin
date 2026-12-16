@@ -831,7 +831,8 @@ def cmd_storenotes(args: argparse.Namespace) -> int:
                        "fill_hole": False, "image_long_side": ncfg.get("ask_side", 1280)},
                       run / "vlm_cache") if ncfg.get("ask") else None
     only, had = getattr(args, "only", None), storenote.load(run)
-    found = storenote.read_run(run, only or [e["crop"] for e in [*preds, *rows] if e.get("crop")],
+    found = storenote.read_run(run, only or [
+        c for e in [*preds, *rows] for c in (e.get("crop"), e.get("alt_crop")) if c],
                                ocr.rapidocr_engine(cfg["identify"].get("use_cuda", True)), ncfg,
                                near and near.ask)
     if only:  # the other pictures keep what was read on them while naming
