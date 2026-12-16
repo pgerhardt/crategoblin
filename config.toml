@@ -40,12 +40,17 @@ divider_seconds = 1.0     # its tab may be on another picture this near
 [store_notes]  # the shop's own stickers and sticky notes (identify/storenote.py): its price is the
                # shelf price above, Sealed / Promo / UK import show on the sheet and narrow the
                # pressing. Never used to name a record (docs/store-notes-2026-12-15.md)
-enabled = true           # 403 of 407 checked prices right (docs/store-notes-2026-12-15.md)
+enabled = true           # 403 of 407 prices read right (docs/store-notes-2026-12-15.md); 16 were the
+                         # next record's (docs/whose-price-2026-12-16.md)
 top = 0.15               # the part of the picture read again enlarged ...
 bottom = 0.85
 price_min_conf = 0.7     # a price line read at least this well; two different prices give none
 price_twice_from = 100   # from this price on, two of the three looks must read it
 max_price = 300
+own_reach = 0.12         # a price further than this above or below the record's own name (share of
+                         # the picture's height), with another record of the crate named within
+other_reach = 0.08       # this much of it, is that record's (docs/whose-price-2026-12-16.md)
+cut_at = 0.985           # a "$1" this close to the picture's right side is a cut "$12": not read
 note_min_conf = 0.85     # a note word read at least this well ...
 note_reach = 0.08        # ... and sure only this close to a price or a grade (share of the picture)
                          # (not while a live crate is named: it would take 73% longer; after it closes)

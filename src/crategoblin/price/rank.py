@@ -391,7 +391,7 @@ def records(preds: list[dict], ccfg: dict | None = None) -> list[Priced]:
         k = _key(e)
         if k:
             groups.setdefault(k, []).append(e)
-    out = []
+    out, crate = [], storenote.named(preds)
     for k, es in groups.items():
         p = Priced(float(es[0]["t"]), es[0].get("artist") or "", es[0].get("title") or "", *k)
         p.sightings = len(es)
@@ -401,7 +401,7 @@ def records(preds: list[dict], ccfg: dict | None = None) -> list[Priced]:
                 if isinstance(e.get(k), dict):
                     p.reads.append(e[k])
         noted = {c: f for e in es for c, f in (e.get("store") or {}).items()}
-        vars(p).update(storenote.settle(noted, list(noted), p.title))
+        vars(p).update(storenote.settle(noted, list(noted), p.title, p.artist, crate))
         p.handwriting = next((e["handwriting"] for e in es if e.get("handwriting")), "")
         sleeves = [e["sleeve"] for e in es if e.get("sleeve")]
         p.sleeve = max(set(sleeves), key=sleeves.count) if sleeves else ""

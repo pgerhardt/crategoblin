@@ -74,6 +74,9 @@ def price_of(lines: list[dict], cfg: dict) -> float | None:
     if len(seen) != 1:
         return None
     price, looks = seen.popitem()
+    if price == 1 and any(PRICE.search(ln["text"]) and ln["box"][2] >= cfg.get("cut_at", 0.985)
+                          for ln in lines):
+        return None  # "$12" with the picture's side through it
     if price >= cfg.get("price_twice_from", 100) and len(looks) < 2:
         return None  # "$16" and the edge of the note read "$160" in one look of three
     return price if 0 < price <= cfg.get("max_price", 300) else None
@@ -194,24 +197,84 @@ def _import(m: re.Match, sure: bool = True) -> dict:
 
 
 def closer(ask: Callable[[Path, str], str], picture: Path, lines: list[dict], price: float | None,
-           cfg: dict) -> tuple[float | None, list[dict]]:
-    """(price, notes) with the model's help: the price where the text reader has none, and the
-    pressing named on the note."""
+           cfg: dict) -> tuple[float | None, list[dict], list[float]]:
+    """(price, notes, height of the price on the picture) with the model's help: the price where
+    the text reader has none, and the pressing named on the note."""
+    at = price_at(lines) if price is not None else []
     with tempfile.TemporaryDirectory() as tmp:
         c = Closer(ask, picture, cfg, Path(tmp))
         if c.im is None:
-            return price, []
+            return price, [], at
         h, w = c.im.shape[:2]
         try:
             if price is None:
                 price, box = c.price()
+                at = [(box[1] + box[3]) / 2 / h] if box and price is not None else []
             else:
                 q = next(ln["box"] for ln in lines if PRICE.search(ln["text"]))
                 box = [q[0] * w, q[1] * h, q[2] * w, q[3] * h]
             note = c.pressing(box) if box else None
         except OSError:  # the model is away: what the text reader has stands
-            return price, []
-    return price, [note] if note else []
+            return price, [], at
+    return price, [note] if note else [], at
+
+
+def price_at(lines: list[dict]) -> list[float]:
+    """How far down the picture the price stands, as shares of its height."""
+    return [(ln["box"][1] + ln["box"][3]) / 2 for ln in lines if PRICE.search(ln["text"])]
+
+
+def beside(lines: list[dict], at: list[float]) -> list[list]:
+    """[[text, how far above or below the price]], each text once, the nearest first."""
+    near: dict[str, float] = {}
+    for ln in lines:
+        far = round(min(abs((ln["box"][1] + ln["box"][3]) / 2 - y) for y in at), 3)
+        if "$" not in ln["text"] and far < near.get(ln["text"], 9):
+            near[ln["text"]] = far
+    return [[t, d] for t, d in sorted(near.items(), key=lambda kv: kv[1])]
+
+
+def _says(word: str, text: str, alike: float = 80) -> bool:
+    """Whether a name's word stands in a line, also one read without its spaces
+    ("JETHROTULL") or a letter or two wrong ("SPMFIRE"). A short word must stand alone: Paul
+    is not in PAULA."""
+    from rapidfuzz import fuzz
+
+    from crategoblin.web.fixes import words
+
+    seen = words(text)
+    if len(word) < 5:
+        return word in seen
+    run = "".join(seen)
+    return word in run or any(fuzz.ratio(word, t) >= alike for t in (*seen, run)) or (
+        len(run) >= len(word) - 1 and fuzz.partial_ratio(word, run) >= alike)
+
+
+def _name(*parts: str) -> list[str]:
+    from crategoblin.web.fixes import SMALL, words
+
+    return [w for w in words(" ".join(parts)) if w not in SMALL and (len(w) > 1 or w.isdigit())]
+
+
+def not_its_own(note: dict, artist: str, title: str, others: list[tuple[str, str]]) -> bool:
+    """Whether a price belongs to the record behind (or leaning in front): this record's name was
+    read on the picture but nowhere near the price's height, and another record of the crate is
+    named in full right beside it. One without the other is not enough: a title stands at the
+    top of a cover and its own note well below (docs/whose-price-2026-12-16.md)."""
+    lines = note.get("beside") or []
+    act, name = _name(artist), _name(title)
+    far = [d for t, d in lines if any(_says(w, t) for w in (*act, *name))]
+    if not far or min(far) <= note["reach"]:
+        return False
+    by = [t for t, d in lines if d <= note["near"]]
+    for a, t in others:
+        a, t = _name(a), _name(t)
+        if set(a) & set(act) or set(t) & set(name):
+            continue
+        if any(sum(map(len, ws)) >= 5 and all(any(_says(w, x) for x in by) for w in ws)
+               for ws in (a, t)):
+            return True
+    return False
 
 
 def whole_dollars(prices: dict[str, float | None], cfg: dict) -> dict[str, float | None]:
@@ -273,13 +336,15 @@ def read_run(run: Path, crops: list[str], read: Callable[[Path], list[dict]], cf
     crops = [c for c in sorted(set(crops)) if (run / c).exists()]
     seen = {c: look(read, run / c, cfg) for c in crops}
     prices = {c: price_of(seen[c], cfg) for c in crops}
+    at = {c: price_at(seen[c]) for c in crops}
     said: dict[str, list[dict]] = {}
     if ask:
         todo = [c for c in crops if prices[c] is not None or not two_prices(seen[c], cfg)]
         with ThreadPoolExecutor(cfg.get("ask_workers", 2)) as ex:
             got = list(ex.map(lambda c: closer(ask, run / c, seen[c], prices[c], cfg), todo))
-        prices.update({c: p for c, (p, _) in zip(todo, got, strict=True)})
-        said = {c: n for c, (_, n) in zip(todo, got, strict=True)}
+        prices.update({c: p for c, (p, _, _) in zip(todo, got, strict=True)})
+        said = {c: n for c, (_, n, _) in zip(todo, got, strict=True)}
+        at.update({c: y for c, (_, _, y) in zip(todo, got, strict=True)})
     prices = whole_dollars(prices, cfg)
     for crop in crops:
         lines, price = seen[crop], prices[crop]
@@ -292,6 +357,9 @@ def read_run(run: Path, crops: list[str], read: Callable[[Path], list[dict]], cf
                 have[n["note"]]["sure"] = True
         if price is not None or notes or unread(lines):
             found[crop] = {"price": price, "notes": notes}
+            if price is not None and at[crop] and cfg.get("own_reach"):
+                found[crop] |= {"beside": beside(lines, at[crop]), "reach": cfg["own_reach"],
+                                 "near": cfg.get("other_reach", 0.08)}
     tmp = run / f"{FILE}.{os.getpid()}.tmp"
     tmp.write_text(json.dumps(found, indent=1))
     tmp.replace(run / FILE)
@@ -315,12 +383,15 @@ def stamp(preds: list[dict], found: dict) -> None:
         e["store"] = {c: found[c] for c in sorted(filter(None, at)) if c in found}
 
 
-def settle(found: dict, crops: list[str], title: str = "") -> dict:
+def settle(found: dict, crops: list[str], title: str = "", artist: str = "",
+           others: list[tuple[str, str]] = ()) -> dict:
     """One record's store fields from all its pictures: {"store_price", "store_notes",
     "store_unread"}. Pictures that disagree on the price give none; a note word that is in
-    the record's own title ("Signed, Sealed & Delivered") is not the shop's."""
+    the record's own title ("Signed, Sealed & Delivered") is not the shop's, and a price
+    beside another record's name (`others`: the crate's acts and titles) is not this one's."""
     got = [found[c] for c in dict.fromkeys(crops) if c in found]
-    prices = {g["price"] for g in got if g["price"] is not None}
+    prices = {g["price"] for g in got if g["price"] is not None
+              and not not_its_own(g, artist, title, others)}
     notes: dict[str, dict] = {}
     for n in (n for g in got for n in g["notes"]):
         if n["note"].split()[0].lower() in title.lower():
@@ -330,6 +401,10 @@ def settle(found: dict, crops: list[str], title: str = "") -> dict:
     price = prices.pop() if len(prices) == 1 else None
     return {"store_price": price, "store_notes": list(notes.values()),
             "store_unread": bool(got) and price is None}
+
+
+def named(rows: list[dict]) -> list[tuple[str, str]]:
+    return sorted({(r["artist"], r["title"]) for r in rows if r.get("artist") and r.get("title")})
 
 
 def fill(rows: list[dict], preds: list[dict], found: dict) -> int:
@@ -343,10 +418,11 @@ def fill(rows: list[dict], preds: list[dict], found: dict) -> int:
         keys += [(k, str(e[f"{k}_id"])) for k in ("master", "release") if e.get(f"{k}_id")][:1]
         for k in keys:
             by.setdefault(k, {}).update(e["store"])
+    crate = named(rows)
     for r in rows:
         mine = {**by.get(f"{float(r['t']):.1f}", {}), **by.get((r.get("kind"), str(r.get("id"))), {})}
         crops = [*mine, *filter(None, (r.get("crop"), r.get("alt_crop")))]
-        r.update(settle(found, crops, r.get("title") or ""))
+        r.update(settle(found, crops, r.get("title") or "", r.get("artist") or "", crate))
     return sum(r["store_price"] is not None for r in rows)
 
 

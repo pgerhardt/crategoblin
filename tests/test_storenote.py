@@ -147,7 +147,8 @@ def test_a_price_is_read_again_where_it_stands(tmp_path, box, near, price):
     def ask(_, prompt):
         return json.dumps({"price": near if prompt == sn.CLOSE else "$15", "box": box,
                            "pressing": ""})
-    assert sn.closer(ask, f, [], None, {}) == (price, [])
+    got = sn.closer(ask, f, [], None, {})
+    assert got[:2] == (price, []) and len(got[2]) == (price is not None)
 
 
 def test_odd_cents_count_only_in_a_crate_priced_that_way():
@@ -208,3 +209,38 @@ def test_every_command_after_a_live_crate_runs_its_function(monkeypatch, tmp_pat
         called = []
         monkeypatch.setattr(cli, f"cmd_{step}", lambda a, called=called: called.append(a) or 0)
         assert cli.main([step, str(tmp_path)]) == 0 and len(called) == 1, step
+
+
+def test_a_price_beside_another_records_name_is_not_this_ones():
+    """Basement Books, crate 8: the $16 of Tarkus, standing behind each Christmas record."""
+    def note(*seen):
+        return {"price": 16.0, "notes": [], "reach": 0.12, "near": 0.08,
+                "beside": sn.beside(list(seen), sn.price_at(list(seen)))}
+    palmer, price = ln("EMERSON, LAKE AND PALMER", y=0.30), ln("$16", y=0.34)
+    title = ln("WINTER'S SOLSTICE", y=0.51)
+    found = {"a.jpg": note(palmer, price, title), "b.jpg": {"price": 3.0, "notes": []}}
+    winter = ("A Winter's Solstice", "Windham Hill Artists")
+    crate = [("Emerson, Lake & Palmer", "Tarkus"), winter[::-1]]
+    assert sn.settle(found, ["a.jpg"], *winter, crate) == {
+        "store_price": None, "store_notes": [], "store_unread": True}
+    assert sn.settle(found, list(found), *winter, crate)["store_price"] == 3  # its own, elsewhere
+    assert sn.settle(found, ["a.jpg"], *crate[0][::-1], crate)["store_price"] == 16
+    assert sn.settle(found, ["a.jpg"], "Pictures", "Nobody Read", crate)["store_price"] == 16
+    # the title at the top of its cover and its own note far below: no other record is named there
+    assert sn.settle(found, ["a.jpg"], *winter, crate[1:])["store_price"] == 16
+    assert sn.settle({"c.jpg": note(price, title)}, ["c.jpg"], *winter, crate)["store_price"] == 16
+    old = {"a.jpg": {"price": 16.0, "notes": []}}                  # read before this was kept
+    assert sn.settle(old, ["a.jpg"], *winter, crate)["store_price"] == 16
+
+
+@pytest.mark.parametrize("word, text, there", [
+    ("jethro", "JETHROTULL", True), ("spitfire", '"SPMFIRE', True), ("paul", "PAULA ABDUL", False),
+    ("paul", "LES PAUL", True), ("grappelli", "GRAPPELLI", True), ("babys", "SINGLE", False)])
+def test_a_name_is_found_where_the_reader_ran_words_together(word, text, there):
+    assert sn._says(word, text) is there
+
+
+def test_one_dollar_cut_by_the_pictures_side_is_not_read():
+    cut = {**ln("$1"), "box": [0.96, 0.5, 0.999, 0.52]}
+    assert sn.price_of([cut], {}) is None and sn.price_of([ln("$1")], {}) == 1
+    assert sn.price_of([{**cut, "text": "$12"}], {}) == 12
