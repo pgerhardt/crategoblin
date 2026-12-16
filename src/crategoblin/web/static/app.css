@@ -686,3 +686,9 @@ form[action^="/unknown/"] button { min-height: 44px; }
 .six-back { min-height: 44px; }
 .six-cards > .rv:not(.open) { display: none; }
 body:has(.six-cards) .rv-toast { bottom: calc(92px + var(--tabs, 61px) + env(safe-area-inset-bottom)); }
+
+/* an artist's name opens everything by them (web.by_artist): underlined, the row's own tap around it */
+.by { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
+.rec .by { padding: 8px 6px 8px 0; margin: -8px 0; }
+.sh-name a.by, .rv-name a.by { display: inline-block; padding: 12px 12px 12px 0; margin: -12px 0; }
+.by-seen { margin: 10px 0 4px; }

@@ -424,6 +424,10 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     from crategoblin.web.stores import Masters
 
     flow.masters = Masters(flow.shiny.catalog)  # release -> album, to match repeat visits
+    from crategoblin.web.by_artist import Names
+
+    adb = (cfg.get("catalog") or {}).get("artists_db")
+    flow.artists = Names(root / adb if adb else None)  # whose other names an artist has
     from crategoblin.web.foryou import ForYou
 
     flow.foryou = foryou_src or ForYou(cfg, root, lambda: accounts.lan_user() or

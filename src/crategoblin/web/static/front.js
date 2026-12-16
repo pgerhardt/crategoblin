@@ -21,8 +21,19 @@
     document.body.appendChild(box);
     b.focus({ preventScroll: true });
   }
+  // an artist's name in a row: to the page of everything by them, not the row's record
+  function go(e) {
+    var el = e.target.closest && e.target.closest("[data-go]");
+    if (!el) return false;
+    e.preventDefault(); e.stopImmediatePropagation();
+    var a = document.createElement("a");
+    a.href = el.dataset.go; a.hidden = true;
+    document.body.appendChild(a); a.click(); a.remove();  // a plain link: nav.js may swap it in
+    return true;
+  }
   window.addEventListener("click", function (e) {
     if (box) { e.preventDefault(); e.stopImmediatePropagation(); return close(); }
+    if (go(e)) return;
     var el = e.target.closest && e.target.closest("[data-front]");
     if (!el) return;
     e.preventDefault(); e.stopImmediatePropagation();
@@ -34,6 +45,7 @@
       if (e.key !== "Tab") e.stopImmediatePropagation(); else e.preventDefault();
       return;
     }
+    if ((e.key === "Enter" || e.key === " ") && go(e)) return;
     var el = (e.key === "Enter" || e.key === " ") && e.target.closest && e.target.closest("[data-front]");
     if (el) { e.preventDefault(); e.stopImmediatePropagation(); show(el); }
   }, true);
