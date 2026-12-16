@@ -44,3 +44,11 @@ error, so it is not independent evidence.
 
 Still open: the missed half. The vision model on a close-up of the note is the next thing to
 measure, when the GPU is free.
+
+## Trial on copies of all nine Basement Books crates (2026-12-15)
+Checked by eye: 407 prices read on 874 pictures, 403 right, 3 wrong, 1 unclear; of 77 written down
+by hand 65 read, 12 missed, 0 wrong. Two finds go once the shop's price is known: RJD2, Since We
+Last Spoke (worth $10, marked $25) and Prince, Timeless (worth $15, marked $20).
+"Promo" had picked the Japanese edition for two US copies with a promo stamp (Borderline $1.99 ->
+$16.44, Sea Level $2.06 -> $9.46). It now means a US pressing unless the note says import; with
+none listed the price stays and the note is only shown.

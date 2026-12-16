@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, urlencode
 from fastapi import HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
+from crategoblin.identify import likely
 from crategoblin.price import art, gems, keeper, sets, shiny
 from crategoblin.price import wanted as most_wanted
 from crategoblin.web import bought, market, place, stores, upside, verdicts
@@ -247,6 +248,12 @@ class Flow:
             return bool(r.get("quest")) or self.stake(card) >= self.ask_from
         doubts = [w for w in r.get("why") or [] if w != ONE_LISTING]
         return bool(r.get("check") and doubts) and (r.get("value") or 0) >= self.ask_from
+
+    def likely(self, card: dict) -> bool:
+        """A name to confirm with five others at one tap (identify/likely.py)."""
+        r = card["r"]
+        return bool(self.waits(card) and (r.get("title") or r.get("artist")) and card.get("crop")
+                    and not upside.open_check(r) and r.get("likely"))
 
     def in_turn(self, card: dict) -> tuple:
         """Names first, the most money first; a price few copies or owners back later; "which
@@ -487,8 +494,10 @@ class Flow:
                 return []
         try:
             k, a, g = f.parent / keeper.FILE, f.parent / art.FILE, f.parent / gems.FILE
+            ok = f.parent / likely.FILE
             mtime = (f.stat().st_mtime, k.stat().st_mtime if k.exists() else 0,
-                     a.stat().st_mtime if a.exists() else 0, g.stat().st_mtime if g.exists() else 0)
+                     a.stat().st_mtime if a.exists() else 0, g.stat().st_mtime if g.exists() else 0,
+                     ok.stat().st_mtime if ok.exists() else 0)
         except OSError:
             return []
         with self._lock:
@@ -500,6 +509,7 @@ class Flow:
         except (OSError, ValueError):
             return []
         gems.merge(recs, f.parent)
+        likely.merge(recs, f.parent)
         most_wanted.annotate(art.merge(keeper.merge(recs, f.parent), f.parent), self.mw)
         self.shiny.annotate(recs)
         market.annotate(recs, self.thin_listings, self.few_owners)
@@ -1077,7 +1087,7 @@ class Flow:
             and unnamed records are under "Everything else", older visits below the list."""
             who = request.state.user
             show = "done" if rated else show  # old links: ?rated=1
-            show = show if show in ("rest", "unnamed", "held", "done", "all") else ""
+            show = show if show in ("rest", "unnamed", "held", "done", "all", "six") else ""
             newest = self.latest(who)
             v = mine(request, visit) if visit else newest
             if show == "all" and not visit:  # every record of the newest visit
@@ -1092,7 +1102,8 @@ class Flow:
             held = [c for c in every if c["r"].get("held") and not c["r"].get("row_ruled")]
             done = [c for c in every if c["r"].get("row_ruled")
                     or c["verdict"] and not c["r"].get("held")]
-            cards = {"": ask, "rest": rest, "unnamed": [c for c in rest if not named(c)],
+            six = [c for c in ask + rest if self.likely(c)]
+            cards = {"": ask, "six": six, "rest": rest, "unnamed": [c for c in rest if not named(c)],
                      "held": held, "done": done, "all": every}[show]
             if show in ("rest", "unnamed"):  # names by money, then guesses to say yes to
                 cards.sort(key=lambda c: (not named(c), not c.get("guess") if not named(c) else 0,
@@ -1109,7 +1120,7 @@ class Flow:
             return pages.TemplateResponse(request, "review.html", {
                 "tab": "review", "only": "", "at": "", "queue": True, "show": show,
                 "visit": v, "heading": visit_name(v) if v else "", "n_ask": len(ask),
-                "n_rest": len(rest), "n_held": len(held), "older": older,
+                "n_rest": len(rest), "n_likely": len(six), "n_held": len(held), "older": older,
                 # the tab's badge counts these very cards, so it follows the answers here
                 "counted": not show and bool(v and newest and v.id == newest.id),
                 "back": f"/visits/{v.id}" if visit and v else "",

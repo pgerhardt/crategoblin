@@ -87,6 +87,12 @@ def test_notes_narrow_the_pressings():
     promo = {"note": "Promo", "sure": True}
     assert [p.id for p in pressing.noted(all_, [uk], {})[0]] == ["2", "3"]
     assert pressing.noted(all_, [promo], {}) == ([all_[3]], "Promo")
+    # Borderline by Ry Cooder, a US copy stamped promo: the only "Promo" entry is Japanese
+    us, abroad = {"home_countries": ["US"]}, [q(1, "US", have=900), q(5, "Japan", "LP, Promo")]
+    assert pressing.noted(abroad, [promo], us) == ([], "")
+    assert pressing.noted([*abroad, q(6, "US", "LP, Promo")], [promo], us)[0][0].id == "6"
+    japan = {"note": "Import, Japan", "country": "Japan", "sure": True}
+    assert pressing.noted(abroad, [japan, promo], us)[0] == [abroad[1]]
     assert pressing.noted(all_, [{**uk, "sure": False}], {}) == ([], "")
     assert pressing.noted(all_, [{**uk, "country": "Japan"}], {}) == ([], "")
 

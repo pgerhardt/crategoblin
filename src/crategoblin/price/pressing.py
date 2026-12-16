@@ -511,7 +511,8 @@ def named_plant(client, q: Pressing) -> str:
 def noted(pressings: list[Pressing], notes: list[dict], cfg: dict,
           plant: Callable[[Pressing], str] = lambda q: "") -> tuple[list[Pressing], str]:
     """The pressings a shop's sure note points to (identify/storenote.py): "UK import" the
-    UK ones, "Promo" the promos, "Pinckneyville pressing" the ones Discogs says were pressed
+    UK ones, "Promo" the promos of the home country (a US copy stamped promo is not the Japanese
+    edition that Discogs calls one; only an import note makes it that), "Pinckneyville pressing" the ones Discogs says were pressed
     there (which also makes the note sure); none when the album has no such pressing."""
     left, says = pressings, []
     for x in notes:
@@ -528,7 +529,10 @@ def noted(pressings: list[Pressing], notes: list[dict], cfg: dict,
         if x.get("country"):
             hit = [q for q in left if x["country"] in (q.country or "")]
         elif x["note"] == "Promo":
-            hit = [q for q in left if special(q, {"long_shot_formats": ["Promo", "White Label"]})]
+            home = [] if any(n.get("country") and n["sure"] for n in notes) else (
+                cfg.get("home_countries") or [])
+            hit = [q for q in left if special(q, {"long_shot_formats": ["Promo", "White Label"]})
+                   and (not home or any(h in (q.country or "") for h in home))]
         else:
             continue
         if not hit:

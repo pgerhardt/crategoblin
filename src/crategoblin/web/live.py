@@ -498,7 +498,8 @@ def extras(store: Store) -> Callable[[Job], None]:
 
     def run(job: Job) -> None:
         run_dir = store.run_dir(job.id)
-        for args in (["keepers", str(run_dir)], ["variants", str(run_dir)], ["art", str(run_dir)]):
+        for args in (["likely", str(run_dir)], ["keepers", str(run_dir)], ["variants", str(run_dir)],
+                     ["art", str(run_dir)]):
             subprocess.run([sys.executable, "-m", "crategoblin.cli", *args], env=job_env(job),
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
     return run

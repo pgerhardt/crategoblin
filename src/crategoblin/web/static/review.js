@@ -77,20 +77,22 @@
   // the card leaves; Undo brings it back as it was and clears what was saved
   function leave(card, text, undo) {
     card.hidden = true;
+    card.dispatchEvent(new CustomEvent("rv-left", { bubbles: true }));
     if (unnamed(card)) tellNear(card, text.replace(/\.$/, ""));
-    if (!next(card)) text += " That was the last one.";
+    if (!list.classList.contains("six-cards") && !next(card)) text += " That was the last one.";
     badge(-1); progress(1); chip(-1);
     say(text, function () {
       undo().then(function () {
-        card.hidden = false; tellNear(card, ""); badge(1); progress(-1); chip(1);
+        card.hidden = false; card.dispatchEvent(new CustomEvent("rv-back", { bubbles: true })); tellNear(card, ""); badge(1); progress(-1); chip(1);
         pressed(card, 0);
         if (unnamed(card) && window.cgFixReset) window.cgFixReset(card.querySelector(".rv-fix"));
-        card.scrollIntoView({ block: "start" });
+        if (!list.classList.contains("six-cards")) card.scrollIntoView({ block: "start" });
       }).catch(function () { say("Not undone: no connection? Try again."); });
     });
   }
   window.cgReviewLeave = leave;  // fixmatch.js: after "Use this match"
-  window.cgReviewRate = rate;
+  window.cgReviewRate = rate; window.cgReviewSay = say; 
+  window.cgReviewProgress = function (d) { progress(d); chip(-d); };
   function pressed(card, v) {
     card.dataset.v = String(v);
     card.querySelectorAll(".rv-btns button").forEach(function (b) {

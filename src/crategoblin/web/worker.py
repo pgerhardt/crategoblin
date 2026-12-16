@@ -41,7 +41,8 @@ def stages(video: Path, run: Path, cfg: dict) -> list[tuple[str, list[str], Path
         ("Pricing", ["rank", str(run), "--predictions", str(run / out), "--details",
                      "--video", str(video)],
          run / "ranked.json"),
-    ] + ([("Cover pictures", ["covers", str(run), "--vlm"], run / "covers" / "index.json")]
+    ] + ([("Cover pictures", ["covers", str(run), "--vlm"], run / "covers" / "index.json"),
+          ("Likely names", ["likely", str(run)], run / "likely.json")]
          if cfg.get("use_vlm") else []) + [
         # last: the list is already up; this only adds the Keepers order
         ("Keepers", ["keepers", str(run)], run / "keepers.json"),

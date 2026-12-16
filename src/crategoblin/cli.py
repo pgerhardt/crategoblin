@@ -607,6 +607,17 @@ def cmd_onlabel(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_likely(args: argparse.Namespace) -> int:
+    """Which unsure names the local model takes for the record in the picture (likely.json)."""
+    from crategoblin.identify import likely
+
+    cfg, run = config.load(), Path(args.run_dir)
+    vcfg = {**cfg["vlm"], "answer_cache": str(ROOT / cfg["vlm"]["answer_cache"])}
+    out = likely.ask(run, json.loads((run / "ranked.json").read_text()), vcfg)
+    print(f"likely right: {sum(x['yes'] for x in out.values())} of {len(out)} unsure names")
+    return 0
+
+
 def cmd_keepers(args: argparse.Namespace) -> int:
     """Keeper scores (and Good listen ratings) for a run's sure records, after pricing:
     run/keepers.json. Reads the Discogs release of each (cached, read-only)."""
@@ -1139,6 +1150,10 @@ def main(argv: list[str] | None = None) -> int:
     st.add_argument("run_dir")
     st.add_argument("--video", required=True)
     st.set_defaults(fn=cmd_stills)
+
+    lk = sub.add_parser("likely", help="unsure names the local model agrees with (after rank)")
+    lk.add_argument("run_dir")
+    lk.set_defaults(fn=cmd_likely)
 
     kp = sub.add_parser("keepers", help="keeper scores for a run's sure records (after rank)")
     kp.add_argument("run_dir")
