@@ -3,8 +3,8 @@
 pmg, 2026-12-15: "Not just label color but labels too right". A number shared by a regular copy, a
 promo and a later label design leaves the catalog several entries, and the list showed one of them.
 
-`identify/labelcheck.py`, `cg labelcheck RUN`, switch `[singles.label_check] enabled` (**off, waits
-for pmg's yes**). It runs after a crate of 45s is priced (video jobs: the stage "Checking labels";
+`identify/labelcheck.py`, `cg labelcheck RUN`, switch `[singles.label_check] enabled` (**on since
+2026-12-16, pmg: "Yes turn label matching on for 45's"**). It runs after a crate of 45s is priced (video jobs: the stage "Checking labels";
 live crates: when they close), so store naming is not slowed.
 
 ## The rule

@@ -314,3 +314,15 @@ def test_the_record_behind_keeps_a_row_when_the_one_in_front_takes_its_picture(t
     (run / "ranked.json").write_text(json.dumps([back]))
     cc.put_back(run, [new], [{**e, "behind": True}])
     assert [r["title"] for r in json.loads((run / "ranked.json").read_text())] == ["Front"]
+
+
+def test_an_uploaded_videos_predictions_keep_the_record_behind_too(tmp_path):
+    (tmp_path / "a.jpg").write_bytes(b"picture")
+    front = {"crop": "a.jpg", "t": 7.5, "title": "Front", "master_id": 2, "behind": "x"}
+    was = {"crop": "a.jpg", "t": 7.5, "title": "Back", "master_id": 1}
+    preds = [front]
+    cc.stand_apart(tmp_path, preds, [was])
+    assert [(p["title"], p["t"], p["crop"]) for p in preds] == [
+        ("Front", 7.5, "a.jpg"), ("Back", 7.6, "behind_a.jpg")]
+    cc.stand_apart(tmp_path, preds, [was])
+    assert len(preds) == 2
