@@ -6,9 +6,9 @@
 {% set crate = ("Crate " ~ where[1].n) if where else (job|title) %}
 <div class="sh" data-job="{{ job.id }}" data-rkey="{{ k }}" data-v="{{ v }}">
   <div class="sh-head">
-    {% if r.art %}<img class="sh-cover" src="/art/{{ r.art }}" alt="">{% endif %}
+    {% if r.art and not unread(r) %}<img class="sh-cover" src="/art/{{ r.art }}" alt="">{% endif %}
     {% if r.wrong_only %}<h2 class="sh-name">Not named yet<span>Marked wrong: not {{ r.artist }} – {{ r.title }}</span></h2>
-    {% else %}<h2 class="sh-name">{{ r.title or w.unnamed }}{% if r.series %}<span>{{ r.series }}</span>{% endif %}<span>{{ by(r, job) }}</span></h2>{% endif %}
+    {% else %}<h2 class="sh-name">{{ w.album_unread if unread(r) else r.title or w.unnamed }}{% if r.series %}<span>{{ r.series }}</span>{% endif %}<span>{{ by(r, job) }}{% if unread(r) %} · {{ w.maybe_album }} “{{ r.title }}”{% endif %}</span></h2>{% endif %}
   </div>
   <p class="sh-money">{{ r|price_long }}{% if r.tier and not r.thin %} · {{ r.tier }}{% endif %}{% if badge %} <span class="badge">{{ badge }}</span>{% endif %}</p>
   {{ sources(r, job) }}
@@ -75,7 +75,7 @@
 
   <div class="sh-bar">
     <div class="rv-btns" role="group" aria-label="Verdict">
-      {% if r.title %}<button type="button" data-v="1" aria-pressed="{{ 'true' if v == 1 else 'false' }}">{{ w.right }}</button>{% endif %}
+      {% if r.title %}<button type="button" data-v="1" aria-pressed="{{ 'true' if v == 1 else 'false' }}">{% if unread(r) %}{{ w.it_is }} “{{ r.title }}”{% else %}{{ w.right }}{% endif %}</button>{% endif %}
       <button type="button" data-v="-1" aria-pressed="{{ 'true' if v == -1 else 'false' }}">{{ w.wrong if r.title else w.name_it }}</button>
       <button type="button" data-v="2" aria-pressed="{{ 'true' if v == 2 else 'false' }}">{{ w.hold }}</button>
     </div>

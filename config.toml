@@ -380,6 +380,7 @@ max_upload_mb = 4000
 poll_seconds = 2           # how often the progress view refreshes
 use_vlm = true             # identify with the local vision model
 use_claude = true          # Claude fallback, under [budget] max_usd_per_video
+album_unread = false       # only the artist read: "Album not read", the guess as "maybe" (web/unread.py)
 stream = true              # straighten covers while prices are fetched (they need only the names)
 front_px = 216            # a crate's front record beside each row: the whole frame, longest side
 front_big_px = 1000       # ... and tapped

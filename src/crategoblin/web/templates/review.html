@@ -36,7 +36,7 @@
     {% else %}<p class="rv-side quiet"><span><small>{{ w.rv_before if way == "before" else w.rv_after }}</small>{{ w.rv_first if way == "before" else w.rv_last }}</span></p>{% endif %}{% endfor %}
     {% for way, n in c.sides %}{% if n %}<button type="button" class="rv-as" data-row="{{ "repeat" if way == "before" else "after" }}">{{ w.rv_as_before if way == "before" else w.rv_as_after }}</button>{% else %}<span></span>{% endif %}{% endfor %}
   </div>{% endif %}
-  <h2 class="rv-name">{% if no %}{{ c.correction or w.rv_not_this }}<span>{{ w.rv_app_said }} {{ r.title }}{% if r.artist %} · {{ r.artist }}{% endif %}</span>{% elif c.verdict == -1 and c.correction %}{{ c.correction }}{% else %}{{ r.title or w.unnamed }}<span>{{ by(r, c.job) }}</span>{% endif %}</h2>
+  <h2 class="rv-name">{% if no %}{{ c.correction or w.rv_not_this }}<span>{{ w.rv_app_said }} {{ r.title }}{% if r.artist %} · {{ r.artist }}{% endif %}</span>{% elif c.verdict == -1 and c.correction %}{{ c.correction }}{% else %}{{ w.album_unread if unread(r) else r.title or w.unnamed }}<span>{{ by(r, c.job) }}{% if unread(r) %} · {{ w.maybe_album }} “{{ r.title }}”{% endif %}</span>{% endif %}</h2>
   {% if not no %}{{ sources(r, c.job) }}{% endif %}
   <dl class="more">
     {% if c.read_label or c.read_catno %}<dt>Read on it</dt><dd>{{ c.read_label }}{% if c.read_label and c.read_catno %} · {% endif %}{{ c.read_catno }}</dd>{% endif %}
@@ -58,7 +58,7 @@
   </div>{% endif %}
   <div class="rv-btns{% if opts %} rv-btns-2{% endif %}" role="group" aria-label="Verdict">
     {% if c.guess and c.sides and not c.verdict and not r.row_ruled %}<button type="button" class="rv-yes" hidden></button><button type="button" class="rv-skip" hidden>{{ w.rv_skip }}</button>{% endif %}
-    {% if not opts and r.title %}<button type="button" data-v="1" aria-pressed="{{ 'true' if c.verdict == 1 else 'false' }}">{{ w.right }}</button>{% endif %}
+    {% if not opts and r.title %}<button type="button" data-v="1" aria-pressed="{{ 'true' if c.verdict == 1 else 'false' }}">{% if unread(r) %}{{ w.it_is }} “{{ r.title }}”{% else %}{{ w.right }}{% endif %}</button>{% endif %}
     <button type="button" data-v="-1" aria-pressed="{{ 'true' if c.verdict == -1 else 'false' }}">{{ w.rv_wrong_record if opts else w.wrong if r.title else w.name_it }}</button>
     <button type="button" data-v="2" aria-pressed="{{ 'true' if c.verdict == 2 else 'false' }}">{{ w.hold }}</button>
     {% if c.sides %}<button type="button" data-row="{{ "" if r.row_ruled else "discard" }}">{{ w.rv_put_back if r.row_ruled else w.rv_discard }}</button>{% endif %}

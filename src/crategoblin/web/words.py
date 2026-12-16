@@ -63,6 +63,7 @@ W = {
     "b_wantlist": "WANTLIST", "b_demand": "IN DEMAND", "b_flip": "FLIP",
     "b_shiny": "SHINY?", "b_pressing": "PRESSING",
     "b_unsure": "UNSURE", "unsure_match": "unsure match",  # alerts also say ESSENTIALS
+    "album_unread": "Album not read", "maybe_album": "maybe the album", "it_is": "It is",
     "unnamed": "Not named yet", "seen_unnamed": "seen, not named",
     "wantlist": "Wantlist", "on_wantlist": "On your wantlist", "in_demand": "In demand",
     "to_review": "To review", "check_pressing": "Check pressing", "flip": "Flip",
