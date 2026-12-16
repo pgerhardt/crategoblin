@@ -76,6 +76,7 @@ struct WebPage: UIViewRepresentable {
                   let scheme = url.scheme?.lowercased() else { return .allow }
             if scheme == "http" || scheme == "https" {
                 if url.host == loaded?.host { return .allow }
+                if url.host?.hasSuffix(".cloudflareaccess.com") == true { return .allow }  // sign-in
                 Self.show(url, from: v)
                 return .cancel
             }
