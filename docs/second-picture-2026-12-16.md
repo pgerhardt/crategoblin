@@ -63,6 +63,18 @@ So `near_find = 0.7`: those 14 rows are priced right after the possible finds. T
 under $10 cost the others a short wait and are shown as what they are, "~$7": nothing says find
 until the full price does.
 
+Replay of crates 7 and 9 on their own clock, from an empty Discogs cache, before and after:
+
+| | before | after |
+|---|---|---|
+| picture to name, median (worst tenth), crate 7 | 5.6 s (12.9) | 6.1 s (12.5) |
+| the same, crate 9 | 5.8 s (10.3) | 6.3 s (11.1) |
+| Steely Dan, Gold, shown as a find | 380 s | 191 s (two earlier tries: 237, 314) |
+| Foreign Tongues | 145 s | 92 s (195, 176) |
+| Black Pumas | 115 s | 115 s (82, 236) |
+
+The spread between tries is Discogs' limit of 60 requests a minute, shared by three pricers.
+
 ## Seen on the way, not changed
 
 Six Christmas LPs of crate 8 carry $16 on the live list: the price on Tarkus, whose cover stands
