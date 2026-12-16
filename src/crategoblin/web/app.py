@@ -134,27 +134,9 @@ def discogs_url(r: dict, job=None) -> str:
     """Where a record's Discogs link goes: its pressing's marketplace page when the pressing
     is known (the owner's correction, a release match, or a pressing the video named);
     otherwise the album's marketplace, narrowed to the crate's format."""
-    from urllib.parse import urlencode as _enc
+    from crategoblin.web import links
 
-    fixed = r.get("fixed_url") or ""
-    if r.get("renamed") and not fixed:  # the owner's name only: search Discogs for it
-        return "https://www.discogs.com/search/?" + _enc(
-            {"q": f"{r.get('artist') or ''} {r.get('title') or ''}".strip(), "type": "all"})
-    m = re.search(r"/release/(\d+)", fixed)
-    if m:
-        return f"https://www.discogs.com/sell/release/{m.group(1)}"
-    if fixed:
-        return fixed
-    if r.get("kind") == "release":
-        return f"https://www.discogs.com/sell/release/{r.get('id')}"
-    ids = r.get("pressing_ids") or []
-    # one pressing, or a catalog number several share (repressings): the most-owned of
-    # them, first in the list (a label alone narrows too little to name one)
-    if len(ids) == 1 or (ids and "catalog number" in (r.get("pressing") or "")):
-        return f"https://www.discogs.com/sell/release/{ids[0]}"
-    q = {"master_id": r.get("id"), "format": "Vinyl",
-         "format_desc": '7"' if job is not None and getattr(job, "kind", "") == "45" else "LP"}
-    return "https://www.discogs.com/sell/list?" + _enc(q)
+    return links.for_sale(r, job)
 
 
 def in_crate(t: float, seconds: float | None) -> str:
@@ -237,6 +219,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     pages.env.filters["stars"] = lambda r: keeper.stars(r.get("rating") or 0, r.get("votes") or 0)
     pages.env.filters["in_crate"] = in_crate
     pages.env.globals["discogs_url"] = discogs_url
+    from crategoblin.web import links
+    pages.env.globals.update(link_page=links.page, link_price=links.price, link_editions=links.editions)
     # the sheet's Music line: the Essentials reason without what the line already says
     pages.env.tests["ne_rating_want"] = lambda p: not (p.startswith("★") or p.endswith(" want"))
     pages.env.filters["title"] = title_of

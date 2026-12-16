@@ -2,7 +2,7 @@
     Decision first: cover and names; price, tier, badge; why unsure; Find it; Demand;
     Music; why it's interesting; Listen; the rest under More. Bottom bar: Right / Wrong /
     Hold, the same stored verdicts as Review (1, -1, 2). -#}
-{% from "_ui.html" import stepper, spot with context %}
+{% from "_ui.html" import stepper, spot, sources with context %}
 {% set crate = ("Crate " ~ where[1].n) if where else (job|title) %}
 <div class="sh" data-job="{{ job.id }}" data-rkey="{{ k }}" data-v="{{ v }}">
   <div class="sh-head">
@@ -11,14 +11,16 @@
     {% else %}<h2 class="sh-name">{{ r.title or w.unnamed }}{% if r.series %}<span>{{ r.series }}</span>{% endif %}<span>{{ r.artist }}</span></h2>{% endif %}
   </div>
   <p class="sh-money">{{ r|price_long }}{% if r.tier and not r.thin %} · {{ r.tier }}{% endif %}{% if badge %} <span class="badge">{{ badge }}</span>{% endif %}</p>
+  {{ sources(r, job) }}
   {% if r.kind == "master" and not r.pressing_ids and not r.fixed_url and not r.check and not r.renamed and not r.check_pressing %}<p class="quiet">Pressing not identified: priced as the album's common copies</p>{% elif r.pressing_name %}<p class="sh-settled">✓ Confirmed by you: {{ r.pressing_name }}{% if r.pressing_choice %} ({{ r.pressing_choice }}){% endif %}</p>{% elif r.pressing %}<p class="quiet">{{ r.pressing[:1]|upper }}{{ r.pressing[1:] }}</p>{% endif %}
-  {% for v in r.variants or [] %}<p class="quiet">{{ v.label }}: {{ v.why }}</p>{% endfor %}
+  {% for v in r.variants or [] %}<p class="quiet">{{ v.label }}: {{ v.why }}{% if v.ref %} <a class="src-in" href="https://www.discogs.com/release/{{ v.ref }}" target="_blank" rel="noopener">That pressing on Discogs ↗</a>{% endif %}</p>{% endfor %}
   {% if (r.crop or "").startswith("crop_added_") %}<p class="quiet">{{ w.added if added_by == "pmg" else w.added_build }}</p>{% endif %}
   {% if r.set_line %}<p class="quiet">{{ r.set_line }}{% for s in r.set_sides or [] %}{{ " This one shows side " if loop.first else ", " }}{{ s }}{% if loop.last %}.{% endif %}{% endfor %}{% for x in r.set_rows or [] %} <a class="quiet-link" href="/r/{{ x.job }}/{{ x.open }}?t={{ x.t }}">Seen: {{ x.sides if x.sides != "nothing read" else "another disc" }} · {{ x.where }} · {{ x.t|mmss }} ›</a>{% endfor %}</p>{% endif %}
   {% if r.copy_fact %}<p class="quiet">{{ r.copy_fact }}</p>{% endif %}
   {% if r.store_price or r.store_notes or r.store_unread %}<p class="quiet">{% if r.store_price %}{{ w.store }}: {{ r.store_price|store_money }}{% if r.value is number and not r.check %}, online from {{ r.value|money }}{% endif %}{% elif r.store_notes %}{{ w.store }}{% else %}{{ w.store_unread }}{% endif %}{% if r.store_notes %}{{ " · " if r.store_price else ": " }}{{ r|store_line }}{% endif %}</p>{% endif %}
   {% if r.on_label %}<div class="sh-onlabel"><img src="/jobs/{{ job.id }}/onlabel/{{ r.on_label.pic }}" alt="" loading="lazy"><p class="quiet">{{ w.on_label }}: {{ r.on_label.line }}</p></div>{% endif %}
-  {% if r.check %}<p class="sh-unsure">{{ w.to_review }}: {{ w.unsure_match }}{% if r.why %} · {{ r.why|join(", ") }}{% endif %}</p>
+  {% if r.check and r.why == ["price from one listing"] %}<p class="quiet">The name is sure. The price is one seller's asking price.</p>
+  {% elif r.check %}<p class="sh-unsure">{{ w.to_review }}: {{ w.unsure_match }}{% if r.why %} · {{ r.why|join(", ") }}{% endif %}</p>
   {% elif r.check_pressing %}<p class="sh-unsure">{{ w.to_review }}: which pressing</p>{% endif %}
   {% if r.review_note %}<p class="sh-note">{% if r.pressing_name %}Earlier note, before you confirmed the pressing{% else %}Note{% endif %}: {{ r.review_note }}</p>{% endif %}
   {% macro mark_btn(name, value, label, cls="") %}<form class="sh-mark" method="post" action="/jobs/{{ job.id }}/mark"><input type="hidden" name="rkey" value="{{ k }}"><input type="hidden" name="name" value="{{ name }}"><input type="hidden" name="value" value="{{ value }}"><button{% if cls %} class="{{ cls }}"{% endif %}>{{ label }}</button></form>{% endmacro %}
@@ -48,7 +50,7 @@
   {% if r.rating or r.keeper_why or r.for_you_why or r.gem %}<h3>{{ w.music }}</h3>
   <p>{% if r.rating %}{{ r|stars }}{% endif %}{% set parts = (r.keeper_why or "").split(" · ")|reject("equalto", "")|select("ne_rating_want")|list %}{% if parts %}{% if r.rating %} · {% endif %}{{ parts|join(" · ") }}{% endif %}</p>
   {% if r.for_you_why %}<p>{{ w.foryou }}: {{ r.for_you_why }}</p>{% endif %}
-  {% if r.gem %}<p>◆ {{ (gem_types or {}).get(r.gem_type, {}).get("name") or w.gem }}: {{ r.gem_why }}{% for line in r.gem_who or [] %}<br>{{ line }}{% endfor %}</p>{% endif %}{% endif %}
+  {% if r.gem %}<p>◆ {{ (gem_types or {}).get(r.gem_type, {}).get("name") or w.gem }}: {{ r.gem_why }}{% if "Wikipedia" in r.gem_why %} <a class="src-in" href="https://en.wikipedia.org/w/index.php?search={{ (r.title ~ " " ~ r.artist)|urlencode }}" target="_blank" rel="noopener">Wikipedia ↗</a>{% endif %}{% for line in r.gem_who or [] %}<br>{{ line }}{% endfor %}</p>{% endif %}{% endif %}
   {% if r.kind in ("master", "release") and not r.check %}<div class="story sh-story" data-url="/jobs/{{ job.id }}/story?t={{ k }}"></div>{% endif %}
   {% if r.kind != "read" and not r.wrong_only and r.artist and r.title %}<div class="listen" data-url="/jobs/{{ job.id }}/preview?t={{ k }}"><a class="quiet-link" href="{{ r.artist|spotify(r.title) }}" target="_blank" rel="noopener">Spotify</a></div>{% endif %}
 
@@ -68,8 +70,7 @@
   </dl>
   {% if missed %}<p class="quiet">Flagged as missed value{% if missed.note %}: {{ missed.note }}{% endif %}</p>{{ mark_btn("missed", "", "Unflag", "ghost") }}
   {% else %}<form class="sh-mark sh-missed" method="post" action="/jobs/{{ job.id }}/mark"><input type="hidden" name="rkey" value="{{ k }}"><input type="hidden" name="name" value="missed"><input type="hidden" name="value" value="1"><input name="note" maxlength="300" placeholder="Why it's worth more (optional)" aria-label="Note"><button class="ghost">Flag as missed value</button></form>{% endif %}
-  <p>{% if r.wrong_only %}<span class="quiet">Find it below to see its Discogs page</span>{% elif r.kind == "read" and not r.title %}<span class="quiet">{{ w.seen_unnamed }}</span>{% elif (r.kind == "read" or r.renamed) and not r.fixed_url %}<a href="https://www.discogs.com/search/?q={{ (r.artist ~ ' ' ~ r.title)|urlencode }}&type=all" target="_blank" rel="noopener">Search Discogs</a>{% else %}<a href="{{ discogs_url(r, job) }}" target="_blank" rel="noopener">{{ "Buy this pressing on Discogs" if "/sell/release/" in discogs_url(r, job) else "Copies on Discogs" }}</a>{% endif %}
-    · <a href="/jobs/{{ job.id }}/results?open={{ r.kind }}-{{ r.id }}#{{ r.kind }}-{{ r.id }}" data-sheet-leave>{{ w.crate_page_old }}</a></p>
+  <p>{% if r.wrong_only %}<span class="quiet">Find it below to see its Discogs page</span> · {% elif r.kind == "read" and not r.title %}<span class="quiet">{{ w.seen_unnamed }}</span> · {% endif %}<a href="/jobs/{{ job.id }}/results?open={{ r.kind }}-{{ r.id }}#{{ r.kind }}-{{ r.id }}" data-sheet-leave>{{ w.crate_page_old }}</a></p>
   </details>
 
   <div class="sh-bar">

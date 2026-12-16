@@ -6,12 +6,16 @@ struct RootView: View {
     @EnvironmentObject var live: LiveSession
     @State private var tab = "visits"
     @State private var waiting = 0
+    @State private var home: [String: Int] = [:]  // tab -> times it was tapped
     @Environment(\.scenePhase) private var phase
     private let tick = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        TabView(selection: $tab) {
-            WebTab(path: "/visits")
+        TabView(selection: Binding(get: { tab }, set: { now in
+            home[now, default: 0] += 1  // Visits and Review open at their start, every tap
+            tab = now
+        })) {
+            WebTab(path: "/visits", home: home["visits", default: 0])
                 .tabItem { Label("Visits", systemImage: "mappin.and.ellipse") }
                 .tag("visits")
             WebTab(path: "/finds")
@@ -20,7 +24,7 @@ struct RootView: View {
             CaptureView()
                 .tabItem { Label("Record", systemImage: "record.circle") }
                 .tag("record")
-            WebTab(path: "/review")
+            WebTab(path: "/review", home: home["review", default: 0])
                 .tabItem { Label("Review", systemImage: "checkmark.square") }
                 .badge(waiting)
                 .tag("review")
