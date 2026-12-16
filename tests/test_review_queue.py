@@ -10,7 +10,10 @@ pytest.importorskip("jwt")
 from fastapi.testclient import TestClient
 
 from test_accounts import ALICE, BOB, app_for
-from test_web import upload
+from test_web import DATA, upload
+
+WORTH = {"value": 25.0, "tier": "gold", "trust": "ok", "price_for_sale": 12, "price_have": 400,
+         "want": 90, "why": ["unsure match"]}
 
 
 def crate(tmp_path, name="IMG_9.MOV"):
@@ -23,6 +26,7 @@ def crate(tmp_path, name="IMG_9.MOV"):
     recs = json.loads((run / "ranked.json").read_text())
     for i, r in enumerate(recs):
         r["t"], r["check"] = float(10 * i + 5), i == 0  # the first is unsure
+    recs[0].update(WORTH)  # and worth asking about
     (run / "ranked.json").write_text(json.dumps(recs))
     return app, c, job, recs
 
@@ -35,11 +39,11 @@ def test_unsure_records_wait_and_leave_once_rated(tmp_path):
     _app, c, job, _recs = crate(tmp_path)
     page = c.get("/review", headers=ALICE).text
     assert cards(page) == [(job, "5.0")]          # only the unsure one
-    assert ">0 of 1<" in page and "if right</b>" in page
+    assert ">1 to review<" in page and "if right</b>" in page
     assert 'href="/review"' in page and "Review, 1 waiting" in page   # the tab, with a count
     c.post(f"/jobs/{job}/rate", data={"rkey": "5.0", "verdict": "2"}, headers=ALICE)
     page = c.get("/review", headers=ALICE).text
-    assert cards(page) == [] and "Nothing waits" in page and ">1 of 1<" in page
+    assert cards(page) == [] and "Nothing to review" in page and ">0 to review<" in page
     assert cards(c.get("/review?show=held", headers=ALICE).text) == [(job, "5.0")]  # Hold
     assert cards(c.get("/review?rated=1", headers=ALICE).text) == []   # held, not reviewed
     c.post(f"/jobs/{job}/rate", data={"rkey": "5.0", "verdict": "1"}, headers=ALICE)
@@ -55,8 +59,8 @@ def test_unsure_answer_key_rows_join_after_the_apps_own(tmp_path):
     keys.mkdir(parents=True)
     (keys / "IMG_77.csv").write_text("t_start,t_end,artist,title,confidence\n"
                                      "14.5,15.5,A,B,medium\n24.5,25.5,C,D,high\n")
-    got = cards(c.get("/review", headers=ALICE).text)
-    assert got == [(job, "5.0"), (job, "15.0")]
+    assert cards(c.get("/review", headers=ALICE).text) == [(job, "5.0")]
+    assert cards(c.get("/review?show=rest", headers=ALICE).text) == [(job, "15.0")]
 
 
 def test_visit_chip_filters_the_same_queue_and_people_are_kept_apart(tmp_path):
@@ -84,13 +88,14 @@ def test_money_at_stake_comes_first_and_the_badge_counts_every_card(tmp_path):
     for i, r in enumerate(recs):  # every one unsure; the later ones dearer
         r["check"], r["value"] = True, float(5 + 50 * i)
         r["tier"] = top if i else TIERS[0]
-        r["trust"], r["price_for_sale"] = "high", 12  # not a thin market
+        r.update({k: v for k, v in WORTH.items() if k not in ("value", "tier")})
     (run / "ranked.json").write_text(json.dumps(recs))
     os.utime(run / "ranked.json", (time.time() + 5, time.time() + 5))  # past the page cache
     got = [k for _, k in cards(c.get("/review", headers=ALICE).text)]
-    assert len(got) == len(recs)
+    assert len(got) == len(recs) - 1                     # the $5 one is not asked about
+    assert cards(c.get("/review?show=rest", headers=ALICE).text) == [(job, "5.0")]
     assert got == sorted(got, key=lambda k: -float(k))   # dearest (latest) first
-    assert c.get("/review/count", headers=ALICE).json()["waiting"] == len(recs)
+    assert c.get("/review/count", headers=ALICE).json()["waiting"] == len(recs) - 1
 
 
 def test_the_phone_app_and_the_tab_show_the_same_number(tmp_path):
@@ -99,12 +104,12 @@ def test_the_phone_app_and_the_tab_show_the_same_number(tmp_path):
     page = c.get("/review", headers=ALICE).text
     got = c.get("/api/review/waiting", headers=ALICE)
     n = len(cards(page))
-    assert got.json() == {"waiting": n, "unnamed": 0} and "no-store" in got.headers["cache-control"]
+    assert got.json() == {"waiting": n, "rest": 0} and "no-store" in got.headers["cache-control"]
     assert re.search(r'data-tab="review".*?class="badge[^>]*>(\d+)<', page, re.DOTALL).group(1) == str(n)
     rk = cards(page)[0][1]
     c.post(f"/jobs/{job}/rate", data={"rkey": rk, "verdict": "1"}, headers=ALICE)
     assert c.get("/api/review/waiting", headers=ALICE).json()["waiting"] == n - 1
-    assert c.get("/api/review/waiting", headers=BOB).json() == {"waiting": 0, "unnamed": 0}
+    assert c.get("/api/review/waiting", headers=BOB).json() == {"waiting": 0, "rest": 0}
     assert c.get("/api/review/waiting", headers={}).status_code in (401, 403)
 
 
@@ -155,13 +160,13 @@ def test_all_records_lists_the_sure_ones_too(tmp_path):
 def test_records_without_a_name_have_their_own_list(tmp_path):
     _app, c, job, recs = crate(tmp_path)
     f = _app.state.store.run_dir(job) / "ranked.json"
-    assert "show=unnamed" not in c.get("/review", headers=ALICE).text  # none: no button
+    assert "Everything else" not in c.get("/review", headers=ALICE).text  # none: no button
     blank = {**recs[0], "t": 7.0, "artist": "", "title": "", "kind": "read", "id": "t70",
              "check": True, "why": ["seen, not named"], "value": None, "tier": ""}
     f.write_text(json.dumps([*recs, {**blank, "t": 9.0, "id": "t90"}, blank]))
     os.utime(f, (time.time() + 5,) * 2)
     page = c.get("/review", headers=ALICE).text
-    assert "Not named yet (2)" in page and len(cards(page)) == 3
+    assert "Everything else (2)" in page and len(cards(page)) == 1
     page = c.get("/review?show=unnamed", headers=ALICE).text
     assert cards(page) == [(job, "7.0"), (job, "9.0")]  # in video order
     assert page.count('class="rv rv-blank"') == 2 and "if right" not in page and "Name it" in page
@@ -278,10 +283,74 @@ def test_pressing_questions_come_last_and_a_repeat_is_one_tap(tmp_path):
                        {"id": "2", "name": "reissue", "role": "common", "value": 5.0, "year": 1980}],
           "check_pressing": True, "value_upside": 90.0, "upside_id": "1", "upside_year": 1970}
     f.write_text(json.dumps([{**base, "t": 5.0, "check": False, "value": 5.0, **up},
-                             {**base, "t": 7.0, "id": "77", "check": True, "value": 3.0}]))
+                             {**base, "t": 7.0, "id": "77", "check": True, "value": 30.0, "why": ["unsure match"]}]))
     os.utime(f, (time.time() + 5,) * 2)
     page = c.get("/review", headers=ALICE).text
     assert cards(page) == [(job, "7.0"), (job, "5.0")]     # $90 at stake, yet asked last
     direct = page.split('class="rv-btns')[0]               # before any Wrong
     assert '<button type="button" class="rv-as" data-row="repeat">Same record as' in direct
     assert 'data-n="2"' in page                            # the badge counts from this number
+
+
+def test_review_asks_only_what_could_change_a_buy(tmp_path):
+    """pmg, 2026-12-15: a few hundred records to review by hand "kind of blew up my app"."""
+    app, c, job, recs = crate(tmp_path)
+    f = app.state.store.run_dir(job) / "ranked.json"
+    r = {**recs[0], **WORTH, "check": True}
+    rows = [{**r, "t": 1.0, "id": "1"},                                   # $25 if right
+            {**r, "t": 2.0, "id": "2", "value": 4.0, "tier": "bronze"},   # small money
+            {**r, "t": 3.0, "id": "3", "value": None, "tier": ""},        # no price
+            {**r, "t": 4.0, "id": "4", "value": 4.0, "tier": "bronze", "quest": True},  # want list
+            {**r, "t": 5.0, "id": "5", "value": 50.0, "price_for_sale": 1,
+             "why": ["price from one listing"]},                          # the name is not in doubt
+            {**r, "t": 6.0, "id": "t60", "kind": "read", "artist": "", "title": "", "value": None}]
+    f.write_text(json.dumps(rows))
+    os.utime(f, (time.time() + 5,) * 2)
+    assert {k for _, k in cards(c.get("/review", headers=ALICE).text)} == {"1.0", "4.0"}
+    rest = [k for _, k in cards(c.get("/review?show=rest", headers=ALICE).text)]
+    assert {"2.0", "3.0", "6.0"} <= set(rest) and rest[-1] == "6.0"  # kept, never homework
+    got = c.get("/api/review/waiting", headers=ALICE).json()
+    assert got == {"waiting": 2, "rest": len(rest)}
+    # every record stays on its visit
+    vid = app.state.store.db.execute("select visit from crates where job = ?", (job,)).fetchone()[0]
+    page = c.get(f"/visits/{vid}", headers=ALICE).text
+    assert "2 to review" in page and f"{len(rest)} unsure or not named" in page
+    assert len(cards(c.get(f"/review?visit={vid}&show=all", headers=ALICE).text)) == len(rows)
+
+
+def test_older_visits_are_listed_apart_and_not_counted(tmp_path):
+    app, c, job, _ = crate(tmp_path)
+    c.get("/visits", headers=ALICE)
+    db, old = app.state.store.db, "0123456789ab"
+    vid = db.execute("select visit from crates where job = ?", (job,)).fetchone()[0]
+    c.post(f"/visits/{vid}/end", headers=ALICE)
+    second = upload(c, data=DATA + b"2", name="IMG_10.MOV", chunks=(4, 99), headers=ALICE)
+    while app.state.worker.run_one():
+        pass
+    c.get("/visits", headers=ALICE)
+    with db:
+        cols = [x[1] for x in db.execute("pragma table_info(visits)")]
+        row = dict(zip(cols, db.execute("select * from visits where id = ?", (vid,)).fetchone(), strict=True))
+        row.update(id=old, started=row["started"] - 9e5, ended=row["started"] - 8e5, name="Old shop")
+        db.execute(f"insert into visits ({','.join(cols)}) values ({','.join('?' * len(cols))})",
+                   [row[k] for k in cols])
+        db.execute("update crates set visit = ? where job = ?", (old, job))
+        db.execute("update crates set visit = ? where job = ?", (vid, second))
+    app.state.flow._waiting.clear()  # the rows above were moved behind its back
+    page = c.get("/review", headers=ALICE).text
+    assert job not in [j for j, _ in cards(page)]
+    older = page[page.index("Older visits"):]
+    assert f'href="/review?visit={old}"' in older and "Old shop" in older and "1 to review" in older
+    n = c.get("/api/review/waiting", headers=ALICE).json()["waiting"]
+    assert f">{n} to review<" in page and " data-counted" in page
+    page = c.get(f"/review?visit={old}", headers=ALICE).text
+    assert cards(page) == [(job, "5.0")] and " data-counted" not in page
+
+
+def test_a_price_from_an_entry_hardly_anyone_owns_is_thin():
+    from crategoblin.web import market
+    r = {"value": 1042.58, "price_for_sale": 4, "price_have": 1, "want": 3, "trust": "ok"}
+    assert market.thin(r, 1, 5) and not market.thin(r, 1)
+    assert not market.thin({**r, "price_have": 11, "want": 13}, 1, 5)
+    assert not market.thin({**r, "want": 40}, 1, 5)           # rare, and sought: a real price
+    assert not market.thin({**r, "price_have": None}, 1, 5)   # not known is not few

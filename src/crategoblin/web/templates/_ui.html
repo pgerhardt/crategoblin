@@ -23,3 +23,7 @@
   <a href="{{ src }}" target="_blank"><img src="{{ src }}" alt="{{ alt }}" loading="lazy"></a>
   {% if sr %}<figcaption><button type="button" class="st-btn ghost" data-dir="-1" aria-label="{{ w.step_earlier }}">‹</button><span class="st-t quiet">{{ w.step_hint }}</span><button type="button" class="st-btn ghost" data-dir="1" aria-label="{{ w.step_later }}">›</button></figcaption>{% endif %}
 </figure>{% endmacro %}
+
+{# Where this record's claims can be checked: its Discogs page, its price's, and each pressing
+   a question is between. Words, not buttons: never taken for an answer. #}
+{% macro sources(r, job) %}{% set pg = link_page(r) %}{% set pr = link_price(r, job) %}{% if pg[0] %}<p class="src">{% for e in link_editions(r) %}<a href="{{ e[0] }}" target="_blank" rel="noopener">{{ e[1] }} on Discogs ↗</a>{% else %}<a href="{{ pg[0] }}" target="_blank" rel="noopener">{{ pg[1] }} ↗</a>{% endfor %}{% if pr[0] %}<a href="{{ pr[0] }}" target="_blank" rel="noopener">{{ pr[1] }} ↗</a>{% endif %}</p>{% endif %}{% endmacro %}

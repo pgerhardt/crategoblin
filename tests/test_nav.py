@@ -53,6 +53,8 @@ def test_no_old_names_left_in_templates():
 def test_back_uses_history_and_tabs_keep_trails():
     js = (STATIC / "nav.js").read_text()
     assert "history.back()" in js and "cgTrail:" in js and "sessionStorage" in js
+    # Visits and Review open at their start, never on the page left open there
+    assert 'tab !== "visits" && tab !== "review" && ssGet("cgTrail:"' in js
     assert set(W) >= {"dig", "value", "demand", "music", "essentials", "top", "foryou",
                       "right", "wrong", "hold", "to_review", "order"}
 

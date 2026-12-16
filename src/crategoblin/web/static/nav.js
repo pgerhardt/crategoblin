@@ -128,7 +128,9 @@
       if (pathOf(location.href) === TOPS[tab]) return window.scrollTo(0, 0);
       return open(TOPS[tab], tab);
     }
-    open(ssGet("cgTrail:" + tab) || TOPS[tab], tab);
+    // Visits and Review open at their start, never on the page left open there (pmg,
+    // 2026-12-15: "I can't view my three different spots by tapping visits")
+    open(tab !== "visits" && tab !== "review" && ssGet("cgTrail:" + tab) || TOPS[tab], tab);
   }, true);
 
   function setFrame(title, cls, nav) {
@@ -255,9 +257,13 @@
     plain(url);
   };
 
+  // the iPhone app's web view drops a link that wants a new page (target=_blank): there it
+  // opens in place, and a swipe from the left edge comes back
+  var inApp = /iPhone|iPad/.test(navigator.userAgent) && !/Safari\//.test(navigator.userAgent) && !navigator.standalone;
   document.addEventListener("click", function (e) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     var a = e.target.closest && e.target.closest("a[href]");
+    if (a && inApp && a.target === "_blank") { e.preventDefault(); location.href = a.href; return; }
     if (!a || a.target || a.hasAttribute("download") || a.hasAttribute("data-no-nav")) return;
     var href = a.getAttribute("href");
     if (!href || href.charAt(0) === "#" || !pageUrl(a.href)) return;
