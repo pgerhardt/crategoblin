@@ -1,4 +1,4 @@
-"""Questions 1 to 4 and 9 to 12 of 2026-12-16, applied in one tested step (docs/rollout-2026-12-16.md).
+"""Questions 1 to 4 and 9 to 13 of 2026-12-16, applied in one tested step (docs/rollout-2026-12-16.md).
 
     rollout.py switch   --yes 1,2,3,9,11             config.toml of this checkout: those switches on
     rollout.py apply    --yes 1,3,4,9,10,11 --web W  back the lists up, then change them
@@ -40,6 +40,25 @@ WRONG = [("518fe4b90597", 178.0, "master", "74510", "master", "74511", 125),
          ("e12e188298b7", 41.8, "master", "408830", "master", "1048776", 82),
          ("62be91c58cd5", 80.0, "master", "563167", "master", "538660", 80),
          ("5b0aecdcd06a", 5.0, "master", "3346840", "master", "381640", 392)]
+# question 13: sure names whose listed cover does not match and whose sleeve, seen by eye, is another
+# record (docs/rollout-2026-12-16.md)
+MORE = [("518fe4b90597", 2.8, "master", "281405", "master", "26035", 99),
+        ("518fe4b90597", 58.7, "master", "109675", "master", "214246", 99),
+        ("518fe4b90597", 137.0, "release", "13887471", "master", "27194", 152),
+        ("9db7b4517ca8", 174.8, "master", "302940", "master", "911149", 99),
+        ("12e4119b0ae0", 4.5, "master", "94112", "master", "299489", 64),
+        ("e00a5a257d6f", 45.9, "master", "40193", "master", "40198", 79),
+        ("e00a5a257d6f", 92.5, "master", "65218", "master", "81117", 99),
+        ("e00a5a257d6f", 106.4, "release", "5079234", "master", "70762", 99),
+        ("e00a5a257d6f", 158.5, "master", "95260", "master", "71248", 99),
+        ("0a33b7a745c9", 2.1, "release", "8463041", "master", "672708", 34),
+        ("0a33b7a745c9", 79.3, "master", "337123", "master", "515913", 33),
+        ("2e0e0791d23a", 87.6, "master", "602099", "master", "30631", 64),
+        ("2e0e0791d23a", 137.1, "master", "1066356", "master", "432528", 99),
+        ("4fab9949f075", 95.0, "master", "869054", "master", "315432", 70),
+        ("5b0aecdcd06a", 6.6, "release", "5834170", "master", "863248", 339),
+        ("5b0aecdcd06a", 17.0, "master", "885531", "release", "9029587", 205),
+        ("c3e8c177dacc", 31.3, "master", "552727", "master", "817625", 99)]
 # question 12: sure 45s whose label prints the number and the songs of another entry
 WRONG_45 = [("31bcd4a504b1", 57.9, "master", "554329", "release", "4783150", "EPAT-405"),
             ("31bcd4a504b1", 65.0, "master", "1165560", "release", "3550364", "ED 2124"),
@@ -157,6 +176,8 @@ def apply(web: Path, root: Path, yes: set[int], to: Path | None) -> None:
                          if x.startswith(("behind:", "label print:", "cover check:", "label check:", "covers "))]
         if 10 in yes and kind != "45":
             said += correct(job, run, root, WRONG, "cover_ok")
+        if 13 in yes and kind != "45":
+            said += correct(job, run, root, MORE, "cover_ok")
         if 12 in yes and kind == "45":
             said += correct(job, run, root, WRONG_45, "print_ok")
             os.environ.pop("CG_KIND", None)

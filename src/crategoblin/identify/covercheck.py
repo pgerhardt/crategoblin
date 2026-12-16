@@ -425,7 +425,7 @@ def put_back(run: Path, priced: list[dict], settled: list[dict]) -> int:
                    and r.get("crop") == e["crop"] and (r.get("check") or e.get("behind"))), None)
         if at is None or key not in rows or e["row"] in keep:
             continue
-        if e.get("behind"):
+        if isinstance(e.get("behind"), str):  # named; True only lets a sure row be corrected
             behind.append(dict(recs[at]))
         twin = next((r for i, r in enumerate(recs) if i != at and not r.get("check")
                      and (r.get("kind"), str(r.get("id"))) == key

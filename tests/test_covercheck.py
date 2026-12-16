@@ -310,3 +310,7 @@ def test_the_record_behind_keeps_a_row_when_the_one_in_front_takes_its_picture(t
     cc.put_back(run, [new], [e])
     assert [r["t"] for r in json.loads((run / "ranked.json").read_text())
             if r["title"] == "Back"] == [90.0]
+    # a wrong name put right (scripts/rollout.py) is gone for good
+    (run / "ranked.json").write_text(json.dumps([back]))
+    cc.put_back(run, [new], [{**e, "behind": True}])
+    assert [r["title"] for r in json.loads((run / "ranked.json").read_text())] == ["Front"]
