@@ -73,3 +73,18 @@ def test_an_act_alone_names_nothing(crate, monkeypatch):
 
 def test_the_words_behind_read_again_name_nothing(crate, monkeypatch):
     assert look(crate, monkeypatch, **{**NEW, "title": "Late Show At The Ritz"}) == []
+
+
+def test_a_number_printed_below_the_cut_picks_among_records_of_one_title(monkeypatch):
+    from crategoblin.identify import catalog
+
+    hit = catalog.Candidate("release", 9, "The Other Orchestra", "Golden Harbor Sessions", 1964,
+                            100.0)
+    monkeypatch.setattr(behind.vlm, "number_hits", lambda *a: [hit])
+    e = {**NEW}
+    behind.by_number(None, e, [], {})
+    assert e["artist"] == "The Other Orchestra" and e["release_id"] == "9"
+    assert "master_id" not in e
+    hit.title, e = "Another Title", {**NEW}
+    behind.by_number(None, e, [], {})
+    assert e["master_id"] == 2 and "release_id" not in e

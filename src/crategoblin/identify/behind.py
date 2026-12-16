@@ -88,7 +88,6 @@ class Standing:
         return sum(len(ws) >= 2 and len(ws & now) < 0.3 * len(ws) for ws in after) >= 2
 
 
-
 def cut(lines: list[dict], standing: Standing, t: float
         ) -> tuple[float, list[dict], list[dict]]:
     """(where what stands behind ends, the lines down to there, the lines below it) in the
@@ -136,7 +135,22 @@ def read_below(client, con, run: Path, e: dict, y: float, below: list[dict], icf
                              for c in m.candidates[:5]]
     vlm.name_crop(client, con, p, new, vcfg, below)
     p.unlink(missing_ok=True)
+    by_number(con, new, below, vcfg)
     return new
+
+
+def by_number(con, e: dict, below: list[dict], vcfg: dict) -> None:
+    """A title many acts recorded ("My Fair Lady") goes to the one entry whose catalog number is
+    printed below the cut, when one is: CXS 243 is the Roxy Theater Orchestra's."""
+    if not titled(e):
+        return
+    hits = vlm.number_hits(con, e.get("vlm_read") or {}, below, vcfg)
+    title = vlm._fold(e.get("title") or "")
+    if len(hits) == 1 and vlm._fold(hits[0].title or "") == title \
+            and str(hits[0].id) != str(e.get(f"{hits[0].kind}_id")):
+        e.pop("master_id", None)
+        e.pop("release_id", None)
+        ocr.name_entry(e, hits[0], "vlm")
 
 
 def titled(e: dict) -> bool:
