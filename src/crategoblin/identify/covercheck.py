@@ -22,6 +22,7 @@ from pathlib import Path
 from rapidfuzz import fuzz
 
 FILE = "covercheck.json"
+READS = ("front_read", "vlm_read", "claude_read")  # what the models read off a picture
 NUMBER = re.compile(r"\b[A-Z]{1,4}\d?[ -]?\d{4,6}\b")
 NOBODY = {"", "various", "various artists", "unknown", "unknown artist", "no artist"}
 
@@ -185,7 +186,7 @@ def choose(found: list[tuple[Match, tuple]], cfg: dict) -> tuple[Match, tuple] |
 
 def reads(e: dict) -> tuple[list[str], str]:
     """(acts, text) read off a picture: by the models, and printed on the cover."""
-    said = [e.get(k) for k in ("vlm_read", "claude_read") if isinstance(e.get(k), dict)]
+    said = [e.get(k) for k in READS if isinstance(e.get(k), dict)]
     acts = [e.get("artist"), *(r.get("artist") for r in said)]
     text = " ".join([*(str(r.get("title") or "") for r in said), str(e.get("ocr_text") or "")])
     return [a for a in dict.fromkeys(str(x).strip() for x in acts if x) if a], text
@@ -208,7 +209,7 @@ def candidates(con, e: dict, kinds: set[str], cfg: dict) -> list[tuple]:
     # catalog "Dickey Betts"; seven players' names, the catalog "Traffic"
     from crategoblin.identify import catalog
 
-    for d in (e.get("vlm_read"), e.get("claude_read")):
+    for d in (e.get(k) for k in READS):
         title = str((d or {}).get("title") or "")
         if len(catalog.normalize(title)) >= 5:
             for q in (f"{d.get('artist') or ''} {title}", title):

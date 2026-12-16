@@ -67,7 +67,8 @@ def test_an_act_alone_names_nothing(crate, monkeypatch):
     entries, _ = crate
     read = {"artist": "A. Nother", "title": ""}
     assert look(crate, monkeypatch, **{**NEW, "title": "A. Nother", "vlm_read": read}) == []
-    assert "master_id" not in entries[0] and entries[0]["vlm_read"] == read
+    assert "master_id" not in entries[0] and entries[0]["front_read"] == read
+    assert "vlm_read" not in entries[0]  # later steps go by the first reading
 
 
 def test_the_words_behind_read_again_name_nothing(crate, monkeypatch):

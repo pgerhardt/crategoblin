@@ -11,7 +11,7 @@ the picture with everything down to those words cut off, for a view
 
 Only what later pictures still show counts: a record, once looked at, is flipped away.
 
-A name is taken only when a title was read below the cut; the act alone is kept as what was read
+A name is taken only when a title was read below the cut; the act alone is kept as `front_read`
 (identify/covercheck.py goes by it). Local readers only. Measured in docs/behind-2026-12-16.md;
 [behind] in config.toml.
 """
@@ -184,8 +184,9 @@ def look_again(run: Path, con, entries: list[dict], lines: dict[str, list[dict]]
             e.update({k: new[k] for k in KEYS if k in new}, front=round(y, 3))
             out.append(e)
         elif (new.get("vlm_read") or {}).get("artist"):
-            e["vlm_read"] = new["vlm_read"]  # the act at least is the front record's
-            e["front"] = round(y, 3)
+            # the act at least is the front record's: kept beside the first reading, which the
+            # later steps go by (Ray Conniff, IMG_5926 2:22, was lost without it)
+            e["front_read"] = new["vlm_read"]
     client.save()
     log(f"behind: {looked} pictures read again under what stands behind, {len(out)} named")
     return out

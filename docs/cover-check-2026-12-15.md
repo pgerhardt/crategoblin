@@ -42,13 +42,14 @@ Not settled by it: covers with little but lettering, a box's volume number (Benn
 
 The guess is then the album named after the act ("no title read", "name only"). 37 such LP rows, the
 video copies left out: 15 confirmed by the cover, 8 were another album, 14 not settled. By eye, of
-the 12 unsettled at Basement Books about 7 are wrong. Proposed, not built: show "Album not read"
-with the artist, and the guess as "maybe", on what the cover check leaves.
+the 12 unsettled at Basement Books about 7 are wrong. Built, off (`[web] album_unread`,
+`web/unread.py`): "Album not read" with the artist, the guess as "maybe the album …", on what the
+cover check leaves. Display only: the name underneath, its price and the buttons stay.
 
 ## The unnamed rows at Basement Books
 
 28 with nothing to show and 11 with words but no album. 11 are settled by the cover check. Of the
 other 28: 4 are blank divider cards, 4 in crate 8 read the record behind (Ruben & The Jets) instead
 of the front one, 3 are second looks at a named record, 17 are records whose name was cut off, misread
-("HARD BETTS") or is not in the catalog under that title. Next: read only the front record when
-another cover stands above it. Dividers are left visible: hiding a record is the dearer mistake.
+("HARD BETTS") or is not in the catalog under that title. Read from the front record only:
+behind-2026-12-16.md. Dividers are left visible: hiding a record is the dearer mistake.
