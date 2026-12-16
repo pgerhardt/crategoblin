@@ -162,7 +162,7 @@ final class Uploader: NSObject, ObservableObject {
         guard online else { return }
         for c in store.crates {
             if c.serverId == nil {
-                createOnBox(c)
+                if c.visitChecked != false { createOnBox(c) }
                 continue
             }
             sendStills(c)

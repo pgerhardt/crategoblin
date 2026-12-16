@@ -98,7 +98,8 @@ final class LiveSession: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     private func startCrate() {
-        let crate = Crate(id: UUID(), kind: kind, visitId: visit?.id, started: Date())
+        var crate = Crate(id: UUID(), kind: kind, visitId: visit?.id, started: Date())
+        crate.visitChecked = false
         store.add(crate)
         current = crate.id
         filling = crate.id
@@ -113,8 +114,19 @@ final class LiveSession: NSObject, ObservableObject, CLLocationManagerDelegate {
         store.update(crate.id) { $0.videoFile = name }
         started = Date()
         UIApplication.shared.isIdleTimerDisabled = true
-        uploader.pump()
         poll()
+        // Filming starts at once; meanwhile ask the box which visit is open, in case it was
+        // ended on the web. The crate goes to the box only after that answer (or a failure).
+        Task {
+            let before = visit?.id
+            await connect()
+            let ended = visit?.id != before
+            store.update(crate.id) { c in
+                if ended && c.serverId == nil { c.visitId = self.visit?.id }
+                c.visitChecked = true
+            }
+            uploader.pump()
+        }
     }
 
     private func stopCrate() {
