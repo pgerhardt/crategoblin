@@ -1,7 +1,8 @@
 {% extends "base.html" %}
+{% from "_ui.html" import mine_link with context %}
 {% block title %}Settings · crategoblin{% endblock %}
 {% block body %}
-<header class="top"><a class="back" href="/" aria-label="Back">‹</a><h1>{{ w.settings }}</h1></header>
+<header class="top"><a class="back" href="/" aria-label="Back">‹</a><h1>{{ w.settings }}</h1>{{ mine_link() }}</header>
 <h2 class="section">Phone alerts</h2>
 <p class="quiet">When a crate is done, alert me about:</p>
 <form method="post" action="/settings" class="settings">

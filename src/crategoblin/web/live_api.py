@@ -181,6 +181,7 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
         from crategoblin.web.flow import badge, is_find
 
         # named, the price still on its way: on top, never a find or an alert yet
+        yours = flow.yours(job.owner)  # "You own this", "" when not
         rows = [{"t": r["t"], "artist": r["artist"], "title": r["title"], "value": None,
                  "money": "…", "tier": None, "badge": "", "check": True, "find": False,
                  "thin": False, "thumb": f"/jobs/{job.id}/thumb/{r['crop']}",
@@ -190,7 +191,7 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
                          "value": r.get("value"), "money": money(r.get("value")),
                          "tier": r.get("tier"), "badge": badge(r), "check": bool(r.get("check")),
                          "find": is_find(r, flow.min_tier), "thin": bool(r.get("thin")),
-                         "store": r.get("store_price"),
+                         "store": r.get("store_price"), "own": yours.note(r),
                          "thumb": f"/jobs/{job.id}/thumb/{r['crop']}" if r.get("crop") else "",
                          "url": f"/jobs/{job.id}/results?open={r.get('kind')}-{r.get('id')}"})
         first = flow.first_still(job)

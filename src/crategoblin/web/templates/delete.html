@@ -1,6 +1,7 @@
 {% extends "base.html" %}
+{% from "_ui.html" import mine_link with context %}
 {% block body %}
-<header class="top"><a class="back" href="{{ back }}" aria-label="Back">‹</a><h1>{{ heading }}</h1></header>
+<header class="top"><a class="back" href="{{ back }}" aria-label="Back">‹</a><h1>{{ heading }}</h1>{{ mine_link() }}</header>
 {% if done %}
 <p>{{ done }}</p>
 <form method="post" action="{{ undo }}"><button class="ghost">Undo</button></form>

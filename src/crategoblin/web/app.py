@@ -707,7 +707,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             "missed": store.marks(request.state.user, job.id, "missed").get(t),
             "bought": flow.bought.all(request.state.user).get((job.id, t)),
             "usual": flow.bought.usual(request.state.user, flow.store_of(flow.visit_of(job)), job.kind),
-            "most": flow.bought.most})
+            "most": flow.bought.most, "own": flow.yours(request.state.user).note(r)})
 
     @app.post("/jobs/{job_id}/mark")
     async def set_mark(request: Request, job_id: str):

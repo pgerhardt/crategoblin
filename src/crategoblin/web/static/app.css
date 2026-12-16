@@ -57,6 +57,7 @@ a { color: inherit; }
 /* results */
 .list { border-top: 1px solid var(--line); }
 .rec { border-bottom: 1px solid var(--line); }
+a.rec { display: block; color: inherit; text-decoration: none; }
 .rec > summary, .rec > .sum { list-style: none; display: flex; align-items: center;
   gap: 12px; padding: 10px 0; cursor: pointer; min-height: 64px; }
 .rec > .sum { cursor: default; }
@@ -665,8 +666,31 @@ form[action^="/unknown/"] button { min-height: 44px; }
 .sh-bought .linkish { width: auto; margin: 0; min-height: 44px; display: inline-flex; align-items: center; }
 .rec.bought .th, .rec.bought .title, .rec.bought .artist, .rec.bought .price { opacity: .5; }
 .rec .own { font-weight: 600; color: var(--fg); }
-.mine-link { margin: 0 0 6px; }
-.mine-link a { display: inline-flex; align-items: center; min-height: 44px; }
+.gear.mine-go { margin-left: auto; }
+.gear.mine-go + .gear, .gear.heart + .gear, .count + .gear.mine-go { margin-left: 0; }
+.rv-top { gap: 4px; }
+.rv-top .gear { width: 36px; }
+.mine-card { color: inherit; text-decoration: none; }
+.mine-new { display: flex; align-items: center; justify-content: center; min-height: 44px; margin: 0 0 12px; border-radius: 12px;
+  border: 1px solid var(--fg); color: var(--fg); text-decoration: none; font-weight: 600; font-size: 15px; }
+.ended.said { padding: 12px 14px; }
+.mine-45 { flex-basis: 100%; display: flex; gap: 8px; align-items: center; min-height: 44px; font-size: 15px; }
+.mine-45 input { width: 20px; height: 20px; }
+.finder:has(.mine-45) { flex-wrap: wrap; }
+.mine-pick { display: flex; gap: 14px; align-items: flex-start; margin: 0 0 16px; }
+.mine-pick img { border-radius: 6px; object-fit: cover; flex: none; }
+.mine-pick div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mine-pick .quiet-link { display: inline-flex; align-items: center; min-height: 44px; }
+.mine-links { display: flex; flex-wrap: wrap; gap: 0 18px; margin: 0; }
+.mine-form { display: flex; flex-direction: column; gap: 14px; margin: 0 0 8px; }
+.mine-form label { font-size: 14px; color: var(--muted); }
+.mine-form input:not([type=hidden]) { box-sizing: border-box; width: 100%; min-height: 44px; margin-top: 4px; font-size: 16px; padding: 0 12px;
+  border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--fg); -webkit-appearance: none; appearance: none; }
+.mine-form .sh-dollar input { margin: 0; }
+.mine-form button { min-height: 48px; border-radius: 12px; border: 1px solid var(--fg); background: var(--fg); color: var(--bg); font-weight: 600; font-size: 16px; margin: 0; }
+.mine-gone .linkish { min-height: 44px; color: #d0453b; }
+.mine-typed summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.sh-own { margin: 4px 0; font-weight: 600; }
 .mine-sum { display: flex; gap: 12px; margin: 0 0 14px; }
 .mine-sum div { flex: 1; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
 .mine-sum dt { color: var(--muted); font-size: 14px; }

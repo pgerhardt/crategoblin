@@ -1,7 +1,8 @@
 {% extends "base.html" %}
+{% from "_ui.html" import mine_link with context %}
 {% block title %}{{ st.name or "Store" }} · crategoblin{% endblock %}
 {% block body %}
-<header class="top"><a class="back" href="/visits" aria-label="Visits">‹</a><h1>{{ st.name or "This store" }}</h1></header>
+<header class="top"><a class="back" href="/visits" aria-label="Visits">‹</a><h1>{{ st.name or "This store" }}</h1>{{ mine_link() }}</header>
 <p class="quiet sub-head">{{ st.visits|length }} visit{{ '' if st.visits|length == 1 else 's' }}</p>
 {% for c in cards %}
 <a class="card" href="/visits/{{ c.v.id }}">

@@ -20,6 +20,7 @@ from crategoblin.identify import dividers, likely
 from crategoblin.price import art, gems, keeper, sets, shiny
 from crategoblin.price import wanted as most_wanted
 from crategoblin.web import bought, by_artist, market, place, stores, upside, verdicts
+from crategoblin.web import mine as mine_page
 from crategoblin.web.push import alert_for, rank, wanted
 from crategoblin.web.unread import Unread
 from crategoblin.web.visits import Visit
@@ -613,7 +614,7 @@ class Flow:
         record seen instead (two copies are two places to look). bought: False leaves out
         what they took home (another copy stays), True lists only that, None marks it."""
         rows, earlier = [], {}
-        mine = self.bought.all(owner)
+        mine, yours = self.bought.all(owner), self.yours(owner)
         for job, v, c in crates:
             recs = self.ranked(job)
             if history:
@@ -637,7 +638,8 @@ class Flow:
                     continue
                 if b:
                     r["spot"] = None  # it is not there any more
-                rows.append({"r": r, "job": job, "v": v, "n": c.n, "badge": badge(r), "b": b})
+                rows.append({"r": r, "job": job, "v": v, "n": c.n, "badge": badge(r), "b": b,
+                             "own": "" if b else yours.note(r)})
         if self.foryou:  # over the whole list at once (what is common, judged across it)
             self.foryou.annotate(owner, [x["r"] for x in rows])
         # an open Check pressing: both prices, ranked by a blend, clears the bar on its upside
@@ -671,6 +673,11 @@ class Flow:
             if not sure:
                 x["badge"] = W["b_unsure"]
         return once
+
+    def yours(self, owner: str) -> mine_page.Yours:
+        """What this person owns: bought, added by hand, and their Discogs collection."""
+        return mine_page.Yours(self.bought.all(owner), self.masters,
+                               self.foryou.profile(owner) if self.foryou else None)
 
     def look_up(self, ids: list[str]) -> None:
         """Discogs' suggested prices fetched aside (nothing is asked while they are fresh)."""
@@ -917,6 +924,8 @@ class Flow:
                 "tab": "visits", "live": live,
                 "cards": cards,
                 "ended": over if over and over.owner == request.state.user and over.ended else None,
+                "owned": bought.totals([{"b": b, "worth": None} for b in
+                                        self.bought.all(request.state.user).values()]),
                 "n_deleted": len(visits.deleted(request.state.user))})
 
         @app.get("/visits/deleted", response_class=HTMLResponse)
@@ -1258,7 +1267,6 @@ class Flow:
             return pages.TemplateResponse(request, "finds.html", {
                 "tab": "finds", "sure": rows, "check": [], "scope": "finds",
                 "where": "finds", "for_you_on": self.for_you_on(who),
-                "n_bought": len(self.bought.all(who)),
                 "gem_types": self.gem_types})
 
         @app.get("/search", response_class=HTMLResponse)
@@ -1301,32 +1309,7 @@ class Flow:
                 "parts": parts, "n": sum(len(p[1]) + len(p[2]) for p in parts), "where": "finds",
                 "spot_sides": 2, "gem_types": self.gem_types})
 
-        @app.get("/mine", response_class=HTMLResponse)
-        def my_records(request: Request):
-            """Everything bought, latest first: paid, and what it goes for now."""
-            who = request.state.user
-            jobs = {j for j, _ in self.bought.all(who)}
-            seen = {(x["job"].id, verdicts.rkey(x["r"])): x for x in self.sightings(
-                who, [c for c in visits.finished_jobs(who) if c[0].id in jobs],
-                every=True, bought=True)}
-            rows = []
-            for k, b in self.bought.all(who).items():  # its crate gone: as it was when bought
-                x = seen.get(k) or {"b": b, "r": None}
-                w, sug = (bought.worth(x["r"]), None) if x["r"] else (b["value"], None)
-                if w is None and x["r"] and self.fixes is not None:
-                    # no copy of its own to go by: Discogs' suggestion, the lowest counted
-                    ids = bought.pressings(x["r"])
-                    sug = self.fixes.suggested(ids, self.bought.grade)
-                    w = sug[0] if sug else None
-                    self.look_up(ids)
-                rows.append({**x, "worth": w, "sug": sug})
-            have = [x for x in rows if x["r"]]
-            for x, line in zip(have, sets.owned([
-                    (x["job"].kind or "", "", x["job"].id, x["r"]) for x in have]), strict=True):
-                x["set"] = line
-            return pages.TemplateResponse(request, "mine.html", {
-                "tab": "finds", "rows": rows, "sum": bought.totals(rows), "where": "mine",
-                "gem_types": self.gem_types})
+        mine_page.routes(app, self)
 
         @app.post("/jobs/{job_id}/bought")
         async def set_bought(request: Request, job_id: str):

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "_ui.html" import gear with context %}
+{% block title %}{{ b.title or w.mine }} · crategoblin{% endblock %}
+{% block body %}
+<header class="top"><a class="back" href="/mine" aria-label="{{ w.mine }}">‹</a><h1>{{ b.title or w.unnamed }}</h1>{{ gear() }}</header>
+<div class="mine-pick">{% if art %}<img src="{{ art }}?t=1" alt="" width="72" height="72" onerror="this.remove()">{% endif %}<div><span>{{ b.artist or "" }}</span>{% if b.line %}<span class="quiet">{{ b.line }}</span>{% endif %}
+  <p class="mine-links">{% if crate %}<a class="quiet-link" href="/jobs/{{ b.job }}/results#rec={{ b.job }}/{{ b.rkey }}">{{ crate[0]|vname }} · {{ w.crate }} {{ crate[1].n }} ›</a>{% endif %} {% if discogs %}<a class="quiet-link" href="{{ discogs }}" target="_blank" rel="noopener">On Discogs ↗</a>{% endif %}</p></div></div>
+<form class="mine-form" method="post" action="/mine/{{ b.job }}/{{ b.rkey }}">
+  {% include "_mine_form.html" %}
+  <button>{{ w.save }}</button></form>
+<form class="mine-gone" method="post" action="/mine/{{ b.job }}/{{ b.rkey }}/remove"><button class="linkish">{{ w.mine_remove }}</button></form>
+{% endblock %}

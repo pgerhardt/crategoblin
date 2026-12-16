@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import spot, first_pic with context %}
+{% from "_ui.html" import spot, first_pic, mine_link with context %}
 {% macro row(r, job, open_id, rated) -%}
 <details class="rec" id="{{ r.kind }}-{{ r.id }}"{% if open_id == r.kind ~ "-" ~ r.id %} open{% endif %}{% if not r.check and r.kind != "read" and r.artist and r.title %} data-play="/jobs/{{ job.id }}/preview?t={{ "%.1f"|format(r.t) }}" data-t="{{ r.t }}" data-open="/jobs/{{ job.id }}/results?open={{ r.kind }}-{{ r.id }}#{{ r.kind }}-{{ r.id }}"{% endif %}>
   <summary>
@@ -56,10 +56,10 @@
 <header class="top"><a class="back" href="/visits/{{ where[0].id }}" aria-label="{{ where[0]|vname }}">‹</a>{{ first_pic(first, name) }}
   <details class="rename"><summary><h1>{{ name }}{% if where[1].label %} · {{ where[1].label }}{% endif %}</h1></summary>
     <form method="post" action="/jobs/{{ job.id }}/label"><input name="label" value="{{ where[1].label }}" maxlength="60" placeholder="Name this crate, e.g. Jazz bin" aria-label="Crate name"><button>Save</button></form>
-  </details><span class="count">{{ sure|rejectattr("divider", "defined")|list|length }} records</span></header>
-<p class="quiet sub-head">{{ where[0]|vname }} · {{ where[0].started|weekday }}</p>
+  </details>{{ mine_link() }}</header>
+<p class="quiet sub-head">{{ where[0]|vname }} · {{ where[0].started|weekday }} · {{ sure|rejectattr("divider", "defined")|list|length }} records</p>
 {% else %}
-<header class="top"><a class="back" href="/visits" aria-label="Back">‹</a>{{ first_pic(first, name) }}<h1>{{ job|title }}</h1><span class="count">{{ sure|rejectattr("divider", "defined")|list|length }} records</span></header>
+<header class="top"><a class="back" href="/visits" aria-label="Back">‹</a>{{ first_pic(first, name) }}<h1>{{ job|title }}</h1><span class="count">{{ sure|rejectattr("divider", "defined")|list|length }} records</span>{{ mine_link() }}</header>
 {% endif %}
 <p class="quiet review-link"><a href="/jobs/{{ job.id }}/review">Review these records</a>{% if check %} · <a href="/jobs/{{ job.id }}/review?only=unsure">{{ w.to_review|lower }} ({{ check|length + pressing|length }})</a>{% endif %}</p>
 {% if seen %}<p class="quiet seen">Already processed {{ job.finished|day }}</p>{% endif %}

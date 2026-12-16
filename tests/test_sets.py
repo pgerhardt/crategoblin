@@ -160,17 +160,18 @@ def test_the_two_tango_discs_find_each_other():
     assert front["set_badge"] == "SET?" and front["set_line"].startswith("Part of a set (disc 1)")
 
 
-def test_every_disc_owned_says_set_complete_whatever_the_visit():
+def test_discs_owned_say_set_complete_or_what_is_missing_whatever_the_visit():
     a = ("45", "", "j2", rec(13.7, text=SIDE_3, set={}, set_seen={}))
     b = ("45", "", "j3", {**rec(62.3, text=SIDE_4, set={}, set_seen={}), "id": "9"})
     other = ("45", "", "j3", rec(1.0, text="plain", set={}, set_seen={}))
     both = "Set complete: you have both discs"
     assert sets.owned([a, other, b]) == [both, "", both]
-    assert sets.owned([a]) == sets.owned([a, a])[:1] == [""]  # two copies of one disc
+    assert sets.owned([a]) == sets.owned([a, a])[:1] == [  # two copies of one disc
+        "Set incomplete: missing disc 1"]
     assert "set_state" not in a[3]                            # the records are left as they were
     three = [("45", "", "j", rec(t, text=s, set={}, set_seen={})) for t, s in (
         (1.0, "1-567 | F6-567"), (2.0, "2-567 | F5-567"), (3.0, "3-567 | F4-567"))]
     assert sets.owned(three) == ["Set complete: you have all 3 discs"] * 3
-    assert sets.owned(three[:2]) == ["", ""]
+    assert sets.owned(three[:2]) == ["Set incomplete: missing disc 3"] * 2
     lp = ("lp", "", "j", rec(1.0, set={"discs": 2, "box": False, "sides": []}, set_seen={}))
     assert sets.owned([lp]) == [""]                           # its discs cannot be seen
