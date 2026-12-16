@@ -46,7 +46,7 @@ struct WebPage: UIViewRepresentable {
                action.targetFrame?.isMainFrame == true,
                host == "discogs.com" || host.hasSuffix(".discogs.com") || host.hasSuffix("spotify.com")
                 || host.hasSuffix("wikipedia.org") || host.hasSuffix("apple.com") {
-                await UIApplication.shared.open(url)
+                _ = await UIApplication.shared.open(url)
                 return .cancel
             }
             return .allow
