@@ -493,13 +493,15 @@ class Live:
 
 
 def extras(store: Store) -> Callable[[Job], None]:
-    """After a live crate closes: keeper scores and catalog cover art, as for a video."""
+    """After a live crate closes: the closer look at the shop's stickers, then keeper scores
+    and catalog cover art, as for a video."""
     from crategoblin.web.worker import job_env
 
     def run(job: Job) -> None:
         run_dir = store.run_dir(job.id)
-        for args in (["likely", str(run_dir)], ["keepers", str(run_dir)], ["variants", str(run_dir)],
-                     ["art", str(run_dir)]):
-            subprocess.run([sys.executable, "-m", "crategoblin.cli", *args], env=job_env(job),
+        labels = ["onlabel"] if getattr(job, "kind", "lp") == "45" else []
+        for step in ("storenotes", *labels, "likely", "keepers", "variants", "art"):
+            subprocess.run([sys.executable, "-m", "crategoblin.cli", step, str(run_dir)],
+                           env=job_env(job),
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
     return run

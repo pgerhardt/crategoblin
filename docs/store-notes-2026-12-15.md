@@ -52,3 +52,19 @@ Last Spoke (worth $10, marked $25) and Prince, Timeless (worth $15, marked $20).
 "Promo" had picked the Japanese edition for two US copies with a promo stamp (Borderline $1.99 ->
 $16.44, Sea Level $2.06 -> $9.46). It now means a US pressing unless the note says import; with
 none listed the price stays and the note is only shown.
+
+## Speed
+The text reader takes 0.9 s a picture (processor), the model's closer look 1.5 s (the card that
+names live crates). The three live workers over the 98 stills of crate 7, caches empty:
+
+| sticker reading | total | median batch of 6 | store prices |
+|---|---|---|---|
+| off | 90 s | 16.1 s | 0 |
+| text only | 90 s | 15.3 s | 14 |
+| text and model | 156 s | 28.2 s | 29 |
+
+So a live crate gets the text reading while it is filmed and the closer look when it closes
+(`cg storenotes`, which changes the three store fields of ranked.json and nothing else). On the nine
+trial copies it gives the full run's price on every row but one, which it leaves empty. It also
+fills crates that are already priced. It does not narrow a pressing by the note: a re-run does.
+Label notes on 45s wait for the close as well.

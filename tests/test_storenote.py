@@ -171,3 +171,40 @@ def test_a_plant_on_the_note_picks_the_pressing_discogs_says_was_made_there():
     other = {"note": "Teree Hanie Pressing", "sure": False, "plant": "Teree Hanie"}
     assert pressing.noted(all_, [other], {}, lambda x: made[x.id]) == ([], "")
     assert sn.line({"store_notes": [other]}) == ""     # nothing on Discogs says so: not shown
+
+
+def test_the_closer_look_after_a_live_crate_fills_store_fields_only():
+    rows = [{"t": 5.0, "crop": "a_0005.0s.jpg", "kind": "master", "id": "7", "title": "Borderline",
+             "value": 2.0, "store_price": None, "store_notes": [], "store_unread": True},
+            {"t": 9.0, "crop": "b_0009.0s.jpg", "kind": "read", "id": "t90", "title": "", "value": None}]
+    preds = [{"t": 5.0, "crop": "a_0005.0s.jpg", "master_id": 7},
+             {"t": 6.0, "crop": "c_0006.0s.jpg", "master_id": 7}]
+    found = {"c_0006.0s.jpg": {"price": 8.0, "notes": [{"note": "Promo", "sure": True}]},
+             "b_0009.0s.jpg": {"price": None, "notes": []}}
+    assert sn.fill(rows, preds, found) == 1
+    assert (rows[0]["store_price"], rows[0]["store_unread"], rows[0]["value"]) == (8.0, False, 2.0)
+    assert sn.line(rows[0]) == "Promo"
+    assert rows[1]["store_unread"] and rows[1]["title"] == ""
+
+
+def test_live_naming_reads_stickers_without_the_model_and_the_rest_after_the_crate(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    from crategoblin.web import live
+
+    ran = []
+    monkeypatch.setattr(live.subprocess, "run", lambda cmd, **kw: ran.append(cmd[3]))
+    live.extras(SimpleNamespace(run_dir=lambda j: tmp_path))(SimpleNamespace(id="x", kind="lp"))
+    assert ran == ["storenotes", "likely", "keepers", "variants", "art"]
+    ran.clear()
+    live.extras(SimpleNamespace(run_dir=lambda j: tmp_path))(SimpleNamespace(id="x", kind="45"))
+    assert ran[:2] == ["storenotes", "onlabel"]
+
+
+def test_every_command_after_a_live_crate_runs_its_function(monkeypatch, tmp_path):
+    from crategoblin import cli
+
+    for step in ("storenotes", "onlabel", "likely", "keepers", "variants", "art"):
+        called = []
+        monkeypatch.setattr(cli, f"cmd_{step}", lambda a, called=called: called.append(a) or 0)
+        assert cli.main([step, str(tmp_path)]) == 0 and len(called) == 1, step
