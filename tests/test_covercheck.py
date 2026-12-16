@@ -225,7 +225,8 @@ def test_a_record_read_from_under_another_takes_in_its_unsure_second_view(tmp_pa
     new = {"kind": "master", "id": "2", "title": "Second Orbit", "check": False, "score": 1.0}
     assert cc.put_back(run, [new], [e]) == 1
     rows = {r["t"]: r for r in json.loads((run / "ranked.json").read_text())}
-    assert set(rows) == {7.5, 60.0} and rows[7.5]["sightings"] == 2
+    assert set(rows) == {7.5, 7.6, 60.0} and rows[7.5]["sightings"] == 2
+    assert rows[7.6]["id"] == "1"  # the one behind, listed nowhere else
 
 
 def test_the_rarest_words_find_an_entry_whatever_field_they_are_in(tmp_path):
@@ -286,3 +287,26 @@ def test_a_jacket_every_record_of_a_series_shares_names_none_of_them():
     seven = {"ocr_text": "steveWINWOODjimCAPALDI", "vlm_read": {"artist": "Steve Winwood",
                                                                   "title": "Welcome to the"}}
     assert cc.names_it(seven, ("master", "3", "Traffic", "Welcome To The Canteen"))
+
+
+def test_the_record_behind_keeps_a_row_when_the_one_in_front_takes_its_picture(tmp_path):
+    """Crate 8: Ruben & The Jets stood at the back and was never looked at by itself."""
+    run = tmp_path / "jobs" / "j1" / "run"
+    run.mkdir(parents=True)
+    (run / "a.jpg").write_bytes(b"picture")
+    back = {"t": 7.5, "crop": "a.jpg", "kind": "master", "id": "1", "title": "Back", "check": False,
+            "value": 9.0, "store_price": 20.0}
+    (run / "ranked.json").write_text(json.dumps([back]))
+    e = {"t": 7.5, "row": "7.5", "crop": "a.jpg", "master_id": 2, "behind": "x", "join": 10.0}
+    new = {"kind": "master", "id": "2", "title": "Front", "check": False, "score": 1.0}
+    assert cc.put_back(run, [new], [e]) == 1
+    rows = {r["t"]: r for r in json.loads((run / "ranked.json").read_text())}
+    assert (rows[7.5]["title"], rows[7.5]["store_price"]) == ("Front", 20.0)
+    assert (rows[7.6]["title"], rows[7.6]["value"], "store_price" in rows[7.6]) == (
+        "Back", 9.0, False)
+    assert (run / rows[7.6]["crop"]).read_bytes() == b"picture"
+    # listed elsewhere already: not twice
+    (run / "ranked.json").write_text(json.dumps([back, {**back, "t": 90.0, "crop": "b.jpg"}]))
+    cc.put_back(run, [new], [e])
+    assert [r["t"] for r in json.loads((run / "ranked.json").read_text())
+            if r["title"] == "Back"] == [90.0]

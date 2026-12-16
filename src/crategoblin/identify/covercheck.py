@@ -417,7 +417,7 @@ def put_back(run: Path, priced: list[dict], settled: list[dict]) -> int:
     f = run / "ranked.json"
     recs, keep = json.loads(f.read_text()), ruled(run)
     rows = {(r.get("kind"), str(r.get("id"))): r for r in priced}
-    n = 0
+    n, behind = 0, []
     for e in settled:
         kind = "master" if e.get("master_id") else "release"
         key = (kind, str(e[f"{kind}_id"]))
@@ -425,6 +425,8 @@ def put_back(run: Path, priced: list[dict], settled: list[dict]) -> int:
                    and r.get("crop") == e["crop"] and (r.get("check") or e.get("behind"))), None)
         if at is None or key not in rows or e["row"] in keep:
             continue
+        if e.get("behind"):
+            behind.append(dict(recs[at]))
         twin = next((r for i, r in enumerate(recs) if i != at and not r.get("check")
                      and (r.get("kind"), str(r.get("id"))) == key
                      and ("join" not in e or abs(r["t"] - recs[at]["t"]) <= e["join"])), None)
@@ -444,5 +446,30 @@ def put_back(run: Path, priced: list[dict], settled: list[dict]) -> int:
                     now["sightings"] = int(now.get("sightings") or 1) + int(x.get("sightings") or 1)
                     recs.remove(x)
         n += 1
+    stand_apart(run, recs, behind)
     save(f, sorted(recs, key=order_key), 1)
     return n
+
+
+def stand_apart(run: Path, recs: list[dict], behind: list[dict]) -> None:
+    """A record that stands behind the one looked at was seen too: when its picture goes to the
+    one in front and the list has it nowhere else, it gets a row of its own, a tenth of a second
+    on, with the same picture under another name (Ruben & The Jets and Tarkus, crate 8, were
+    only ever seen at the back). The shop's note in the picture is the front record's."""
+    import shutil
+
+    def same(r: dict) -> tuple:
+        return tuple(str(r.get(k) or "") for k in ("kind", "id", "master_id", "release_id"))
+
+    for old in sorted(behind, key=lambda r: float(r["t"])):
+        if any(same(r) == same(old) for r in recs):
+            continue
+        taken, t = {_rkey(r) for r in recs}, float(old["t"])
+        while f"{t:.1f}" in taken:
+            t += 0.1
+        crop = old["crop"]
+        if (run / crop).is_file():
+            crop = "behind_" + crop
+            shutil.copyfile(run / old["crop"], run / crop)
+        recs.append({**{k: v for k, v in old.items() if not k.startswith("store_")},
+                     "t": round(t, 2), "crop": crop})
