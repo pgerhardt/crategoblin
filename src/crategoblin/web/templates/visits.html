@@ -3,6 +3,7 @@
 {% block title %}Visits · crategoblin{% endblock %}
 {% block body %}
 <header class="top"><h1>{{ w.visits }}</h1>{{ gear() }}</header>
+{% if ended %}<form class="ended" method="post" action="/visits/{{ ended.id }}/reopen" data-fresh="visits" role="status"><span>{{ w.visit_ended.format(name=ended|vname) }}</span><button class="linkish">{{ w.undo }}</button></form>{% endif %}
 {{ finder("", "visits") }}
 {% set dig_url = "/dig" if nav_home() == "visits" else "/" %}
 {% if live %}<a class="card live-card" href="{{ dig_url }}"><span class="card-top"><b><span class="dot" aria-hidden="true"></span> {{ live|vname }}</b><span class="quiet">{{ w.live_now }}</span></span><span class="live-go">{{ w.record_crate }} ›</span></a>

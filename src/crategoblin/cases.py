@@ -159,8 +159,9 @@ def run_handwriting(data: dict) -> dict:
 
     e = dict(data["entry"])
     handwriting.take_back(e)
-    r = copyfact.annotate("", [{**data["row"], "handwriting": e["handwriting"]}], None)[0]
-    return {"named_from_handwriting": bool(e.get("method")), "copy_fact": r.get("copy_fact", "")}
+    r = copyfact.annotate("", [{**data["row"], "handwriting": e.get("handwriting", "")}], None)[0]
+    return {"named_from_handwriting": bool(e.get("method")), "copy_fact": r.get("copy_fact", ""),
+            "to_check": bool(e.get("note_named"))}
 
 
 def check(got: dict, expect: dict) -> list[str]:
@@ -220,7 +221,15 @@ def run(root: Path, cfg: dict, case: dict) -> tuple[bool, list[str]]:
         with tempfile.TemporaryDirectory() as d:  # the client may not write the fixture
             cache = Path(d) / "discogs_api"
             shutil.copytree(fx / "discogs_api", cache)
-            got = shown(cfg, run_check(cfg, row, replay_client(cfg, cache)))
+            got = run_check(cfg, row, replay_client(cfg, cache))
+        if data.get("variants"):  # what the pages make of run/variants.json on top of it
+            from crategoblin.web import variants, verdicts
+
+            pcfg = cfg["pressing"]
+            got = variants.foreign([got], {verdicts.rkey(row): data["variants"]}, verdicts.rkey,
+                                   True, (pcfg.get("home_countries") or ["US"])[0],
+                                   {**pcfg, **(cfg.get("variants") or {})})[0]
+        got = shown(cfg, got)
     bad = check(got, expect)
     return not bad, bad
 

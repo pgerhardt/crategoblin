@@ -278,10 +278,17 @@ class Store:
                 for r in rows}
 
     def ruled(self, job: str) -> set[str]:
-        """The moments of a job's records with a verdict that still holds."""
+        """The moments of a job's records the owner said something about: a verdict that
+        still holds, a mark (discarded, same as, pressing, note), bought, or a favorite."""
         with self._lock:
-            return {r[0] for r in self.db.execute(
+            out = {r[0] for r in self.db.execute(
                 "select rkey from ratings where job = ? and stale = 0", (job,)).fetchall()}
+            have = {r[0] for r in self.db.execute(
+                "select name from sqlite_master where type = 'table'").fetchall()}
+            for t in {"marks", "bought", "favorites"} & have:
+                out |= {r[0] for r in self.db.execute(
+                    f"select rkey from {t} where job = ?", (job,)).fetchall()}
+            return out
 
     def ratings(self, owner: str, job: str, current: dict[str, tuple[str, str]]) -> dict:
         """rkey -> verdict for this job's records as named now; a rating of a moment that

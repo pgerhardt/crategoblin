@@ -69,6 +69,16 @@
     if (st.cgTab) { cur = { tab: st.cgTab, n: st.cgN || 0 }; return true; }
     return false;
   }
+  // a page that starts its tab afresh (the Visits list after End visit): that tab lights up,
+  // nothing lies behind it, and its one-time message is not shown again
+  function fresh() {
+    var el = document.querySelector("main [data-fresh]");
+    if (!el) return;
+    cur = { tab: el.getAttribute("data-fresh"), n: 0 };
+    el.removeAttribute("data-fresh");
+    history.replaceState(history.state, "", location.pathname);
+    shown = pathOf(location.href);
+  }
   (function arrive() {  // a page loaded in full: from the history, a link in the app, or cold
     if (fromState()) return mark();
     var p = null;
@@ -77,9 +87,15 @@
     var inApp = document.referrer && new URL(document.referrer).origin === location.origin;
     if (p && inApp && Date.now() - p.at < 20000) cur = { tab: p.tab || serverTab(), n: p.n };
     else cur = { tab: serverTab(), n: 0 };  // cold: a push alert, a shared link, typed
+    fresh();
     mark();
   })();
-  window.addEventListener("pageshow", function (e) { if (e.persisted && fromState()) mark(); });
+  window.addEventListener("pageshow", function (e) {
+    if (!e.persisted) return;
+    // a live visit kept by the browser may have ended since: ask again
+    if (document.querySelector("[data-live], #start")) return location.reload();
+    if (fromState()) mark();
+  });
 
   function saveScroll() { state({ sy: window.scrollY }); }
   // open `url` as the next page in tab `tab`
@@ -102,6 +118,8 @@
     e.preventDefault();
     e.stopPropagation();
     if (t.classList.contains("back")) {
+      // a page whose ‹ has one place to go, wherever the person came from
+      if (t.hasAttribute("data-up")) return open(t.getAttribute("href"), t.getAttribute("data-up"));
       if (cur.n > 0) return history.back();
       return open(TOPS[cur.tab] || t.getAttribute("href") || "/", cur.tab);
     }
@@ -225,6 +243,7 @@
         }
         next = null;
         shown = pathOf(to);
+        fresh();
         mark();
         if (back && back.sy != null) window.scrollTo(0, back.sy); else after(to);
         document.dispatchEvent(new Event("cg:swap"));  // e.g. a record's sheet (sheet.js)

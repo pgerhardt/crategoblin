@@ -8,9 +8,14 @@ signatures and prices, so its answer counts only when the words hold the name of
 catalog knows well ([identify] handwriting_min_records). Then a name that came from that
 writing is taken back, the printed title alone is tried, and the record's sheet says "Check
 inside". Measured on the keyed LP videos: docs/notes-2026-12-14.md.
+
+A shop's sticky note is another matter: it says what the record is. At Basement Books
+(2026-12-15) some 80 names were taken back because the note beside the title repeated them;
+such a name now stays, as one to check (shop_note).
 """
 from __future__ import annotations
 
+import re
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -18,6 +23,8 @@ from pathlib import Path
 from rapidfuzz import fuzz
 
 from crategoblin.identify import catalog, ocr, vlm
+
+SHOP = re.compile(r"\$\s?\d|\b(?:19[4-9]\d|20[0-2]\d)\b|\b(?:VG|NM|EX)\b", re.IGNORECASE)
 
 PROMPT = ("Look at the one record cover at the front. Has a person WRITTEN on it by hand with a "
           "marker or pen (not printed artwork, not a script typeface, not a price sticker)? Answer "
@@ -129,6 +136,17 @@ def mark(run_dir: Path, con: sqlite3.Connection, entries: list[dict], cfg: dict,
     return n
 
 
+def shop_note(e: dict) -> bool:
+    """The writing describes this very record, as a shop's sticky note does ('1973 MIKE
+    OLDFIELD "TUBULAR BELLS" VG $6'): it gives the record's title, or, for an album named
+    after its act, a price, a grade or the year beside the act."""
+    text = str(e.get("handwriting_text") or "")
+    title = _telling(e.get("title")) - _telling(e.get("artist"))
+    if title:
+        return len(title & _telling(text)) >= 0.6 * len(title)
+    return bool(SHOP.search(text))
+
+
 def take_back(e: dict) -> None:
     """Drop a name that is the handwritten act's, unless the cover itself gives it: its text
     (OCR) named it, or the record's title is read there apart from the writing (the model
@@ -140,6 +158,11 @@ def take_back(e: dict) -> None:
         e.get("artist"))
     read = _telling(f"{e.get('ocr_text') or ''} {(e.get('vlm_read') or {}).get('title') or ''}")
     if title and len(title & read) >= 0.6 * len(title):
+        return
+    if shop_note(e):  # not what is inside the jacket: the name stays, for a check, since
+        e["note_named"] = True  # it may have come from the note alone (price/confidence.py)
+        for k in ("handwriting", "handwriting_text"):
+            e.pop(k, None)
         return
     e["handwriting_named"] = f"{e.get('artist')} - {e.get('title')}"
     for k in ("artist", "title", "year", "method", "master_id", "release_id"):

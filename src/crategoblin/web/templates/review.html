@@ -23,8 +23,7 @@
     {% if r.art and not no %}<a href="/art/{{ r.art }}" target="_blank"><img src="/art/{{ r.art }}" alt="Catalog picture" loading="lazy" onerror="this.parentNode.remove()"></a>{% endif %}
   </div>
   {% if c.guess and c.sides and not c.verdict and not r.row_ruled %}<div class="rv-isit" hidden aria-live="polite"><h3>{{ w.rv_isit }}</h3>
-    <div class="rv-isit-is"><img alt="" hidden><div><b></b><p class="rv-isit-no"></p><p class="rv-isit-why quiet"></p></div></div>
-    <div class="rv-isit-btns"><button type="button" class="rv-yes"></button><button type="button" class="rv-skip">{{ w.rv_skip }}</button></div></div>{% endif %}
+    <div class="rv-isit-is"><img alt="" hidden><div><b></b><p class="rv-isit-no"></p><p class="rv-isit-why quiet"></p></div></div></div>{% endif %}
   {% if c.sides %}<div class="rv-sides">
     {% for way, n in c.sides %}{% if n %}<a class="rv-side" href="/jobs/{{ c.job.id }}/results#rec={{ c.job.id }}/{{ n.rkey }}" data-sheet-open="/jobs/{{ c.job.id }}/sheet?t={{ n.rkey }}" data-near="{{ c.job.id }}-{{ n.rkey }}">
       {% if n.crop %}<img src="/jobs/{{ c.job.id }}/thumb/{{ n.crop }}" alt="" width="56" height="56" loading="lazy">{% endif %}
@@ -41,7 +40,8 @@
     {% if r.review_note %}<dt>Note</dt><dd class="rv-note">{% if r.review_note_old %}<span class="quiet">{{ w.rv_note_old }}</span> {% endif %}{{ r.review_note }}</dd>{% endif %}
     {% if c.changed %}<dt>Note</dt><dd>a re-run named this differently since your last verdict</dd>{% endif %}
   </dl>
-  {% if c.prev and c.prev.close and not c.sides %}<p class="rv-prev">{% if c.prev.same %}{{ w.rv_same_before }}{% else %}{{ w.rv_just_before }} ({{ c.prev.t|mmss }}): {{ c.prev.title }}{% if c.prev.artist %} · {{ c.prev.artist }}{% endif %}{% endif %}</p>{% endif %}
+  {% if c.prev and c.prev.close and not c.sides %}<p class="rv-prev">{% if c.prev.same %}{{ w.rv_same_before }}{% else %}{{ w.rv_just_before }} ({{ c.prev.t|mmss }}): {{ c.prev.title }}{% if c.prev.artist %} · {{ c.prev.artist }}{% endif %}{% endif %}</p>
+  {% if queue and not c.verdict and not r.row_ruled %}<button type="button" class="rv-as" data-row="repeat">{{ w.rv_repeat }}</button>{% endif %}{% endif %}
   {% if c.seen %}<p class="rv-seen quiet">{{ w.rv_seen|format(c.seen|length) }}{% for s in c.seen %}{% set sr = step_range(c.job, s.crop) %} <button type="button" class="linkish st-goto" data-crop="{{ s.crop }}" data-t="{{ s.t }}"{% if sr %} data-lo="{{ sr.lo }}" data-hi="{{ sr.hi }}"{% endif %}>{{ s.t|mmss }}</button>{% endfor %}</p>{% endif %}
   {% if c.r.row_ruled %}<p class="rv-said rv-ruled">{{ w.rv_ruled[c.r.row_ruled] }}</p>{% endif %}
   {% set opts = pressing_options(c.r) if c.r.pstate == "investigate" and not c.r.renamed else [] %}
@@ -51,6 +51,7 @@
     <p class="quiet">{{ w.rv_which_pressing_why }}</p>
   </div>{% endif %}
   <div class="rv-btns{% if opts %} rv-btns-2{% endif %}" role="group" aria-label="Verdict">
+    {% if c.guess and c.sides and not c.verdict and not r.row_ruled %}<button type="button" class="rv-yes" hidden></button><button type="button" class="rv-skip" hidden>{{ w.rv_skip }}</button>{% endif %}
     {% if not opts and r.title %}<button type="button" data-v="1" aria-pressed="{{ 'true' if c.verdict == 1 else 'false' }}">{{ w.right }}</button>{% endif %}
     <button type="button" data-v="-1" aria-pressed="{{ 'true' if c.verdict == -1 else 'false' }}">{{ w.rv_wrong_record if opts else w.wrong if r.title else w.name_it }}</button>
     <button type="button" data-v="2" aria-pressed="{{ 'true' if c.verdict == 2 else 'false' }}">{{ w.hold }}</button>

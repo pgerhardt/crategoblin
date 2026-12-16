@@ -96,6 +96,8 @@ def confidence(e: dict, sightings: int, cfg: dict) -> tuple[float, list[str]]:
         conf -= pen[key]
         why.append(reason)
 
+    if e.get("note_named") and pen.get("note_named"):  # identify/handwriting.py: shop_note
+        drop("note_named", "name also on the store's note")
     self_titled = bool(artist) and fuzz.ratio(artist, title, processor=utils.default_process) >= 90
     if method == "ocr":
         score = float(e.get("score") or 0)

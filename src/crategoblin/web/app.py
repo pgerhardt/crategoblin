@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from crategoblin.identify import added, onlabel
+from crategoblin.identify import added, onlabel, storenote
 from crategoblin.price import art, gems, keeper
 from crategoblin.price import wanted as most_wanted
 from crategoblin.web import copyfact, market, place, review, upside, verdicts
@@ -244,6 +244,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     pages.env.filters["day"] = day
     pages.env.filters["price"] = market.price_html
     pages.env.filters["price_long"] = market.long
+    pages.env.filters["store_money"] = storenote.money
+    pages.env.filters["store_line"] = storenote.line
     pages.env.filters["headline"] = upside.headline_html
     thin_n = int((cfg.get("price_trust") or {}).get("thin_listings", 1))
     # the stylesheet and scripts go inside each page: one request per page, and nothing
@@ -1089,8 +1091,11 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
                              int(web.get("still_quality", 92)),
                              pick_width=int(web.get("still_pick_width", 0)),
                              max_change=float(web.get("still_max_change", 0)))
-        if out is None:
-            raise HTTPException(404)
+        if out is None:  # no video to cut it from (a live crate): the phone's own picture
+            if not (run / name).is_file():
+                raise HTTPException(404)
+            return FileResponse(run / name, media_type="image/jpeg",
+                                headers={"Cache-Control": "no-cache"})
         return FileResponse(out, media_type="image/jpeg",
                             headers={"Cache-Control": "max-age=86400"})
 
@@ -1319,6 +1324,9 @@ def _bind(host: str, port: int):
     return sock
 
 
+STOP = 8  # seconds a restart waits for requests under way (a video may stream for an hour)
+
+
 def serve(cfg: dict, root: Path) -> None:
     import uvicorn
 
@@ -1328,7 +1336,8 @@ def serve(cfg: dict, root: Path) -> None:
     app = create_app(cfg, root, cli_runner(web))
     lan = sorted(lan_listeners(web))
     if not lan:
-        uvicorn.run(app, host=web["host"], port=int(web["port"]), log_level="warning")
+        uvicorn.run(app, host=web["host"], port=int(web["port"]), log_level="warning",
+                    timeout_graceful_shutdown=STOP)
         return
     # one process, one job queue: the tunnel's listener and the LAN ones share it
     sockets = [_bind(web["host"], int(web["port"]))]
@@ -1338,4 +1347,5 @@ def serve(cfg: dict, root: Path) -> None:
             print(f"also on http://{host}:{port} (LAN, private addresses only)", flush=True)
         except OSError as e:
             print(f"LAN listener {host}:{port} not started: {e}", flush=True)
-    uvicorn.Server(uvicorn.Config(app, log_level="warning")).run(sockets=sockets)
+    uvicorn.Server(uvicorn.Config(app, log_level="warning",
+                                  timeout_graceful_shutdown=STOP)).run(sockets=sockets)

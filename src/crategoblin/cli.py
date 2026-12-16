@@ -246,6 +246,28 @@ def cmd_identify(args: argparse.Namespace) -> int:
     warmer = _price_warmer(cfg, con, run)
     if warmer:
         warmer.add(preds)
+    notes = None
+    if cfg.get("store_notes", {}).get("enabled"):  # the shop's stickers, read beside the naming
+        import threading
+
+        from crategoblin.identify import storenote
+
+        def read_notes() -> None:
+            t0 = time.time()
+            engine = ocr.rapidocr_engine(cfg["identify"].get("use_cuda", True))
+            near = None
+            if use_vlm and cfg["store_notes"].get("ask"):  # a closer look where no price was read
+                near = vlm.Client({**vcfg, "fill_hole": False,
+                                   "image_long_side": cfg["store_notes"].get("ask_side", 1280)},
+                                  run / "vlm_cache")
+            found = storenote.read_run(run, [p["crop"] for p in preds if p.get("crop")], engine,
+                                       cfg["store_notes"], near and near.ask)
+            if near:
+                near.save()
+            print(f"store notes: {len(found)} pictures in {time.time() - t0:.1f}s", flush=True)
+
+        notes = threading.Thread(target=read_notes, daemon=True, name="cg-store-notes")
+        notes.start()
     if use_vlm:
         if early:
             early.join()
@@ -361,6 +383,8 @@ def cmd_identify(args: argparse.Namespace) -> int:
     tmp.replace(out)
     if warmer:
         warmer.stop()
+    if notes:
+        notes.join()
     by = {m: sum(1 for p in preds if p.get("method") == m) for m in ("ocr", "vlm")}
     print(f"named {sum(by.values())}/{len(preds)} crops (ocr {by['ocr']}, vlm {by['vlm']}) "
           f"in {time.time() - t:.1f}s -> {out}")
@@ -423,6 +447,10 @@ def cmd_rank(args: argparse.Namespace) -> int:
                 if ln.get("upside_down", 0.0) < cfg["identify"].get("max_upside_down_conf", 0.95))
             e["ocr_all"] = " | ".join(ln["text"] for ln in lines[e["crop"]])
     named_by_title = rank.by_title(preds, con, rrcfg)
+    from crategoblin.identify import storenote
+
+    noted = storenote.load(run)
+    storenote.stamp(preds, noted)
     if args.details and named_by_title:
         print(f"{named_by_title} named by the title read")
     out = rank.price_run(client, preds, rcfg, quest, reader=reader,
@@ -430,7 +458,10 @@ def cmd_rank(args: argparse.Namespace) -> int:
                          con=con, partial=lambda snap: write_partial(run, snap), every=cfg["ranking"].get("partial_every", 10))
     for p in out:
         quest_mod.mark(p, lists)
-    out += rank.read_rows(preds, out, rrcfg)
+    rest = rank.read_rows(preds, out, rrcfg)
+    for p in rest:  # a record without a name has its shop's note all the same
+        vars(p).update(storenote.settle(noted, [p.crop]))
+    out += rest
     sure = [p for p in out if not p.check]
     check = [p for p in out if p.check]
     for i, p in enumerate(sure[: args.limit or None], 1):

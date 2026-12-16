@@ -15,6 +15,24 @@ minutes_per_record = 30
 fee_rate = 0.13          # eBay / Discogs all-in
 default_shelf_price = 1.0
 
+[store_notes]  # the shop's own stickers and sticky notes (identify/storenote.py): its price is the
+               # shelf price above, Sealed / Promo / UK import show on the sheet and narrow the
+               # pressing. Never used to name a record (docs/store-notes-2026-12-15.md)
+enabled = false          # on once the checked price reading is measured on all Basement Books pictures
+top = 0.15               # the part of the picture read again enlarged ...
+bottom = 0.85
+price_min_conf = 0.7     # a price line read at least this well; two different prices give none
+price_twice_from = 100   # from this price on, two of the three looks must read it
+max_price = 300
+note_min_conf = 0.85     # a note word read at least this well ...
+note_reach = 0.08        # ... and sure only this close to a price or a grade (share of the picture)
+ask = true               # where no price was read the vision model gets two close-ups; both must agree
+ask_side = 1280
+ask_scale = 2.2
+ask_workers = 2
+ask_edge = 0.015         # a price this close to the picture's side is cut off: not read
+cents_min = 4            # $3.98 is an old sticker unless this many prices in the crate, and most, have cents
+
 [two_pass]  # price in two passes to save Discogs requests (see rank.price_run)
 enabled = true
 top = 20      # look up in full every record that could reach the top this many sure records ...
@@ -287,6 +305,7 @@ title_fit = 0.3
 no_artist = 0.5
 claude_unsure = 0.5      # Claude unsure of its pick and no title read locally
 artist_fit = 0.3        # artist read differs from the credit (alone: LP keys 12 right made sure, and 1 wrong the keys miss, 2026-12-14; was 0.45)
+note_named = 0.5         # the name is also on the shop's note and nowhere else for certain: shown, to check
 artist_unread = 0.4      # OCR pick: artist nowhere in the cover text, same title by another artist
 
 [price_trust]  # a price is low trust when the priced pressing is barely owned and barely listed
@@ -364,11 +383,14 @@ batch_max = 6              # stills named together at most (more waiting: the ne
 workers = 3                # batches named side by side (one resident process each; 1: median 39 s, 3: 8 s)
 same_seconds = 4.0         # the same album named again this close in time is the same cover
 close_minutes = 30         # a crate with no still this long is over (the app closed mid-crate)
+auto_redo = false          # the full video runs by itself when it arrives. Off since 2026-12-15: rows change
+                           # under someone reviewing; the video is kept, and Re-run on the crate uses it
 retries = 2                # a batch that fails is tried this many more times, then skipped
 list_max = 60              # records the app's crate view gets
 video_chunk_mb = 4         # full video piece size while the app is open on screen
 video_piece_max_mb = 8192  # a bigger piece is refused; in the background the app sends the
                            # whole rest of the video as one piece (written as it arrives)
+video_free_gb = 10         # no video is taken that would leave the disk less free than this
 video_save_mb = 4          # a piece's progress is saved every this many MB, so a cut-off
                            # piece keeps what arrived
 
@@ -904,12 +926,17 @@ scarce_min_want = 25    # ... and wanted by at least this many collectors
 # opportunity (docs/pressing-check.md): a sought-after edition is worth a look when its
 # price is backed (sold-based, or asked by several copies: never one listing) and collectors
 # want it
+sealed_grade = "M"     # ... of a copy the shop's note calls sealed
 sold_grade = "VG"      # the condition grade of the sold-based figure (thrift finds)
 sold_gap_min = 15.0    # sold-based gap over the common edition, in dollars ...
 sold_ratio_min = 2.0   # ... and at least this many times its price
 ask_min_listings = 3   # with no sold-based figure, an asking price counts only from this many copies
 demand_min = 10        # wants per copy for sale ...
 want_gap_min = 25      # ... or this many more wants than the common edition
+plant_ratio = 85       # the plant named on a shop's note against the one in a release's Discogs text
+rare_share = 0.1       # owned by fewer than this share of the common copy's owners (brown vinyl, half-speed
+                       # masters): a long shot on the sheet, not Check pressing. 1,761 rows, 2026-12-15:
+                       # the seven at 1-9% are such variants; originals next to reissues start at 23%
 approx_spread = 0.3    # a price range wider than this share reads "~$x–$y · multiple pressings"
 home_countries = ["US"]  # the bins' country: a pressing from elsewhere, or a promo, test pressing,
                         # acetate or misprint, is a long shot (listed under More), never the

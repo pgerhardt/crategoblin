@@ -1,0 +1,18 @@
+# A foreign pressing led the list: "Turkey pressing $917 / US pressing $4".
+id = "see-me-feel-me-turkey"
+job = "344bb2178196"                 # Basement Books, Crate 4 (45s)
+t = 205.86
+job_kind = "45"
+record = "The Who - See Me, Feel Me (US Decca 732729)"
+said_then = """Check pressing "Turkey pressing $917 / US pressing $4": release 3915390, Polydor
+2121 010, owned by 2 people, none for sale. The ranking had it as a long shot; the pages'
+"flag foreign pressings" switch brought it back with nothing in the video behind it."""
+truth = """The US Decca single: 732729 is printed on the label."""
+who = "pmg"
+when = "2026-12-15T21:33:07Z"
+ruling = "confirmed"
+
+[expect]
+check_pressing = false
+clears_value_bar = false
+long_shots_has = "Turkey 2121 010: $917 sold-based"

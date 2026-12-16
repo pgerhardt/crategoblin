@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from crategoblin.price import pressing as P
 from crategoblin.price.variants import FILE, kind_of
 from crategoblin.web.upside import HOLD, LEGACY
 from crategoblin.web.words import W
@@ -32,8 +33,10 @@ def names(home: str, cfg: dict) -> list[str]:
 
 def foreign(recs: list[dict], data: dict[str, dict], rkey, on: bool, home: str, cfg: dict,
             answers: dict[str, str] | None = None, job: str = "") -> list[dict]:
-    """Check pressing from what was measured: pressings of the home country always, foreign
-    ones when the switch is on. A pressing the video or the owner ruled out never counts, and
+    """Check pressing from what was measured: pressings of the home country, and with the
+    switch on a foreign one the video supports (its country or catalog number read). A
+    foreign pressing with nothing behind it, or a rare variant (pressing.rare_variant), is a
+    long shot: on the sheet with its price, never the headline or the place in the list. A pressing the video or the owner ruled out never counts, and
     a flag nothing backs any more goes. An answered pressing is left as it was answered."""
     if not data:
         return recs
@@ -55,19 +58,26 @@ def foreign(recs: list[dict], data: dict[str, dict], rkey, on: bool, home: str, 
         opts = [o for o in e["options"] if not o["kind"] and o["id"] not in gone
                 and (not settled or o["id"] in settled)]
         away = [o for o in opts if o["country"] and o["country"] not in here]
-        pool = [o for o in opts if o not in away or on]
+        unlikely = [o for o in opts if _unlikely(o, o in away, settled, r, cfg)]
+        pool = [o for o in opts if o not in unlikely and (o not in away or on)]
         shots = [s for s in r.get("long_shots") or []]
         r["check_pressing"] = False
         for k in OPEN[1:]:
             r.pop(k, None)
-        if not on:
-            shots += [x for o in away if (x := _shot(o)) not in shots]
+        for o in opts:
+            if o in pool or (o in away and not on and _shot(o) in shots):
+                continue
+            # with its price, in place of the bare name the ranking wrote
+            said = _shot(o) if o in away and not on else P.shot(
+                {"year": o.get("year"), **o["editions"][0]}, o["country"], o.get("note") or "")
+            shots = [s for s in shots if s != _shot(o) and s != said] + [said]
         if not pool:
             r["long_shots"] = shots
             r.pop("tells", None)
             continue
         o = max(pool, key=lambda o: o["value"] or 0)
         eds = [dict(x) for x in o["editions"]]
+        P.told_apart(eds)
         if o in away:  # say where it is from, on the price, the choices and the answer
             r["foreign"] = o["country"]
             for x in eds:
@@ -90,6 +100,18 @@ def numbers(recs: list[dict], data: dict[str, dict], rkey) -> list[dict]:
                 and not r.get("renamed"):
             r["catno"], r["catno_read"] = e["catno"], e.get("catno_read") or ""
     return recs
+
+
+def _unlikely(o: dict, away: bool, settled: set, r: dict, cfg: dict) -> bool:
+    up, *rest = o["editions"]
+    common = rest[0] if rest else {}
+    if settled and str(common.get("id")) not in settled:
+        return False  # the number or label read is this one's and not the common copy's
+    if away:
+        return not P.country_seen(o["country"], r.get("text") or "")
+    return P.rare_variant(up.get("have"), common.get("have"), up.get("year"),
+                          common.get("year"), cfg) or not P.told_apart([dict(up), dict(common)]
+                                                                       if common else [])
 
 
 def _shot(o: dict) -> str:

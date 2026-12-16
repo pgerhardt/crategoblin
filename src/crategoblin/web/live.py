@@ -48,6 +48,10 @@ def order_key(r: dict):
             else -(r.get("score") or 0))
 
 
+def _named(r: dict) -> int:
+    return 0 if not (r.get("artist") or r.get("title")) else 1 if r.get("check") else 2
+
+
 def merge(have: list[dict], new: list[dict], same_seconds: float) -> tuple[list[dict], list[dict]]:
     """Add a batch's records to the crate's list. A sure record naming the same album as a
     sure one already there within `same_seconds` is the same cover sent twice: one row
@@ -55,6 +59,13 @@ def merge(have: list[dict], new: list[dict], same_seconds: float) -> tuple[list[
     first when several are named side by side). Returns (the whole list in ranking
     order, the records really added)."""
     have, added = list(have), []
+    # one still is one record: a row with a name (a sure one first) stands for its picture
+    best: dict[str, int] = {}
+    for r in [*have, *new]:
+        if r.get("crop"):
+            best[r["crop"]] = max(best.get(r["crop"], 0), _named(r))
+    have, new = ([r for r in rows if not r.get("crop") or _named(r) == best[r["crop"]]]
+                 for rows in (have, new))
 
     def same(h: dict, r: dict) -> bool:
         return (not h.get("check") and (h.get("kind"), str(h.get("id"))) ==

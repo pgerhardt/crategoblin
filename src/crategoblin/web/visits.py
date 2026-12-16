@@ -117,7 +117,19 @@ class Visits:
         return Visit(*row) if row else None
 
     def end(self, vid: str) -> None:
-        self._set(vid, ended=time.time())
+        """End it; one already over keeps the time it ended."""
+        with self._lock:
+            self.db.execute("update visits set ended = ? where id = ? and ended is null",
+                            (time.time(), vid))
+            self.db.commit()
+
+    def reopen(self, vid: str) -> None:
+        """Undo an End visit, unless this person has started another since."""
+        with self._lock:
+            self.db.execute("update visits set ended = null where id = ? and day = '' and not "
+                            "exists (select 1 from visits o where o.owner = visits.owner and "
+                            "o.ended is null and o.day = '' and o.deleted_at is null)", (vid,))
+            self.db.commit()
 
     def rename(self, vid: str, name: str) -> None:
         self._set(vid, name=name.strip()[:80])
