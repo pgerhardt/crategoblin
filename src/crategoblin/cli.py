@@ -819,6 +819,29 @@ def cmd_bins(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_untitled(args: argparse.Namespace) -> int:
+    """Which covers without a title are none to look at again (web/untitled.py)."""
+    from crategoblin.identify import dividers, ocr, vlm
+    from crategoblin.web import untitled
+
+    cfg, run = config.load(), Path(args.run_dir)
+    if not cfg["web"].get("untitled_line"):
+        print("covers without a title: off")
+        return 0
+    if cfg.get("kind") == "45":  # LP crates only
+        (run / untitled.FILE).write_text("{}")
+        return 0
+    client = vlm.Client({**cfg["vlm"], "answer_cache": str(ROOT / cfg["vlm"]["answer_cache"]),
+                         **cfg["unnamed"], "fill_hole": False}, run / "vlm_cache")
+    recs = json.loads((run / "ranked.json").read_text())
+    dividers.annotate(run, recs, True)
+    out = untitled.look(run, recs, ocr._load_cache(run / ocr.CACHE_NAME), client,
+                        cfg.get("untitled") or {})
+    client.save()
+    print(f"covers without a title left out: {out}")
+    return 0
+
+
 def cmd_storenotes(args: argparse.Namespace) -> int:
     """The shop's stickers of a finished run, with the closer look live naming has no time for
     (it shares the vision model's card): the store fields of ranked.json, nothing else."""
@@ -838,6 +861,14 @@ def cmd_storenotes(args: argparse.Namespace) -> int:
                        "fill_hole": False, "image_long_side": ncfg.get("ask_side", 1280)},
                       run / "vlm_cache") if ncfg.get("ask") else None
     only, had = getattr(args, "only", None), storenote.load(run)
+    if getattr(args, "boxes", False):
+        n = storenote.place(run, had, ocr.rapidocr_engine(cfg["identify"].get("use_cuda", True)),
+                            ncfg, near and near.ask)
+        if near:
+            near.save()
+        print(f"store notes: {n} of {sum(x['price'] is not None for x in had.values())} prices "
+              "have their place")
+        return 0
     found = storenote.read_run(run, only or [
         c for e in [*preds, *rows] for c in (e.get("crop"), e.get("alt_crop")) if c],
                                ocr.rapidocr_engine(cfg["identify"].get("use_cuda", True)), ncfg,
@@ -1424,7 +1455,13 @@ def main(argv: list[str] | None = None) -> int:
 
     sn = sub.add_parser("storenotes", help="the shop's stickers on a finished run's rows")
     sn.add_argument("run_dir")
+    sn.add_argument("--boxes", action="store_true", help="only find again where each price stands, "
+                    "for a run read before that was kept: no row, price or note changes")
     sn.set_defaults(fn=cmd_storenotes)
+
+    ut = sub.add_parser("untitled", help="which covers without a title are none to look at again")
+    ut.add_argument("run_dir")
+    ut.set_defaults(fn=cmd_untitled)
 
     kp = sub.add_parser("keepers", help="keeper scores for a run's sure records (after rank)")
     kp.add_argument("run_dir")

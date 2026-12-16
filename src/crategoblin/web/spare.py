@@ -301,7 +301,7 @@ class Spares:
                 continue
             if r.get("crop") in told and r.get("store_price") is None:
                 r = {**r, **{k: told[r["crop"]].get(k) for k in (
-                    "store_price", "store_notes", "store_unread", "alt_crop")}}
+                    "store_price", "store_notes", "store_unread", "store_crop", "alt_crop")}}
             out.append(r)
         return out
 
@@ -330,7 +330,8 @@ class Spares:
             recs = [x for x in recs if x is not old]
             r = {**r, "t": first["t"], "alt_crop": first["crop"]}
             if old and r.get("store_price") is None and old.get("store_price") is not None:
-                r.update({k: old.get(k) for k in ("store_price", "store_notes", "store_unread")})
+                r.update({k: old.get(k) for k in (
+                    "store_price", "store_notes", "store_unread", "store_crop")})
             self._keep(job_id, s["crop"])
             new.append(r)
         return recs, new

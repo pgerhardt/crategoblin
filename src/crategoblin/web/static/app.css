@@ -450,6 +450,7 @@ body.sheet-open { overflow: hidden; }
 .sh-unsure { color: #b06a00; margin: 4px 0; }
 .sh h3 { margin: 16px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .sh h3 + p { margin: 0 0 4px; }
+.sticker { display: block; width: min(240px, 100%); height: auto; border-radius: 6px; margin: 6px 0; }
 .sh-onlabel { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
 .sh-onlabel img { width: 72px; height: 72px; object-fit: cover; border-radius: 6px; flex: none; }
 .sh-onlabel p { margin: 0; }

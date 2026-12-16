@@ -43,6 +43,7 @@
     {% if c.catno_fix or (r.catno and not no) %}<dt>Catalog no.</dt><dd>{% if c.catno_fix %}{{ c.catno_fix }} (your fix{% if r.catno %}; app read {{ r.catno }}{% endif %}){% else %}{{ r.catno }}{% endif %}</dd>{% endif %}
     {% if (not queue or r.thin) and not no %}<dt class="rv-was">Price</dt><dd class="rv-was">{{ r|price_long }}{% if r.tier and not r.thin %} · {{ r.tier }}{% endif %}</dd>{% endif %}
     {% if not no and not (queue and (r.check or r.check_pressing) and (r.title or r.artist)) %}<dt>Unsure?</dt><dd>{% if r.check or r.check_pressing %}{{ (r.why or ["unsure"])|join(", ") }}{% elif r.why %}sure · {{ r.why|join(", ") }}{% else %}sure{% endif %}</dd>{% endif %}
+    {% set st = "" if no else sticker_of(c.job, r) %}{% if st %}<dt>{{ w.store }}</dt><dd>{{ r.store_price|store_money }}<br><img class="sticker" src="/jobs/{{ c.job.id }}/sticker/{{ st }}" alt="{{ w.sticker }}" loading="lazy" width="480" height="360"></dd>{% endif %}
     {% if r.review_note %}<dt>Note</dt><dd class="rv-note">{% if r.review_note_old %}<span class="quiet">{{ w.rv_note_old }}</span> {% endif %}{{ r.review_note }}</dd>{% endif %}
     {% if c.changed %}<dt>Note</dt><dd>a re-run named this differently since your last verdict</dd>{% endif %}
   </dl>

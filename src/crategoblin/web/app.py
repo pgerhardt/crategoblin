@@ -234,6 +234,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     pages.env.filters["price_long"] = market.long
     pages.env.filters["untitled_line"] = untitled.line
     pages.env.filters["store_money"] = storenote.money
+    pages.env.globals["sticker_of"] = lambda job, r: storenote.sticker(
+        r, storenote.load(store.run_dir(job.id))) if web.get("sticker_picture") else ""
     pages.env.filters["store_line"] = storenote.line
     pages.env.filters["headline"] = upside.headline_html
     thin_n = int((cfg.get("price_trust") or {}).get("thin_listings", 1))
@@ -1053,6 +1055,21 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         if not SAFE_NAME.fullmatch(name) or f.suffix != ".jpg" or not f.exists():
             raise HTTPException(404)
         return FileResponse(f, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
+
+    @app.get("/jobs/{job_id}/sticker/{name}")
+    def sticker(request: Request, job_id: str, name: str):
+        """The shop's sticker a price was read off, cut out of the record's picture; made once
+        and again when the stickers were read anew."""
+        job_or_404(job_id, request)
+        run = store.run_dir(job_id)
+        box = (storenote.load(run).get(name) or {}).get("box") if SAFE_NAME.fullmatch(name) else None
+        if not web.get("sticker_picture") or not box or not (run / name).exists():
+            raise HTTPException(404)
+        out = run / "sticker" / name
+        if not out.exists() or out.stat().st_mtime < (run / storenote.FILE).stat().st_mtime:
+            out.parent.mkdir(exist_ok=True)
+            storenote.cut(run / name, box, out)
+        return FileResponse(out, media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
 
     @app.get("/jobs/{job_id}/frame/{ms}")
     def frame(request: Request, job_id: str, ms: int):

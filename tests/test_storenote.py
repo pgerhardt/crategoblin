@@ -1,5 +1,7 @@
 """A shop's stickers and sticky notes: the price, and notes such as Sealed or UK import."""
 import json
+import os
+import time
 
 import pytest
 
@@ -52,7 +54,8 @@ def test_a_records_pictures_are_settled_together():
     e = {"t": 2.2, "merged_t": [3.0], "crop": "crop_0001_0002.2s.jpg"}
     sn.stamp([e], found)
     r = sn.settle(e["store"], list(e["store"]))
-    assert r == {"store_price": 10, "store_notes": [uk], "store_unread": False}
+    assert r == {"store_price": 10, "store_notes": [uk], "store_unread": False,
+                 "store_crop": "crop_0001_0002.2s.jpg"}
     assert sn.line(r) == "UK import" and sn.money(10.0) == "$10" and sn.money(7.99) == "$7.99"
     assert sn.settle(found, list(found))["store_price"] is None            # $10 and $6
     last = ["crop_0003_0009.0s.jpg"]
@@ -103,7 +106,8 @@ def test_the_run_keeps_its_notes_apart_from_the_names(tmp_path):
     cv2.imwrite(str(tmp_path / crop), np.zeros((200, 100, 3), np.uint8))
     read = lambda f: [{"text": "$12", "conf": 0.9, "box": [0.5, 0.5, 0.6, 0.6]}]
     sn.read_run(tmp_path, [crop, "gone.jpg"], read, {})
-    assert json.loads((tmp_path / sn.FILE).read_text()) == {crop: {"price": 12.0, "notes": []}}
+    assert json.loads((tmp_path / sn.FILE).read_text()) == {
+        crop: {"price": 12.0, "notes": [], "box": [0.5, 0.5, 0.6, 0.57]}}
     assert sn.load(tmp_path / "nowhere") == {}
 
 
@@ -196,7 +200,7 @@ def test_live_naming_reads_stickers_without_the_model_and_the_rest_after_the_cra
     ran = []
     monkeypatch.setattr(live.subprocess, "run", lambda cmd, **kw: ran.append(cmd[3]))
     live.extras(SimpleNamespace(run_dir=lambda j: tmp_path))(SimpleNamespace(id="x", kind="lp"))
-    assert ran == ["bins", "behind", "covercheck", "storenotes", "likely", "keepers", "variants", "art"]
+    assert ran == ["bins", "behind", "covercheck", "storenotes", "untitled", "likely", "keepers", "variants", "art"]
     ran.clear()
     live.extras(SimpleNamespace(run_dir=lambda j: tmp_path))(SimpleNamespace(id="x", kind="45"))
     assert ran[:6] == ["bins", "covercheck", "storenotes", "labelprint", "labelcheck", "onlabel"]
@@ -222,7 +226,7 @@ def test_a_price_beside_another_records_name_is_not_this_ones():
     winter = ("A Winter's Solstice", "Windham Hill Artists")
     crate = [("Emerson, Lake & Palmer", "Tarkus"), winter[::-1]]
     assert sn.settle(found, ["a.jpg"], *winter, crate) == {
-        "store_price": None, "store_notes": [], "store_unread": True}
+        "store_price": None, "store_notes": [], "store_unread": True, "store_crop": ""}
     assert sn.settle(found, list(found), *winter, crate)["store_price"] == 3  # its own, elsewhere
     assert sn.settle(found, ["a.jpg"], *crate[0][::-1], crate)["store_price"] == 16
     assert sn.settle(found, ["a.jpg"], "Pictures", "Nobody Read", crate)["store_price"] == 16
@@ -244,3 +248,53 @@ def test_one_dollar_cut_by_the_pictures_side_is_not_read():
     cut = {**ln("$1"), "box": [0.96, 0.5, 0.999, 0.52]}
     assert sn.price_of([cut], {}) is None and sn.price_of([ln("$1")], {}) == 1
     assert sn.price_of([{**cut, "text": "$12"}], {}) == 12
+
+
+def test_the_sticker_a_price_was_read_on(tmp_path):
+    np, cv2 = pytest.importorskip("numpy"), pytest.importorskip("cv2")
+    crop = "crop_0001_0014.7s.jpg"
+    found = {crop: {"price": 5.0, "notes": [], "box": [0.5, 0.6, 0.6, 0.63]},
+             "crop_0002_0020.0s.jpg": {"price": 5.0, "notes": []}}
+    row = {"t": 14.7, "crop": "other.jpg", "store_price": 5.0}
+    assert sn.sticker(row, found) == crop                            # by its moment
+    assert sn.sticker({**row, "store_price": 8.0}, found) == ""      # corrected since
+    assert sn.sticker({**row, "t": 20.0}, found) == ""               # its place is not known
+    assert sn.settle(found, [crop])["store_crop"] == crop
+    cv2.imwrite(str(tmp_path / crop), np.full((1920, 1080, 3), 99, np.uint8))
+    for box in (found[crop]["box"], [0.97, 0.98, 1.0, 1.0], [0.0, 0.0, 0.05, 0.02]):
+        sn.cut(tmp_path / crop, box, tmp_path / "out.jpg")
+        assert cv2.imread(str(tmp_path / "out.jpg")).shape == (360, 480, 3)
+
+
+def test_places_found_later_change_nothing_else(tmp_path):
+    np, cv2 = pytest.importorskip("numpy"), pytest.importorskip("cv2")
+    for n in "abc":
+        cv2.imwrite(str(tmp_path / f"{n}.jpg"), np.zeros((200, 100, 3), np.uint8))
+    had = {"a.jpg": {"price": 5.0, "notes": []}, "b.jpg": {"price": 7.0, "notes": []},
+           "c.jpg": {"price": None, "notes": []}}
+    read = [{"text": "$5", "conf": 0.9, "look": 0, "box": [0.1, 0.2, 0.3, 0.4]}]
+    found = json.loads(json.dumps(had))
+    assert sn.place(tmp_path, found, lambda f: read, {}) == 1  # b reads another price now
+    assert {k: {x: y for x, y in v.items() if x != "box"} for k, v in found.items()} == had
+    assert "box" in found["a.jpg"] and sn.load(tmp_path) == found
+
+
+def test_the_sticker_shows_by_the_price_on_the_sheet_and_the_review_card(tmp_path):
+    np, cv2 = pytest.importorskip("numpy"), pytest.importorskip("cv2")
+    from test_review_queue import ALICE, BOB, crate
+
+    app, c, job, recs = crate(tmp_path)
+    run, crop = app.state.store.run_dir(job), "crop_0001_0005.0s.jpg"
+    cv2.imwrite(str(run / crop), np.full((1920, 1080, 3), 99, np.uint8))
+    f, g = run / "ranked.json", run / sn.FILE
+    f.write_text(json.dumps([{**recs[0], "crop": crop, "store_price": 5.0}, *recs[1:]]))
+    g.write_text(json.dumps({crop: {"price": 5.0, "notes": [], "box": [0.5, 0.6, 0.6, 0.63]}}))
+    os.utime(f, (time.time() + 5,) * 2)
+    pic, pages = f"/jobs/{job}/sticker/{crop}", (f"/jobs/{job}/sheet?t=5.0", "/review")
+    assert all(pic not in c.get(u, headers=ALICE).text for u in pages)      # off
+    assert c.get(pic, headers=ALICE).status_code == 404
+    app.state.flow.web["sticker_picture"] = True
+    assert all(pic in c.get(u, headers=ALICE).text for u in pages)
+    assert c.get(pic, headers=ALICE).headers["content-type"] == "image/jpeg"
+    assert c.get(pic, headers=BOB).status_code == 404                       # not their crate
+    assert c.get(f"/jobs/{job}/sticker/other.jpg", headers=ALICE).status_code == 404

@@ -695,7 +695,8 @@ class Flow:
         """A closed crate's covers that showed no title (web/untitled.py); [] while it is off."""
         if not self.web.get("untitled_line") or job.status != "done" or job.kind == "45":
             return []
-        return untitled.covers(self.ranked(job), self.store.ruled(job.id))
+        return untitled.covers(self.ranked(job), self.store.ruled(job.id),
+                               skip=untitled.load(self.store.run_dir(job.id)))
 
     def visit_context(self, request, v: Visit, card: dict) -> dict:
         """What the visit screen shows, live or past."""
