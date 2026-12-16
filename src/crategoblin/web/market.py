@@ -12,7 +12,8 @@ from crategoblin.price.rank import money
 def thin(r: dict, listings: int = 1, few: int = 0) -> bool:
     """The price rests on `listings` copies or fewer, on a catalog entry that at most `few`
     people own and as few want, or the ranker judged it low trust."""
-    if r.get("value") is None or r.get("rough") or r.get("sold_based"):
+    if r.get("value") is None or r.get("sold_based") or (
+            r.get("rough") and not r.get("provisional")):
         return False  # sold_based: Discogs' suggestion for the pressing the owner named
     n = r.get("price_for_sale")
     if few and r.get("price_have") is not None and r["price_have"] <= few and (
@@ -82,10 +83,20 @@ def long(r: dict) -> str:
     return f"{said} · thin market (little sales data)"
 
 
+def quick(r: dict) -> str:
+    """A live record's price as the phone prints it: "~" a quick first one, "checking…" when
+    that could make a find (most of those come down: the number would mislead)."""
+    if r.get("provisional") == "look":
+        return "checking…"
+    return ("~" if r.get("provisional") and r.get("value") else "") + money(r.get("value"))
+
+
 def price_html(r: dict) -> Markup:
     """The list row's price span: a thin market drops the tier colour and says so."""
     if r.get("pending"):  # named, price still being looked up (a crate being priced)
         return Markup('<span class="price unknown pending">pricing…</span>')
+    if r.get("provisional") == "look":  # may be a find: its full price comes next
+        return Markup('<span class="price unknown pending">checking…</span>')
     if r.get("pstate") == "investigate":
         return Markup('<span class="price pcheck">Check pressing</span>')
     if r.get("approx"):
@@ -95,6 +106,8 @@ def price_html(r: dict) -> Markup:
         return Markup('<span class="price unknown">None for sale</span>')
     if r.get("value") is None and r.get("kind") != "read":
         return Markup('<span class="price unknown">Value unknown</span>')
+    if r.get("provisional") and not r.get("thin"):  # a live crate's quick first price
+        return Markup(f'<span class="price unknown">~{escape(money(r["value"]))}</span>')
     if not r.get("thin"):
         return Markup(f'<span class="price t-{escape(r.get("tier") or "none")}">'
                       f'{escape(money(r.get("value")))}</span>')

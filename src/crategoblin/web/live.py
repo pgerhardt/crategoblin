@@ -109,13 +109,21 @@ class Resident:
         return subprocess.Popen(self.cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True, bufsize=1, env=env)
 
-    def __call__(self, job: Job, batch: Path) -> list[dict]:
+    def rough(self, job: Job, batch: Path) -> list[dict]:
+        """The batch's records at one Discogs request each ([live] rough_first)."""
+        return self(job, batch, {"do": "rough"})
+
+    def check(self, job: Job, batch: Path, crops: list[str]) -> list[dict]:
+        """The closer looks a closed crate gets, for these pictures of a priced batch now."""
+        return self(job, batch, {"do": "check", "only": crops})
+
+    def __call__(self, job: Job, batch: Path, more: dict | None = None) -> list[dict]:
         with self._lock:
             if self.p is None or self.p.poll() is not None:
                 self.p = self._start()
             req = {"run": str(batch), "kind": getattr(job, "kind", "lp") or "lp",
                    "vlm": bool((self.cfg.get("web") or {}).get("use_vlm", True)),
-                   **({"do": self.do} if self.do else {})}
+                   **({"do": self.do} if self.do else {}), **(more or {})}
             self.p.stdin.write(json.dumps(req) + "\n")
             self.p.stdin.flush()
             t0 = time.time()
@@ -164,10 +172,16 @@ class Live:
         self.batch_max = int(self.cfg.get("batch_max", 6))
         self.same_seconds = float(self.cfg.get("same_seconds", 4.0))
         self.retries = int(self.cfg.get("retries", 2))
+        self.rough_first = bool(self.cfg.get("rough_first"))
+        self.check_first = bool(self.cfg.get("check_first"))
+        # a record worth this much could be a find: the lowest tier that alerts
+        self.hope = float((cfg.get("tiers") or {}).get(
+            (cfg.get("push") or {}).get("min_tier", "gold"), 10))
         self._lock = threading.Lock()
         self._wake = threading.Event()
         self._to_price = threading.Event()
         self._extras = threading.Lock()
+        self._unfolded: set[str] = set()  # crates whose first extras (names) still wait
         self._stop = threading.Event()
         self.threads: list[threading.Thread] = []
 
@@ -282,12 +296,12 @@ class Live:
         with self._lock:
             held = set(self._inflight.get(job_id, set()))
             unpriced = self._state(job_id).get("unpriced", [])
-            held.update(q for u in unpriced for q in u["seqs"])
+            held.update(q for u in unpriced if "rough" not in u for q in u["seqs"])
             have = self._ranked(job_id)
             crops = {s["crop"] for s in self._stills(job_id) if s["seq"] in held}
         out = []
         dirs = sorted(self.dir(job_id).glob("b[0-9]*"))
-        wait = {f"b{u['batch']:04d}" for u in unpriced}
+        wait = {f"b{u['batch']:04d}" for u in unpriced if "rough" not in u}
         for d in [d for d in dirs[:-2 * len(self.runners)] if d.name in wait] + dirs[
                 -2 * len(self.runners):]:
             f = next((d / n for n in ("predictions_vlm.json", "predictions_ocr.json")
@@ -371,20 +385,34 @@ class Live:
         return False
 
     def price_step(self, runner: BatchRunner) -> bool:
-        """Price one named batch, the crate being filmed first. False when none waits."""
-        for job in sorted(self.jobs(), key=lambda j: (self.ended(j.id), j.created)):
-            with self._lock:
-                u = next((u for u in self._state(job.id).get("unpriced", [])
-                          if (job.id, u["batch"]) not in self._pricing), None)
-                if u is None:
-                    continue
-                self._pricing.add((job.id, u["batch"]))
+        """Price one named batch, the crate being filmed first. False when none waits.
+
+        With [live] rough_first every batch gets a quick price first (one request a record)
+        and only then the full one, batches that may hold a find ahead of the rest: Discogs'
+        60 requests a minute are fewer than the full prices of a crate filmed at full speed."""
+        quick = getattr(runner, "rough", None) if self.rough_first else None
+        with self._lock:
+            jobs = sorted(self.jobs(), key=lambda j: (self.ended(j.id), j.created))
+            waits = [(job, u) for job in jobs for u in self._state(job.id).get("unpriced", [])
+                     if (job.id, u["batch"]) not in self._pricing]
+            if quick:  # sorted() is stable: the order above holds within each kind
+                waits.sort(key=lambda w: ("rough" in w[1],
+                                          (w[1].get("rough") or 0) < self.hope))
+            if waits:
+                self._pricing.add((waits[0][0].id, waits[0][1]["batch"]))
+        for job, u in waits[:1]:
             n, bdir = u["batch"], self.dir(job.id) / f"b{u['batch']:04d}"
             todo = [s for s in self._stills(job.id) if s["seq"] in set(u["seqs"])]
             t0 = time.time()
             try:
+                if quick and "rough" not in u:
+                    self._roughly(job, todo, n, quick, bdir)
+                    return True
+                hoped = {r.get("crop") for r in self._ranked(job.id)
+                         if r.get("provisional") == "look"}
                 try:
                     got = runner(job, bdir)
+                    got = self._looked(job, bdir, runner, got, hoped)
                 except Exception as e:  # noqa: BLE001 - one bad batch never stops the crate
                     print(f"ERROR live {job.id} batch b{n:04d} not priced: {e}", flush=True)
                     with self._lock:
@@ -402,6 +430,50 @@ class Live:
                 self._wake.set()  # it may have been the last one: the crate can close
             return True
         return False
+
+    def _roughly(self, job: Job, todo: list[dict], n: int, quick, bdir: Path) -> None:
+        """A batch's quick prices go on the list marked provisional: shown, never a find nor
+        an alert. A quick price that would make a find is not shown, only that it is being
+        looked at: most come down (2026-12-16: $74.74 was $0.99 a minute later). A try that
+        fails leaves the batch to its full price."""
+        try:
+            got = [{**r, "provisional": "look" if (r.get("value") or 0) >= self.hope else "quick"}
+                   for r in quick(job, bdir)]
+        except Exception as e:  # noqa: BLE001
+            print(f"live {job.id} b{n:04d}: no quick price: {e}", flush=True)
+            got = []
+        with self._lock:
+            self._add_usage(job.id, bdir, again=True)
+            if got:
+                self._write_ranked(job.id, merge(self._ranked(job.id), got,
+                                                 self.same_seconds)[0])
+            st = self._state(job.id)
+            for u in st.get("unpriced", []):
+                if u["batch"] == n:
+                    u["rough"] = max([0.0, *(self.hope if r.get("quest") else
+                                            float(r.get("value") or 0) for r in got)])
+                    u["rough_at"] = round(time.time(), 2)
+            self._save_state(job.id, st)
+        self._to_price.set()
+
+    def _looked(self, job: Job, bdir: Path, runner, got: list[dict],
+                hoped: set[str] = frozenset()) -> list[dict]:
+        """[live] check_first: a record that may be a find has its cover compared and its
+        shop's note read before it goes on the list, not when the crate is long closed. So has
+        an unsure one whose quick price was high (`hoped`): its album has a dear pressing."""
+        look = getattr(runner, "check", None) if self.check_first else None
+        crops = [r["crop"] for r in got if r.get("crop")
+                 and (r.get("check") or not r.get("store_price"))
+                 and (r.get("quest") or r.get("flip") or r.get("check_pressing")
+                      or (r.get("value") or 0) >= self.hope
+                      or r.get("check") and r["crop"] in hoped)]
+        if not look or not crops:
+            return got
+        try:
+            return look(job, bdir, crops) or got
+        except Exception as e:  # noqa: BLE001 - the closed crate's own checks come later
+            print(f"live {job.id} {bdir.name}: not checked yet: {e}", flush=True)
+            return got
 
     def _unpriced_rows(self, bdir: Path) -> list[dict]:
         """The names of a batch whose pricing kept failing, as rows without a price."""
@@ -489,7 +561,9 @@ class Live:
                bdir: Path) -> None:
         with self._lock:
             self._add_usage(job.id, bdir)
-            have = self._ranked(job.id)
+            mine = {s["crop"] for s in todo}  # their quick prices make room
+            have = [r for r in self._ranked(job.id)
+                    if not (r.get("provisional") and r.get("crop") in mine)]
             recs, added = merge(have, got, self.same_seconds)
             self._write_ranked(job.id, recs)
             st = self._state(job.id)
@@ -513,12 +587,15 @@ class Live:
             except Exception as e:  # noqa: BLE001 - an alert never stops naming
                 print(f"live alert for {job.id} not sent: {e}", flush=True)
 
-    def _add_usage(self, job_id: str, bdir: Path) -> None:
-        """A batch's Discogs requests count toward its crate (accounts.usage)."""
+    def _add_usage(self, job_id: str, bdir: Path, again: bool = False) -> None:
+        """A batch's Discogs requests count toward its crate (accounts.usage). `again`: the
+        batch is priced once more, so what is counted here is not counted then."""
         try:
             got = int(json.loads((bdir / "usage.json").read_text()).get("discogs_requests", 0))
         except (OSError, ValueError, AttributeError):
             return
+        if again:
+            (bdir / "usage.json").unlink(missing_ok=True)
         f = self.store.run_dir(job_id) / "usage.json"
         try:
             used = json.loads(f.read_text())
@@ -531,6 +608,10 @@ class Live:
         """Every still is named and the phone has stopped: the crate is done. If its video
         arrived meanwhile, it goes on to the full run."""
         fresh = self.store.get(job.id) or job
+        with self._lock:  # a batch given up keeps its quick price, as a price like any other
+            recs = self._ranked(job.id)
+            if sum(bool(r.pop("provisional", None)) for r in recs):
+                self._write_ranked(job.id, recs)
         st = self._state(job.id)
         fields = {"status": "done", "stage": "Done", "detail": "", "finished": time.time(),
                   "error": (f"{st['failed']} pictures could not be read"
@@ -549,6 +630,8 @@ class Live:
             self._start_after(job)
 
     def _start_after(self, job: Job) -> None:
+        if getattr(self.after, "first", None):
+            self._unfolded.add(job.id)
         threading.Thread(target=self._after, args=(job,), daemon=True,
                          name="cg-live-after").start()
 
@@ -558,10 +641,22 @@ class Live:
         while self.busy():
             if self._stop.wait(5.0):
                 return  # still due: the next start picks it up
+        first, rest = getattr(self.after, "first", None), getattr(self.after, "rest", self.after)
+        if first:  # every crate's names before any crate's cover checks (8 minutes a crate)
+            with self._extras:
+                if self._stop.is_set():
+                    return
+                try:
+                    first(job)
+                finally:
+                    self._unfolded.discard(job.id)
+            while self._unfolded:
+                if self._stop.wait(1.0):
+                    return
         with self._extras:  # one crate's at a time
             if self._stop.is_set():
                 return
-            self.after(job)
+            rest(job)
             (self.dir(job.id) / "extras_due").unlink(missing_ok=True)
 
     def start(self) -> None:
@@ -619,12 +714,22 @@ def extras(store: Store) -> Callable[[Job], None]:
     and catalog cover art, as for a video."""
     from crategoblin.web.worker import job_env
 
-    def run(job: Job) -> None:
-        run_dir = store.run_dir(job.id)
-        front = [] if getattr(job, "kind", "lp") == "45" else ["behind"]
-        labels = ["labelprint", "labelcheck", "onlabel"] if getattr(job, "kind", "lp") == "45" else []
-        for step in ("bins", *front, "covercheck", "storenotes", *labels, "likely", "keepers", "variants", "art"):
-            subprocess.run([sys.executable, "-m", "crategoblin.cli", step, str(run_dir)],
-                           env=job_env(job),
+    def steps(job: Job, names: list[str]) -> None:
+        for step in names:
+            subprocess.run([sys.executable, "-m", "crategoblin.cli", step,
+                            str(store.run_dir(job.id))], env=job_env(job),
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+
+    def first(job: Job) -> None:  # half a minute: the dividers, and names for rows without
+        steps(job, ["bins"] if getattr(job, "kind", "lp") == "45" else ["bins", "behind"])
+
+    def rest(job: Job) -> None:
+        labels = (["labelprint", "labelcheck", "onlabel"]
+                  if getattr(job, "kind", "lp") == "45" else [])
+        steps(job, ["covercheck", "storenotes", *labels, "likely", "keepers", "variants", "art"])
+
+    def run(job: Job) -> None:
+        first(job)
+        rest(job)
+    run.first, run.rest = first, rest
     return run

@@ -177,9 +177,11 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
         early = live.named(job.id) if job.status == STATUS else []  # before the ranked list
         recs = market.annotate(flow.ranked(job), flow.thin_listings, flow.few_owners)
         received, waiting = live.counts(job.id)
-        from crategoblin.price.rank import money
         from crategoblin.web.flow import badge, is_find
 
+        # finds lead and are never cut off: one may be listed cheap (a pressing to check at
+        # $2.55 fell off the 60 dearest of a 100-record crate)
+        recs = sorted(recs, key=lambda r: not is_find(r, flow.min_tier))
         # named, the price still on its way: on top, never a find or an alert yet
         yours = flow.yours(job.owner)  # "You own this", "" when not
         rows = [{"t": r["t"], "artist": r["artist"], "title": r["title"], "value": None,
@@ -188,8 +190,11 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
                  "url": f"/jobs/{job.id}/results?open={r['kind']}-{r['id']}"} for r in early]
         for r in recs[: int(lcfg.get("list_max", 60))]:
             rows.append({"t": r.get("t"), "artist": r.get("artist"), "title": r.get("title"),
-                         "value": r.get("value"), "money": money(r.get("value")),
-                         "tier": r.get("tier"), "badge": badge(r), "check": bool(r.get("check")),
+                         "value": None if r.get("provisional") == "look" else r.get("value"),
+                         "money": market.quick(r),
+                         "tier": None if r.get("provisional") else r.get("tier"),
+                         "badge": "" if r.get("provisional") else badge(r),
+                         "check": bool(r.get("check")),
                          "find": is_find(r, flow.min_tier), "thin": bool(r.get("thin")),
                          "store": r.get("store_price"), "own": yours.note(r),
                          "thumb": f"/jobs/{job.id}/thumb/{r['crop']}" if r.get("crop") else "",

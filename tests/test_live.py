@@ -479,6 +479,28 @@ def test_extras_cut_off_by_a_restart_run_at_the_next_start(tmp_path):
     assert ran == [job] and not due.exists()
 
 
+def test_every_crates_names_come_before_any_crates_cover_checks(tmp_path):
+    app, c, _ = make(tmp_path)
+    live, ran = app.state.live, []
+    jobs = [c.post("/api/live/crates", content=b"{}").json()["id"] for _ in range(3)]
+    for j in jobs:
+        live.store.update(j, status="done")
+        (live.dir(j) / "extras_due").touch()
+
+    def both(job):
+        raise AssertionError("the two parts run apart")
+
+    both.first = lambda j: (time.sleep(0.02), ran.append("first"))
+    both.rest = lambda j: ran.append("rest")
+    live.after, live.runners = both, []
+    live.start()
+    for _ in range(400):
+        if len(ran) == 6:
+            break
+        time.sleep(0.02)
+    assert ran == ["first"] * 3 + ["rest"] * 3
+
+
 def test_a_piece_bigger_than_the_advertised_size_is_still_taken(tmp_path):
     """An app build from before the pieces got smaller sends the old size."""
     cfg = {**CFG, "web": {**CFG["web"], "max_upload_mb": 50},
@@ -583,6 +605,105 @@ def test_a_video_that_would_fill_the_disk_is_not_taken(tmp_path, monkeypatch):
     assert c.put(url, content=piece).status_code == 507          # 100 to come, 50 to spare
     monkeypatch.setattr(shutil, "disk_usage", lambda p: disk(0, 0, 11e9))
     assert c.put(url, content=piece).json() == {"offset": 12, "complete": False}
+
+
+class Pricer:
+    """A `cg live-worker` that prices: quick prices, full ones, and the closer look."""
+
+    def __init__(self, quick, full):
+        self.quick, self.full, self.did = quick, full, []
+
+    def _rows(self, batch, table):
+        return [{**table[int(p["crop"].split("_")[1])], "t": p["t"], "crop": p["crop"]}
+                for p in json.loads((batch / "predictions.json").read_text())]
+
+    def rough(self, job, batch):
+        self.did.append(("rough", batch.name))
+        return self._rows(batch, self.quick)
+
+    def check(self, job, batch, crops):
+        self.did.append(("check", batch.name, len(crops)))
+        return [{**r, "store_price": 35.0} for r in self._rows(batch, self.full)]
+
+    def __call__(self, job, batch):
+        self.did.append(("full", batch.name))
+        return self._rows(batch, self.full)
+
+
+def row(title, value, **more):
+    return {"artist": "A", "title": title, "kind": "master", "id": title, "value": value,
+            "tier": "gold" if value >= 10 else "bronze", "check": False, "score": value, **more}
+
+
+def test_every_record_gets_a_quick_price_first_and_a_possible_find_is_worked_out_next(tmp_path):
+    sent = []
+    app, c, _ = make(tmp_path, sent)
+    live = app.state.live
+    live.batch_max, live.rough_first, live.check_first = 1, True, True
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    full = {0: row("Cheap", 2.0), 1: row("Dear", 28.0), 2: row("Plain", 3.0)}
+    p = Pricer({k: {**r, "value": r["value"] + 1, "rough": True} for k, r in full.items()}, full)
+    live.pricers = [p]
+    for n in range(3):
+        still(c, job, n, 10.0 * n)
+        assert live.step(lambda j, b: [])
+    for _ in range(3):
+        assert live.price_step(p)
+    got = c.get(f"/api/live/crates/{job}").json()["records"]
+    assert [(r["title"], r["money"], r["find"]) for r in got] == [
+        ("Dear", "checking…", False), ("Plain", "~$4", False), ("Cheap", "~$3", False)]
+    assert live.price_step(p) and live.price_step(p) and live.price_step(p)
+    assert p.did == [("rough", "b0001"), ("rough", "b0002"), ("rough", "b0003"),
+                     ("full", "b0002"), ("check", "b0002", 1), ("full", "b0001"),
+                     ("full", "b0003")]
+    got = c.get(f"/api/live/crates/{job}").json()["records"]
+    # the shop asks $35 for a $28 record: never called a find, nor sent to the phone as one
+    assert [(r["title"], r["money"], r["store"], r["find"]) for r in got] == [
+        ("Dear", "$28", 35.0, False), ("Plain", "$3", None, False),
+        ("Cheap", "$2", None, False)]
+    assert not live.price_step(p) and not live.busy()
+
+
+def test_a_crate_goes_on_without_quick_prices_or_the_closer_look(tmp_path):
+    app, c, _ = make(tmp_path)
+    live = app.state.live
+    live.rough_first = live.check_first = True
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    p = Pricer({}, {0: row("Dear", 28.0)})  # its quick price fails
+    p.check = lambda *a: 1 / 0
+    still(c, job, 0, 1.0)
+    live.pricers = [p]
+    assert live.step(lambda j, b: [])
+    assert live.price_step(p) and live.price_step(p) and not live.price_step(p)
+    got = c.get(f"/api/live/crates/{job}").json()["records"]
+    assert [(r["title"], r["money"], r["find"]) for r in got] == [("Dear", "$28", True)]
+
+
+def test_an_unsure_record_with_a_high_quick_price_has_its_cover_compared(tmp_path):
+    app, c, _ = make(tmp_path)
+    live = app.state.live
+    live.batch_max, live.rough_first, live.check_first = 1, True, True
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    full = {0: row("Debut", 1.9, check=True), 1: row("Plain", 1.9, check=True)}
+    p = Pricer({0: row("Debut", 25.0, check=True), 1: row("Plain", 3.0, check=True)}, full)
+    live.pricers = [p]
+    for n in range(2):
+        still(c, job, n, 10.0 * n)
+        assert live.step(lambda j, b: [])
+    while live.price_step(p):
+        pass
+    assert [d for d in p.did if d[0] == "check"] == [("check", "b0001", 1)]
+
+
+def test_a_cheap_listed_find_leads_the_phones_list_and_is_never_cut_off(tmp_path):
+    app, c, _ = make(tmp_path)
+    live = app.state.live
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    rows = [{**row(f"R{n}", 9.0 - n / 10), "t": float(n)} for n in range(70)]
+    rows += [{**row("Song Book", 1.5), "t": 80.0, "check_pressing": {"value": 79.0}}]
+    live._write_ranked(job, rows)
+    got = c.get(f"/api/live/crates/{job}").json()["records"]
+    assert (got[0]["title"], got[0]["find"], got[1]["title"]) == ("Song Book", True, "R0")
 
 
 def test_a_crate_is_listed_with_its_first_picture_whole(tmp_path):

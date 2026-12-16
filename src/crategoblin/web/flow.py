@@ -67,6 +67,8 @@ def overpriced(r: dict) -> bool:
 def is_find(r: dict, min_tier: str) -> bool:
     """Worth a look: a flip, a want-list hit, a dearer pressing to check, or min_tier+.
     One disc of a set whose other discs were not seen is none (its price is the set's)."""
+    if r.get("provisional"):  # a quick first price (web/live.py): not looked at yet
+        return False
     return wanted(r) or not r.get("check") and not r.get("set_missing") and bool(
         r.get("flip") or r.get("check_pressing")
         or not overpriced(r) and not r.get("thin") and rank(r.get("tier")) >= rank(min_tier))

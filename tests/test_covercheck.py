@@ -326,3 +326,28 @@ def test_an_uploaded_videos_predictions_keep_the_record_behind_too(tmp_path):
         ("Front", 7.5, "a.jpg"), ("Back", 7.6, "behind_a.jpg")]
     cc.stand_apart(tmp_path, preds, [was])
     assert len(preds) == 2
+
+
+def test_other_pictures_are_looked_at_only_when_switched_on_and_never_a_discs(tmp_path):
+    label = np.full((600, 600, 3), 15, np.uint8)
+    cv2.circle(label, (300, 300), 285, (60, 60, 200), -1)
+    cv2.circle(label, (300, 300), 12, (250, 250, 250), -1)
+    pics = {"first": cover(5), "sleeve": cover(1), "label": label}
+
+    class Client:
+        def master(self, rid):
+            return {"images": [{"uri": u, "type": "secondary"} for u in pics]}
+
+    asked = []
+
+    def get(url):
+        asked.append(url)
+        return cv2.imencode(".jpg", pics[url])[1].tobytes()
+
+    p, name = save(tmp_path / "p.jpg", photo(cover(1))), ("master", "7", "A", "B")
+    assert cc.check(p, [name], cc.Covers(Client(), tmp_path / "x", CFG, get), CFG) is None
+    assert asked == ["first"]
+    on = {**CFG, "all_pictures": True}
+    covers = cc.Covers(Client(), tmp_path / "x", on, get)
+    assert cc.check(p, [name], covers, on)[1] == name
+    assert [f.name for f in covers.others("master", "7")] == ["master-7-1.jpg"]

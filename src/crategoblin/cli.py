@@ -481,6 +481,7 @@ def cmd_rank(args: argparse.Namespace) -> int:
     if args.details and named_by_title:
         print(f"{named_by_title} named by the title read")
     out = rank.price_run(client, preds, rcfg, quest, reader=reader,
+                         refine=not getattr(args, "rough", False),
                          log=lambda s: print(s, flush=True) if args.details else None,
                          con=con, partial=lambda snap: write_partial(run, snap), every=cfg["ranking"].get("partial_every", 10))
     for p in out:
@@ -667,7 +668,8 @@ def cmd_covercheck(args: argparse.Namespace) -> int:
     con = catalog.connect(ROOT / cfg["catalog"]["db_path"], allowed)
     ccfg["leave"] = (cfg.get("bins") or {}).get("sections") or []  # words on the dividers
     settled = covercheck.settle(run, con, client, set(allowed), ccfg, ROOT / ccfg["dir"],
-                                art.http_fetch, log=lambda s: print(s, flush=True))
+                                art.http_fetch, log=lambda s: print(s, flush=True),
+                                only=getattr(args, "only", None))
     if not settled:
         return 0
     rc, priced = _price_apart(run, settled)
@@ -828,9 +830,13 @@ def cmd_storenotes(args: argparse.Namespace) -> int:
     near = vlm.Client({**cfg["vlm"], "answer_cache": str(ROOT / cfg["vlm"]["answer_cache"]),
                        "fill_hole": False, "image_long_side": ncfg.get("ask_side", 1280)},
                       run / "vlm_cache") if ncfg.get("ask") else None
-    found = storenote.read_run(run, [e["crop"] for e in [*preds, *rows] if e.get("crop")],
+    only, had = getattr(args, "only", None), storenote.load(run)
+    found = storenote.read_run(run, only or [e["crop"] for e in [*preds, *rows] if e.get("crop")],
                                ocr.rapidocr_engine(cfg["identify"].get("use_cuda", True)), ncfg,
                                near and near.ask)
+    if only:  # the other pictures keep what was read on them while naming
+        found = {**had, **found}
+        (run / storenote.FILE).write_text(json.dumps(found, indent=1))
     if near:
         near.save()
     rows = json.loads(f.read_text())  # as it is now: the reading took a minute or two
@@ -1267,17 +1273,23 @@ def cmd_live_worker(args: argparse.Namespace) -> int:
                 os.environ.pop("CG_KIND", None)
             do = req.get("do", "")  # "name" or "price": the other half is another process's
             with contextlib.redirect_stdout(sys.stderr):
-                if do != "price":
+                if do == "check":  # a possible find: what a closed crate gets, for it alone
+                    a = argparse.Namespace(run_dir=str(run), only=req.get("only") or [])
+                    if req.get("kind") != "45":
+                        cmd_covercheck(a)
+                    cmd_storenotes(a)
+                elif do not in ("price", "rough"):
                     cmd_identify(argparse.Namespace(run_dir=str(run), out=None, db=None,
                                                     vlm=bool(req.get("vlm", True)), claude=False,
                                                     model=None, base_url=None, quick=True,
                                                     warm=do != "name"))
                 pred = next((run / n for n in ("predictions_vlm.json", "predictions_ocr.json")
                              if (run / n).exists()), None)
-                if do != "name":
+                if do not in ("name", "check"):
                     cmd_rank(argparse.Namespace(run_dir=str(run), predictions=str(pred) if pred
                                                 else None, details=True, no_liquidity=False,
-                                                no_guard=False, limit=None, video=None))
+                                                no_guard=False, limit=None, video=None,
+                                                rough=do == "rough"))
             print("@@live " + json.dumps({"ok": True}), flush=True)
         except Exception as e:  # noqa: BLE001 - answer and wait for the next batch
             traceback.print_exc(file=sys.stderr)
