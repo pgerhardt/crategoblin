@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from "_ui.html" import gear with context %}
+{% block title %}{{ name }} · crategoblin{% endblock %}
+{% block body %}
+<header class="top"><a class="back" href="/{{ tab }}" aria-label="Back">‹</a><h1>{{ name }}</h1>{{ gear() }}</header>
+{% if not n %}<p class="quiet">{{ w.by_none }}</p>{% endif %}
+<div class="list hits">
+{% for title, by, seen in parts %}{% if by or seen %}<h2 class="section divider">{{ title }} · {{ by|length }}</h2>
+{% for x in by %}{% include "_vrow.html" %}{% endfor %}
+{% if seen %}<p class="quiet by-seen">{{ w.by_seen }}</p>{% for x in seen %}{% include "_vrow.html" %}{% endfor %}{% endif %}
+{% elif here and loop.first %}<h2 class="section divider">{{ title }}</h2><p class="quiet">{{ w.by_not_here }}</p>{% endif %}{% endfor %}
+</div>
+{% endblock %}

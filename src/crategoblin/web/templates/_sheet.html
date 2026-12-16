@@ -2,13 +2,13 @@
     Decision first: cover and names; price, tier, badge; why unsure; Find it; Demand;
     Music; why it's interesting; Listen; the rest under More. Bottom bar: Right / Wrong /
     Hold, the same stored verdicts as Review (1, -1, 2). -#}
-{% from "_ui.html" import stepper, spot, sources with context %}
+{% from "_ui.html" import stepper, spot, sources, by with context %}
 {% set crate = ("Crate " ~ where[1].n) if where else (job|title) %}
 <div class="sh" data-job="{{ job.id }}" data-rkey="{{ k }}" data-v="{{ v }}">
   <div class="sh-head">
     {% if r.art %}<img class="sh-cover" src="/art/{{ r.art }}" alt="">{% endif %}
     {% if r.wrong_only %}<h2 class="sh-name">Not named yet<span>Marked wrong: not {{ r.artist }} – {{ r.title }}</span></h2>
-    {% else %}<h2 class="sh-name">{{ r.title or w.unnamed }}{% if r.series %}<span>{{ r.series }}</span>{% endif %}<span>{{ r.artist }}</span></h2>{% endif %}
+    {% else %}<h2 class="sh-name">{{ r.title or w.unnamed }}{% if r.series %}<span>{{ r.series }}</span>{% endif %}<span>{{ by(r, job) }}</span></h2>{% endif %}
   </div>
   <p class="sh-money">{{ r|price_long }}{% if r.tier and not r.thin %} · {{ r.tier }}{% endif %}{% if badge %} <span class="badge">{{ badge }}</span>{% endif %}</p>
   {{ sources(r, job) }}

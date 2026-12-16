@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from crategoblin.identify import likely
 from crategoblin.price import art, gems, keeper, sets, shiny
 from crategoblin.price import wanted as most_wanted
-from crategoblin.web import bought, market, place, stores, upside, verdicts
+from crategoblin.web import bought, by_artist, market, place, stores, upside, verdicts
 from crategoblin.web.push import alert_for, rank, wanted
 from crategoblin.web.visits import Visit
 from crategoblin.web.words import W
@@ -183,6 +183,7 @@ class Flow:
         self.stores = stores.Stores(visits, float((cfg.get("places") or {}).get(
             "same_store_m", 150)), locate=self.locate)
         self.bought = bought.Bought(store, cfg.get("bought"))  # what they took home
+        self.artists = by_artist.Names(None)  # the app points it at the artists table
         self.masters = stores.Masters(None)  # the app points it at the catalog
         pages.env.filters["when"] = when
         pages.env.filters["want_have"] = lambda w, h: f"{w or 0:,} want · {h or 0:,} have"
@@ -1253,6 +1254,27 @@ class Flow:
                 "tab": tab if tab in ("finds", "visits") else "finds", "q": q,
                 "found": found, "songs": songs, "near": near, "where": "finds", "spot_sides": 2,
                 "gem_types": self.gem_types})
+
+        @app.get("/artist", response_class=HTMLResponse)
+        def artist(request: Request, name: str = "", job: str = "",
+                   tab: str = Query("finds", alias="from")):
+            """Everything by one artist: at the store of the record tapped, then elsewhere."""
+            who, name = request.state.user, name.strip()[:200]
+            crates = visits.finished_jobs(who)
+            at = next((v for j, v, _ in crates if j.id == job), None)
+            st = self.stores.of(at) if at else None
+            here = {v.id for v in st.visits} if st else set()
+            rows = self.sightings(who, crates, every=True, bought=None) if name else []
+            rows.sort(key=lambda x: (-(x["job"].recorded or x["job"].created or 0), x["r"]["t"]))
+            names = self.artists.of(name)
+            split = [[x for x in rows if (x["v"].id in here) is inside] for inside in (True, False)]
+            first, rest = (by_artist.find(part, names) for part in split)
+            parts = [(f"{W['by_at']} {st.name}" if st and st.name else W["by_here"], *first)] if st else []
+            parts.append((W["by_else"] if st else W["finds"], *rest))
+            return pages.TemplateResponse(request, "artist.html", {
+                "tab": tab if tab in ("finds", "visits") else "finds", "name": name, "here": st,
+                "parts": parts, "n": sum(len(p[1]) + len(p[2]) for p in parts), "where": "finds",
+                "spot_sides": 2, "gem_types": self.gem_types})
 
         @app.get("/mine", response_class=HTMLResponse)
         def my_records(request: Request):

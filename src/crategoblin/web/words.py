@@ -49,6 +49,10 @@ W = {
                   "chose the pressing, as last looked up. With no copy to go by it is what "
                   "Discogs suggests for a copy in very good condition, the lowest counted. Unsure "
                   "names are left out of the total.",
+    "by_more": "More by this artist", "by_none": "Nothing by this artist in your crates.",
+    "by_not_here": "Nothing by this artist here.",
+    "by_seen": "The name was read on these, but the app is not sure of the record:",
+    "by_else": "At other stores", "by_at": "At", "by_here": "At this store",
     "search_near": "Close, but not sure", "spot_front": "In front", "spot_top": "On top",
     "settings": "Settings", "favorites": "Favorites",
     # views (what "best" means) and the Music chips
