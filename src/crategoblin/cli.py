@@ -391,6 +391,13 @@ def cmd_identify(args: argparse.Namespace) -> int:
         print(f"{n} names taken off a second look at the record next to it", flush=True)
     if n := whole_album(preds, con, cfg):
         print(f"{n} lone catalog entries named as their album", flush=True)
+    video = getattr(args, "video", None)
+    if use_vlm and video and cfg.get("clearer", {}).get("enabled") and not getattr(args, "quick", False):
+        from crategoblin.identify import clearer  # the frame where a name was read best
+
+        n = clearer.look(run, Path(video), con, preds, cfg["clearer"], {**cfg["identify"], **retitle},
+                         vcfg)
+        print(f"{len(n)} records took the frame their name was read best on", flush=True)
     preds = ruled.restore(run, preds)  # a re-run: rows with a verdict stay as they were
     preds = added.apply(run, preds)  # records the owner added (JOB/added.json)
     if use_vlm and cfg.get("unnamed", {}).get("enabled"):  # which of the rest are records to list
@@ -1488,6 +1495,7 @@ def main(argv: list[str] | None = None) -> int:
     ide.add_argument("run_dir")
     ide.add_argument("--out", help="default: RUN_DIR/predictions_ocr.json (_vlm with --vlm)")
     ide.add_argument("--db")
+    ide.add_argument("--video", help="the run's video: lets [clearer] read other frames of a look")
     ide.add_argument("--vlm", action="store_true", help="ask the vision model about the rest")
     ide.add_argument("--claude", action="store_true",
                      help="ask the Claude API about crops still unnamed (budget in config.toml)")

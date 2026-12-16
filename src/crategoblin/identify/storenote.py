@@ -379,7 +379,7 @@ def stamp(preds: list[dict], found: dict) -> None:
     by_time = {Path(c).stem.rsplit("_", 1)[-1].rstrip("s"): c for c in found}
     for e in preds:
         times = [e["t"], *e.get("merged_t", [])]
-        at = {e.get("crop"), *(by_time.get(f"{float(t):06.1f}") for t in times)}
+        at = {e.get("crop"), (e.get("clearer") or {}).get("crop"), *(by_time.get(f"{float(t):06.1f}") for t in times)}
         e["store"] = {c: found[c] for c in sorted(filter(None, at)) if c in found}
 
 

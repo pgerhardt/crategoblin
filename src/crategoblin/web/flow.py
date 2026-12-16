@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from crategoblin.identify import dividers, likely
 from crategoblin.price import art, gems, keeper, sets, shiny
 from crategoblin.price import wanted as most_wanted
-from crategoblin.web import bought, by_artist, market, place, stores, upside, verdicts
+from crategoblin.web import bought, by_artist, market, place, stores, untitled, upside, verdicts
 from crategoblin.web import mine as mine_page
 from crategoblin.web.push import alert_for, rank, wanted
 from crategoblin.web.unread import Unread
@@ -691,6 +691,12 @@ class Flow:
         """A visit's store, by the name the person gave it or another visit there."""
         return (v.name or self.stores.of(v).name) if v else ""
 
+    def untitled(self, job) -> list[dict]:
+        """A closed crate's covers that showed no title (web/untitled.py); [] while it is off."""
+        if not self.web.get("untitled_line") or job.status != "done" or job.kind == "45":
+            return []
+        return untitled.covers(self.ranked(job), self.store.ruled(job.id))
+
     def visit_context(self, request, v: Visit, card: dict) -> dict:
         """What the visit screen shows, live or past."""
         who = request.state.user
@@ -701,7 +707,10 @@ class Flow:
                 "others": [x for x in self.visits.all(who) if x.id != v.id],
                 "same_store": self.stores.links(who).get(v.id, ""),
                 "n_bought": sum(b["visit"] == v.id for b in self.bought.all(who).values()),
-                "recs": self.visit_records(who, v), "for_you_on": self.for_you_on(who),
+                "recs": self.visit_records(who, v),
+                "untitled": [{"job": c.job, "n": c.n, "r": r} for c in self.visits.crates(v.id)
+                             for r in self.untitled(c.job)],
+                "for_you_on": self.for_you_on(who),
                 "gem_types": self.gem_types}
 
     def for_you_on(self, owner: str) -> bool:

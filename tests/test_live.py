@@ -983,3 +983,23 @@ def test_a_spares_record_shows_its_quick_price_before_the_full_one(tmp_path):
                 for r in c.get(f"/api/live/crates/{job}").json()["records"]]
     assert shown() == [("Get Rhythm", "~$4", 0, 5.0)]
     assert live.price_step(p) and shown() == [("Get Rhythm", "$3", 0, 5.0)]
+
+
+def test_a_closed_crate_says_which_covers_showed_no_title(tmp_path, monkeypatch):
+    rows = [{**RANKED[0], "t": 1.0}, {**RANKED[1], "t": 30.0, "check": True,
+                                     "why": ["no title read"], "crop": "crop_0001_0030.0s.jpg"}]
+    for on in (False, True):
+        monkeypatch.setitem(CFG["web"], "untitled_line", on)
+        app, c, _ = make(tmp_path / str(on))
+        vid = c.post("/api/live/visits", json={"name": "Store"}).json()["id"]
+        job = c.post("/api/live/crates", json={"visit": vid}).json()["id"]
+        run = app.state.store.run_dir(job)
+        run.mkdir(parents=True, exist_ok=True)
+        (run / "ranked.json").write_text(json.dumps(rows))
+        assert "untitled" not in c.get(f"/api/live/crates/{job}").json()  # still filming
+        app.state.store.update(job, status="done")
+        got = c.get(f"/api/live/crates/{job}").json()
+        page = c.get(f"/visits/{vid}").text
+        said = "1 cover never showed a title we could read"
+        assert (said in page) == on and ("untitled" in got) == on
+    assert got["untitled"]["line"] == said and got["untitled"]["covers"][0]["t"] == 30.0

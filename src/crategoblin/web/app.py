@@ -23,7 +23,7 @@ from fastapi.templating import Jinja2Templates
 from crategoblin.identify import added, dividers, labelcheck, onlabel, storenote
 from crategoblin.price import art, gems, keeper
 from crategoblin.price import wanted as most_wanted
-from crategoblin.web import copyfact, market, place, review, upside, verdicts
+from crategoblin.web import copyfact, market, place, review, untitled, upside, verdicts
 from crategoblin.web.fixes import Fixes
 from crategoblin.web.flow import Flow
 from crategoblin.web.flow import badge as badge_of
@@ -232,6 +232,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     pages.env.filters["day"] = day
     pages.env.filters["price"] = market.price_html
     pages.env.filters["price_long"] = market.long
+    pages.env.filters["untitled_line"] = untitled.line
     pages.env.filters["store_money"] = storenote.money
     pages.env.filters["store_line"] = storenote.line
     pages.env.filters["headline"] = upside.headline_html

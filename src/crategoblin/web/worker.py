@@ -26,7 +26,7 @@ Runner = Callable[[Job, Path, Path, Progress], None]
 
 
 def stages(video: Path, run: Path, cfg: dict) -> list[tuple[str, list[str], Path]]:
-    ident = ["identify", str(run)]
+    ident = ["identify", str(run), "--video", str(video)]
     out = "predictions_ocr.json"
     if cfg.get("use_vlm"):
         ident.append("--vlm")
