@@ -27,7 +27,7 @@ struct CaptureView: View {
                 bottomBar
             }
         }
-        .preferredColorScheme(.dark)
+        .environment(\.colorScheme, .dark)  // this tab only, not the whole window
         .task {
             _ = await AVCaptureDevice.requestAccess(for: .video)
             live.camera.configure(quality: settings.quality, lens: settings.lens)
