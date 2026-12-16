@@ -1,0 +1,334 @@
+"""Does the cover in the picture match Discogs' picture of the record it was named as?
+
+For names the reading alone leaves unsure (title hidden, only the act read), and for covers
+whose act was read but no album found. The picture is compared with the catalog cover of the
+name, then, if that is not it, with the act's other albums: matching points (SIFT) that agree
+on one flat cover lying in the picture. Text is not looked at, so it is a second opinion that
+does not repeat the first one's mistake. Measured in docs/cover-check-2026-12-15.md.
+
+`cg covercheck RUN` runs between naming and pricing. A match makes the name sure (`cover_ok`,
+price/confidence.py) or corrects the album; no match changes nothing. Pictures are fetched
+once from Discogs (read-only, [discogs] requests_per_minute) and kept under [cover_check] dir.
+"""
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+
+from rapidfuzz import fuzz
+
+FILE = "covercheck.json"
+NOBODY = {"", "various", "various artists", "unknown", "unknown artist", "no artist"}
+
+
+@dataclass(frozen=True)
+class Match:
+    points: int = 0       # matching points that agree on one flat cover
+    area: float = 0.0     # share of the picture that cover fills
+    centre: bool = False  # the middle of the picture lies on it
+    spread: float = 0.0   # share of the cover those points span (a logo alone spans little)
+
+
+def features(path: Path, side: int, cfg: dict):
+    """Points and descriptors of a picture at most `side` px, or None."""
+    import cv2
+    import numpy as np
+
+    g = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
+    if g is None:
+        return None
+    s = side / max(g.shape)
+    g = cv2.resize(g, None, fx=s, fy=s,
+                   interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_LINEAR)
+    sift = cv2.SIFT_create(nfeatures=int(cfg.get("features", 3000)), contrastThreshold=0.02)
+    kp, d = sift.detectAndCompute(g, None)
+    if d is None or len(d) < 8:
+        return None
+    d = np.sqrt(d / (d.sum(1, keepdims=True) + 1e-7)).astype(np.float32)
+    return np.float32([k.pt for k in kp]), d, g.shape
+
+
+def match(photo, cover, cfg: dict) -> Match:
+    """How well a catalog cover is found in a photo (both from `features`)."""
+    import cv2
+    import numpy as np
+
+    if photo is None or cover is None:
+        return Match()
+    ratio = float(cfg.get("ratio", 0.75))
+    pairs = cv2.BFMatcher(cv2.NORM_L2).knnMatch(cover[1], photo[1], k=2)
+    good = [p[0] for p in pairs if len(p) == 2 and p[0].distance < ratio * p[1].distance]
+    if len(good) < 6:
+        return Match()
+    src = np.float32([cover[0][m.queryIdx] for m in good])
+    dst = np.float32([photo[0][m.trainIdx] for m in good])
+    cv2.setRNGSeed(7)  # the same picture gives the same answer every time
+    hom, mask = cv2.findHomography(src, dst, cv2.RANSAC, 5.0)
+    if hom is None:
+        return Match()
+    on = mask.ravel() > 0
+    points = len({tuple(p) for p in np.round(dst[on]).tolist()})  # one photo spot counts once
+    h, w = cover[2]
+    box = cv2.perspectiveTransform(np.float32([[[0, 0], [w, 0], [w, h], [0, h]]]), hom)[0]
+    ph, pw = photo[2]
+    area = float(cv2.contourArea(box)) / (ph * pw)
+    if (not cv2.isContourConvex(np.round(box).astype(np.int32)) or np.linalg.det(hom[:2, :2]) <= 0
+            or not 0.05 < area < 4):  # folded, mirrored, or no size a cover can have
+        return Match()
+    spread = float(cv2.contourArea(cv2.convexHull(src[on]))) / (h * w)
+    return Match(points, round(area, 3),
+                 cv2.pointPolygonTest(box, (pw / 2, ph / 2), False) >= 0, round(spread, 3))
+
+
+def albums(con, artist: str, kinds: set[str], cap: int, read: str = "") -> list[tuple]:
+    """(kind, id, artist, title) of the act's albums in the local catalog: those whose title
+    was read first, then the most pressed."""
+    from crategoblin.identify import catalog
+
+    name = catalog.normalize(artist)
+    if len(name) < 2 or name in NOBODY:
+        return []
+    words = " ".join(f'"{w}"' for w in name.split())
+
+    def close(a: str) -> bool:
+        a = catalog.normalize(a or "")
+        return max(fuzz.ratio(name, a), fuzz.token_sort_ratio(name, a)) >= 80
+
+    rows = con.execute(
+        "SELECT m.master_id, m.artist, m.title, m.fmts, "
+        "(SELECT count(*) FROM releases r WHERE r.master_id = m.master_id) "
+        "FROM masters_fts f JOIN masters m ON m.master_id = f.rowid "
+        "WHERE masters_fts MATCH ? LIMIT 600", (f"artist : ({words})",)).fetchall()
+    out = [("master", str(i), a, t, n) for i, a, t, fmts, n in rows
+           if set((fmts or "").split(",")) & kinds and close(a)]
+    rows = con.execute(
+        "SELECT r.release_id, r.artist, r.title, r.fmt FROM releases_fts f "
+        "JOIN releases r ON r.release_id = f.rowid "
+        "WHERE releases_fts MATCH ? AND r.master_id IS NULL LIMIT 200",
+        (f"artist : ({words})",)).fetchall()
+    out += [("release", str(i), a, t, 1) for i, a, t, fmt in rows if fmt in kinds and close(a)]
+    seen = catalog.normalize(read)
+
+    def was_read(t: str) -> bool:
+        t = catalog.normalize(t or "")
+        return len(t) > 4 and fuzz.partial_ratio(t, seen) >= 90
+
+    out.sort(key=lambda r: (not was_read(r[3]), -r[4]))
+    return [r[:4] for r in out[:cap]]
+
+
+class Covers:
+    """Discogs' picture of an album, fetched once and kept; None when it has none."""
+
+    def __init__(self, client, folder: Path, cfg: dict, fetch: Callable[[str], bytes]):
+        self.client, self.dir, self.cfg, self.fetch = client, folder, cfg, fetch
+        self.dir.mkdir(parents=True, exist_ok=True)
+
+    def path(self, kind: str, rid: str) -> Path | None:
+        from crategoblin.price import art
+        from crategoblin.price.discogs import DiscogsError
+
+        f = self.dir / f"{kind}-{rid}.jpg"
+        none = f.with_suffix(".none")
+        if f.exists():
+            return f
+        if none.exists():
+            return None
+        try:
+            url = art.pick(self.client.master(rid) if kind == "master"
+                           else self.client.release(rid))
+            if not url:
+                none.touch()
+                return None
+            data = self.fetch(url)
+        except (DiscogsError, OSError):
+            return None  # asked again next time
+        return f if art.save(data, f, int(self.cfg.get("side", 600)), 80) else None
+
+
+def sure(m: Match, cfg: dict) -> bool:
+    """Enough points on the cover in the middle of the picture."""
+    return (m.points >= int(cfg.get("points", 20)) and m.centre
+            and m.spread >= float(cfg.get("spread", 0.02)))
+
+
+def choose(found: list[tuple[Match, tuple]], cfg: dict) -> tuple[Match, tuple] | None:
+    """The album whose cover is in the picture: sure, and clearly ahead of every other."""
+    found = sorted(found, key=lambda f: -f[0].points)
+    if not found or not sure(found[0][0], cfg):
+        return None
+    if len(found) > 1 and found[1][0].points * float(cfg.get("lead", 2.0)) > found[0][0].points:
+        return None  # two covers that look alike: say nothing
+    return found[0]
+
+
+def reads(e: dict) -> tuple[list[str], str]:
+    """(acts, text) read off a picture: by the models, and printed on the cover."""
+    said = [e.get(k) for k in ("vlm_read", "claude_read") if isinstance(e.get(k), dict)]
+    acts = [e.get("artist"), *(r.get("artist") for r in said)]
+    text = " ".join([*(str(r.get("title") or "") for r in said), str(e.get("ocr_text") or "")])
+    return [a for a in dict.fromkeys(str(x).strip() for x in acts if x) if a], text
+
+
+def candidates(con, e: dict, kinds: set[str], cfg: dict) -> list[tuple]:
+    """The name itself first, then the closest text matches, then the act's other albums."""
+    out: dict[tuple[str, str], tuple] = {}
+
+    def add(kind, rid, artist, title) -> None:
+        if kind in ("master", "release") and rid:
+            out.setdefault((kind, str(rid)), (kind, str(rid), artist or "", title or ""))
+
+    if e.get("master_id") or e.get("release_id"):
+        add("master" if e.get("master_id") else "release", e.get("master_id") or
+            e.get("release_id"), e.get("artist"), e.get("title"))
+    for c in (e.get("candidates") or [])[: int(cfg.get("text_matches", 4))]:
+        add(c.get("kind"), c.get("id"), c.get("artist"), c.get("title"))
+    acts, text = reads(e)
+    for act in acts:
+        for c in albums(con, act, kinds, int(cfg.get("albums", 15)), text):
+            add(*c)
+    return list(out.values())[: int(cfg.get("most", 22))]
+
+
+def check(photo: Path, names: list[tuple], covers: Covers, cfg: dict) -> tuple | None:
+    """(Match, name) whose catalog cover is in the photo, or None. The name read is tried
+    alone first: when its cover is there no other is fetched."""
+    if not names:
+        return None
+    side, seen = int(cfg.get("side", 600)), features(photo, int(cfg.get("photo_side", 1024)), cfg)
+    if seen is None:
+        return None
+
+    def one(n: tuple) -> tuple:
+        p = covers.path(n[0], n[1])
+        return (match(seen, features(p, side, cfg), cfg) if p else Match(), n)
+
+    first = one(names[0])
+    if first[0].points >= int(cfg.get("alone_points", 60)) and sure(first[0], cfg):
+        return first
+    with ThreadPoolExecutor(int(cfg.get("workers", 4))) as ex:
+        return choose([first, *ex.map(one, names[1:])], cfg)
+
+
+# --- on a finished list -------------------------------------------------------------------
+def _rkey(r: dict) -> str:
+    return f"{float(r['t']):.1f}"
+
+
+def ruled(run: Path) -> set[str]:
+    """Moments the owner said something about (a verdict, a mark, bought, a favorite): never
+    touched. From the app's own database beside the crates, read only, and run/ruled.json."""
+    import sqlite3
+
+    out = set()
+    try:
+        out |= {_rkey(e) for e in json.loads((run / "ruled.json").read_text())}
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    db = run.resolve().parents[2] / "jobs.db"
+    if db.exists():
+        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+        try:
+            have = {r[0] for r in con.execute("select name from sqlite_master where type='table'")}
+            for t in ("ratings", "marks", "bought", "favorites"):
+                if t in have:
+                    out |= {r[0] for r in con.execute(
+                        f"select rkey from {t} where job = ?", (run.resolve().parent.name,))}
+        finally:
+            con.close()
+    return out
+
+
+def predictions(run: Path) -> dict[str, dict]:
+    """crop -> its prediction: the run's own, else a live crate's batches."""
+    from crategoblin.identify.ruled import NAMES
+
+    files = [run / n for n in NAMES if (run / n).exists()][:1]
+    if not files:
+        files = [next((d / n for n in NAMES if (d / n).exists()), None)
+                 for d in sorted((run.parent / "live").glob("b[0-9]*"))]
+    out: dict[str, dict] = {}
+    for f in filter(None, files):
+        try:
+            out.update({e["crop"]: e for e in json.loads(f.read_text()) if e.get("crop")})
+        except (OSError, ValueError):
+            continue
+    return out
+
+
+def doubted(recs: list[dict], keep: set[str]) -> list[dict]:
+    """Rows whose name the cover could settle: unsure of the name, or seen and not named."""
+    return [r for r in recs if r.get("crop") and r.get("check") and _rkey(r) not in keep
+            and not r.get("cover_ok")]
+
+
+def settle(run: Path, con, client, kinds: set[str], cfg: dict, folder: Path,
+           fetch: Callable[[str], bytes], log: Callable[[str], None] = print) -> list[dict]:
+    """The predictions the cover settled, ready to be priced again: the same name made sure,
+    or the right album of the act. Writes run/covercheck.json: what was said of each row."""
+    recs = json.loads((run / "ranked.json").read_text())
+    preds, covers, out, said = predictions(run), Covers(client, folder, cfg, fetch), [], {}
+    for r in doubted(recs, ruled(run)):
+        e = preds.get(r["crop"])
+        if e is None or not (run / r["crop"]).is_file():
+            continue
+        e = dict(e)
+        if r.get("kind") in ("master", "release"):  # the row's name: the ranking may have set it
+            e.update(artist=r["artist"], title=r["title"], master_id=None, release_id=None)
+            e[f"{r['kind']}_id"] = int(r["id"])
+        hit = check(run / r["crop"], candidates(con, e, kinds, cfg), covers, cfg)
+        said[_rkey(r)] = None
+        if hit is None:
+            continue
+        m, (kind, rid, artist, title) = hit
+        same = (r.get("kind"), str(r.get("id"))) == (kind, rid)
+        said[_rkey(r)] = {"kind": kind, "id": rid, "points": m.points, "same": same}
+        e.update(artist=artist, title=title, master_id=None, release_id=None, cover_ok=m.points,
+                 t=r["t"], row=_rkey(r))
+        e[f"{kind}_id"] = int(rid)
+        e.pop("unnamed", None)
+        out.append(e)
+    tmp = run / (FILE + ".tmp")
+    tmp.write_text(json.dumps(said, indent=0))
+    tmp.replace(run / FILE)
+    n = sum(bool(x and x["same"]) for x in said.values())
+    log(f"covers compared for {len(said)} unsure records: {n} names confirmed, "
+        f"{len(out) - n} albums found by their cover")
+    return out
+
+
+def put_back(run: Path, priced: list[dict], settled: list[dict]) -> int:
+    """The priced rows in place of the unsure ones they settle; how many went in. The list is
+    read again first (the owner may have answered meanwhile: such a row stays as it is). A
+    record the list already has as a sure row is not listed twice."""
+    from crategoblin.web.live import order_key
+
+    f = run / "ranked.json"
+    recs, keep = json.loads(f.read_text()), ruled(run)
+    rows = {(r.get("kind"), str(r.get("id"))): r for r in priced}
+    n = 0
+    for e in settled:
+        kind = "master" if e.get("master_id") else "release"
+        key = (kind, str(e[f"{kind}_id"]))
+        at = next((i for i, r in enumerate(recs) if _rkey(r) == e["row"]
+                   and r.get("crop") == e["crop"] and r.get("check")), None)
+        if at is None or key not in rows or e["row"] in keep:
+            continue
+        twin = next((r for i, r in enumerate(recs) if i != at and not r.get("check")
+                     and (r.get("kind"), str(r.get("id"))) == key), None)
+        if twin is not None:
+            twin["sightings"] = int(twin.get("sightings") or 1) + int(
+                recs[at].get("sightings") or 1)
+            recs.pop(at)
+        else:
+            shop = {k: v for k, v in recs[at].items() if k.startswith("store_") and v}
+            recs[at] = {**rows[key], **shop, "t": recs[at]["t"], "crop": recs[at]["crop"],
+                        "cover_ok": e["cover_ok"]}
+        n += 1
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps(sorted(recs, key=order_key), indent=1))
+    tmp.replace(f)
+    return n

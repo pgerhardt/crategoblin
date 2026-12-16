@@ -174,9 +174,13 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
     push = Push(store, cfg.get("push") or {}, send=push_send)
     from crategoblin.web import live as live_mod
 
-    live_runner = live_runner or [live_mod.Resident(cfg) for _ in range(
-        max(1, int((cfg.get("live") or {}).get("workers", 1))))]
-    live = live_mod.Live(cfg, store, live_runner, on_find=lambda job, recs: live_found(job, recs),
+    lcfg, pricers = cfg.get("live") or {}, None
+    if not live_runner:
+        n = int(lcfg.get("pricers", 0))
+        pricers = [live_mod.Resident(cfg, do="price") for _ in range(n)]
+        live_runner = [live_mod.Resident(cfg, do="name" if n else "")
+                       for _ in range(max(1, int(lcfg.get("workers", 1))))]
+    live = live_mod.Live(cfg, store, live_runner, pricers=pricers, on_find=lambda job, recs: live_found(job, recs),
                          on_end=lambda job: crate_done(job) if job.status == "done" else None,
                          after=live_mod.extras(store) if start_worker else None)
     worker = Worker(store, runner, on_done=lambda job: crate_done(job), hold=live.busy)
