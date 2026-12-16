@@ -56,8 +56,8 @@
 <header class="top"><a class="back" href="/visits/{{ where[0].id }}" aria-label="{{ where[0]|vname }}">‹</a>{{ first_pic(first, name) }}
   <details class="rename"><summary><h1>{{ name }}{% if where[1].label %} · {{ where[1].label }}{% endif %}</h1></summary>
     <form method="post" action="/jobs/{{ job.id }}/label"><input name="label" value="{{ where[1].label }}" maxlength="60" placeholder="Name this crate, e.g. Jazz bin" aria-label="Crate name"><button>Save</button></form>
-  </details><span class="count">{{ sure|rejectattr("divider", "defined")|list|length }} records</span>{{ mine_link() }}</header>
-<p class="quiet sub-head">{{ where[0]|vname }} · {{ where[0].started|weekday }}</p>
+  </details>{{ mine_link() }}</header>
+<p class="quiet sub-head">{{ where[0]|vname }} · {{ where[0].started|weekday }} · {{ sure|rejectattr("divider", "defined")|list|length }} records</p>
 {% else %}
 <header class="top"><a class="back" href="/visits" aria-label="Back">‹</a>{{ first_pic(first, name) }}<h1>{{ job|title }}</h1><span class="count">{{ sure|rejectattr("divider", "defined")|list|length }} records</span>{{ mine_link() }}</header>
 {% endif %}
