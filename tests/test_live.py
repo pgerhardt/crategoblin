@@ -583,3 +583,22 @@ def test_a_video_that_would_fill_the_disk_is_not_taken(tmp_path, monkeypatch):
     assert c.put(url, content=piece).status_code == 507          # 100 to come, 50 to spare
     monkeypatch.setattr(shutil, "disk_usage", lambda p: disk(0, 0, 11e9))
     assert c.put(url, content=piece).json() == {"offset": 12, "complete": False}
+
+
+def test_a_crate_is_listed_with_its_first_picture_whole(tmp_path):
+    """Which crate is crate 1: its first still, small, on every list of crates; a tap shows
+    it large and the phone gets its address."""
+    _, c, _ = make(tmp_path)
+    vid = c.post("/api/live/visits", json={"name": "Here"}).json()["id"]
+    job = c.post("/api/live/crates", json={"visit": vid}).json()["id"]
+    assert c.get(f"/api/live/crates/{job}").json()["first_still"] == ""
+    assert 'class="cfirst"' not in c.get(f"/visits/{vid}").text
+    still(c, job, 3, 9.0)
+    still(c, job, 0, 1.0)  # a still that came late is the first all the same
+    got = c.get(f"/api/live/crates/{job}").json()
+    url = f"/jobs/{job}/front/crop_0000_0001.0s.jpg"
+    assert (got["first_still"], got["first_still_big"]) == (url, url + "?big=1")
+    for u in (url, url + "?big=1"):
+        assert c.get(u).headers["content-type"] == "image/jpeg"
+    for page in (f"/visits/{vid}", f"/visits/{vid}/crates", f"/jobs/{job}/results", "/upload"):
+        assert f'data-front="{url}?big=1"' in c.get(page).text, page

@@ -56,7 +56,7 @@ def test_whole_file_hash_after_upload_lands_on_the_first_job(tmp_path):
     assert store.next_queued() is None                      # and not processed again
     r = c.get(f"/jobs/{again}", follow_redirects=False)
     assert r.headers["location"] == f"/jobs/{first}/results?seen=1"
-    assert c.get("/upload").text.count("IMG_1") == 1              # one entry in the list
+    assert c.get("/upload").text.count('class="job-name">IMG_1') == 1  # one entry in the list
 
 
 def test_someone_elses_video_or_a_failed_one_is_not_a_repeat(tmp_path):

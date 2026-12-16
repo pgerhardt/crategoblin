@@ -535,10 +535,17 @@ class Flow:
             self._ranked[f] = (mtime, recs)
         return recs
 
+    def first_still(self, job) -> str:
+        """The address of the first picture of a crate, the whole frame: it tells which crate
+        this is (its color, its place in the store, the first record). "" before any came."""
+        crops = min((p.name for p in self.store.run_dir(job.id).glob("crop_*.jpg")), default="")
+        return f"/jobs/{job.id}/front/{crops}" if crops else ""
+
     def crate_row(self, c) -> dict:
         recs = self.ranked(c.job)
         pause = float(self.web.get("upload_pause_seconds", 30))
         return {"id": c.job.id, "n": c.n, "label": c.label, "job": c.job,
+                "first": self.first_still(c.job),
                 "progress": progress(c.job, self.idle(c.job), pause),
                 "paused": c.job.status == "uploading" and self.idle(c.job) > pause,
                 "done": c.job.status == "done",

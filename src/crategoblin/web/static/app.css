@@ -36,7 +36,7 @@ a { color: inherit; }
   margin-top: 10px; }
 .fill { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
 .jobs { list-style: none; margin: 0; padding: 0; }
-.jobs a { display: flex; justify-content: space-between; gap: 12px; padding: 14px 0;
+.jobs a { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0;
   border-bottom: 1px solid var(--line); text-decoration: none; }
 .job-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .job-state { color: var(--muted); font-size: 14px; white-space: nowrap; }
@@ -384,6 +384,13 @@ body.playing main { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
   padding: 4px 14px; border-radius: 14px; border: 1px solid var(--line); text-decoration: none;
   font-size: 13px; min-width: 64px; }
 .cchip b { font-weight: 600; }
+.cfirst { height: 40px; width: auto; max-width: 40px; min-width: 22px; object-fit: contain; border-radius: 5px;
+  flex: none; cursor: zoom-in; background: var(--line); }
+.cchip.pic { display: grid; grid-template-columns: auto auto; align-content: center; column-gap: 8px; padding-left: 4px; }
+.cchip .cfirst { grid-column: 1; grid-row: 1 / span 4; align-self: center; width: auto; height: 44px;
+  object-fit: contain; border-radius: 5px; }
+.jobs .cfirst + .job-name { margin-right: auto; }
+.cchip.pic > :not(.cfirst) { grid-column: 2; margin-left: 0; }
 .cchip .crate-state, .cchip .lbl { color: var(--muted); font-size: 12px; }
 .cchip .bar { display: block; height: 3px; margin-top: 3px; }
 .cchip[aria-current="true"] { background: var(--fg); color: var(--bg); }
@@ -614,7 +621,7 @@ form[action^="/unknown/"] button { min-height: 44px; }
 .finder button { flex: none; border: 1px solid var(--fg); border-radius: 10px; background: var(--fg); color: var(--bg); min-height: 44px; padding: 0 16px; width: auto; margin: 0; }
 .spot { display: flex; gap: 10px; align-items: flex-start; padding: 0 0 12px; font-size: 13px;
   color: var(--muted); line-height: 1.35; }
-.spot-front { width: 54px; height: 72px; object-fit: cover; border-radius: 6px; flex: none; cursor: zoom-in;
+.spot-front { width: auto; min-width: 40px; max-width: 72px; height: 72px; object-fit: contain; border-radius: 6px; flex: none; cursor: zoom-in;
   background: var(--line); }
 .spot-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .spot-text b { color: var(--fg); }
