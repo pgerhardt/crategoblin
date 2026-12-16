@@ -276,3 +276,13 @@ def test_an_album_found_by_its_print_alone(tmp_path, catalog):
     other = {**row, "t": 9.0, "kind": "master", "id": "4", "check": False, "crop": "x.jpg"}
     (run / "ranked.json").write_text(json.dumps([row, other]))
     assert names() == []
+
+
+def test_a_jacket_every_record_of_a_series_shares_names_none_of_them():
+    e = {"ocr_text": "Music | Treasures | of the | World", "vlm_read": {
+        "artist": "Various", "title": "Music Treasures of the World"}}
+    assert not cc.names_it(e, ("release", "1", "Various", "Prokofiev/Wagner/Brahms"))
+    assert cc.names_it(e, ("release", "2", "Various", "The World's Great Music Treasures"))
+    seven = {"ocr_text": "steveWINWOODjimCAPALDI", "vlm_read": {"artist": "Steve Winwood",
+                                                                  "title": "Welcome to the"}}
+    assert cc.names_it(seven, ("master", "3", "Traffic", "Welcome To The Canteen"))

@@ -241,6 +241,24 @@ def by_print(con, e: dict, cfg: dict) -> list[tuple]:
         con, texts, int(cfg["by_words"]), leave=cfg.get("leave") or ())]
 
 
+NO_NAME = ("various", "artist", "artists", "unknown", "orchestra", "volume", "with", "from")
+
+
+def names_it(e: dict, name: tuple) -> bool:
+    """A word of this name was read on the picture. A subscription series puts every record in
+    one jacket ("Music Treasures of the World"): the cover alone does not say which it is."""
+    from crategoblin.identify import catalog
+
+    def words(*texts) -> set[str]:
+        return {w for w in catalog.normalize(" ".join(str(t or "") for t in texts)).split()
+                if len(w) > 3 and w not in NO_NAME}
+
+    acts, text = reads(e)
+    read = words(*acts, text, *(d.get("label") for d in (e.get(k) or {} for k in READS)))
+    have = words(name[2], name[3])
+    return not have or any(fuzz.ratio(w, r) >= 80 for w in have for r in read)
+
+
 def check(photo: Path, names: list[tuple], covers: Covers, cfg: dict) -> tuple | None:
     """(Match, name) whose catalog cover is in the photo, or None. The name read is tried
     alone first: when its cover is there no other is fetched."""
@@ -357,6 +375,8 @@ def settle(run: Path, con, client, kinds: set[str], cfg: dict, folder: Path,
             continue
         m, (kind, rid, artist, title) = hit
         same = (r.get("kind"), str(r.get("id"))) == (kind, rid)
+        if not same and not names_it(e, hit[1]):
+            continue
         if kind == "master" and not same:
             artist, title = own_name(con, rid) or (artist, title)
         said[_rkey(r)] = {"kind": kind, "id": rid, "points": m.points, "same": same}
