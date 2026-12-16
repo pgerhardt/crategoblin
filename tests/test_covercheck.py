@@ -207,3 +207,22 @@ def test_a_title_read_is_looked_up_whoever_it_is_filed_under(monkeypatch):
          "ocr_text": "RCA | STEREO APL1-1167"}
     assert [c[:2] for c in cc.candidates(None, e, {"LP"}, {})] == [("master", "7"),
                                                                   ("release", "9")]
+
+
+def test_an_album_found_by_a_pressing_carries_its_own_name(catalog):
+    assert cc.own_name(catalog, "2")[1] == "Second Orbit"
+    assert cc.own_name(catalog, "999999") is None
+
+
+def test_a_record_read_from_under_another_takes_in_its_unsure_second_view(tmp_path):
+    run = tmp_path / "jobs" / "j1" / "run"
+    run.mkdir(parents=True)
+    second = {"t": 8.0, "crop": "b.jpg", "kind": "master", "id": "2", "check": True}
+    far = {**second, "t": 60.0, "crop": "c.jpg"}
+    (run / "ranked.json").write_text(json.dumps(
+        [{"t": 7.5, "crop": "a.jpg", "kind": "master", "id": "1", "check": False}, second, far]))
+    e = {"t": 7.5, "row": "7.5", "crop": "a.jpg", "master_id": 2, "behind": "x", "join": 10.0}
+    new = {"kind": "master", "id": "2", "title": "Second Orbit", "check": False, "score": 1.0}
+    assert cc.put_back(run, [new], [e]) == 1
+    rows = {r["t"]: r for r in json.loads((run / "ranked.json").read_text())}
+    assert set(rows) == {7.5, 60.0} and rows[7.5]["sightings"] == 2

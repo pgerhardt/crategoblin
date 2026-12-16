@@ -300,6 +300,14 @@ def predictions(run: Path) -> dict[str, dict]:
     return out
 
 
+def own_name(con, master_id: str) -> tuple[str, str] | None:
+    """An album's own name: it may have been found by a pressing filed under another ("Every
+    Picture Tells A Story" is "Rod Stewart" in Argentina)."""
+    row = con.execute("SELECT artist, title FROM masters WHERE master_id = ?",
+                      (int(master_id),)).fetchone() if con is not None else None
+    return (row[0], row[1]) if row and row[1] else None
+
+
 def doubted(recs: list[dict], keep: set[str]) -> list[dict]:
     """Rows whose name the cover could settle: unsure of the name, or seen and not named."""
     return [r for r in recs if r.get("crop") and r.get("check") and _rkey(r) not in keep
@@ -328,6 +336,8 @@ def settle(run: Path, con, client, kinds: set[str], cfg: dict, folder: Path,
             continue
         m, (kind, rid, artist, title) = hit
         same = (r.get("kind"), str(r.get("id"))) == (kind, rid)
+        if kind == "master" and not same:
+            artist, title = own_name(con, rid) or (artist, title)
         said[_rkey(r)] = {"kind": kind, "id": rid, "points": m.points, "same": same}
         e.update(artist=artist, title=title, master_id=None, release_id=None, cover_ok=m.points,
                  t=r["t"], row=_rkey(r))
@@ -385,6 +395,13 @@ def put_back(run: Path, priced: list[dict], settled: list[dict]) -> int:
             shop = {k: v for k, v in recs[at].items() if k.startswith("store_") and v}
             recs[at] = {**rows[key], **shop, "t": recs[at]["t"], "crop": recs[at]["crop"],
                         **({"cover_ok": e["cover_ok"]} if "cover_ok" in e else {})}
+            if "join" in e and not recs[at].get("check"):  # its own unsure second view, now known
+                now = recs[at]
+                for x in [x for x in recs if x is not now and x.get("check")
+                          and (x.get("kind"), str(x.get("id"))) == key and _rkey(x) not in keep
+                          and abs(x["t"] - now["t"]) <= e["join"]]:
+                    now["sightings"] = int(now.get("sightings") or 1) + int(x.get("sightings") or 1)
+                    recs.remove(x)
         n += 1
     save(f, sorted(recs, key=order_key), 1)
     return n
