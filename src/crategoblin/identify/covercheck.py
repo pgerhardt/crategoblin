@@ -227,6 +227,38 @@ def candidates(con, e: dict, kinds: set[str], cfg: dict) -> list[tuple]:
     return list(out.values())[: int(cfg.get("most", 30))]
 
 
+def by_print(con, e: dict, cfg: dict) -> list[tuple]:
+    """More albums to compare: by the rarest words on the picture, in any field of the catalog
+    ("SHURE TEST RECORD"). The words may be a cover's that stands behind."""
+    from crategoblin.identify import catalog
+
+    if not int(cfg.get("by_words", 0)):
+        return []
+    said = [str(d.get(k) or "") for d in (e.get(r) or {} for r in READS)
+            for k in ("artist", "title", "label", "other_text")]
+    texts = [e.get("artist"), e.get("title"), *said, *str(e.get("ocr_text") or "").split(" | ")]
+    return [(c.kind, str(c.id), c.artist or "", c.title or "") for c in catalog.by_words(
+        con, texts, int(cfg["by_words"]), leave=cfg.get("leave") or ())]
+
+
+NO_NAME = ("various", "artist", "artists", "unknown", "orchestra", "volume", "with", "from")
+
+
+def names_it(e: dict, name: tuple) -> bool:
+    """A word of this name was read on the picture. A subscription series puts every record in
+    one jacket ("Music Treasures of the World"): the cover alone does not say which it is."""
+    from crategoblin.identify import catalog
+
+    def words(*texts) -> set[str]:
+        return {w for w in catalog.normalize(" ".join(str(t or "") for t in texts)).split()
+                if len(w) > 3 and w not in NO_NAME}
+
+    acts, text = reads(e)
+    read = words(*acts, text, *(d.get("label") for d in (e.get(k) or {} for k in READS)))
+    have = words(name[2], name[3])
+    return not have or any(fuzz.ratio(w, r) >= 80 for w in have for r in read)
+
+
 def check(photo: Path, names: list[tuple], covers: Covers, cfg: dict) -> tuple | None:
     """(Match, name) whose catalog cover is in the photo, or None. The name read is tried
     alone first: when its cover is there no other is fetched."""
@@ -320,6 +352,7 @@ def settle(run: Path, con, client, kinds: set[str], cfg: dict, folder: Path,
     or the right album of the act. Writes run/covercheck.json: what was said of each row."""
     recs = json.loads((run / "ranked.json").read_text())
     preds, covers, out, said = predictions(run), Covers(client, folder, cfg, fetch), [], {}
+    listed = {(r.get("kind"), str(r.get("id"))) for r in recs if not r.get("check")}
     for r in doubted(recs, ruled(run)):
         e = preds.get(r["crop"])
         if not (run / r["crop"]).is_file() or (e is None and not r.get("artist")):
@@ -330,12 +363,20 @@ def settle(run: Path, con, client, kinds: set[str], cfg: dict, folder: Path,
         if r.get("kind") in ("master", "release"):  # the row's name: the ranking may have set it
             e.update(artist=r["artist"], title=r["title"], master_id=None, release_id=None)
             e[f"{r['kind']}_id"] = int(r["id"])
-        hit = check(run / r["crop"], candidates(con, e, kinds, cfg), covers, cfg)
+        names = candidates(con, e, kinds, cfg)
+        known = {n[:2] for n in names}
+        more = [n for n in by_print(con, e, cfg) if n[:2] not in known]
+        hit = check(run / r["crop"], names + more, covers, cfg)
         said[_rkey(r)] = None
-        if hit is None:
+        # found by its words alone: it must agree more, and when the crate has that album anyway
+        # it stands behind this one
+        if hit is None or (hit[1] in more and (
+                hit[0].points < int(cfg.get("by_words_points", 0)) or hit[1][:2] in listed)):
             continue
         m, (kind, rid, artist, title) = hit
         same = (r.get("kind"), str(r.get("id"))) == (kind, rid)
+        if not same and not names_it(e, hit[1]):
+            continue
         if kind == "master" and not same:
             artist, title = own_name(con, rid) or (artist, title)
         said[_rkey(r)] = {"kind": kind, "id": rid, "points": m.points, "same": same}
@@ -376,7 +417,7 @@ def put_back(run: Path, priced: list[dict], settled: list[dict]) -> int:
     f = run / "ranked.json"
     recs, keep = json.loads(f.read_text()), ruled(run)
     rows = {(r.get("kind"), str(r.get("id"))): r for r in priced}
-    n = 0
+    n, behind = 0, []
     for e in settled:
         kind = "master" if e.get("master_id") else "release"
         key = (kind, str(e[f"{kind}_id"]))
@@ -384,6 +425,8 @@ def put_back(run: Path, priced: list[dict], settled: list[dict]) -> int:
                    and r.get("crop") == e["crop"] and (r.get("check") or e.get("behind"))), None)
         if at is None or key not in rows or e["row"] in keep:
             continue
+        if isinstance(e.get("behind"), str):  # named; True only lets a sure row be corrected
+            behind.append(dict(recs[at]))
         twin = next((r for i, r in enumerate(recs) if i != at and not r.get("check")
                      and (r.get("kind"), str(r.get("id"))) == key
                      and ("join" not in e or abs(r["t"] - recs[at]["t"]) <= e["join"])), None)
@@ -394,7 +437,7 @@ def put_back(run: Path, priced: list[dict], settled: list[dict]) -> int:
         else:
             shop = {k: v for k, v in recs[at].items() if k.startswith("store_") and v}
             recs[at] = {**rows[key], **shop, "t": recs[at]["t"], "crop": recs[at]["crop"],
-                        **({"cover_ok": e["cover_ok"]} if "cover_ok" in e else {})}
+                        **{k: e[k] for k in ("cover_ok", "print_ok") if k in e}}
             if "join" in e and not recs[at].get("check"):  # its own unsure second view, now known
                 now = recs[at]
                 for x in [x for x in recs if x is not now and x.get("check")
@@ -403,5 +446,30 @@ def put_back(run: Path, priced: list[dict], settled: list[dict]) -> int:
                     now["sightings"] = int(now.get("sightings") or 1) + int(x.get("sightings") or 1)
                     recs.remove(x)
         n += 1
+    stand_apart(run, recs, behind)
     save(f, sorted(recs, key=order_key), 1)
     return n
+
+
+def stand_apart(run: Path, recs: list[dict], behind: list[dict]) -> None:
+    """A record that stands behind the one looked at was seen too: when its picture goes to the
+    one in front and the list has it nowhere else, it gets a row of its own, a tenth of a second
+    on, with the same picture under another name (Ruben & The Jets and Tarkus, crate 8, were
+    only ever seen at the back). The shop's note in the picture is the front record's."""
+    import shutil
+
+    def same(r: dict) -> tuple:
+        return tuple(str(r.get(k) or "") for k in ("kind", "id", "master_id", "release_id"))
+
+    for old in sorted(behind, key=lambda r: float(r["t"])):
+        if any(same(r) == same(old) for r in recs):
+            continue
+        taken, t = {_rkey(r) for r in recs}, float(old["t"])
+        while f"{t:.1f}" in taken:
+            t += 0.1
+        crop = old["crop"]
+        if (run / crop).is_file():
+            crop = "behind_" + crop
+            shutil.copyfile(run / old["crop"], run / crop)
+        recs.append({**{k: v for k, v in old.items() if not k.startswith("store_")},
+                     "t": round(t, 2), "crop": crop})

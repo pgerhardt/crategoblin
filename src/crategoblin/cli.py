@@ -274,10 +274,13 @@ def cmd_identify(args: argparse.Namespace) -> int:
             early.join()
         preds = vlm.identify_run(run, con, vcfg, preds)
         if (cfg.get("behind") or {}).get("enabled"):  # read again under what stands behind
-            from crategoblin.identify import behind
+            from crategoblin.identify import behind, covercheck
 
-            behind.look_again(run, con, preds, ocr._load_cache(run / ocr.CACHE_NAME),
-                              cfg["behind"], {**cfg["identify"], **retitle}, vcfg)
+            was = {e["crop"]: dict(e) for e in preds if e.get("crop")}
+            new = behind.look_again(run, con, preds, ocr._load_cache(run / ocr.CACHE_NAME),
+                                    cfg["behind"], {**cfg["identify"], **retitle}, vcfg)
+            covercheck.stand_apart(run, preds, [was[e["crop"]] for e in new if e.get("behind")])
+            preds.sort(key=lambda e: float(e.get("t") or 0))
         if warmer:
             warmer.add(preds)
         if vcfg.get("sleeve"):  # 45s: loose, plain sleeve or picture sleeve (identify/sleeve.py)
@@ -405,9 +408,10 @@ def cmd_identify(args: argparse.Namespace) -> int:
     if notes:
         notes.join()
     if not getattr(args, "quick", False):
-        from crategoblin.identify import bins
+        from crategoblin.identify import bins, dividers
 
         bins.write(run, cfg.get("bins") or {})
+        dividers.write(run, cfg.get("bins") or {})
     by = {m: sum(1 for p in preds if p.get("method") == m) for m in ("ocr", "vlm")}
     print(f"named {sum(by.values())}/{len(preds)} crops (ocr {by['ocr']}, vlm {by['vlm']}) "
           f"in {time.time() - t:.1f}s -> {out}")
@@ -593,11 +597,21 @@ def cmd_variants(args: argparse.Namespace) -> int:
         run = Path(d)
         pred = next((run / n for n in ("predictions_claude.json", "predictions_vlm.json",
                                        "predictions_ocr.json") if (run / n).exists()), None)
+        recs = json.loads((run / "ranked.json").read_text())
+        discs: set[str] = set()
+        if vcfg.get("picture_disc"):
+            from crategoblin.identify import picdisc
+
+            try:
+                discs = picdisc.ask(run, recs, {
+                    **cfg["vlm"], "answer_cache": str(ROOT / cfg["vlm"]["answer_cache"])})
+            except Exception as e:  # noqa: BLE001 - the local model is off: no note, the rest stays
+                print(f"picture discs: not asked ({type(e).__name__})")
         got = variants.run(
-            client, json.loads((run / "ranked.json").read_text()),
+            client, recs,
             json.loads(pred.read_text()) if pred else [], pcfg,
             cfg.get("price_trust") or {"min_have": 0, "max_listings": -1},
-            vcfg.get("kinds") or {}, details) if vcfg.get("enabled", True) else {}
+            vcfg.get("kinds") or {}, details, discs=discs) if vcfg.get("enabled", True) else {}
         tmp = run / (variants.FILE + ".tmp")
         tmp.write_text(json.dumps(got))
         tmp.replace(run / variants.FILE)
@@ -651,6 +665,7 @@ def cmd_covercheck(args: argparse.Namespace) -> int:
     client = discogs.Client(cfg["discogs"], ROOT / cfg["discogs"]["cache_dir"])
     allowed = cfg["formats"]["allowed"]
     con = catalog.connect(ROOT / cfg["catalog"]["db_path"], allowed)
+    ccfg["leave"] = (cfg.get("bins") or {}).get("sections") or []  # words on the dividers
     settled = covercheck.settle(run, con, client, set(allowed), ccfg, ROOT / ccfg["dir"],
                                 art.http_fetch, log=lambda s: print(s, flush=True))
     if not settled:
@@ -723,6 +738,33 @@ def _price_apart(run: Path, preds: list[dict]) -> tuple[int, list[dict]]:
     return rc, rows
 
 
+def cmd_labelprint(args: argparse.Namespace) -> int:
+    """Unnamed and unsure 45s named by the number and a song printed on the label
+    (identify/labelprint.py), priced and put back as sure. Nothing the owner ruled on changes."""
+    import sqlite3
+
+    from crategoblin.identify import catalog, covercheck, labelprint
+
+    cfg, run = config.load(), Path(args.run_dir)
+    pcfg = cfg.get("label_print") or {}
+    db = ROOT / cfg["catalog"].get("sides_db", "")
+    if not pcfg.get("enabled") or not db.is_file():
+        covercheck.save(run / labelprint.FILE, {})
+        print("label print: off")
+        return 0
+    con = catalog.connect(ROOT / cfg["catalog"]["db_path"], cfg["formats"]["allowed"])
+    sides = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    settled = labelprint.settle(run, con, sides, pcfg)
+    if not settled:
+        return 0
+    rc, priced = _price_apart(run, settled)
+    if rc == 0:
+        n = covercheck.put_back(run, priced, settled)
+        covercheck.remember(run, settled)
+        print(f"label print: {n} records named by their label")
+    return rc
+
+
 def cmd_labelcheck(args: argparse.Namespace) -> int:
     """Which of several pressings a 45 is, by its label beside Discogs' pictures of each
     (identify/labelcheck.py); a pressing that changes is priced again. Nothing the owner ruled
@@ -759,10 +801,12 @@ def cmd_labelcheck(args: argparse.Namespace) -> int:
 
 def cmd_bins(args: argparse.Namespace) -> int:
     """The section on the bin's divider, for crates without a name (bins.json)."""
-    from crategoblin.identify import bins
+    from crategoblin.identify import bins, dividers
 
+    cfg = config.load().get("bins") or {}
     for d in args.run_dirs:
-        print(f"{d}: {bins.write(Path(d), config.load().get('bins') or {}) or 'no divider'}")
+        print(f"{d}: {bins.write(Path(d), cfg) or 'no divider'}, "
+              f"{len(dividers.write(Path(d), cfg))} pictures of a divider")
     return 0
 
 
@@ -1347,6 +1391,9 @@ def main(argv: list[str] | None = None) -> int:
     bh = sub.add_parser("behind", help="read again what was read off a record standing behind")
     bh.add_argument("run_dir")
     bh.set_defaults(fn=cmd_behind)
+    pr = sub.add_parser("labelprint", help="name unsure 45s by number and song printed (after rank)")
+    pr.add_argument("run_dir")
+    pr.set_defaults(fn=cmd_labelprint)
     lc = sub.add_parser("labelcheck", help="which pressing a 45 is, by its label (after rank)")
     lc.add_argument("run_dir")
     lc.set_defaults(fn=cmd_labelcheck)

@@ -225,4 +225,104 @@ def test_a_record_read_from_under_another_takes_in_its_unsure_second_view(tmp_pa
     new = {"kind": "master", "id": "2", "title": "Second Orbit", "check": False, "score": 1.0}
     assert cc.put_back(run, [new], [e]) == 1
     rows = {r["t"]: r for r in json.loads((run / "ranked.json").read_text())}
-    assert set(rows) == {7.5, 60.0} and rows[7.5]["sightings"] == 2
+    assert set(rows) == {7.5, 7.6, 60.0} and rows[7.5]["sightings"] == 2
+    assert rows[7.6]["id"] == "1"  # the one behind, listed nowhere else
+
+
+def test_the_rarest_words_find_an_entry_whatever_field_they_are_in(tmp_path):
+    """"SHURE / TEST / RECORD" is a label and half a title by "No Artist"; a title half in
+    another spelling still shares its rare words."""
+    from crategoblin.identify import catalog
+
+    con = sqlite3.connect(tmp_path / "c.db")
+    con.executescript(catalog.SCHEMA)
+    con.executemany("INSERT INTO masters VALUES (?,?,?,?,?,?)", [
+        (1, "No Artist", "Valle De La Locomotora De Vapor", 1964, 11, "LP"),
+        (2, "Someone", "Vapor Trails", 1990, 12, "LP")])
+    con.executemany("INSERT INTO releases VALUES (?,?,?,?,?,?,?,?,?)", [
+        (11, 1, "No Artist", "Valle De La Locomotora De Vapor", "Mobile Fidelity", "MF 14", "US",
+         1964, "LP"),
+        (12, None, "No Artist", "An Audio Obstacle Course", "Shure", "TTR 101 Test", "US", 1967,
+         "LP")])
+    for t in ("masters", "releases"):
+        con.execute(f"INSERT INTO {t}_fts({t}_fts) VALUES ('rebuild')")
+    con.commit()
+    con.close()
+    cat = catalog.connect(tmp_path / "c.db", ["LP"])
+
+    def ids(*texts, **kw):
+        return [(c.kind, c.id) for c in catalog.by_words(cat, texts, **kw)]
+
+    assert ids("VALLE DEL LOCOMOTORA DE VAPOR") == [("master", 1)]  # its pressing, as the album
+    assert ids("SHURE", "TEST", "RECORD") == [("release", 12)]
+    assert ids("SHURE", "TEST", leave=["Test"]) == []  # a divider's tab behind it
+    assert ids("VAPOR", "STEREO") == []  # one word says nothing
+
+
+def test_an_album_found_by_its_print_alone(tmp_path, catalog):
+    """Named by it, unless the crate lists that album anyway: then it stands behind this one."""
+    run = crate(tmp_path, 4, title="", mid=None)
+    row = json.loads((run / "ranked.json").read_text())[0] | {"kind": "read", "artist": "",
+                                                               "id": "t20"}
+    (run / "ranked.json").write_text(json.dumps([row]))
+    (run / "predictions_vlm.json").write_text(json.dumps([{
+        "t": 2.04, "crop": row["crop"], "ocr_text": "COMETS | BURNING FIRE"}]))
+
+    def names(**kw):
+        got = cc.settle(run, catalog, Discogs(), {"LP"}, {**CFG, "by_words": 8, **kw},
+                        tmp_path / "covers", fetch, lambda s: None)
+        return [e["master_id"] for e in got]
+
+    assert names() == [4] and names(by_words=0) == [] and names(by_words_points=9999) == []
+    other = {**row, "t": 9.0, "kind": "master", "id": "4", "check": False, "crop": "x.jpg"}
+    (run / "ranked.json").write_text(json.dumps([row, other]))
+    assert names() == []
+
+
+def test_a_jacket_every_record_of_a_series_shares_names_none_of_them():
+    e = {"ocr_text": "Music | Treasures | of the | World", "vlm_read": {
+        "artist": "Various", "title": "Music Treasures of the World"}}
+    assert not cc.names_it(e, ("release", "1", "Various", "Prokofiev/Wagner/Brahms"))
+    assert cc.names_it(e, ("release", "2", "Various", "The World's Great Music Treasures"))
+    seven = {"ocr_text": "steveWINWOODjimCAPALDI", "vlm_read": {"artist": "Steve Winwood",
+                                                                  "title": "Welcome to the"}}
+    assert cc.names_it(seven, ("master", "3", "Traffic", "Welcome To The Canteen"))
+
+
+def test_the_record_behind_keeps_a_row_when_the_one_in_front_takes_its_picture(tmp_path):
+    """Crate 8: Ruben & The Jets stood at the back and was never looked at by itself."""
+    run = tmp_path / "jobs" / "j1" / "run"
+    run.mkdir(parents=True)
+    (run / "a.jpg").write_bytes(b"picture")
+    back = {"t": 7.5, "crop": "a.jpg", "kind": "master", "id": "1", "title": "Back", "check": False,
+            "value": 9.0, "store_price": 20.0}
+    (run / "ranked.json").write_text(json.dumps([back]))
+    e = {"t": 7.5, "row": "7.5", "crop": "a.jpg", "master_id": 2, "behind": "x", "join": 10.0}
+    new = {"kind": "master", "id": "2", "title": "Front", "check": False, "score": 1.0}
+    assert cc.put_back(run, [new], [e]) == 1
+    rows = {r["t"]: r for r in json.loads((run / "ranked.json").read_text())}
+    assert (rows[7.5]["title"], rows[7.5]["store_price"]) == ("Front", 20.0)
+    assert (rows[7.6]["title"], rows[7.6]["value"], "store_price" in rows[7.6]) == (
+        "Back", 9.0, False)
+    assert (run / rows[7.6]["crop"]).read_bytes() == b"picture"
+    # listed elsewhere already: not twice
+    (run / "ranked.json").write_text(json.dumps([back, {**back, "t": 90.0, "crop": "b.jpg"}]))
+    cc.put_back(run, [new], [e])
+    assert [r["t"] for r in json.loads((run / "ranked.json").read_text())
+            if r["title"] == "Back"] == [90.0]
+    # a wrong name put right (scripts/rollout.py) is gone for good
+    (run / "ranked.json").write_text(json.dumps([back]))
+    cc.put_back(run, [new], [{**e, "behind": True}])
+    assert [r["title"] for r in json.loads((run / "ranked.json").read_text())] == ["Front"]
+
+
+def test_an_uploaded_videos_predictions_keep_the_record_behind_too(tmp_path):
+    (tmp_path / "a.jpg").write_bytes(b"picture")
+    front = {"crop": "a.jpg", "t": 7.5, "title": "Front", "master_id": 2, "behind": "x"}
+    was = {"crop": "a.jpg", "t": 7.5, "title": "Back", "master_id": 1}
+    preds = [front]
+    cc.stand_apart(tmp_path, preds, [was])
+    assert [(p["title"], p["t"], p["crop"]) for p in preds] == [
+        ("Front", 7.5, "a.jpg"), ("Back", 7.6, "behind_a.jpg")]
+    cc.stand_apart(tmp_path, preds, [was])
+    assert len(preds) == 2

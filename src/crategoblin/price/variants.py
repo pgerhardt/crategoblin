@@ -125,6 +125,22 @@ def measure(client, r: dict, reads: list[dict], text: str, cfg: dict, trust: dic
     return out
 
 
+def picture(client, r: dict, cfg: dict) -> dict:
+    """The album's picture disc on Discogs, the home country's most owned one first:
+    {"id", "country", "label"}, or {} when it lists none."""
+    from crategoblin.price.rank import _versions
+
+    try:
+        all_ = P.vinyl(_versions(client, r["id"]), cfg.get("formats"))
+    except DiscogsError:
+        return {}
+    home = cfg.get("home_countries") or []
+    got = sorted((q for q in all_ if "picture disc" in (q.fmt or "").lower()),
+                 key=lambda q: (q.country not in home, -q.have, q.id))
+    return {"id": got[0].id, "country": got[0].country,
+            "label": f"{got[0].label} {got[0].catno}".strip()} if got else {}
+
+
 def _key(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", (s or "").lower())
 
@@ -160,8 +176,10 @@ def number(r: dict, preds: list[dict]) -> dict:
 
 
 def run(client, recs: list[dict], preds: list[dict], cfg: dict, trust: dict,
-        kinds: dict[str, list[str]], details=None, reader=None) -> dict[str, dict]:
-    """{"12.3": entry} for a run's sure albums."""
+        kinds: dict[str, list[str]], details=None, reader=None,
+        discs: set[str] = frozenset()) -> dict[str, dict]:
+    """{"12.3": entry} for a run's sure albums. `discs`: the pictures that show a picture disc
+    (identify/picdisc.py)."""
     from crategoblin.price import rank
 
     read = {(p.kind, str(p.id)): p for p in rank.records(preds)}
@@ -178,6 +196,8 @@ def run(client, recs: list[dict], preds: list[dict], cfg: dict, trust: dict,
             client, r, list(p.reads) if p else [], p.text if p else "", cfg, trust, kinds,
             details, reader)
         out[f"{float(r['t']):.1f}"].update(number(r, preds))
+        if r.get("crop") in discs and (got := picture(client, r, cfg)):
+            out[f"{float(r['t']):.1f}"]["picture"] = got
     return out
 
 

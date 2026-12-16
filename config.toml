@@ -27,6 +27,15 @@ min_conf = 0.6
 crate_share = 0.6        # this much of the crate's pictures must show the section ...
 same_share = 0.6         # ... spelled one way ("Rock G-M", a few "Rock G-N")
 min_pictures = 4
+# a blank divider at the front is no record (identify/dividers.py, docs/dividers-2026-12-16.md);
+# shown by [web] divider_rows
+divider_dark = 75         # the card: every colour below this, of 255 ...
+divider_even = 14         # ... and this even
+divider_width = 0.6       # of the picture's width at least
+divider_height = 0.15     # and of its height
+divider_full = 0.7        # this much of its box is plain card
+divider_top = [0.25, 0.65]  # where its top edge is: higher is the shelf, lower a gap in the bin
+divider_seconds = 1.0     # its tab may be on another picture this near
 
 [store_notes]  # the shop's own stickers and sticky notes (identify/storenote.py): its price is the
                # shelf price above, Sealed / Promo / UK import show on the sheet and narrow the
@@ -339,7 +348,7 @@ min_value = 25         # USD; at or above this, a low-trust price or an unsure m
 rank = 0.25            # ... and a low-trust one ranks as if worth this fraction
 
 [cover_check]  # an unsure name is settled by its cover (identify/covercheck.py, docs/cover-check-2026-12-15.md)
-enabled = false             # rehearsed on every crate; waits for pmg's yes
+enabled = true             # rehearsed on every crate; pmg's yes of 2026-12-16
 dir = "data/cover-check"    # Discogs' picture of each album compared, fetched once
 side = 600                  # px of the catalog cover
 photo_side = 1024           # px of the camera's picture
@@ -354,6 +363,8 @@ text_matches = 4            # closest text matches compared
 albums = 15                 # albums of the act compared, title read first, then most pressed
 title_matches = 5           # closest by a title read, whoever it is filed under
 most = 30                   # covers compared per record
+by_words = 8                # and this many found by the rarest words printed, in any catalog field
+by_words_points = 40        # ... which must agree this much (wrong ones had 21, right ones 50 and up)
 workers = 4
 
 [behind]  # a record or divider behind, read in place of the one looked at (identify/behind.py, docs/behind-2026-12-16.md)
@@ -366,6 +377,12 @@ records = 3                 # ... with this many different things read below the
 later = 3                   # ... and are still there this much later, over another record
 cut = [0.08, 0.65]          # share of the picture cut off from the top: less, or more, is not tried
 join = 10                   # seconds: the same record beside it, not a second copy
+
+[label_print]  # an unnamed 45 by the number and a song on its label (identify/labelprint.py, docs/unnamed-45s-2026-12-16.md)
+enabled = false             # 45s only: [singles.label_print]
+song = 90                   # a song counts as printed at this likeness (rapidfuzz ratio)
+title_words = 5             # no number read: a song title at least this long, and the company
+home = "US"                 # of several entries with the number, this country's
 
 [label_check]  # which pressing a 45 is, by its label (identify/labelcheck.py, docs/label-match-2026-12-15.md)
 enabled = false             # LPs: settles 1 of 102, left off; 45s: [singles.label_check]
@@ -407,7 +424,8 @@ max_upload_mb = 4000
 poll_seconds = 2           # how often the progress view refreshes
 use_vlm = true             # identify with the local vision model
 use_claude = true          # Claude fallback, under [budget] max_usd_per_video
-album_unread = false       # only the artist read: "Album not read", the guess as "maybe" (web/unread.py)
+divider_rows = true       # "Divider: Misc" for a blank bin divider, not counted as a record; pmg's yes of 2026-12-16
+album_unread = true       # only the artist read: "Album not read", the guess as "maybe" (web/unread.py)
 stream = true              # straighten covers while prices are fetched (they need only the names)
 front_px = 216            # a crate's front record beside each row: the whole frame, longest side
 front_big_px = 1000       # ... and tapped
@@ -763,6 +781,7 @@ catalog_path = "data/discogs/catalog-kinds.db"  # every kind of vinyl, to count 
 
 [variants]  # notable pressings (price/variants.py, web/variants.py; docs/notable-pressings.md)
 enabled = true
+picture_disc = true        # "Possible Picture disc" (identify/picdisc.py); pmg's yes of 2026-12-16
 # Settings > Home country: what "foreign" is measured from (Discogs' country names)
 countries = ["US", "Canada", "UK", "Ireland", "Australia", "New Zealand", "Germany", "France",
              "Italy", "Spain", "Netherlands", "Sweden", "Japan", "Mexico", "Brazil"]
@@ -1108,8 +1127,14 @@ enabled = false
 [singles.behind]  # a stack lies flat: nothing stands behind
 enabled = false
 
+[singles.label_print]
+enabled = true            # pmg's yes of 2026-12-16
+
 [singles.label_check]
-enabled = false            # waits for pmg's yes
+enabled = true            # pmg's yes of 2026-12-16
+
+[singles.variants]
+picture_disc = false       # measured on LPs only
 
 [singles.cover]
 straight_thumbs = false    # a 45's label is round: nothing to straighten (saves model calls after pricing)

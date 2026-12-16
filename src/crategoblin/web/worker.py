@@ -43,6 +43,7 @@ def stages(video: Path, run: Path, cfg: dict) -> list[tuple[str, list[str], Path
          run / "ranked.json"),
     ] + ([("Cover pictures", ["covers", str(run), "--vlm"], run / "covers" / "index.json"),
           ("Checking covers", ["covercheck", str(run)], run / "covercheck.json"),
+          ("Reading labels", ["labelprint", str(run)], run / "labelprint.json"),
           ("Checking labels", ["labelcheck", str(run)], run / "labelcheck.json"),
           ("Likely names", ["likely", str(run)], run / "likely.json")]
          if cfg.get("use_vlm") else []) + [
@@ -223,7 +224,7 @@ class Worker:
                 if job.rerun == "prices":
                     shutil.copytree(run, nxt, ignore=shutil.ignore_patterns(
                         "ranked.json", "ranked.partial.json", "covers", "keepers.json", "art.json",
-                        "covercheck.json", "labelcheck.json", "likely.json"))
+                        "covercheck.json", "labelprint.json", "labelcheck.json", "likely.json"))
                 else:
                     nxt.mkdir(parents=True)
                     ruled.save(run, nxt, s.ruled(job.id))

@@ -16,12 +16,15 @@ from __future__ import annotations
 
 import dataclasses
 import gzip
+import itertools
+import math
 import os
 import re
 import sqlite3
 import sys
 import threading
 import time
+import unicodedata
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
@@ -453,6 +456,65 @@ def other_label(con, label: str, c: Candidate, ratio: float = 60) -> bool:
                         "releases_fts.rowid WHERE releases_fts MATCH ? LIMIT 50",
                         (f'label : "{read}"',)).fetchall()
     return any(_label_words(x) == read for (x,) in known)
+
+
+# words that say nothing about which record it is
+_COMMON = """stereo mono record records vinyl still sealed import promo shrink original
+    price album volume complete long play playing presents proudly orchestra with from your this
+    that high fidelity stereophonic"""
+
+
+def by_words(con, texts: Iterable[str], limit: int = 8, most: int = 9, common: int = 60000,
+             leave: Iterable[str] = ()) -> list[Candidate]:
+    """Entries that share the rarest words printed on a cover, in whatever field: "SHURE TEST
+    RECORD" is the label of one by "No Artist"; "Valle Del Locomotora", "Valle De La ..." in the
+    catalog. Any two words will do, so this only says which covers to compare."""
+    def split(text: str) -> list[str]:  # as the index does: without accents
+        flat = unicodedata.normalize("NFKD", normalize(text or ""))
+        return "".join(c for c in flat if not unicodedata.combining(c)).split()
+
+    allowed = getattr(con, "allowed", None)
+    skip = {*_COMMON.split()} | {w for s in leave for w in split(s)}
+    words = dict.fromkeys(w for s in texts for w in split(s) if len(w) >= 4 and w not in skip)
+    tables = (("master", "masters"), ("release", "releases"))
+    count = {}
+    for _, t in tables:
+        con.execute(f"CREATE VIRTUAL TABLE IF NOT EXISTS temp.{t}_words "
+                    f"USING fts5vocab(main, {t}_fts, 'row')")
+    for w in words:
+        n = max((r[0] for _, t in tables for r in con.execute(
+            f"SELECT doc FROM temp.{t}_words WHERE term = ?", (w,))), default=0)
+        if 0 < n < common:
+            count[w] = n
+    rare = sorted(count, key=count.get)[:most]
+    weight = {w: math.log(1e7 / count[w]) for w in rare}
+    found: dict[tuple[str, int], set] = {}
+    for a, b in itertools.combinations(rare, 2):
+        for kind, t in tables:
+            for (rid,) in con.execute(f"SELECT rowid FROM {t}_fts WHERE {t}_fts MATCH ? LIMIT 200",
+                                      (f'"{a}" "{b}"',)):
+                found.setdefault((kind, rid), set()).update((a, b))
+    out, seen = [], set()
+    for kind, rid in sorted(found, key=lambda k: (-sum(weight[w] for w in found[k]),
+                                                  k[0] != "master", k[1])):
+        if len(out) >= limit:
+            break
+        if kind == "release":  # shown as its album, where it has one
+            row = con.execute("SELECT master_id, artist, title, year"
+                              + (", fmt" if allowed is not None else "")
+                              + " FROM releases WHERE release_id = ?", (rid,)).fetchone()
+            if row and row[0]:
+                kind, rid = "master", row[0]
+        if (kind, rid) in seen:
+            continue
+        seen.add((kind, rid))
+        if kind == "master":
+            row = con.execute("SELECT master_id, artist, title, year"
+                              + (", fmts" if allowed is not None else "")
+                              + " FROM masters WHERE master_id = ?", (rid,)).fetchone()
+        if row and (allowed is None or not allowed.isdisjoint((row[4] or "").split(","))):
+            out.append(Candidate(kind, rid, row[1], row[2], row[3], 0.0))
+    return out
 
 
 def by_catno(con, catno: str, label: str = "", limit: int = 10,
