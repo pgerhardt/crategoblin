@@ -407,9 +407,11 @@ class Live:
                 if quick and "rough" not in u:
                     self._roughly(job, todo, n, quick, bdir)
                     return True
+                hoped = {r.get("crop") for r in self._ranked(job.id)
+                         if r.get("provisional") == "look"}
                 try:
                     got = runner(job, bdir)
-                    got = self._looked(job, bdir, runner, got)
+                    got = self._looked(job, bdir, runner, got, hoped)
                 except Exception as e:  # noqa: BLE001 - one bad batch never stops the crate
                     print(f"ERROR live {job.id} batch b{n:04d} not priced: {e}", flush=True)
                     with self._lock:
@@ -453,14 +455,17 @@ class Live:
             self._save_state(job.id, st)
         self._to_price.set()
 
-    def _looked(self, job: Job, bdir: Path, runner, got: list[dict]) -> list[dict]:
+    def _looked(self, job: Job, bdir: Path, runner, got: list[dict],
+                hoped: set[str] = frozenset()) -> list[dict]:
         """[live] check_first: a record that may be a find has its cover compared and its
-        shop's note read before it goes on the list, not when the crate is long closed."""
+        shop's note read before it goes on the list, not when the crate is long closed. So has
+        an unsure one whose quick price was high (`hoped`): its album has a dear pressing."""
         look = getattr(runner, "check", None) if self.check_first else None
         crops = [r["crop"] for r in got if r.get("crop")
                  and (r.get("check") or not r.get("store_price"))
                  and (r.get("quest") or r.get("flip") or r.get("check_pressing")
-                      or (r.get("value") or 0) >= self.hope)]
+                      or (r.get("value") or 0) >= self.hope
+                      or r.get("check") and r["crop"] in hoped)]
         if not look or not crops:
             return got
         try:

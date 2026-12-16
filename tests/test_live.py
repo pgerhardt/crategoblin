@@ -657,6 +657,22 @@ def test_a_crate_goes_on_without_quick_prices_or_the_closer_look(tmp_path):
     assert [(r["title"], r["money"], r["find"]) for r in got] == [("Dear", "$28", True)]
 
 
+def test_an_unsure_record_with_a_high_quick_price_has_its_cover_compared(tmp_path):
+    app, c, _ = make(tmp_path)
+    live = app.state.live
+    live.batch_max, live.rough_first, live.check_first = 1, True, True
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    full = {0: row("Debut", 1.9, check=True), 1: row("Plain", 1.9, check=True)}
+    p = Pricer({0: row("Debut", 25.0, check=True), 1: row("Plain", 3.0, check=True)}, full)
+    live.pricers = [p]
+    for n in range(2):
+        still(c, job, n, 10.0 * n)
+        assert live.step(lambda j, b: [])
+    while live.price_step(p):
+        pass
+    assert [d for d in p.did if d[0] == "check"] == [("check", "b0001", 1)]
+
+
 def test_a_cheap_listed_find_leads_the_phones_list_and_is_never_cut_off(tmp_path):
     app, c, _ = make(tmp_path)
     live = app.state.live
