@@ -77,3 +77,27 @@ def test_another_pressings_price_is_not_this_ones():
     assert market.long(r) == "None of this pressing for sale; 1 of another pressing from $50.00"
     assert "None for sale" in market.price_html(r)
     assert own["value"] == unknown["value"] == 50.0 and own["check"]
+
+
+def test_a_promo_is_linked_only_after_the_plain_copy():
+    from crategoblin.price import pressing
+
+    cfg = {"long_shot_formats": ["Promo", "Test Pressing"]}
+    promo, plain, other = (
+        pressing.Pressing(i, "Capitol Records", "F3898", 1958, "US", fmt, have, 0)
+        for i, fmt, have in (("2497622", '7", Promo, 45 RPM', 25), ("4026005", '7", Single', 25),
+                             ("30358715", '7", 45 RPM, Single', 8)))
+    got = pressing.likeliest([promo, other, plain], "F3898 | FARON YOUNG", cfg)
+    assert [q.id for q in got] == ["4026005", "30358715", "2497622"]
+    got = pressing.likeliest([promo, other, plain], "F3898 | PROMOTIONAL RECORD", cfg)
+    assert got[0].id == "2497622"
+
+
+def test_a_renamed_row_must_show_the_new_name():
+    from crategoblin.web import answers
+
+    d = {"verdict": -1, "artist": "Les Baxter", "title": "The Moon Was Yellow",
+         "correction": "Georges Tzipine And His Orchestra - Tango (Capitol EBF-182)"}
+    assert answers.named({"artist": "Georges Tzipine And His Orchestra", "title": "Tango"}, d)
+    assert not answers.named({"artist": "Les Baxter", "title": "The Moon Was Yellow"}, d)
+    assert answers.named({"artist": "Les Baxter", "title": "x"}, {**d, "correction": ""})

@@ -8,6 +8,8 @@ by price, since an odd catalog match is often a rare, pricey one.
 """
 from __future__ import annotations
 
+import re
+
 from rapidfuzz import fuzz, utils
 
 COMPILATION = {"various", "various artists", "unknown artist"}
@@ -83,6 +85,14 @@ def artist_unread(e: dict, artist: str, title: str, cfg: dict) -> str:
     return ""
 
 
+def other_year(e: dict) -> bool:
+    """A shop's note that repeats the name read off the cover takes nothing from it
+    (identify/handwriting.py: shop_note), but one whose year is not the album's may be about
+    another record of the act: "1973 MANASSAS" on Down The Road, not on Manassas (1972)."""
+    years = set(re.findall(r"\b(?:19[4-9]\d|20[0-2]\d)\b", str(e.get("ocr_text") or "")))
+    return bool(years and e.get("year")) and str(e["year"]) not in years
+
+
 def confidence(e: dict, sightings: int, cfg: dict) -> tuple[float, list[str]]:
     """Score in [0, 1] and the reasons it was lowered (short, most telling first)."""
     if e.get("cover_ok"):  # the cover itself matches Discogs' picture (identify/covercheck.py)
@@ -98,8 +108,8 @@ def confidence(e: dict, sightings: int, cfg: dict) -> tuple[float, list[str]]:
         conf -= pen[key]
         why.append(reason)
 
-    if e.get("note_named") and pen.get("note_named"):  # identify/handwriting.py: shop_note
-        drop("note_named", "name also on the store's note")
+    if e.get("note_named") and pen.get("note_named") and other_year(e):
+        drop("note_named", "the store's note gives another year")
     self_titled = bool(artist) and fuzz.ratio(artist, title, processor=utils.default_process) >= 90
     if method == "ocr":
         score = float(e.get("score") or 0)

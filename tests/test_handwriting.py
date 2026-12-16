@@ -84,7 +84,12 @@ def test_a_shops_note_that_names_the_record_takes_nothing_away():
     handwriting.take_back(e)
     assert e["title"] == "Tubular Bells" and e["note_named"] and "handwriting" not in e
     conf, why = confidence.confidence(e, 1, cfg)
-    assert conf < cfg["min"] and why == ["name also on the store's note"]   # shown, to check
+    assert (conf, why) == (1.0, [])  # the cover gives the name too: the note takes nothing away
+    e.update(year=1972, ocr_text='1973 | MIKE OLDFIELD | "TUBULAR BELLS"')  # about another one?
+    conf, why = confidence.confidence(e, 1, cfg)
+    assert conf < cfg["min"] and why == ["the store's note gives another year"]
+    e.update(year=1973, vlm_read={"artist": "Mike Oldfield", "title": ""})  # the note alone
+    assert confidence.confidence(e, 1, cfg)[0] < cfg["min"]
     own = {"artist": "Lionel Richie", "title": "Lionel Richie", "method": "vlm",
            "handwriting": "Lionel Richie"}
     for text, stays in (("1982 LIONEL RICHIE VG/NM $8", True), ("LIONEL RICHIE", False)):

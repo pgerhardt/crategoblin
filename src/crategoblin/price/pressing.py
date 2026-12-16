@@ -217,6 +217,14 @@ def _label_in(label: str, text: str) -> bool:
     return len(name) >= 3 and re.search(rf"\b{re.escape(name)}\b", text) is not None
 
 
+def likeliest(found: list[Pressing], text: str, cfg: dict) -> list[Pressing]:
+    """Pressings that share a number, the one to link first: the most owned, a promo or test
+    pressing only after the plain ones unless the record says so. (Faron Young, Capitol F3898:
+    the promo tied the stock copy at 25 owners and was linked; pmg, 2026-12-15.)"""
+    says = any(w in (text or "").lower() for w in _PROMO)
+    return sorted(found, key=lambda q: (bool(special(q, cfg)) and not says, -q.have, q.id))
+
+
 def pin(client: Client, p, pressings: list[Pressing], cfg: dict, trust: dict) -> object:
     """No dearer pressing to rule out, but the video may still name the pressing: then it
     is priced and linked as that pressing (a master stays a master when nothing was read)."""
@@ -226,7 +234,7 @@ def pin(client: Client, p, pressings: list[Pressing], cfg: dict, trust: dict) ->
     cap = int(cfg.get("identified_max", 4))
     if not found or (len(found) > cap and not how.startswith("catalog number")):
         return p
-    found = sorted(found, key=lambda q: (-q.have, q.id))[:cap]
+    found = likeliest(found, p.text, cfg)[:cap]
     for q in found:
         price(client, q, trust)
     asks = [q for q in found if q.ask is not None]
@@ -464,7 +472,7 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
     if found:
         # a catalog number can be shared by several pressings (repressings, other
         # countries): price the most-owned of them
-        v.identified, v.how = sorted(found, key=lambda q: (-q.have, q.id))[:cap], how
+        v.identified, v.how = likeliest(found, text, cfg)[:cap], how
         return settled(client, p, v, trust)
     p.check_pressing = True
     p.value_upside = ref(up)  # what it ranks by: the sought-after edition's sold-based value

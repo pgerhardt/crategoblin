@@ -7,6 +7,10 @@ whether a visit's card agrees with its list. The smoke test runs it on a copy of
 """
 from __future__ import annotations
 
+import re
+
+from rapidfuzz import fuzz, utils
+
 from crategoblin.web import upside, verdicts
 
 
@@ -33,7 +37,8 @@ def check(flow, owner: str) -> tuple[int, list[str], list[str]]:
             said = f"{where} {k} verdict {d['verdict']}"
             if here.get(k) != (d.get("kind"), str(d.get("id"))):
                 orphans.append(said)
-            elif k not in gone and not _shown(recs.get(k), d["verdict"]):
+            elif k not in gone and not (_shown(recs.get(k), d["verdict"])
+                                        and named(recs[k], d)):
                 bad.append(f"{said}: {(recs.get(k) or {}).get('title')}")
     for v in flow.visits.all(owner):  # the card and the list are one
         card = flow.visit_card(v)["best"]
@@ -52,6 +57,19 @@ def _rows(flow, owner: str, job, v, c) -> list[dict]:
     recs = flow.fixed(owner, job, verdicts.apply(recs, rated))
     upside.annotate(recs, flow.pcfg, flow.tiers, flow.min_tier)
     return [{"r": r} for r in recs]
+
+
+def named(r: dict, d: dict) -> bool:
+    """A row the owner renamed shows their name, not the app's old one."""
+    said = re.sub(r"\(.*?\)", " ", str(d.get("correction") or "")).strip()
+    if d.get("verdict") != -1 or not said:
+        return True
+    now = f"{r.get('artist') or ''} {r.get('title') or ''}".strip()
+    was = f"{d.get('artist') or ''} {d.get('title') or ''}".strip()
+    near = utils.default_process
+    if was and now == was and fuzz.token_sort_ratio(said, was, processor=near) < 90:
+        return False
+    return fuzz.token_set_ratio(said, now, processor=near) >= 60
 
 
 def _shown(r: dict | None, verdict: int) -> bool:

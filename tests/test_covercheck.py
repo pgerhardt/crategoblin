@@ -57,10 +57,15 @@ def test_the_right_cover_matches_and_another_does_not(tmp_path):
 
 
 def test_two_covers_that_look_alike_settle_nothing():
-    m = cc.Match(80, .3, True, .3)
-    assert cc.choose([(m, "a"), (cc.Match(30, .3, True, .3), "b")], CFG)[1] == "a"
-    assert cc.choose([(m, "a"), (cc.Match(50, .3, True, .3), "b")], CFG) is None
-    assert cc.choose([(cc.Match(80, .3, False, .3), "behind")], CFG) is None
+    def m(points, title, centre=True):
+        return cc.Match(points, .3, centre, .3), ("master", title, "A", title)
+
+    none = m(0, "Read")
+    assert cc.choose([none, m(80, "Blue"), m(30, "Red")], CFG)[1][3] == "Blue"
+    assert cc.choose([none, m(80, "Blue"), m(50, "Red")], CFG) is None
+    assert cc.choose([none, m(80, "Blue"), m(70, "Blue")], CFG)[1][3] == "Blue"  # entered twice
+    assert cc.choose([m(50, "Read"), m(80, "Blue")], CFG)[1][3] == "Read"  # the name read wins
+    assert cc.choose([none, m(80, "Behind", centre=False)], CFG) is None
 
 
 @pytest.fixture
@@ -141,6 +146,9 @@ def test_the_cover_picks_the_right_album_and_the_row_keeps_its_place(tmp_path, c
     priced = [{"t": 2.04, "kind": "master", "id": "2", "title": "Second Orbit", "check": False,
                "value": 12.0, "score": 12.0, "store_price": None}]
     assert cc.put_back(run, priced, got) == 1
+    cc.remember(run, got)
+    kept = json.loads((run / "predictions_vlm.json").read_text())[0]
+    assert (kept["master_id"], kept["t"], "row" in kept) == (2, 2.04, False) and kept["cover_ok"]
     row = json.loads((run / "ranked.json").read_text())[0]
     assert (row["title"], row["check"], row["store_price"], row["t"]) == ("Second Orbit", False,
                                                                           6.0, 2.04)
