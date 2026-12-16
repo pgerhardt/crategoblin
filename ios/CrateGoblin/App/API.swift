@@ -66,6 +66,8 @@ struct CrateState: Decodable {
     let records: [CrateRecord]
     let video: Video
     let url: String
+    let first_still: String?      // the crate's first still, small (server path; "" until one)
+    let first_still_big: String?  // the same, large
 }
 
 struct VideoOffset: Decodable {

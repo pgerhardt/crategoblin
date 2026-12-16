@@ -71,6 +71,8 @@ struct CratesView: View {
     @ViewBuilder
     private func row(_ c: Crate) -> some View {
         let open = c.serverId.flatMap { API.shared.pageURL("/jobs/\($0)/results") }
+        HStack(alignment: .top, spacing: 10) {
+        if let sid = c.serverId { FirstStill(crate: sid) }
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(c.label + (c.kind == "45" ? " · 45s" : "")).font(.headline)
@@ -83,6 +85,7 @@ struct CratesView: View {
             }
             if let e = c.lastError { Text(e).font(.caption).foregroundStyle(.orange) }
             if let open { Link("Open results", destination: open).font(.caption) }
+        }
         }
         .contentShape(Rectangle())
         .onTapGesture {
