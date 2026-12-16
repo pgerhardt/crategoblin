@@ -12,8 +12,8 @@
    link already, it is a span that static/front.js sends on. #}
 {% macro by(r, job, inside=False) -%}
 {% if not r.artist or not r.title or r.artist|lower in ("various", "unknown artist", "various artists") %}{{ r.artist }}
-{%- elif inside %}<span class="by" role="link" tabindex="0" data-go="/artist?name={{ r.artist|urlencode }}&amp;job={{ job.id }}" aria-label="{{ w.by_more }}: {{ r.artist }}">{{ r.artist }}</span>
-{%- else %}<a class="by" href="/artist?name={{ r.artist|urlencode }}&amp;job={{ job.id }}" aria-label="{{ w.by_more }}: {{ r.artist }}">{{ r.artist }}</a>{% endif %}
+{%- elif inside %}<span class="by" role="link" tabindex="0" data-go="/artist?name={{ r.artist|urlencode }}&amp;job={{ job.id }}" aria-label="{{ w.by_more }} {{ r.artist }}">{{ r.artist }}</span>
+{%- else %}<a class="by" href="/artist?name={{ r.artist|urlencode }}&amp;job={{ job.id }}" aria-label="{{ w.by_more }} {{ r.artist }}">{{ r.artist }}</a>{% endif %}
 {%- endmacro %}
 
 {# Where a record sits (web.place): the crate's front record, its number, its neighbours. #}
