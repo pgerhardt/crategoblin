@@ -1,5 +1,21 @@
+import SafariServices
 import SwiftUI
 import WebKit
+
+/// The tab's web view, so SwiftUI can show a Back button when there is a page to go back to.
+@MainActor final class WebModel: ObservableObject {
+    weak var view: WKWebView?
+    @Published var canGoBack = false
+    private var watch: NSKeyValueObservation?
+
+    func attach(_ v: WKWebView) {
+        view = v
+        watch = v.observe(\.canGoBack, options: [.initial, .new]) { [weak self] v, _ in
+            let can = v.canGoBack
+            Task { @MainActor in self?.canGoBack = can }
+        }
+    }
+}
 
 /// A page of the web app (Visits, Finds, Review) as a tab of the app. The web app's own tab
 /// bar is hidden here: the app's tab bar does that job. Pull down to reload.
@@ -7,10 +23,22 @@ struct WebTab: View {
     let path: String
     var home = 0  // goes up when the tab is tapped: back to `path` if another page is open
     @EnvironmentObject var settings: Settings
+    @StateObject private var model = WebModel()
 
     var body: some View {
         if let url = API.shared.pageURL(path) {
-            WebPage(url: url, headers: settings.authHeaders, home: home)
+            WebPage(url: url, headers: settings.authHeaders, home: home, model: model)
+                .overlay(alignment: .topLeading) {
+                    if model.canGoBack {
+                        Button { model.view?.goBack() } label: {
+                            Label("Back", systemImage: "chevron.left")
+                                .font(.subheadline.bold())
+                                .padding(.horizontal, 12).padding(.vertical, 8)
+                                .background(.regularMaterial, in: Capsule())
+                        }
+                        .padding(.leading, 10).padding(.top, 6)
+                    }
+                }
         } else {
             Text("Set the box address in Settings").foregroundStyle(.secondary)
         }
@@ -21,6 +49,7 @@ struct WebPage: UIViewRepresentable {
     let url: URL
     let headers: [String: String]
     var home = 0
+    var model: WebModel?
 
     /// hides the web app's bottom tab bar inside the app
     static let css = "nav.tabs{display:none!important} body.tabbed{padding-bottom:0!important}"
@@ -29,27 +58,39 @@ struct WebPage: UIViewRepresentable {
         var loaded: URL?
         var home = 0
 
-        /// a link that wants a new page: the box's own opens here, any other in Safari
+        /// a link that wants a new page: the box's own opens here, any other in a Safari sheet
         func webView(_ v: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                      for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
             if let url = action.request.url {
-                if url.host == loaded?.host { v.load(action.request) } else { UIApplication.shared.open(url) }
+                if url.host == loaded?.host { v.load(action.request) } else { Self.show(url, from: v) }
             }
             return nil
         }
 
-        /// Discogs, Spotify and the like open in Safari, so this tab stays where it was
-        /// (the async form: its signature cannot drift from the SDK's and silently not run)
+        /// Any page that is not the box's (Discogs, Wikipedia, Spotify...) opens in a Safari
+        /// sheet with Done and "open in Safari", so this tab stays where it was.
+        /// (The async form: its signature cannot drift from the SDK's and silently not run.)
         func webView(_ v: WKWebView, decidePolicyFor action: WKNavigationAction) async
             -> WKNavigationActionPolicy {
-            if let url = action.request.url, let host = url.host, host != loaded?.host,
-               action.targetFrame?.isMainFrame == true,
-               host == "discogs.com" || host.hasSuffix(".discogs.com") || host.hasSuffix("spotify.com")
-                || host.hasSuffix("wikipedia.org") || host.hasSuffix("apple.com") {
-                _ = await UIApplication.shared.open(url)
+            guard let url = action.request.url, action.targetFrame?.isMainFrame != false,
+                  let scheme = url.scheme?.lowercased() else { return .allow }
+            if scheme == "http" || scheme == "https" {
+                if url.host == loaded?.host { return .allow }
+                Self.show(url, from: v)
                 return .cancel
             }
-            return .allow
+            if scheme == "about" || scheme == "blob" || scheme == "data" { return .allow }
+            _ = await UIApplication.shared.open(url)  // mailto:, tel:, spotify: and the like
+            return .cancel
+        }
+
+        static func show(_ url: URL, from v: WKWebView) {
+            var top = v.window?.rootViewController
+            while let next = top?.presentedViewController { top = next }
+            guard let top else { return UIApplication.shared.open(url) }
+            let safari = SFSafariViewController(url: url)
+            safari.dismissButtonStyle = .done
+            top.present(safari, animated: true)
         }
     }
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -64,6 +105,7 @@ struct WebPage: UIViewRepresentable {
         v.allowsBackForwardNavigationGestures = true
         v.uiDelegate = context.coordinator
         v.navigationDelegate = context.coordinator
+        model?.attach(v)
         v.scrollView.refreshControl = UIRefreshControl()
         v.scrollView.refreshControl?.addAction(UIAction { [weak v] _ in
             v?.reload()
