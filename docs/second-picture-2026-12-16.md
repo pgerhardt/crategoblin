@@ -21,7 +21,7 @@ Code: `web/spare.py`. `[live] second_still = false` turns the asking off.
 
 It is read like any still, after every first picture waiting. Records pass quickly, so a spare can
 show the neighbour; the rules come from reading a stand-in spare for every live still of the nine
-Basement Books crates, cut from their videos the way the phone picks it (680 of 880 had one):
+Basement Books crates, cut from their videos the way the phone picks it (710 of 880 had one):
 
 - **The name must be all there in print** (`spelled`): every telling word of the act and the title,
   and a title that says more than the act. 90 sure names came back, 5 of them wrong (Joe Stereo for
