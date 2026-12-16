@@ -11,6 +11,14 @@ struct CratesView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    NavigationLink {
+                        WebTab(path: "/mine")  // the page has its own heading
+                            .navigationBarTitleDisplayMode(.inline)
+                    } label: {
+                        Label("My records", systemImage: "opticaldisc")
+                    }
+                }
                 if !live.finds.isEmpty {
                     Section("Finds this visit") {
                         ForEach(live.finds) { r in
@@ -37,6 +45,9 @@ struct CratesView: View {
                                         Text(r.title ?? "?").lineLimit(1)
                                         Text(r.check ? "check this one" : (r.artist ?? ""))
                                             .font(.caption).foregroundStyle(.secondary)
+                                        if let own = r.own, !own.isEmpty {
+                                            Text(own).font(.caption.bold()).foregroundStyle(.green)
+                                        }
                                     }
                                     Spacer()
                                     if !r.badge.isEmpty { Text(r.badge).font(.caption.bold()) }
@@ -71,6 +82,8 @@ struct CratesView: View {
     @ViewBuilder
     private func row(_ c: Crate) -> some View {
         let open = c.serverId.flatMap { API.shared.pageURL("/jobs/\($0)/results") }
+        HStack(alignment: .top, spacing: 10) {
+        if let sid = c.serverId { FirstStill(crate: sid) }
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(c.label + (c.kind == "45" ? " · 45s" : "")).font(.headline)
@@ -83,6 +96,7 @@ struct CratesView: View {
             }
             if let e = c.lastError { Text(e).font(.caption).foregroundStyle(.orange) }
             if let open { Link("Open results", destination: open).font(.caption) }
+        }
         }
         .contentShape(Rectangle())
         .onTapGesture {
