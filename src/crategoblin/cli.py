@@ -274,10 +274,13 @@ def cmd_identify(args: argparse.Namespace) -> int:
             early.join()
         preds = vlm.identify_run(run, con, vcfg, preds)
         if (cfg.get("behind") or {}).get("enabled"):  # read again under what stands behind
-            from crategoblin.identify import behind
+            from crategoblin.identify import behind, covercheck
 
-            behind.look_again(run, con, preds, ocr._load_cache(run / ocr.CACHE_NAME),
-                              cfg["behind"], {**cfg["identify"], **retitle}, vcfg)
+            was = {e["crop"]: dict(e) for e in preds if e.get("crop")}
+            new = behind.look_again(run, con, preds, ocr._load_cache(run / ocr.CACHE_NAME),
+                                    cfg["behind"], {**cfg["identify"], **retitle}, vcfg)
+            covercheck.stand_apart(run, preds, [was[e["crop"]] for e in new if e.get("behind")])
+            preds.sort(key=lambda e: float(e.get("t") or 0))
         if warmer:
             warmer.add(preds)
         if vcfg.get("sleeve"):  # 45s: loose, plain sleeve or picture sleeve (identify/sleeve.py)
