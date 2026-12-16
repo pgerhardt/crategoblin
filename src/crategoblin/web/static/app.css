@@ -265,11 +265,17 @@ html:has(.rv-top) { scroll-padding-top: 66px; }  /* clear of it */
    place for them is reached; with "What is it?" open they stay where they are */
 @media (max-width: 600px) {
   .rv { touch-action: pan-y pinch-zoom; }
-  .rv > .rv-btns { position: sticky; bottom: calc(61px + env(safe-area-inset-bottom)); z-index: 1; background: var(--bg);
+  .rv > .rv-btns { position: sticky; bottom: calc(var(--tabs, 61px) + env(safe-area-inset-bottom)); z-index: 1; background: var(--bg);
     margin: 12px -16px 0; padding: 8px 16px; }
   .rv:has(.rv-wrong:not([hidden])) > .rv-btns { position: static; }
   .rv :is(a, button, input, summary) { scroll-margin-bottom: 84px; }  /* scrolls clear of them */
-  body .rv-toast { bottom: calc(142px + env(safe-area-inset-bottom)); }
+  body .rv-toast { bottom: calc(81px + var(--tabs, 61px) + env(safe-area-inset-bottom)); }
+  /* the name and its links stay in view above the buttons: the filters keep to one line and
+     the pictures take what room is left on this screen */
+  .rv-top + .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 8px; padding: 0 16px; }
+  .rv-top + .chips a { flex: none; padding: 0 12px; }
+  .rv:not(.rv-blank) .rv-pics img { width: auto; max-width: 100%; margin: 0;
+    max-height: max(200px, calc(100dvh - 455px - var(--tabs, 61px))); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .rv-from-r { animation: rv-r .18s ease-out; } .rv-from-l { animation: rv-l .18s ease-out; }

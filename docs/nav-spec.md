@@ -95,3 +95,10 @@ Same model later in the iOS code (not your job): share the label list with the w
 - Favorites is the person's own list, not a ranking: its own route /favorites (old /finds?f=favorites redirects), opened from a heart beside the gear in the Finds header and from the player.
 - The player mini-bar sits above the tab bar on every tab; the record sheet and the ⋯ menu cover it, so the sheet's Right / Wrong / Hold bar stays at the bottom edge; lists get bottom padding for it; tapping the bar opens the player as a sheet so closing it never changes the trail.
 - "Why it's interesting" goes in the record sheet under the Music line, above Listen, collapsed to two lines with tap to expand, so price and Find it stay on the first screen.
+
+## Review's buttons and the tab bar (2026-12-15)
+The iPhone app hides the page's tab bar. Review's Right / Wrong / Hold row stayed 61 px up for it
+and covered the links. What keeps clear of the bar now uses `--tabs` (61 px; nav.js sets 0 in the
+app). On phones the filters keep to one line and a named card's pictures take the room left, so the
+name and both links read in full above the buttons without scrolling: checked on all cards at 390 x 844, at
+the app's 714 and 678 (with its Back row) and at Safari's 664.

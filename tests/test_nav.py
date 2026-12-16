@@ -197,3 +197,10 @@ def test_visits_first_puts_the_visits_list_at_the_door_and_dig_one_tap_away(tmp_
     first = c.get("/", headers=ALICE_H).text
     assert "Hillcrest" in first and W["record_crate"] in first and W["live_now"] in first
     assert c.get("/visits", headers=ALICE_H).status_code == 200          # old links work
+
+
+def test_reviews_buttons_leave_no_room_for_a_tab_bar_the_app_hides():
+    css, js = (STATIC / "app.css").read_text(), (STATIC / "nav.js").read_text()
+    assert 'if (inApp) document.documentElement.style.setProperty("--tabs", "0px")' in js
+    assert ".rv > .rv-btns { position: sticky; bottom: calc(var(--tabs, 61px)" in css
+    assert "bottom: calc(61px" not in css and "bottom: calc(142px" not in css
