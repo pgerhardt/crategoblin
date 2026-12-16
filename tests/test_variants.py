@@ -178,3 +178,48 @@ def test_a_number_no_pressing_carries_is_not_shown_as_the_records_own():
     assert odd == {"catno": "", "catno_read": "EPA-523"}
     out = variants.numbers([dict(r)], {"10.0": {"id": "7", **odd}}, rkey)[0]
     assert (out["catno"], out["catno_read"]) == ("", "EPA-523")
+
+
+def test_a_picture_disc_is_possible_when_seen_and_listed(tmp_path, monkeypatch):
+    """Blondes Have More Fun, crate 3 at 2:28: the disc shows artwork, Discogs lists BSP 3276."""
+    from crategoblin.identify import picdisc
+    from crategoblin.price import rank
+
+    (tmp_path / "a.jpg").write_bytes(b"a")
+    (tmp_path / "b.jpg").write_bytes(b"b")
+    asked = []
+
+    def model(messages, cfg):
+        asked.append(1)
+        return '{"disc": "picture", "colour": "", "sure": true}'
+
+    recs = [rec(crop="a.jpg"), rec(crop="b.jpg", check=True), rec(crop="gone.jpg")]
+    assert picdisc.ask(tmp_path, recs, {"model": "m"}, model) == {"a.jpg"} and len(asked) == 1
+
+    def version(rid, fmt, country, have):
+        return {"id": rid, "label": "Warner Bros. Records", "country": country, "catno": "BSP 3276",
+                "format": fmt, "major_formats": ["Vinyl"], "released": "1978",
+                "stats": {"community": {"in_collection": have, "in_wantlist": 1}}}
+
+    listed = [version(1, "LP, Album", "US", 9000), version(2, "LP, Album, Picture Disc", "UK", 900),
+              version(3, "LP, Album, Picture Disc", "US", 300)]
+    monkeypatch.setattr(rank, "_versions", lambda client, mid: listed)
+    disc = measure.picture(None, rec(), {"home_countries": ["US"]})
+    assert disc == {"id": "3", "country": "US", "label": "Warner Bros. Records BSP 3276"}
+    listed[1:] = []
+    assert measure.picture(None, rec(), {"home_countries": ["US"]}) == {}
+
+    class Quiet:
+        def why(self, r): return ""
+        def formats(self, rid): return ""
+        def of_releases(self, ids): return ""
+
+    def said(cfg, **kw):
+        return variants.Notable(Quiet(), Quiet(), cfg).annotate(
+            [rec(**kw)], entry(picture=disc), rkey)[0]["variants"]
+
+    assert said({}) == []  # off
+    got = said({"picture_disc": True})[0]
+    assert got["label"] == "Possible Picture disc" and got["ref"] == "3"
+    assert said({"picture_disc": True}, pressing_ids=["1"]) == []  # another pressing, known
+    assert said({"picture_disc": True}, pressing_ids=["3"])[0]["label"] == "Picture disc"

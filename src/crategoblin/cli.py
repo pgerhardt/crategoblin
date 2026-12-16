@@ -594,11 +594,21 @@ def cmd_variants(args: argparse.Namespace) -> int:
         run = Path(d)
         pred = next((run / n for n in ("predictions_claude.json", "predictions_vlm.json",
                                        "predictions_ocr.json") if (run / n).exists()), None)
+        recs = json.loads((run / "ranked.json").read_text())
+        discs: set[str] = set()
+        if vcfg.get("picture_disc"):
+            from crategoblin.identify import picdisc
+
+            try:
+                discs = picdisc.ask(run, recs, {
+                    **cfg["vlm"], "answer_cache": str(ROOT / cfg["vlm"]["answer_cache"])})
+            except Exception as e:  # noqa: BLE001 - the local model is off: no note, the rest stays
+                print(f"picture discs: not asked ({type(e).__name__})")
         got = variants.run(
-            client, json.loads((run / "ranked.json").read_text()),
+            client, recs,
             json.loads(pred.read_text()) if pred else [], pcfg,
             cfg.get("price_trust") or {"min_have": 0, "max_listings": -1},
-            vcfg.get("kinds") or {}, details) if vcfg.get("enabled", True) else {}
+            vcfg.get("kinds") or {}, details, discs=discs) if vcfg.get("enabled", True) else {}
         tmp = run / (variants.FILE + ".tmp")
         tmp.write_text(json.dumps(got))
         tmp.replace(run / variants.FILE)

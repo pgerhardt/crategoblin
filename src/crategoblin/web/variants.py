@@ -152,6 +152,14 @@ class Notable:
                             "label": W[kind] if state == FLAG else f"{W['possible']} {W[kind]}",
                             # the pressing the claim is about, when it is not the record's own
                             "ref": self._ref(e, kind) if "look for: " in why else ""})
+        disc = e.get("picture") if self.cfg.get("picture_disc") else None
+        if disc and (not own or str(disc["id"]) in own):
+            state = FLAG if own else POSSIBLE
+            where = " ".join(x for x in (disc.get("country"), disc.get("label")) if x)
+            out.append({"kind": "picture", "state": state, "name": W["picture"],
+                        "why": f"{W['picture_why']} ({where})", "ref": str(disc["id"]),
+                        "label": W["picture"] if state == FLAG
+                        else f"{W['possible']} {W['picture']}"})
         return out
 
     def _shiny(self, r, e, own):

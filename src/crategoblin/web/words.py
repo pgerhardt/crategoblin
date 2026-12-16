@@ -70,7 +70,9 @@ W = {
     "wantlist": "Wantlist", "on_wantlist": "On your wantlist", "in_demand": "In demand",
     "to_review": "To review", "check_pressing": "Check pressing", "flip": "Flip",
     "shiny": "Shiny",
-    "misprint": "Misprint", "promo": "Promo",
+    "misprint": "Misprint", "promo": "Promo", "picture": "Picture disc",
+    "picture_why": "the picture shows artwork on the vinyl itself, and Discogs lists a picture "
+                   "disc of this album",
     "possible": "Possible", "variants": "Variants",
     "look_promo": "a white label, or “promotional copy” or “not for sale” on the label or cover",
     "look_misprint": "what is printed wrong on the label or cover",

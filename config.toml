@@ -775,6 +775,7 @@ catalog_path = "data/discogs/catalog-kinds.db"  # every kind of vinyl, to count 
 
 [variants]  # notable pressings (price/variants.py, web/variants.py; docs/notable-pressings.md)
 enabled = true
+picture_disc = false        # "Possible Picture disc" (identify/picdisc.py); waits for pmg's yes
 # Settings > Home country: what "foreign" is measured from (Discogs' country names)
 countries = ["US", "Canada", "UK", "Ireland", "Australia", "New Zealand", "Germany", "France",
              "Italy", "Spain", "Netherlands", "Sweden", "Japan", "Mexico", "Brazil"]
@@ -1122,6 +1123,9 @@ enabled = false
 
 [singles.label_check]
 enabled = false            # waits for pmg's yes
+
+[singles.variants]
+picture_disc = false       # measured on LPs only
 
 [singles.cover]
 straight_thumbs = false    # a 45's label is round: nothing to straighten (saves model calls after pricing)
