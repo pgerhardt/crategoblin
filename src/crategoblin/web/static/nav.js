@@ -260,6 +260,8 @@
   // the iPhone app's web view drops a link that wants a new page (target=_blank): there it
   // opens in place, and a swipe from the left edge comes back
   var inApp = /iPhone|iPad/.test(navigator.userAgent) && !/Safari\//.test(navigator.userAgent) && !navigator.standalone;
+  // it hides the page's tab bar for its own: what keeps clear of the bar then keeps clear of nothing
+  if (inApp) document.documentElement.style.setProperty("--tabs", "0px");
   document.addEventListener("click", function (e) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     var a = e.target.closest && e.target.closest("a[href]");
