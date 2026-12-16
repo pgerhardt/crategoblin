@@ -323,6 +323,10 @@ def cmd_identify(args: argparse.Namespace) -> int:
         for e in preds:
             if e.get("handwriting"):  # nor may the paid model name it from the writing
                 handwriting.take_back(e)
+    if use_vlm and (cfg["formats"].get("else") if cfg.get("formats") else None):
+        from crategoblin.identify import twelve
+
+        print(f"{twelve.mark(con, preds, cfg['formats'])} 12-inch singles named", flush=True)
     if warmer:  # the one in flight is waited for after the names are written
         warmer.halt()
     if cfg["identify"].get("printed_catno"):

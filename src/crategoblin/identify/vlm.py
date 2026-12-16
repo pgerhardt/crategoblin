@@ -861,6 +861,35 @@ def two_part_title(d: dict, c: catalog.Candidate) -> bool:
     return set(read) < set(title) <= {*read, *more}
 
 
+_ONE_WAY = {"vol": "volume", "no": "number", "pt": "part", "i": "1", "ii": "2", "iii": "3",
+            "iv": "4", "v": "5", "vi": "6", "one": "1", "two": "2", "three": "3"}
+
+
+def spelled_alike(d: dict, artist: str | None, title: str | None) -> bool:
+    """The act and title read are these, letter for letter but for how a number, "Volume" or a
+    compound is written ("Addictions Vol. 1" / "Addictions Volume I", "Blue Grass Festival" /
+    "Bluegrass Festival"), the act's name in the title, or the rest of a long title after
+    " / ". Nothing close counts: "Eva" is not "Eve", nor "The Best" "Best"."""
+    def plain(s: str, act: str) -> str:
+        words = _fold(re.sub(r"(?i)['\u2019]s\b", "", s)).split()
+        mine = _fold(act).split()
+        for n in range(len(words) - len(mine) + 1):
+            if mine and words[n:n + len(mine)] == mine and len(words) > len(mine):
+                words = words[:n] + words[n + len(mine):]
+                break
+        return "".join(_ONE_WAY.get(w, w) for w in words)
+
+    who, act = re.sub(r"(?i)['\u2019]s\b", "", str(d.get("artist") or "")), str(artist or "")
+    read = plain(str(d.get("title") or ""), act)
+    if len(read) < 4 or not _fold(who) or read == _fold(act).replace(" ", ""):
+        return False
+    a, b = set(_fold(who).split()) - _FILLER, set(_fold(act).split()) - _FILLER
+    if not a or not b or not (a <= b or b <= a):
+        return False
+    first = (title or "").split(" / ")[0]
+    return read in {plain(title or "", act), plain(first, act)}
+
+
 def title_fits(d: dict, c: catalog.Candidate, min_ratio: float, sides: bool = False) -> bool:
     """A pick must agree with the title the model read, if it read one. Small models pick
     another album by the same artist when the right one is not listed, so this is strict:
@@ -1054,7 +1083,12 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
             other = bool(held) and not any(same_song(h, named) for h in held)
             if readable(d) and (other or not title_fits(d, named,
                                                         cfg.get("min_title_ratio", 0))):
+                if cfg.get("spelled_alike") and not other and spelled_alike(
+                        d, named.artist, named.title):
+                    continue
                 e["ocr_overruled"] = named.text
+                e["overruled"] = {k: e.get(k) for k in (
+                    "artist", "title", "year", "master_id", "release_id") if e.get(k)}
                 for k in ("artist", "title", "year", "method", "master_id", "release_id"):
                     e.pop(k, None)
     todo = [e for e in entries if e.get("crop") and not e.get("method")]

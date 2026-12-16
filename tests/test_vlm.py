@@ -528,3 +528,19 @@ def test_a_title_printed_in_two_places_fits():
     assert not vlm.two_part_title({**d, "other_text": "one two three four five six seven eight "
                                    "nine ten an original cast recording"},
                                   rec("Brigadoon - An Original Cast Recording"))
+
+
+@pytest.mark.parametrize("read, record, same", [
+    (("Robert Palmer", "Addictions Vol. 1"), ("Robert Palmer", "Addictions Volume I"), True),
+    (("BILL MONROE'S", "Bluegrass Festival"), ("Bill Monroe", "Bill Monroe's Blue Grass Festival"), True),
+    (("Anna Moffo / Leopold Stokowski", "Songs of the Auvergne"),
+     ("Joseph Canteloube - Anna Moffo, Leopold Stokowski, The American Symphony Orchestra",
+      "Songs Of The Auvergne / Bachianas Brasileiras No. 5 / Vocalise"), True),
+    (("Robert Palmer", "Addictions Vol. 2"), ("Robert Palmer", "Addictions Volume I"), False),
+    (("The Alan Parsons Project", "Eve"), ("The Alan Parsons Project", "Eva"), False),
+    (("Stephen Stills", "Manassas"), ("Stephen Stills / Manassas", "Down The Road"), False),
+    (("Ray Price", "Talk To Your Heart"), ("Ray Price", "Ray Price Sings To Your Heart"), False),
+    (("", "Addictions Volume 1"), ("Robert Palmer", "Addictions Volume 1"), False),
+    (("Lynn Anderson", "Greatest Hits"), ("Vikki Carr", "Greatest Hits"), False)])
+def test_a_name_spelled_another_way_is_the_same_name(read, record, same):
+    assert vlm.spelled_alike({"artist": read[0], "title": read[1]}, *record) is same
