@@ -205,6 +205,7 @@ hits_need_artist = true  # "Greatest Hits" by an act the cover's text never name
 one_word_needs_title = true  # one word read, no title: the record's title must be on the cover too
 title_only_label = true  # only a title read: a label read too must be one the record came out on
 min_title_ratio = 85     # a picked record's title must match the title read this well
+two_part_title = true     # ... or the rest of the record's title was read beside it ("Brigadoon" + "An Original Cast Recording")
 min_artist_ratio = 85    # ... and its artist the artist read (compilations exempt) ...
 min_artist_name_len = 5  # ... or share one name this long ("Steve & Eydie" / "Steve Lawrence")
 spelled_share = 0.85      # ... or nearly every word of its credit and title (this share) is in what was read
@@ -996,6 +997,7 @@ label_number = true    # search with the number the label close-ups agreed on, n
 unsure_rivals = false  # a label names one side of two: part of the filed title is normal
 
 [singles.vlm]
+two_part_title = false    # not measured on labels
 printed_numbers = true    # still unnamed: a number and a title on the label (ED 2124: The Glenn Miller Story EP)
 prompt = "label"           # read the centre label: artist, A-side title, label, catalog number
 catno_first = true         # look the catalog number up first (catalog.by_catno), then artist + title

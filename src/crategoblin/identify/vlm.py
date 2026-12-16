@@ -779,7 +779,8 @@ def passes_gates(d: dict, c: catalog.Candidate, cfg: dict) -> bool:
     is spelled out whole on the cover (spelled_out)."""
     if cfg.get("one_word_needs_title") and (_one_word(d, c) or album_unsaid(d, c)):
         return False
-    return (title_fits(d, c, cfg.get("min_title_ratio", 0), cfg.get("split_sides", False))
+    return ((title_fits(d, c, cfg.get("min_title_ratio", 0), cfg.get("split_sides", False))
+             or (cfg.get("two_part_title") and two_part_title(d, c)))
             and artist_fits(
             d, c, cfg.get("min_artist_ratio", 0), cfg.get("min_artist_name_len", 5)))
 
@@ -844,6 +845,20 @@ def edition_differs(read: str | None, title: str | None) -> bool:
     """One title carries a volume or number that the other does not."""
     a, b = (sorted(_EDITION.findall(_fold(t or "").replace("volume", "vol"))) for t in (read, title))
     return a != b
+
+
+def two_part_title(d: dict, c: catalog.Candidate) -> bool:
+    """The sleeve prints the record's title in two places, and the model read the second as
+    other text: "BRIGADOON" and "AN ORIGINAL CAST RECORDING". Every word of the record's title
+    is in the two, and every word of the title read is in the record's. A long other text (a
+    track list) holds too many words to say anything. Nor is a title enough with no act read:
+    "Purpose", "A Contemporary Musical for Youth" is two groups' record."""
+    read, more = _fold(str(d.get("title") or "")).split(), _fold(
+        str(d.get("other_text") or "")).split()
+    title = _fold(c.title or "").split()
+    if not _fold(str(d.get("artist") or "")) or not set(read) - _FILLER or not 2 <= len(more) <= 12:
+        return False
+    return set(read) < set(title) <= {*read, *more}
 
 
 def title_fits(d: dict, c: catalog.Candidate, min_ratio: float, sides: bool = False) -> bool:
