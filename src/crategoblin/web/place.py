@@ -33,13 +33,15 @@ def how_far(n: int, of: int) -> str:
             "about three quarters of the way back" if f < 0.87 else "near the back")
 
 
-def annotate(recs: list[dict], job_id: str, kind: str | None, sides: int = 2) -> list[dict]:
-    """Put `spot` on each record of one finished crate: its place among them."""
+def annotate(recs: list[dict], job_id: str, kind: str | None, sides: int = 2,
+             unread=lambda r: False) -> list[dict]:
+    """Put `spot` on each record of one finished crate: its place among them. `unread` says of
+    which rows only the artist was read (web.unread)."""
     order = sorted((r for r in recs if r.get("t") is not None), key=lambda r: r["t"])
     if not order:
         return recs
     stack, m, first = kind == "45", len(order), order[0]
-    names = [name_of(r) for r in order]
+    names = [f"{r['artist']}, album not read" if unread(r) else name_of(r) for r in order]
     pic = next((r["crop"] for r in order[:1] if r.get("crop")), "")
     for i, r in enumerate(order):
         r["spot"] = {

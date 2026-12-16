@@ -618,8 +618,9 @@ def extras(store: Store) -> Callable[[Job], None]:
 
     def run(job: Job) -> None:
         run_dir = store.run_dir(job.id)
-        labels = ["onlabel"] if getattr(job, "kind", "lp") == "45" else []
-        for step in ("bins", "covercheck", "storenotes", *labels, "likely", "keepers", "variants", "art"):
+        front = [] if getattr(job, "kind", "lp") == "45" else ["behind"]
+        labels = ["labelcheck", "onlabel"] if getattr(job, "kind", "lp") == "45" else []
+        for step in ("bins", *front, "covercheck", "storenotes", *labels, "likely", "keepers", "variants", "art"):
             subprocess.run([sys.executable, "-m", "crategoblin.cli", step, str(run_dir)],
                            env=job_env(job),
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)

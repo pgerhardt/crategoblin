@@ -21,6 +21,7 @@ from crategoblin.price import art, gems, keeper, sets, shiny
 from crategoblin.price import wanted as most_wanted
 from crategoblin.web import bought, by_artist, market, place, stores, upside, verdicts
 from crategoblin.web.push import alert_for, rank, wanted
+from crategoblin.web.unread import Unread
 from crategoblin.web.visits import Visit
 from crategoblin.web.words import W
 
@@ -145,6 +146,7 @@ def held_near(recs: list[dict]) -> None:
 class Flow:
     def __init__(self, cfg, store, visits, places, push, pages, job_or_404, worker):
         self.web, self.store, self.visits = cfg["web"], store, visits
+        self.unread = Unread(self.web)  # only the artist read: the album is a "maybe"
         self.places, self.push, self.pages = places, push, pages
         self.job_or_404, self.worker = job_or_404, worker
         self.min_tier = (cfg.get("push") or {}).get("min_tier", "gold")
@@ -605,7 +607,7 @@ class Flow:
             recs = self.fixed(owner, job, verdicts.apply(recs, rated))
             held_near(recs)
             if job.status == "done":  # a live crate has no places yet
-                place.annotate(recs, job.id, job.kind)
+                place.annotate(recs, job.id, job.kind, unread=self.unread)
             for r in self.notable(job, self.shiny.annotate(most_wanted.annotate(recs, self.mw))):
                 b = mine.get((job.id, verdicts.rkey(r)))
                 if bought is not None and bool(b) != bought:

@@ -347,11 +347,39 @@ features = 3000             # points looked for in each
 ratio = 0.75                # a point counts when its best match is this much nearer than the next
 points = 20                 # points that must agree on one flat cover
 spread = 0.02               # share of the cover they must span (a logo alone spans less)
+reach = 0.35                # ... this far down the picture: a cover behind shows only along the top
 lead = 2.0                  # ... and this many times the next best cover's points
 alone_points = 60           # the name read, this clear: the act's other albums are not looked at
 text_matches = 4            # closest text matches compared
 albums = 15                 # albums of the act compared, title read first, then most pressed
-most = 22                   # covers compared per record
+title_matches = 5           # closest by a title read, whoever it is filed under
+most = 30                   # covers compared per record
+workers = 4
+
+[behind]  # a record or divider behind, read in place of the one looked at (identify/behind.py, docs/behind-2026-12-16.md)
+enabled = true
+letters = 6                 # words shorter than this do not count
+alike = 85                  # nearly the same words (rapidfuzz ratio)
+pictures = 4                # words in this many pictures ...
+seconds = 12                # ... this far apart ...
+records = 3                 # ... with this many different things read below them: they stand behind
+later = 3                   # ... and are still there this much later, over another record
+cut = [0.08, 0.65]          # share of the picture cut off from the top: less, or more, is not tried
+join = 10                   # seconds: the same record beside it, not a second copy
+
+[label_check]  # which pressing a 45 is, by its label (identify/labelcheck.py, docs/label-match-2026-12-15.md)
+enabled = false             # LPs: settles 1 of 102, left off; 45s: [singles.label_check]
+dir = "data/pressing-labels" # Discogs' pictures of each entry compared, fetched and read once
+side = 700                  # px of a catalog picture
+photo_side = 1600           # px of the camera's picture
+features = 4000             # points looked for in a catalog picture ...
+photo_features = 6000       # ... and in the camera's
+points = 60                 # points of the label that must land on the photo
+spread = 0.25               # share of the catalog picture they must span
+lead = 1.8                  # ... and this many times any other entry's
+alike = 0.5                 # entries whose own pictures share more than this of those points look alike: open
+most = 14                   # more entries than this are not compared
+home = "US"                 # of many entries, this country's
 workers = 4
 
 [cover]  # `cg covers`: list thumbnails straightened from the cover's corners (display only)
@@ -379,6 +407,7 @@ max_upload_mb = 4000
 poll_seconds = 2           # how often the progress view refreshes
 use_vlm = true             # identify with the local vision model
 use_claude = true          # Claude fallback, under [budget] max_usd_per_video
+album_unread = false       # only the artist read: "Album not read", the guess as "maybe" (web/unread.py)
 stream = true              # straighten covers while prices are fetched (they need only the names)
 front_px = 216            # a crate's front record beside each row: the whole frame, longest side
 front_big_px = 1000       # ... and tapped
@@ -1072,6 +1101,15 @@ artist_fit = 0.45          # a label's other name is often the writer ("Judy Gar
 
 [singles.two_pass]
 top = 5                    # most singles are under $1: look up in full only those that could reach the top 5 (or Flip)
+
+[singles.cover_check]  # a label shares its design with every single of the company: 2 of 3 changes wrong
+enabled = false
+
+[singles.behind]  # a stack lies flat: nothing stands behind
+enabled = false
+
+[singles.label_check]
+enabled = false            # waits for pmg's yes
 
 [singles.cover]
 straight_thumbs = false    # a 45's label is round: nothing to straighten (saves model calls after pricing)

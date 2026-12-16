@@ -17,7 +17,7 @@
 {% for r in best %}
 <div class="rec"><div class="sum">
   {% if r.crop %}<img class="th" src="/jobs/{{ job.id }}/thumb/{{ r.crop }}" alt="" width="48" height="48">{% else %}<span class="th"></span>{% endif %}
-  <span class="names"><span class="title">{{ r.title or w.unnamed }}</span><span class="artist">{{ r.artist }}</span></span>
+  <span class="names"><span class="title">{{ w.album_unread if unread(r) else r.title or w.unnamed }}</span><span class="artist">{{ r.artist }}{% if unread(r) %} · {{ w.maybe_album }} “{{ r.title }}”{% endif %}</span></span>
   <span class="right">{{ r|price }}{% if r.quest %}<span class="badge quest">QUEST</span>{% elif r.flip %}<span class="badge flip">FLIP</span>{% endif %}</span>
 </div></div>
 {% endfor %}

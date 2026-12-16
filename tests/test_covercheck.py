@@ -7,6 +7,7 @@ import cv2
 import numpy as np
 import pytest
 
+from crategoblin import config
 from crategoblin.identify import covercheck as cc
 
 CFG = {"points": 20, "spread": 0.02, "lead": 2.0, "albums": 5}
@@ -172,3 +173,37 @@ def test_a_row_the_owner_ruled_on_is_left_alone(tmp_path, catalog):
 def test_a_matched_cover_leaves_no_doubt_about_the_name():
     from crategoblin.price.confidence import confidence
     assert confidence({"cover_ok": 80, "method": "vlm"}, 1, {"penalty": {}}) == (1.0, [])
+
+
+def test_a_cover_that_shows_only_along_the_top_is_the_record_behind():
+    assert not cc.sure(cc.Match(27, .16, True, .17, .32), {})
+    assert cc.sure(cc.Match(27, .16, True, .17, .43), {})
+
+
+def test_singles_are_left_to_their_labels():
+    cfg = config.load()
+    assert not config.for_kind({**cfg, "cover_check": {**cfg["cover_check"], "enabled": True}},
+                               "45")["cover_check"]["enabled"]
+
+
+def test_a_row_without_its_own_reading_is_compared_by_the_name_it_shows(tmp_path, catalog):
+    run = crate(tmp_path, 2)
+    (run / "predictions_vlm.json").write_text("[]")  # kept from an earlier reading
+    row = json.loads((run / "ranked.json").read_text())[0]
+    (run / "ranked.json").write_text(json.dumps([{**row, "kind": "read", "id": None}]))
+    assert settle(run, catalog, tmp_path, Discogs())[0]["master_id"] == 2
+
+
+def test_a_title_read_is_looked_up_whoever_it_is_filed_under(monkeypatch):
+    from crategoblin.identify import catalog
+
+    found = catalog.Candidate("master", 7, "Dick Example", "Long Road Home", 1974, 90.0)
+    monkeypatch.setattr(catalog, "search", lambda con, q, *a: [found] if q == "Long Road Home"
+                        else [])
+    monkeypatch.setattr(catalog, "by_catno", lambda con, n, *a: [catalog.Candidate(
+        "release", 9, "Two Guitars", "Side By Side", 1976, 100.0)] if n == "APL1-1167" else [])
+    monkeypatch.setattr(cc, "albums", lambda *a: [])
+    e = {"claude_read": {"artist": "Richard Example", "title": "Long Road Home"},
+         "ocr_text": "RCA | STEREO APL1-1167"}
+    assert [c[:2] for c in cc.candidates(None, e, {"LP"}, {})] == [("master", "7"),
+                                                                  ("release", "9")]

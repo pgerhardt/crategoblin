@@ -273,6 +273,11 @@ def cmd_identify(args: argparse.Namespace) -> int:
         if early:
             early.join()
         preds = vlm.identify_run(run, con, vcfg, preds)
+        if (cfg.get("behind") or {}).get("enabled"):  # read again under what stands behind
+            from crategoblin.identify import behind
+
+            behind.look_again(run, con, preds, ocr._load_cache(run / ocr.CACHE_NAME),
+                              cfg["behind"], {**cfg["identify"], **retitle}, vcfg)
         if warmer:
             warmer.add(preds)
         if vcfg.get("sleeve"):  # 45s: loose, plain sleeve or picture sleeve (identify/sleeve.py)
@@ -632,9 +637,7 @@ def cmd_covercheck(args: argparse.Namespace) -> int:
     """Compare each unsure record's picture with Discogs' cover of it and of the act's other
     albums (identify/covercheck.py); the ones a cover settles are priced again and go back
     into ranked.json as sure. Nothing the owner ruled on changes."""
-    import shutil
-
-    from crategoblin.identify import catalog, covercheck, storenote
+    from crategoblin.identify import catalog, covercheck
     from crategoblin.identify.claude import load_env
     from crategoblin.price import art, discogs
 
@@ -652,21 +655,105 @@ def cmd_covercheck(args: argparse.Namespace) -> int:
                                 art.http_fetch, log=lambda s: print(s, flush=True))
     if not settled:
         return 0
-    tmp = run / "cover_rank"  # priced apart, like a live batch
+    rc, priced = _price_apart(run, settled)
+    if rc == 0:
+        n = covercheck.put_back(run, priced, settled)
+        covercheck.remember(run, settled)
+        print(f"cover check: {n} records made sure")
+    return rc
+
+
+def cmd_behind(args: argparse.Namespace) -> int:
+    """A finished live crate: the rows read from a record or divider that stands behind the one
+    looked at are read again below it (identify/behind.py) and priced again. A live batch is too
+    few pictures to tell what stays in view. Nothing the owner ruled on changes."""
+    from crategoblin.identify import behind, catalog, covercheck, handwriting, ocr
+
+    cfg, run = config.load(), Path(args.run_dir)
+    bcfg = cfg.get("behind") or {}
+    if not bcfg.get("enabled"):
+        print("behind: off")
+        return 0
+    recs, keep = json.loads((run / "ranked.json").read_text()), covercheck.ruled(run)
+    rows = {r["crop"]: f"{float(r['t']):.1f}" for r in recs if r.get("crop")}
+    lines: dict = {}
+    for f in (run / ocr.CACHE_NAME, *sorted((run.parent / "live").glob(
+            f"b[0-9]*/{ocr.CACHE_NAME}"))):
+        if f.exists():
+            lines.update(ocr._load_cache(f))
+    con = catalog.connect(ROOT / cfg["catalog"]["db_path"], cfg["formats"]["allowed"])
+    vcfg = {**cfg["vlm"], "retitle_ratio": cfg["catalog"]["retitle_ratio"],
+            "answer_cache": str(ROOT / cfg["vlm"]["answer_cache"])}
+    preds = sorted(covercheck.predictions(run).values(), key=lambda e: float(e.get("t") or 0))
+    found = behind.look_again(run, con, preds, lines, bcfg, cfg["identify"], vcfg,
+                              only={c for c, k in rows.items() if k not in keep})
+    if found and cfg["identify"].get("handwriting"):  # a name the shop's note gave: to check
+        handwriting.mark(run, con, found, vcfg, cfg["identify"].get("handwriting_min_records", 20))
+    found = [{**{k: v for k, v in e.items() if k != "unnamed"}, "row": rows[e["crop"]],
+              "join": float(bcfg.get("join", 10))}
+             for e in found if e.get("master_id") or e.get("release_id")]
+    if not found:
+        return 0
+    rc, priced = _price_apart(run, found)
+    if rc == 0:
+        n = covercheck.put_back(run, priced, found)
+        covercheck.remember(run, found)
+        print(f"behind: {n} rows changed")
+    return rc
+
+
+def _price_apart(run: Path, preds: list[dict]) -> tuple[int, list[dict]]:
+    """(exit code, rows) of a few predictions priced by themselves, like a live batch."""
+    import shutil
+
+    from crategoblin.identify import storenote
+
+    tmp = run / "apart_rank"
     shutil.rmtree(tmp, ignore_errors=True)
     tmp.mkdir()
-    (tmp / "predictions_vlm.json").write_text(json.dumps(settled, indent=1))
+    (tmp / "predictions_vlm.json").write_text(json.dumps(preds, indent=1))
     if (run / storenote.FILE).exists():
         shutil.copy(run / storenote.FILE, tmp / storenote.FILE)
-    for e in settled:
+    for e in preds:
         shutil.copy(run / e["crop"], tmp / e["crop"])
     rc = cmd_rank(argparse.Namespace(run_dir=str(tmp), predictions=None, details=False,
                                      no_liquidity=False, no_guard=False, limit=None, video=None))
-    if rc == 0:
-        n = covercheck.put_back(run, json.loads((tmp / "ranked.json").read_text()), settled)
-        covercheck.remember(run, settled)
-        print(f"cover check: {n} records made sure")
+    rows = json.loads((tmp / "ranked.json").read_text()) if rc == 0 else []
     shutil.rmtree(tmp, ignore_errors=True)
+    return rc, rows
+
+
+def cmd_labelcheck(args: argparse.Namespace) -> int:
+    """Which of several pressings a 45 is, by its label beside Discogs' pictures of each
+    (identify/labelcheck.py); a pressing that changes is priced again. Nothing the owner ruled
+    on changes."""
+    from crategoblin.identify import catalog, covercheck, labelcheck, ocr
+    from crategoblin.identify.claude import load_env
+    from crategoblin.price import art, discogs
+
+    cfg, run = config.load(), Path(args.run_dir)
+    lcfg = cfg.get("label_check") or {}
+    if not lcfg.get("enabled"):
+        covercheck.save(run / labelcheck.FILE, {})
+        print("label check: off")
+        return 0
+    load_env(ROOT / ".env")
+    engine: list = []
+
+    def read(pic: Path) -> list[dict]:
+        if not engine:
+            engine.append(ocr.rapidocr_engine(True, 0))
+        return engine[0](pic)
+
+    client = discogs.Client(cfg["discogs"], ROOT / cfg["discogs"]["cache_dir"])
+    labels = labelcheck.Labels(client, ROOT / lcfg["dir"], lcfg, art.http_fetch, read)
+    con = catalog.connect(ROOT / cfg["catalog"]["db_path"], cfg["formats"]["allowed"])
+    changed = labelcheck.run(run, con, labels, lcfg, log=lambda s: print(s, flush=True))
+    if not changed:
+        return 0
+    rc, priced = _price_apart(run, changed)
+    if rc == 0:
+        print(f"label check: {labelcheck.put_back(run, priced, changed)} pressings changed")
     return rc
 
 
@@ -1256,6 +1343,13 @@ def main(argv: list[str] | None = None) -> int:
     vc = sub.add_parser("covercheck", help="settle unsure names by their cover (after rank)")
     vc.add_argument("run_dir")
     vc.set_defaults(fn=cmd_covercheck)
+
+    bh = sub.add_parser("behind", help="read again what was read off a record standing behind")
+    bh.add_argument("run_dir")
+    bh.set_defaults(fn=cmd_behind)
+    lc = sub.add_parser("labelcheck", help="which pressing a 45 is, by its label (after rank)")
+    lc.add_argument("run_dir")
+    lc.set_defaults(fn=cmd_labelcheck)
 
     bn = sub.add_parser("bins", help="the section on the bin's divider, as the crate's name")
     bn.add_argument("run_dirs", nargs="+")
