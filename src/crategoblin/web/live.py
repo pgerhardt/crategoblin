@@ -181,6 +181,7 @@ class Live:
         self._wake = threading.Event()
         self._to_price = threading.Event()
         self._extras = threading.Lock()
+        self._unfolded: set[str] = set()  # crates whose first extras (names) still wait
         self._stop = threading.Event()
         self.threads: list[threading.Thread] = []
 
@@ -629,6 +630,8 @@ class Live:
             self._start_after(job)
 
     def _start_after(self, job: Job) -> None:
+        if getattr(self.after, "first", None):
+            self._unfolded.add(job.id)
         threading.Thread(target=self._after, args=(job,), daemon=True,
                          name="cg-live-after").start()
 
@@ -638,10 +641,22 @@ class Live:
         while self.busy():
             if self._stop.wait(5.0):
                 return  # still due: the next start picks it up
+        first, rest = getattr(self.after, "first", None), getattr(self.after, "rest", self.after)
+        if first:  # every crate's names before any crate's cover checks (8 minutes a crate)
+            with self._extras:
+                if self._stop.is_set():
+                    return
+                try:
+                    first(job)
+                finally:
+                    self._unfolded.discard(job.id)
+            while self._unfolded:
+                if self._stop.wait(1.0):
+                    return
         with self._extras:  # one crate's at a time
             if self._stop.is_set():
                 return
-            self.after(job)
+            rest(job)
             (self.dir(job.id) / "extras_due").unlink(missing_ok=True)
 
     def start(self) -> None:
@@ -699,12 +714,22 @@ def extras(store: Store) -> Callable[[Job], None]:
     and catalog cover art, as for a video."""
     from crategoblin.web.worker import job_env
 
-    def run(job: Job) -> None:
-        run_dir = store.run_dir(job.id)
-        front = [] if getattr(job, "kind", "lp") == "45" else ["behind"]
-        labels = ["labelprint", "labelcheck", "onlabel"] if getattr(job, "kind", "lp") == "45" else []
-        for step in ("bins", *front, "covercheck", "storenotes", *labels, "likely", "keepers", "variants", "art"):
-            subprocess.run([sys.executable, "-m", "crategoblin.cli", step, str(run_dir)],
-                           env=job_env(job),
+    def steps(job: Job, names: list[str]) -> None:
+        for step in names:
+            subprocess.run([sys.executable, "-m", "crategoblin.cli", step,
+                            str(store.run_dir(job.id))], env=job_env(job),
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+
+    def first(job: Job) -> None:  # half a minute: the dividers, and names for rows without
+        steps(job, ["bins"] if getattr(job, "kind", "lp") == "45" else ["bins", "behind"])
+
+    def rest(job: Job) -> None:
+        labels = (["labelprint", "labelcheck", "onlabel"]
+                  if getattr(job, "kind", "lp") == "45" else [])
+        steps(job, ["covercheck", "storenotes", *labels, "likely", "keepers", "variants", "art"])
+
+    def run(job: Job) -> None:
+        first(job)
+        rest(job)
+    run.first, run.rest = first, rest
     return run

@@ -479,6 +479,28 @@ def test_extras_cut_off_by_a_restart_run_at_the_next_start(tmp_path):
     assert ran == [job] and not due.exists()
 
 
+def test_every_crates_names_come_before_any_crates_cover_checks(tmp_path):
+    app, c, _ = make(tmp_path)
+    live, ran = app.state.live, []
+    jobs = [c.post("/api/live/crates", content=b"{}").json()["id"] for _ in range(3)]
+    for j in jobs:
+        live.store.update(j, status="done")
+        (live.dir(j) / "extras_due").touch()
+
+    def both(job):
+        raise AssertionError("the two parts run apart")
+
+    both.first = lambda j: (time.sleep(0.02), ran.append("first"))
+    both.rest = lambda j: ran.append("rest")
+    live.after, live.runners = both, []
+    live.start()
+    for _ in range(400):
+        if len(ran) == 6:
+            break
+        time.sleep(0.02)
+    assert ran == ["first"] * 3 + ["rest"] * 3
+
+
 def test_a_piece_bigger_than_the_advertised_size_is_still_taken(tmp_path):
     """An app build from before the pieces got smaller sends the old size."""
     cfg = {**CFG, "web": {**CFG["web"], "max_upload_mb": 50},
