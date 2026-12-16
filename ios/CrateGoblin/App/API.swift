@@ -55,6 +55,8 @@ struct CrateRecord: Decodable, Identifiable, Equatable {
     let thumb: String
     let url: String
     let own: String?   // "You own this" / "You own this album" / "" (newer boxes)
+    let seq: Int?        // the still it was named from (newer boxes)
+    let checking: Bool?  // a possible find still being checked (newer boxes)
 }
 
 struct CrateState: Decodable {
@@ -69,6 +71,8 @@ struct CrateState: Decodable {
     let url: String
     let first_still: String?      // the crate's first still, small (server path; "" until one)
     let first_still_big: String?  // the same, large
+    struct Want: Decodable { let seq: Int; let why: String? }
+    let want: [Want]?             // records the box wants a second picture of
 }
 
 struct VideoOffset: Decodable {

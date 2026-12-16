@@ -345,7 +345,7 @@ def fill(rows: list[dict], preds: list[dict], found: dict) -> int:
             by.setdefault(k, {}).update(e["store"])
     for r in rows:
         mine = {**by.get(f"{float(r['t']):.1f}", {}), **by.get((r.get("kind"), str(r.get("id"))), {})}
-        crops = [*mine, *([r["crop"]] if r.get("crop") else [])]
+        crops = [*mine, *filter(None, (r.get("crop"), r.get("alt_crop")))]
         r.update(settle(found, crops, r.get("title") or ""))
     return sum(r["store_price"] is not None for r in rows)
 

@@ -479,6 +479,13 @@ rough_first = true         # every record gets a quick price first (one Discogs 
                            # ones, possible finds ahead (docs/store-replay-2026-12-16.md); false: in turn
 check_first = true         # a possible find has its cover compared and the shop's note read before it is
                            # shown as one, not after the crate has closed
+near_find = 0.7            # of the full prices, possible finds come first, then rows whose quick price is
+                           # this share of a find's (Steely Dan's Gold: $7 at first, $10.75 in full)
+second_still = true        # ask the phone for its spare picture of a record whose name or store price
+                           # could not be read (docs/second-picture-2026-12-16.md)
+second_batch = 2           # spares read at a time, by one naming worker at most
+second_wait = 12           # s a filmed-out crate stays open for the spares just asked for
+cut_edge = 0.01            # print this close to the picture's edge is cut off there
 same_seconds = 4.0         # the same album named again this close in time is the same cover
 close_minutes = 30         # a crate with no still this long is over (the app closed mid-crate)
 auto_redo = false          # the full video runs by itself when it arrives. Off since 2026-12-15: rows change

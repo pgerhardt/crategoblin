@@ -162,9 +162,15 @@ final class LiveSession: NSObject, ObservableObject, CLLocationManagerDelegate {
         let file = CrateStore.stillFile(id, cover.seq)
         do {
             try cover.jpeg.write(to: file, options: .atomic)
+            var spare = false
+            if let s = cover.spare {
+                spare = (try? s.write(to: CrateStore.spareFile(id, cover.seq), options: .atomic)) != nil
+            }
             store.update(id) {
-                $0.stills.append(StillItem(seq: cover.seq, t: cover.t,
-                                           sharpness: cover.sharpness, text: text))
+                var item = StillItem(seq: cover.seq, t: cover.t,
+                                     sharpness: cover.sharpness, text: text)
+                item.hasSpare = spare
+                $0.stills.append(item)
             }
         } catch {
             status = "Could not keep a picture: \(error.localizedDescription)"
@@ -192,7 +198,19 @@ final class LiveSession: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
         guard let state = try? await API.shared.crate(sid) else { return }
         records = state.records
-        for r in state.records where r.find && !seenFinds.contains(r.url) {
+        // records the box wants a second picture of: send the spare if there is one
+        let wanted = Set((state.want ?? []).map(\.seq))
+        if !wanted.isEmpty {
+            store.update(id) { c in
+                for i in c.stills.indices where wanted.contains(c.stills[i].seq)
+                    && c.stills[i].hasSpare == true && c.stills[i].spareWanted != true {
+                    c.stills[i].spareWanted = true
+                }
+            }
+            uploader.pump()
+        }
+        // a possible find still being checked is shown quietly; only a confirmed one buzzes
+        for r in state.records where r.find && r.checking != true && !seenFinds.contains(r.url) {
             seenFinds.insert(r.url)
             finds.insert(r, at: 0)
             announce(r)

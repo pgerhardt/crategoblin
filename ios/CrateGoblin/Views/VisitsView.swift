@@ -62,7 +62,9 @@ struct WebPage: UIViewRepresentable {
     var model: WebModel?
 
     /// hides the web app's bottom tab bar inside the app
-    static let css = "nav.tabs{display:none!important} body.tabbed{padding-bottom:0!important}"
+    /// and the page's own back arrow (the app shows Back above the page)
+    static let css = "nav.tabs{display:none!important} body.tabbed{padding-bottom:0!important} "
+        + "header.top a.back{display:none!important}"
 
     @MainActor final class Coordinator: NSObject, WKUIDelegate, WKNavigationDelegate {
         var loaded: URL?

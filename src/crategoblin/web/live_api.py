@@ -6,6 +6,7 @@ online (a service token for the app), or the LAN / Tailscale listener at home.
   POST /api/live/visits/{vid}/end
   POST /api/live/crates                   a new live crate {visit, kind}
   POST /api/live/crates/{id}/stills?seq=&t=&sharp=   one JPEG still (body), once per seq
+  ... &alt=1   a second picture of that record, one the crate's "want" asked for
   POST /api/live/crates/{id}/end?seconds=&stills=   filming stopped; stills = how many in all
   GET  /api/live/crates/{id}              the crate's records so far
   GET  /api/live/crates/{id}/video        bytes of the full video received so far
@@ -137,13 +138,18 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
                 "visit": where[0].id if where else None}
 
     @app.post("/api/live/crates/{job_id}/stills")
-    async def still(request: Request, job_id: str, seq: int, t: float, sharp: float = 0.0):
+    async def still(request: Request, job_id: str, seq: int, t: float, sharp: float = 0.0,
+                    alt: int = 0):
         job = crate_job(request, job_id)
         if not 0 <= seq < 100000 or not 0 <= t < 24 * 3600:
             raise HTTPException(400, "seq or t out of range")
         body = await capped_body(request, max_still)
         if body[:3] != b"\xff\xd8\xff":
             raise HTTPException(415, "JPEG expected")
+        if alt:  # taken whether it is still needed or not: the phone sends it only once
+            if len(live.spares.all(job.id)) >= max_stills:
+                raise HTTPException(413, "too many stills in one crate")
+            return {"ok": True, "new": live.spares.add(job, seq, t, sharp, body)}
         text: list[str] = []
         raw = request.headers.get("X-CG-Text", "")
         if raw:
@@ -184,12 +190,18 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
         recs = sorted(recs, key=lambda r: not is_find(r, flow.min_tier))
         # named, the price still on its way: on top, never a find or an alert yet
         yours = flow.yours(job.owner)  # "You own this", "" when not
-        rows = [{"t": r["t"], "artist": r["artist"], "title": r["title"], "value": None,
+        seqs = {s["crop"]: s["seq"] for s in live._stills(job.id)}
+
+        def seq(r: dict) -> dict:
+            n = seqs.get(r.get("crop"), seqs.get(r.get("alt_crop")))
+            return {} if n is None else {"seq": n}
+        rows = [{**seq(r), "t": r["t"], "artist": r["artist"], "title": r["title"], "value": None,
                  "money": "…", "tier": None, "badge": "", "check": True, "find": False,
                  "thin": False, "thumb": f"/jobs/{job.id}/thumb/{r['crop']}",
                  "url": f"/jobs/{job.id}/results?open={r['kind']}-{r['id']}"} for r in early]
         for r in recs[: int(lcfg.get("list_max", 60))]:
-            rows.append({"t": r.get("t"), "artist": r.get("artist"), "title": r.get("title"),
+            rows.append({**seq(r), **({"checking": True} if r.get("provisional") == "look" else {}),
+                         "t": r.get("t"), "artist": r.get("artist"), "title": r.get("title"),
                          "value": None if r.get("provisional") == "look" else r.get("value"),
                          "money": market.quick(r),
                          "tier": None if r.get("provisional") else r.get("tier"),
@@ -204,6 +216,9 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
                 # the crate's first picture, whole: small for a list, large for a tap ("": none)
                 "first_still": first, "first_still_big": f"{first}?big=1" if first else "",
                 "ended": live.ended(job.id), "records": rows,
+                # records a second picture could help: the phone sends its spare with alt=1
+                **({"want": want} if (want := live.spares.want(job) if job.status == STATUS
+                                      else []) else {}),
                 # failed naming batches (each is retried) and stills given up: never silent
                 "failed": live.failures(job.id),
                 "video": {"received": job.received if job.rerun == "upload" or

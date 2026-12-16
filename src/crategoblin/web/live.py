@@ -17,6 +17,7 @@ Files of a live crate, under the job's folder:
   live/stills.jsonl          one line per still: seq, crop, t, sharpness, phone text
   live/state.json            which stills are named, batches run or still to be priced, failures
   live/ended                 the phone said the crate is over (its length inside)
+  live/spares.jsonl          second pictures the phone was asked for (web/spare.py)
   live/bNNNN/                one batch as `cg identify` / `cg rank` see it
 """
 from __future__ import annotations
@@ -31,6 +32,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from crategoblin.web.spare import ALT, Spares
 from crategoblin.web.store import Job, Store
 
 STATUS = "live"  # a job's status while its stills arrive and are named
@@ -177,6 +179,9 @@ class Live:
         # a record worth this much could be a find: the lowest tier that alerts
         self.hope = float((cfg.get("tiers") or {}).get(
             (cfg.get("push") or {}).get("min_tier", "gold"), 10))
+        # ... and a quick price this near it (a share of it) is worked out before the rest
+        self.near = self.hope * float(self.cfg.get("near_find", 1.0))
+        self.spares = Spares(self, self.cfg)
         self._lock = threading.Lock()
         self._wake = threading.Event()
         self._to_price = threading.Event()
@@ -350,6 +355,7 @@ class Live:
         there was nothing to do. Several workers may call this at once: each takes stills
         no other worker holds."""
         runner = runner or self.runners[0]
+        later: list[tuple[Job, list[dict]]] = []
         for job in self.jobs():
             with self._lock:
                 st = self._state(job.id)
@@ -357,7 +363,11 @@ class Live:
                 held = self._inflight.setdefault(job.id, set())
                 todo = [s for s in self._stills(job.id)
                         if s["seq"] not in done and s["seq"] not in held][: self.batch_max]
-                closing = (not todo and not held and not st.get("unpriced")
+                spares = [s for s in self.spares.all(job.id) if s["seq"] not in done
+                          and s["seq"] not in held] if not todo else []
+                if spares:
+                    later.append((job, spares))
+                closing = (not todo and not held and not spares and not st.get("unpriced")
                            and not self._closed(job.id))
                 if todo:
                     held.update(s["seq"] for s in todo)
@@ -375,13 +385,36 @@ class Live:
                             s["seq"] for s in todo)
                 return True
             if closing and (self.complete(job.id) or self._quiet(job, st)) \
-                    and not job.deleted_at:
+                    and not job.deleted_at and not self.spares.waiting(job.id):
                 with self._lock:  # one worker closes it
                     if self._closed(job.id) or self._inflight.get(job.id):
                         continue
                     (self.dir(job.id) / "closing").touch()
                 self._close(job)
                 return True
+        return self._second(later, runner)
+
+    def _second(self, later: list[tuple[Job, list[dict]]], runner: BatchRunner) -> bool:
+        """Read second pictures: only while no picture of any crate is being read, a few at a
+        time, so the next record finds the other workers free. (2026-12-16: spares read beside
+        first pictures cost those 2 to 4 seconds.)"""
+        for job, spares in later:
+            with self._lock:
+                if any(self._inflight.values()):
+                    return False
+                done = set(self._state(job.id).get("done", []))
+                todo = [s for s in spares if s["seq"] not in done][: self.spares.batch]
+                if not todo:
+                    continue
+                self._inflight.setdefault(job.id, set()).update(s["seq"] for s in todo)
+                n = max(int(self._state(job.id).get("batches", 0)), self._numbered.get(job.id, 0)) + 1
+                self._numbered[job.id] = n
+            try:
+                self._batch(job, todo, n, runner)
+            finally:
+                with self._lock:
+                    self._inflight.get(job.id, set()).difference_update(s["seq"] for s in todo)
+            return True
         return False
 
     def price_step(self, runner: BatchRunner) -> bool:
@@ -396,13 +429,14 @@ class Live:
             waits = [(job, u) for job in jobs for u in self._state(job.id).get("unpriced", [])
                      if (job.id, u["batch"]) not in self._pricing]
             if quick:  # sorted() is stable: the order above holds within each kind
-                waits.sort(key=lambda w: ("rough" in w[1],
-                                          (w[1].get("rough") or 0) < self.hope))
+                waits.sort(key=lambda w: ("rough" in w[1], (w[1].get("rough") or 0) < self.hope,
+                                          (w[1].get("rough") or 0) < self.near))
             if waits:
                 self._pricing.add((waits[0][0].id, waits[0][1]["batch"]))
         for job, u in waits[:1]:
             n, bdir = u["batch"], self.dir(job.id) / f"b{u['batch']:04d}"
-            todo = [s for s in self._stills(job.id) if s["seq"] in set(u["seqs"])]
+            todo = [s for s in [*self._stills(job.id), *self.spares.all(job.id)]
+                    if s["seq"] in set(u["seqs"])]
             t0 = time.time()
             try:
                 if quick and "rough" not in u:
@@ -444,9 +478,11 @@ class Live:
             got = []
         with self._lock:
             self._add_usage(job.id, bdir, again=True)
-            if got:
-                self._write_ranked(job.id, merge(self._ranked(job.id), got,
-                                                 self.same_seconds)[0])
+            have, new = self._ranked(job.id), got
+            if "of" in todo[0]:
+                have, new = self.spares.swap(job.id, todo, got, have)
+            if new:
+                self._write_ranked(job.id, merge(have, new, self.same_seconds)[0])
             st = self._state(job.id)
             for u in st.get("unpriced", []):
                 if u["batch"] == n:
@@ -506,7 +542,7 @@ class Live:
         run = self.store.run_dir(job.id)
         preds = []
         for s in todo:
-            src = run / s["crop"]
+            src = (self.dir(job.id) if "of" in s else run) / s["crop"]
             try:
                 os.link(src, bdir / s["crop"])
             except OSError:
@@ -517,6 +553,14 @@ class Live:
         t0 = time.time()
         try:
             got = runner(job, bdir)
+            spare = "of" in todo[0]
+            if spare and not self.spares.named(job, todo, bdir) and (self.pricers or not got):
+                with self._lock:  # nothing in it for a name: no price to ask for
+                    st = self._state(job.id)
+                    st["done"] = sorted(set(st.get("done", [])) | {s["seq"] for s in todo})
+                    st["batches"] = max(int(st.get("batches", 0)), n)
+                    self._save_state(job.id, st)
+                return
             if self.pricers:
                 with self._lock:
                     st = self._state(job.id)
@@ -552,7 +596,7 @@ class Live:
         st.setdefault("errors", []).append(f"b{n:04d}: {str(e)[:200]}")
         if tries[key] > self.retries:  # give up on these stills; they stay on disk
             st["done"] = sorted(set(st.get("done", [])) | {s["seq"] for s in todo})
-            st["failed"] = st.get("failed", 0) + len(todo)
+            st["failed"] = st.get("failed", 0) + sum(s["seq"] < ALT for s in todo)
             st["unpriced"] = [u for u in st.get("unpriced", []) if u["batch"] != n]
         self._save_state(job.id, st)
         return tries[key]
@@ -564,6 +608,10 @@ class Live:
             mine = {s["crop"] for s in todo}  # their quick prices make room
             have = [r for r in self._ranked(job.id)
                     if not (r.get("provisional") and r.get("crop") in mine)]
+            if "of" in todo[0]:
+                have, got = self.spares.swap(job.id, todo, got, have)
+            else:
+                got = self.spares.settled(self._ranked(job.id), got)
             recs, added = merge(have, got, self.same_seconds)
             self._write_ranked(job.id, recs)
             st = self._state(job.id)
