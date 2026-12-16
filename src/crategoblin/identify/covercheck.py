@@ -30,6 +30,7 @@ class Match:
     area: float = 0.0     # share of the picture that cover fills
     centre: bool = False  # it lies across the middle of the picture
     spread: float = 0.0   # share of the cover those points span (a logo alone spans little)
+    reach: float = 1.0    # how far down the picture they go (1 = its bottom)
 
 
 def features(path: Path, side: int, cfg: dict):
@@ -81,7 +82,8 @@ def match(photo, cover, cfg: dict) -> Match:
     spread = float(cv2.contourArea(cv2.convexHull(src[on]))) / (h * w)
     return Match(points, round(area, 3),
                  any(cv2.pointPolygonTest(box, (pw / 2, ph * y), False) >= 0
-                     for y in (0.35, 0.5, 0.65)), round(spread, 3))
+                     for y in (0.35, 0.5, 0.65)), round(spread, 3),
+                 round(float(np.percentile(dst[on][:, 1], 90)) / ph, 3))
 
 
 def albums(con, artist: str, kinds: set[str], cap: int, read: str = "") -> list[tuple]:
@@ -151,9 +153,11 @@ class Covers:
 
 
 def sure(m: Match, cfg: dict) -> bool:
-    """Enough points on the cover in the middle of the picture."""
+    """Enough points on the cover in the middle of the picture. A cover seen only along the
+    top stands behind the record the picture is of."""
     return (m.points >= int(cfg.get("points", 20)) and m.centre
-            and m.spread >= float(cfg.get("spread", 0.02)))
+            and m.spread >= float(cfg.get("spread", 0.02))
+            and m.reach >= float(cfg.get("reach", 0.35)))
 
 
 def choose(found: list[tuple[Match, tuple]], cfg: dict) -> tuple[Match, tuple] | None:
@@ -285,9 +289,11 @@ def settle(run: Path, con, client, kinds: set[str], cfg: dict, folder: Path,
     preds, covers, out, said = predictions(run), Covers(client, folder, cfg, fetch), [], {}
     for r in doubted(recs, ruled(run)):
         e = preds.get(r["crop"])
-        if e is None or not (run / r["crop"]).is_file():
+        if not (run / r["crop"]).is_file() or (e is None and not r.get("artist")):
             continue
-        e = dict(e)
+        e = dict(e or {"crop": r["crop"], "t": r["t"]})  # a row kept from an earlier reading
+        if r.get("kind") == "read" and not e.get("artist"):  # read, no album found
+            e.update(artist=r.get("artist"), title=r.get("title"))
         if r.get("kind") in ("master", "release"):  # the row's name: the ranking may have set it
             e.update(artist=r["artist"], title=r["title"], master_id=None, release_id=None)
             e[f"{r['kind']}_id"] = int(r["id"])

@@ -347,6 +347,7 @@ features = 3000             # points looked for in each
 ratio = 0.75                # a point counts when its best match is this much nearer than the next
 points = 20                 # points that must agree on one flat cover
 spread = 0.02               # share of the cover they must span (a logo alone spans less)
+reach = 0.35                # ... this far down the picture: a cover behind shows only along the top
 lead = 2.0                  # ... and this many times the next best cover's points
 alone_points = 60           # the name read, this clear: the act's other albums are not looked at
 text_matches = 4            # closest text matches compared
@@ -1072,6 +1073,9 @@ artist_fit = 0.45          # a label's other name is often the writer ("Judy Gar
 
 [singles.two_pass]
 top = 5                    # most singles are under $1: look up in full only those that could reach the top 5 (or Flip)
+
+[singles.cover_check]  # a label shares its design with every single of the company: 2 of 3 changes wrong
+enabled = false
 
 [singles.cover]
 straight_thumbs = false    # a 45's label is round: nothing to straighten (saves model calls after pricing)
