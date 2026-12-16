@@ -405,9 +405,10 @@ def cmd_identify(args: argparse.Namespace) -> int:
     if notes:
         notes.join()
     if not getattr(args, "quick", False):
-        from crategoblin.identify import bins
+        from crategoblin.identify import bins, dividers
 
         bins.write(run, cfg.get("bins") or {})
+        dividers.write(run, cfg.get("bins") or {})
     by = {m: sum(1 for p in preds if p.get("method") == m) for m in ("ocr", "vlm")}
     print(f"named {sum(by.values())}/{len(preds)} crops (ocr {by['ocr']}, vlm {by['vlm']}) "
           f"in {time.time() - t:.1f}s -> {out}")
@@ -759,10 +760,12 @@ def cmd_labelcheck(args: argparse.Namespace) -> int:
 
 def cmd_bins(args: argparse.Namespace) -> int:
     """The section on the bin's divider, for crates without a name (bins.json)."""
-    from crategoblin.identify import bins
+    from crategoblin.identify import bins, dividers
 
+    cfg = config.load().get("bins") or {}
     for d in args.run_dirs:
-        print(f"{d}: {bins.write(Path(d), config.load().get('bins') or {}) or 'no divider'}")
+        print(f"{d}: {bins.write(Path(d), cfg) or 'no divider'}, "
+              f"{len(dividers.write(Path(d), cfg))} pictures of a divider")
     return 0
 
 

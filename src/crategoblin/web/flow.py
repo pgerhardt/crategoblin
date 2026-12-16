@@ -16,7 +16,7 @@ from urllib.parse import parse_qs, urlencode
 from fastapi import HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
-from crategoblin.identify import likely
+from crategoblin.identify import dividers, likely
 from crategoblin.price import art, gems, keeper, sets, shiny
 from crategoblin.price import wanted as most_wanted
 from crategoblin.web import bought, by_artist, market, place, stores, upside, verdicts
@@ -146,6 +146,7 @@ def held_near(recs: list[dict]) -> None:
 class Flow:
     def __init__(self, cfg, store, visits, places, push, pages, job_or_404, worker):
         self.web, self.store, self.visits = cfg["web"], store, visits
+        self.dividers_on = bool(self.web.get("divider_rows"))  # "Divider: Misc", not counted
         self.unread = Unread(self.web)  # only the artist read: the album is a "maybe"
         self.places, self.push, self.pages = places, push, pages
         self.job_or_404, self.worker = job_or_404, worker
@@ -497,10 +498,11 @@ class Flow:
                 return []
         try:
             k, a, g = f.parent / keeper.FILE, f.parent / art.FILE, f.parent / gems.FILE
-            ok = f.parent / likely.FILE
+            ok, dv = f.parent / likely.FILE, f.parent / dividers.FILE
             mtime = (f.stat().st_mtime, k.stat().st_mtime if k.exists() else 0,
                      a.stat().st_mtime if a.exists() else 0, g.stat().st_mtime if g.exists() else 0,
-                     ok.stat().st_mtime if ok.exists() else 0)
+                     ok.stat().st_mtime if ok.exists() else 0,
+                     dv.stat().st_mtime if dv.exists() else 0)
         except OSError:
             return []
         with self._lock:
@@ -513,6 +515,7 @@ class Flow:
             return []
         gems.merge(recs, f.parent)
         likely.merge(recs, f.parent)
+        dividers.annotate(f.parent, recs, self.dividers_on)
         most_wanted.annotate(art.merge(keeper.merge(recs, f.parent), f.parent), self.mw)
         self.shiny.annotate(recs)
         market.annotate(recs, self.thin_listings, self.few_owners)
@@ -527,7 +530,7 @@ class Flow:
                 "progress": progress(c.job, self.idle(c.job), pause),
                 "paused": c.job.status == "uploading" and self.idle(c.job) > pause,
                 "done": c.job.status == "done",
-                "records": len(recs), "check": sum(bool(r.get("check")) for r in recs)}
+                "records": sum("divider" not in r for r in recs), "check": sum(bool(r.get("check")) for r in recs)}
 
     def visit_rows(self, v: Visit) -> list[dict]:
         return [self.crate_row(c) for c in self.visits.crates(v.id)]
@@ -570,7 +573,8 @@ class Flow:
         rows = self.sightings(owner, crates, history=True)
         key = SORT_KEY.get(sort, "value")
         key = "rank_value" if key == "value" else key
-        rows.sort(key=lambda x: (not x["r"].get("title"),  # seen, not named: at the bottom
+        rows.sort(key=lambda x: ("divider" in x["r"],  # a bin divider last, seen but not named above
+                                 not x["r"].get("title"),
                                  -(x["r"].get(key) or 0), x["n"], x["r"].get("t") or 0))
         sure, check = rows, []  # unsure names in the one list, marked (see sightings)
         new = sum(bool(x["r"].get("new_here")) for x in rows)

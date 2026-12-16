@@ -4,7 +4,7 @@
 <details class="rec" id="{{ r.kind }}-{{ r.id }}"{% if open_id == r.kind ~ "-" ~ r.id %} open{% endif %}{% if not r.check and r.kind != "read" and r.artist and r.title %} data-play="/jobs/{{ job.id }}/preview?t={{ "%.1f"|format(r.t) }}" data-t="{{ r.t }}" data-open="/jobs/{{ job.id }}/results?open={{ r.kind }}-{{ r.id }}#{{ r.kind }}-{{ r.id }}"{% endif %}>
   <summary>
     {% if r.art and not unread(r) %}<img class="th" src="/art/{{ r.art }}?t=1" alt="" loading="lazy" width="48" height="48">{% elif r.crop %}<img class="th" src="/jobs/{{ job.id }}/thumb/{{ r.crop }}" alt="" loading="lazy" width="48" height="48">{% else %}<span class="th"></span>{% endif %}
-    <span class="names"><span class="title">{{ w.album_unread if unread(r) else r.title or w.unnamed }}</span><span class="artist">{{ r.artist }}{% if unread(r) %} · {{ w.maybe_album }} “{{ r.title }}”{% endif %}</span></span>
+    <span class="names"><span class="title">{{ w.album_unread if unread(r) else r.title or (w.divider ~ ": " ~ r.divider if r.divider else w.unnamed) }}</span><span class="artist">{{ r.artist }}{% if unread(r) %} · {{ w.maybe_album }} “{{ r.title }}”{% endif %}</span></span>
     <span class="right">
       {{ r|price }}
       {% if r.quest %}<span class="badge quest">{{ w.b_wantlist }}</span>{% elif r.set_badge %}<span class="badge set">{{ r.set_badge }}</span>{% elif r.flip %}<span class="badge flip">{{ w.b_flip }}</span>{% elif r.shiny and not r.check_pressing %}<span class="badge">{{ w.b_shiny }}</span>{% elif r.mw_hot and not r.check_pressing %}<span class="badge">{{ w.b_demand }}</span>{% endif %}
@@ -56,10 +56,10 @@
 <header class="top"><a class="back" href="/visits/{{ where[0].id }}" aria-label="{{ where[0]|vname }}">‹</a>
   <details class="rename"><summary><h1>{{ name }}{% if where[1].label %} · {{ where[1].label }}{% endif %}</h1></summary>
     <form method="post" action="/jobs/{{ job.id }}/label"><input name="label" value="{{ where[1].label }}" maxlength="60" placeholder="Name this crate, e.g. Jazz bin" aria-label="Crate name"><button>Save</button></form>
-  </details><span class="count">{{ sure|length }} records</span></header>
+  </details><span class="count">{{ sure|rejectattr("divider", "defined")|list|length }} records</span></header>
 <p class="quiet sub-head">{{ where[0]|vname }} · {{ where[0].started|weekday }}</p>
 {% else %}
-<header class="top"><a class="back" href="/visits" aria-label="Back">‹</a><h1>{{ job|title }}</h1><span class="count">{{ sure|length }} records</span></header>
+<header class="top"><a class="back" href="/visits" aria-label="Back">‹</a><h1>{{ job|title }}</h1><span class="count">{{ sure|rejectattr("divider", "defined")|list|length }} records</span></header>
 {% endif %}
 <p class="quiet review-link"><a href="/jobs/{{ job.id }}/review">Review these records</a>{% if check %} · <a href="/jobs/{{ job.id }}/review?only=unsure">{{ w.to_review|lower }} ({{ check|length + pressing|length }})</a>{% endif %}</p>
 {% if seen %}<p class="quiet seen">Already processed {{ job.finished|day }}</p>{% endif %}

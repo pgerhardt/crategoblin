@@ -27,6 +27,15 @@ min_conf = 0.6
 crate_share = 0.6        # this much of the crate's pictures must show the section ...
 same_share = 0.6         # ... spelled one way ("Rock G-M", a few "Rock G-N")
 min_pictures = 4
+# a blank divider at the front is no record (identify/dividers.py, docs/dividers-2026-12-16.md);
+# shown by [web] divider_rows
+divider_dark = 75         # the card: every colour below this, of 255 ...
+divider_even = 14         # ... and this even
+divider_width = 0.6       # of the picture's width at least
+divider_height = 0.15     # and of its height
+divider_full = 0.7        # this much of its box is plain card
+divider_top = [0.25, 0.65]  # where its top edge is: higher is the shelf, lower a gap in the bin
+divider_seconds = 1.0     # its tab may be on another picture this near
 
 [store_notes]  # the shop's own stickers and sticky notes (identify/storenote.py): its price is the
                # shelf price above, Sealed / Promo / UK import show on the sheet and narrow the
@@ -407,6 +416,7 @@ max_upload_mb = 4000
 poll_seconds = 2           # how often the progress view refreshes
 use_vlm = true             # identify with the local vision model
 use_claude = true          # Claude fallback, under [budget] max_usd_per_video
+divider_rows = false       # "Divider: Misc" for a blank bin divider, not counted as a record; waits for pmg's yes
 album_unread = false       # only the artist read: "Album not read", the guess as "maybe" (web/unread.py)
 stream = true              # straighten covers while prices are fetched (they need only the names)
 front_px = 216            # a crate's front record beside each row: the whole frame, longest side

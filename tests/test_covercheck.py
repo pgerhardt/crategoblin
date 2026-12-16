@@ -226,3 +226,33 @@ def test_a_record_read_from_under_another_takes_in_its_unsure_second_view(tmp_pa
     assert cc.put_back(run, [new], [e]) == 1
     rows = {r["t"]: r for r in json.loads((run / "ranked.json").read_text())}
     assert set(rows) == {7.5, 60.0} and rows[7.5]["sightings"] == 2
+
+
+def test_the_rarest_words_find_an_entry_whatever_field_they_are_in(tmp_path):
+    """"SHURE / TEST / RECORD" is a label and half a title by "No Artist"; a title half in
+    another spelling still shares its rare words."""
+    from crategoblin.identify import catalog
+
+    con = sqlite3.connect(tmp_path / "c.db")
+    con.executescript(catalog.SCHEMA)
+    con.executemany("INSERT INTO masters VALUES (?,?,?,?,?,?)", [
+        (1, "No Artist", "Valle De La Locomotora De Vapor", 1964, 11, "LP"),
+        (2, "Someone", "Vapor Trails", 1990, 12, "LP")])
+    con.executemany("INSERT INTO releases VALUES (?,?,?,?,?,?,?,?,?)", [
+        (11, 1, "No Artist", "Valle De La Locomotora De Vapor", "Mobile Fidelity", "MF 14", "US",
+         1964, "LP"),
+        (12, None, "No Artist", "An Audio Obstacle Course", "Shure", "TTR 101 Test", "US", 1967,
+         "LP")])
+    for t in ("masters", "releases"):
+        con.execute(f"INSERT INTO {t}_fts({t}_fts) VALUES ('rebuild')")
+    con.commit()
+    con.close()
+    cat = catalog.connect(tmp_path / "c.db", ["LP"])
+
+    def ids(*texts, **kw):
+        return [(c.kind, c.id) for c in catalog.by_words(cat, texts, **kw)]
+
+    assert ids("VALLE DEL LOCOMOTORA DE VAPOR") == [("master", 1)]  # its pressing, as the album
+    assert ids("SHURE", "TEST", "RECORD") == [("release", 12)]
+    assert ids("SHURE", "TEST", leave=["Test"]) == []  # a divider's tab behind it
+    assert ids("VAPOR", "STEREO") == []  # one word says nothing

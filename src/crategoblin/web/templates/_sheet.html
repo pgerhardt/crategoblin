@@ -8,7 +8,7 @@
   <div class="sh-head">
     {% if r.art and not unread(r) %}<img class="sh-cover" src="/art/{{ r.art }}" alt="">{% endif %}
     {% if r.wrong_only %}<h2 class="sh-name">Not named yet<span>Marked wrong: not {{ r.artist }} – {{ r.title }}</span></h2>
-    {% else %}<h2 class="sh-name">{{ w.album_unread if unread(r) else r.title or w.unnamed }}{% if r.series %}<span>{{ r.series }}</span>{% endif %}<span>{{ by(r, job) }}{% if unread(r) %} · {{ w.maybe_album }} “{{ r.title }}”{% endif %}</span></h2>{% endif %}
+    {% else %}<h2 class="sh-name">{{ w.album_unread if unread(r) else r.title or (w.divider ~ ": " ~ r.divider if r.divider else w.unnamed) }}{% if r.series %}<span>{{ r.series }}</span>{% endif %}<span>{{ by(r, job) }}{% if unread(r) %} · {{ w.maybe_album }} “{{ r.title }}”{% endif %}</span></h2>{% endif %}
   </div>
   <p class="sh-money">{{ r|price_long }}{% if r.tier and not r.thin %} · {{ r.tier }}{% endif %}{% if badge %} <span class="badge">{{ badge }}</span>{% endif %}</p>
   {{ sources(r, job) }}
@@ -37,7 +37,7 @@
 
   {% macro buy_form() %}<form class="sh-mark sh-buy" method="post" action="/jobs/{{ job.id }}/bought"><input type="hidden" name="rkey" value="{{ k }}">{{ caller() }}</form>{% endmacro %}
   {% if bought %}<div class="sh-bought"><p class="sh-settled">✓ {{ bought.said }}</p>{% call buy_form() %}<input type="hidden" name="undo" value="1"><button class="linkish">{{ w.undo }}</button>{% endcall %}<a class="linkish" href="/mine" data-sheet-leave>{{ w.mine }}</a></div>
-  {% elif job.status == "done" %}<details class="sh-buying"><summary>{{ w.bought }}</summary>{% call buy_form() %}<label>{{ w.price_paid }} <span class="sh-dollar">$<input type="number" name="price" min="0" max="{{ most }}" step="0.01" inputmode="decimal" value="{{ "%.2f"|format(usual) if usual is not none else "" }}" placeholder="0.00" autocomplete="off"></span></label><button>{{ w.save }}</button>{% endcall %}</details>{% endif %}
+  {% elif job.status == "done" and not r.divider %}<details class="sh-buying"><summary>{{ w.bought }}</summary>{% call buy_form() %}<label>{{ w.price_paid }} <span class="sh-dollar">$<input type="number" name="price" min="0" max="{{ most }}" step="0.01" inputmode="decimal" value="{{ "%.2f"|format(usual) if usual is not none else "" }}" placeholder="0.00" autocomplete="off"></span></label><button>{{ w.save }}</button>{% endcall %}</details>{% endif %}
 
   <h3>Find it</h3>
   <p>{{ crate }} · {{ r.t|mmss }}{% set where_in = "" if r.spot else r.t|in_crate(job.seconds) %}{% if where_in %} · {{ where_in }}{% endif %}</p>

@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from crategoblin.identify import added, labelcheck, onlabel, storenote
+from crategoblin.identify import added, dividers, labelcheck, onlabel, storenote
 from crategoblin.price import art, gems, keeper
 from crategoblin.price import wanted as most_wanted
 from crategoblin.web import copyfact, market, place, review, upside, verdicts
@@ -631,6 +631,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             recs, store.reviewed(request.state.user, job.id), rkey, job.kind or "lp")), thin_n)
         upside.annotate(recs, flow.pcfg, flow.tiers, flow.min_tier)  # the pressing state
         labelcheck.annotate(f.parent, recs, job.kind == "45" and labels_on)
+        dividers.annotate(f.parent, recs, flow.dividers_on)
         onlabel.annotate(f.parent, recs)  # "On the label: sticker"
         copyfact.annotate(job.id, recs, copyfact.load(cfg, root), job.carried)  # "Loose disc: ..."
         flow.shiny.annotate(most_wanted.annotate(recs, cfg.get("most_wanted")))
@@ -671,6 +672,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             sure.sort(key=lambda r: -(r.get("mw_score") or 0))
         elif sort == "keeper":  # Keepers: worth owning for the music, whatever the price
             sure.sort(key=lambda r: -(r.get("keeper") if r.get("keeper") is not None else -9))
+        sure.sort(key=lambda r: "divider" in r)  # a bin divider comes last
         pressing = [r for r in recs if r.get("check_pressing") and not r.get("check")]
         check = [r for r in recs if r.get("check")]
         # ?open=master-123 opens that record's details (a link to one record)

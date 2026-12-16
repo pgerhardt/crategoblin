@@ -224,7 +224,15 @@ def candidates(con, e: dict, kinds: set[str], cfg: dict) -> list[tuple]:
     for act in acts:
         for c in albums(con, act, kinds, int(cfg.get("albums", 15)), text):
             add(*c)
-    return list(out.values())[: int(cfg.get("most", 30))]
+    out = dict(list(out.items())[: int(cfg.get("most", 30))])
+    if int(cfg.get("by_words", 0)):  # the rarest words on it, in any field: "SHURE TEST RECORD"
+        said = [str(d.get(k) or "") for d in (e.get(r) or {} for r in READS)
+                for k in ("artist", "title", "label", "other_text")]
+        for c in catalog.by_words(con, [e.get("artist"), e.get("title"), *said,
+                                        *str(e.get("ocr_text") or "").split(" | ")],
+                                  int(cfg["by_words"]), leave=cfg.get("leave") or ()):
+            add(c.kind, c.id, c.artist, c.title)
+    return list(out.values())
 
 
 def check(photo: Path, names: list[tuple], covers: Covers, cfg: dict) -> tuple | None:

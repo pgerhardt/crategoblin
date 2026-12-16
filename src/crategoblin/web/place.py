@@ -16,6 +16,8 @@ def name_of(r: dict) -> str:
     """The record in a line: its name, or what the app thinks an unnamed one may be."""
     if r.get("title") and not r.get("wrong_only"):
         return " – ".join(x for x in (r.get("artist"), r["title"]) if x)
+    if r.get("divider"):
+        return f"the divider {r['divider']}"
     g = "" if r.get("wrong_only") else guess(r)
     return f"not named, maybe {g}" if g else "a record not named yet"
 
