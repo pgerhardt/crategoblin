@@ -142,3 +142,4 @@ def test_my_records_says_so_when_every_disc_of_a_set_is_there(tmp_path):
         c.post(f"/jobs/{job}/bought", data={"rkey": f"{r['t']:.1f}"}, headers=ALICE)
         page = c.get("/mine", headers=ALICE).text
         assert page.count("Set complete: you have both discs") == 2 * n
+        assert page.count("Set incomplete: missing disc 1") == 1 - n

@@ -181,6 +181,7 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
         from crategoblin.web.flow import badge, is_find
 
         # named, the price still on its way: on top, never a find or an alert yet
+        yours = flow.yours(job.owner)  # "You own this", "" when not
         rows = [{"t": r["t"], "artist": r["artist"], "title": r["title"], "value": None,
                  "money": "…", "tier": None, "badge": "", "check": True, "find": False,
                  "thin": False, "thumb": f"/jobs/{job.id}/thumb/{r['crop']}",
@@ -191,10 +192,13 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
                          + money(r.get("value")),
                          "tier": r.get("tier"), "badge": badge(r), "check": bool(r.get("check")),
                          "find": is_find(r, flow.min_tier), "thin": bool(r.get("thin")),
-                         "store": r.get("store_price"),
+                         "store": r.get("store_price"), "own": yours.note(r),
                          "thumb": f"/jobs/{job.id}/thumb/{r['crop']}" if r.get("crop") else "",
                          "url": f"/jobs/{job.id}/results?open={r.get('kind')}-{r.get('id')}"})
+        first = flow.first_still(job)
         return {"id": job.id, "status": job.status, "received": received, "waiting": waiting,
+                # the crate's first picture, whole: small for a list, large for a tap ("": none)
+                "first_still": first, "first_still_big": f"{first}?big=1" if first else "",
                 "ended": live.ended(job.id), "records": rows,
                 # failed naming batches (each is retried) and stills given up: never silent
                 "failed": live.failures(job.id),

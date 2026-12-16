@@ -1,6 +1,7 @@
 {% extends "base.html" %}
+{% from "_ui.html" import mine_link with context %}
 {% block body %}
-<header class="top"><a class="back" href="/" aria-label="Back">‹</a><h1>{{ job|title }}</h1></header>
+<header class="top"><a class="back" href="/" aria-label="Back">‹</a><h1>{{ job|title }}</h1>{{ mine_link() }}</header>
 <div id="progress" data-url="/jobs/{{ job.id }}/progress" data-every="{{ poll }}">
 {% include "_progress.html" %}
 </div>

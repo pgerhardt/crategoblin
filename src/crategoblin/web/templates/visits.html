@@ -8,6 +8,7 @@
 {% set dig_url = "/dig" if nav_home() == "visits" else "/" %}
 {% if live %}<a class="card live-card" href="{{ dig_url }}"><span class="card-top"><b><span class="dot" aria-hidden="true"></span> {{ live|vname }}</b><span class="quiet">{{ w.live_now }}</span></span><span class="live-go">{{ w.record_crate }} ›</span></a>
 {% else %}<a class="card live-card" href="{{ dig_url }}"><span class="live-go">{{ w.start_visit }} ›</span><span class="quiet">then record a crate</span></a>{% endif %}
+<a class="card mine-card" href="/mine"><span class="card-top"><b>{{ w.mine }}</b><span class="quiet">{% if owned.n %}{{ owned.n }} record{{ "" if owned.n == 1 else "s" }}{% if owned.n_paid %} · paid ${{ "{:,.2f}".format(owned.paid) }}{% endif %}{% else %}what you bought or own{% endif %} ›</span></span></a>
 {% for c in cards %}
 <div class="card"><a class="card-go" href="/visits/{{ c.v.id }}">
   <span class="card-top"><b>{{ c.v|vname }}</b><span class="quiet">{{ c.v.started|weekday }}</span></span>

@@ -1,6 +1,8 @@
 {% extends "base.html" %}
+{% from "_ui.html" import mine_link with context %}
+{% from "_ui.html" import first_pic %}
 {% block body %}
-<header class="top"><h1>crategoblin</h1></header>
+<header class="top"><h1>crategoblin</h1>{{ mine_link() }}</header>
 
 <label class="pick" id="pick">
   <input type="file" accept="video/*" id="file" multiple hidden>
@@ -16,7 +18,7 @@
 <ul class="jobs">
   {% for j in jobs %}
   <li><a href="/jobs/{{ j.id }}">
-    <span class="job-name">{{ j|listed }}</span>
+    {{ first_pic(first_still(j), j|listed) }}<span class="job-name">{{ j|listed }}</span>
     <span class="job-state {{ j.status }}">{% if j.status == 'done' %}ready{% elif j.status == 'uploading' %}{{ (100 * j.received // j.size) }}% uploaded{% else %}{{ j.status }}{% endif %}</span>
   </a></li>
   {% endfor %}

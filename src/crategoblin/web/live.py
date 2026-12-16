@@ -103,6 +103,9 @@ class Resident:
     def _start(self) -> subprocess.Popen:
         env = dict(os.environ)
         env.pop("CG_KIND", None)
+        # each still's searches run in short-lived threads, and glibc keeps memory aside for
+        # every one: a worker grew from 1.5 to 7 GB in nine minutes of filming
+        env.setdefault("MALLOC_ARENA_MAX", "2")
         return subprocess.Popen(self.cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True, bufsize=1, env=env)
 

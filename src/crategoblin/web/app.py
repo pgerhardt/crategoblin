@@ -450,6 +450,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         """The first page: one video at a time, no visit (still works)."""
         return pages.TemplateResponse(request, "index.html", {
             "jobs": [dated(j) for j in store.recent(request.state.user)], "chunk": int(web["chunk_mb"]) * 1024 * 1024,
+            "first_still": flow.first_still,
             "fp_mb": fp_mb, "wait_s": float(web.get("upload_wait_seconds", 20))})
 
     def repeat_url(job) -> str:
@@ -680,7 +681,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         return pages.TemplateResponse(request, "results.html", {
             "job": job, "sure": sure, "pressing": pressing, "check": check, "open_id": open,
             "check_open": any(f"{r['kind']}-{r['id']}" == open for r in check),
-            "unknown": flow.unknowns.saved(request.state.user, job.id), "rated": rated, "seen": bool(seen), "sort": sort, "where": visits.crate_of(job), "priced": priced, "poll": web["poll_seconds"], "compact": True,
+            "unknown": flow.unknowns.saved(request.state.user, job.id), "first": flow.first_still(job), "rated": rated, "seen": bool(seen), "sort": sort, "where": visits.crate_of(job), "priced": priced, "poll": web["poll_seconds"], "compact": True,
             "stale": time.time() - priced > stale_days * 86400,
             "can_redo": job.status == "done" and store.video(job).exists()})
 
@@ -706,7 +707,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             "missed": store.marks(request.state.user, job.id, "missed").get(t),
             "bought": flow.bought.all(request.state.user).get((job.id, t)),
             "usual": flow.bought.usual(request.state.user, flow.store_of(flow.visit_of(job)), job.kind),
-            "most": flow.bought.most})
+            "most": flow.bought.most, "own": flow.yours(request.state.user).note(r)})
 
     @app.post("/jobs/{job_id}/mark")
     async def set_mark(request: Request, job_id: str):

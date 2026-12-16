@@ -1,7 +1,8 @@
 {% extends "base.html" %}
+{% from "_ui.html" import mine_link with context %}
 {% block title %}Recently deleted · crategoblin{% endblock %}
 {% block body %}
-<header class="top"><a class="back" href="/visits" aria-label="Back">‹</a><h1>Recently deleted</h1></header>
+<header class="top"><a class="back" href="/visits" aria-label="Back">‹</a><h1>Recently deleted</h1>{{ mine_link() }}</header>
 {% for x in rows %}
 <form class="deleted-row" method="post" action="/visits/{{ x.id }}/restore">
   <span><b>{{ x.name }}</b><span class="quiet">{{ x.crates }} crate{{ '' if x.crates == 1 else 's' }} · deleted {{ x.at|weekday }}, {{ x.at|when }}</span></span>
