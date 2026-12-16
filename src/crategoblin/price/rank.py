@@ -256,6 +256,8 @@ def lookup(client: Client, p: Priced, quest_masters: set[str], con=None,
     catalog lists other masters for the same album (see album.py), the price is the
     median over all of them, so it does not swing with which one a run happened to name.
     """
+    from crategoblin.price.formats import for_versions
+
     try:
         if p.kind == "master":
             m = client.master(p.id)
@@ -268,7 +270,7 @@ def lookup(client: Client, p: Priced, quest_masters: set[str], con=None,
                 p.have += have
                 p.quest |= bool(ver.get("stats", {}).get("user", {}).get("in_wantlist"))
             n = int((acfg or {}).get("common_pressings", 3))
-            fcfg = (acfg or {}).get("formats")
+            fcfg = for_versions(versions, (acfg or {}).get("formats"))
             p.version_catnos = sorted({n.strip() for v in versions if _vinyl(v, fcfg)
                                        for n in str(v.get("catno") or "").split(",")
                                        if n.strip()})

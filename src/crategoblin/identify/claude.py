@@ -423,6 +423,17 @@ def _wording(title: str | None) -> list[str]:
     return sorted(_NUMERAL.get(w, w) for w in vlm._fold(title or "").split() if w not in _NO)
 
 
+def same_as_text(d: dict, entry: dict) -> catalog.Candidate | None:
+    """The record the text reader had named, when the local model's reading overruled it and
+    this one reads the same act and title after all."""
+    was = entry.get("overruled") or {}
+    if not vlm.spelled_alike(d, was.get("artist"), was.get("title")):
+        return None
+    kind = "master" if was.get("master_id") else "release"
+    return catalog.Candidate(kind, int(was[f"{kind}_id"]), was.get("artist"), was.get("title"),
+                             was.get("year"), 0.0)
+
+
 def same_wording(con, d: dict, entry: dict, cfg: dict) -> catalog.Candidate | None:
     """The one record with the act and exactly the title words of a confident reading, which
     the checks on close titles miss: "Barry Manilow I", "Number Two Greatest Western Hits"."""
@@ -613,6 +624,9 @@ def identify_run(run_dir: Path, con: sqlite3.Connection, cfg: dict, entries: lis
             c = spelled_record(con, d, e, cfg) or (
                 soundtrack(con, d, e, cfg) if cfg.get("soundtrack_title") else None) or (
                 same_wording(con, d, e, cfg) if cfg.get("same_wording") else None)
+        if c is None and cfg.get("spelled_alike") and d and d.get("confident") is True \
+                and not d.get("upside_down"):
+            c = same_as_text(d, e)
         e["claude_read"] = {k: d.get(k) for k in ("artist", "title", "choice",
                                                   "confident", "rejected")} if d else None
         if c is not None:

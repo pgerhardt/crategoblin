@@ -212,6 +212,7 @@ workers = 16             # parallel requests (vLLM batches up to --max-num-seqs 
 search_workers = 8       # catalog searches run side by side
 search_candidates = 20   # catalog hits for the model's reading
 verify_candidates = 5    # distinct records shown to the model to pick from
+spelled_alike = true     # "Addictions Vol. 1" does not overrule "Addictions Volume I", nor "Bluegrass" "Blue Grass"
 check_ocr = true         # also read OCR-named crops; drop the OCR name if the titles disagree
 printed_numbers = true   # still unnamed: a catalog number and a title both printed on the cover
 label_as_artist = false  # nothing fits: the artist read may be the company (off: the keys name the company)
@@ -252,6 +253,7 @@ unsure_rivals = true       # ... and no other record of the act with the words t
 spelled_record = true      # a sure reading that picked nothing: the one record it spells out
 soundtrack_title = false   # ... or the one soundtrack with its long title. Off: its one find (IMG_5962 1:25)
                            # has the composer as the act where the key says Various; pmg to rule
+spelled_alike = true       # the text reader's record stands when a model reads the same name, spelled its own way
 same_wording = true        # ... or the one with the same title words in another order ("No. 2" = "Number Two")
 printed_pick = true        # a sure pick worded differently, when its whole title or its number was read
 spelled_label = false      # ... 45s: the one single with the label number, act and side that were read
@@ -918,6 +920,9 @@ Polka = -0.3
            # 8-track, reel, file or flexi. Kinds: "LP" (albums, 12" or 10"), '7"', '10"',
            # '12"' (singles, EPs, maxis of that size), "other" (a single of no stated size)
 allowed = ["LP"]           # a 45s mode adds '7"'
+else = ['12"']             # a record with no LP at all: a 12-inch single filed among the LPs is looked
+                           # up last (identify/twelve.py) and priced on its own pressings
+printed_share = 0.8        # ... on one reading alone, this much of its title must be printed too
 skip = ["Test Pressing"]   # pressings with any of these words are never priced
 
 [suggestions]  # Discogs price suggestions per condition, from sales (price/suggest.py)
@@ -980,6 +985,7 @@ fts_candidates = 300
            # (config.for_kind; the worker sets CG_KIND=45). Answer keys: eval/truth/IMG_5966, IMG_5967.
 
 [singles.formats]
+else = []
 allowed = ['7"']           # name and price 7-inch pressings only, with the same guards
 
 [singles.video]

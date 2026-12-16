@@ -341,3 +341,11 @@ def test_a_label_number_outweighs_text_printed_the_other_way_round(con, run, mon
     assert pick(upside_down_exact=True) is sampler
     sampler = catalog.Candidate("master", 5, "Various", "Perfect For Dancing Sampler", 1955, 0.0)
     assert pick(upside_down_exact=True) is None  # no number: the guard stands
+
+
+def test_the_text_readers_record_returns_when_claude_reads_the_same_name():
+    was = {"artist": "Robert Palmer", "title": "Addictions Volume 1", "master_id": "91096"}
+    d = {"artist": "Robert Palmer", "title": "Addictions Volume I"}
+    assert claude.same_as_text(d, {"overruled": was}).id == 91096
+    assert claude.same_as_text({**d, "title": "Riptide"}, {"overruled": was}) is None
+    assert claude.same_as_text(d, {}) is None

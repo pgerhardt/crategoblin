@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 
 from rapidfuzz import fuzz
 
+from crategoblin.price import formats
 from crategoblin.price.discogs import Client, DiscogsError
 
 # A read of a record's edition print: what the still showed. {"catalog_number", "label",
@@ -377,7 +378,7 @@ def check(client: Client, p, cfg: dict, trust: dict, reader: Reader | None,
         versions = _versions(client, p.id)
     except DiscogsError:
         return p
-    pressings = vinyl(versions, cfg.get("formats"))
+    pressings = vinyl(versions, formats.for_versions(versions, cfg.get("formats")))
     if len(pressings) < 2:
         return p
     if any(x["note"] == "Sealed" and x["sure"] for x in p.store_notes):

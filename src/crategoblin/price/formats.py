@@ -54,7 +54,18 @@ def version_ok(ver: dict, cfg: dict | None = None) -> bool:
     return ok(fmt, cfg)
 
 
+def for_versions(versions: list[dict], cfg: dict | None = None) -> dict | None:
+    """The table to judge a master's versions by: [formats] itself, or, when none of them is
+    of an allowed kind, the same with the kinds of `else` (a 12-inch single in an LP crate)."""
+    other = (cfg or {}).get("else")
+    if not other or any(version_ok(v, {**cfg, "skip": []}) for v in versions):
+        return cfg
+    return {**cfg, "allowed": list(other)}
+
+
 def release_ok(rel: dict, cfg: dict | None = None) -> bool:
     """A full release (Discogs API): has a vinyl format of an allowed kind."""
     fs = [f for f in rel.get("formats") or [] if f.get("name") == "Vinyl"]
+    if (cfg or {}).get("else"):
+        cfg = {**cfg, "allowed": [*cfg.get("allowed", []), *cfg["else"]]}
     return any(ok(f.get("descriptions") or [], cfg) for f in fs)
