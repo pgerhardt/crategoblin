@@ -149,7 +149,9 @@ class Notable:
             state, why = getattr(self, f"_{kind}")(r, e, own)
             if state:
                 out.append({"kind": kind, "state": state, "why": why, "name": W[kind],
-                            "label": W[kind] if state == FLAG else f"{W['possible']} {W[kind]}"})
+                            "label": W[kind] if state == FLAG else f"{W['possible']} {W[kind]}",
+                            # the pressing the claim is about, when it is not the record's own
+                            "ref": self._ref(e, kind) if "look for: " in why else ""})
         return out
 
     def _shiny(self, r, e, own):
@@ -178,6 +180,13 @@ class Notable:
         if own:
             return "", ""
         return self._open(e, "promo")
+
+    @staticmethod
+    def _ref(e: dict, kind: str) -> str:
+        """The release _open speaks of: the first option of this kind, else one Discogs states."""
+        settled = set(e.get("settled") or [])
+        return next((str(x["id"]) for k in ("options", "stated") for x in e.get(k) or []
+                     if x.get("kind") == kind and x.get("id") and (not settled or x["id"] in settled)), "")
 
     def _open(self, e: dict, kind: str, stated: bool = False) -> tuple[str, str]:
         """The pressing is open: 'flag' when the video points at this kind alone and it is

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import gear, stepper with context %}
+{% from "_ui.html" import gear, stepper, sources with context %}
 {% block title %}Review · {{ heading }} · crategoblin{% endblock %}
 {% block body %}
 {% if queue %}
@@ -33,11 +33,12 @@
     {% for way, n in c.sides %}{% if n %}<button type="button" class="rv-as" data-row="{{ "repeat" if way == "before" else "after" }}">{{ w.rv_as_before if way == "before" else w.rv_as_after }}</button>{% else %}<span></span>{% endif %}{% endfor %}
   </div>{% endif %}
   <h2 class="rv-name">{% if no %}{{ c.correction or w.rv_not_this }}<span>{{ w.rv_app_said }} {{ r.title }}{% if r.artist %} · {{ r.artist }}{% endif %}</span>{% elif c.verdict == -1 and c.correction %}{{ c.correction }}{% else %}{{ r.title or w.unnamed }}<span>{{ r.artist }}</span>{% endif %}</h2>
+  {% if not no %}{{ sources(r, c.job) }}{% endif %}
   <dl class="more">
     {% if c.read_label or c.read_catno %}<dt>Read on it</dt><dd>{{ c.read_label }}{% if c.read_label and c.read_catno %} · {% endif %}{{ c.read_catno }}</dd>{% endif %}
     {% if c.catno_fix or (r.catno and not no) %}<dt>Catalog no.</dt><dd>{% if c.catno_fix %}{{ c.catno_fix }} (your fix{% if r.catno %}; app read {{ r.catno }}{% endif %}){% else %}{{ r.catno }}{% endif %}</dd>{% endif %}
     {% if (not queue or r.thin) and not no %}<dt class="rv-was">Price</dt><dd class="rv-was">{{ r|price_long }}{% if r.tier and not r.thin %} · {{ r.tier }}{% endif %}</dd>{% endif %}
-    {% if not no %}<dt>Unsure?</dt><dd>{% if r.check or r.check_pressing %}{{ (r.why or ["unsure"])|join(", ") }}{% elif r.why %}sure · {{ r.why|join(", ") }}{% else %}sure{% endif %}</dd>{% endif %}
+    {% if not no and not (queue and (r.check or r.check_pressing) and (r.title or r.artist)) %}<dt>Unsure?</dt><dd>{% if r.check or r.check_pressing %}{{ (r.why or ["unsure"])|join(", ") }}{% elif r.why %}sure · {{ r.why|join(", ") }}{% else %}sure{% endif %}</dd>{% endif %}
     {% if r.review_note %}<dt>Note</dt><dd class="rv-note">{% if r.review_note_old %}<span class="quiet">{{ w.rv_note_old }}</span> {% endif %}{{ r.review_note }}</dd>{% endif %}
     {% if c.changed %}<dt>Note</dt><dd>a re-run named this differently since your last verdict</dd>{% endif %}
   </dl>

@@ -33,3 +33,11 @@ Against the 229 answers pmg had given by then: $10 would have asked 14 of them, 
 45 ("Save The Last Dance For Me", $10) and one album filmed twice, shown at $1.20 and $12 once
 confirmed. None of the thresholds would have caught those two; $10 is the Finds line, so it is
 the default.
+
+## Links to confirm a claim (`web/links.py`)
+Every Review card and record page links its own Discogs page (the pressing when known, else the
+album; both pressings while a pressing question is open) and, apart from it, where its price
+comes from: the copies for sale, named as such ("the 1 copy for sale", "cheapest of 12"), or
+"Discogs' suggestion for VG". A possible promo or misprint links the pressing it speaks of. The
+iPhone app's web view dropped links that want a new page: nav.js opens them in place there, and
+the app itself (ios, next build) hands Discogs and the like to Safari.
