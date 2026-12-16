@@ -68,6 +68,11 @@ final class CrateStore: ObservableObject {
         if let data = try? Data(contentsOf: file),
            let got = try? JSONDecoder().decode([Crate].self, from: data) {
             crates = got
+            // the app was closed while it asked which visit is open: that answer never comes,
+            // and the crate must still go to the box
+            for i in crates.indices where crates[i].visitChecked == false {
+                crates[i].visitChecked = true
+            }
         }
     }
 
