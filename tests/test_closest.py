@@ -21,8 +21,7 @@ ROWS = [
 ]
 
 
-@pytest.fixture
-def fx(tmp_path):
+def made(tmp_path, rows):
     db = tmp_path / "kinds.db"
     c = sqlite3.connect(db)
     c.executescript("""create table masters (master_id integer primary key, artist text, title text,
@@ -31,7 +30,7 @@ def fx(tmp_path):
         title text, label text, catno text, country text, year integer, fmt text);
       create virtual table releases_fts using fts5(artist, title, label, catno, content='releases',
         content_rowid='release_id', tokenize='unicode61 remove_diacritics 2');""")
-    c.executemany("insert into releases values (?, ?, ?, ?, ?, ?, ?, ?, ?)", ROWS)
+    c.executemany("insert into releases values (?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
     c.execute("insert into releases_fts(releases_fts) values ('rebuild')")
     c.commit()
     s = sqlite3.connect(tmp_path / "sides.db")
@@ -43,6 +42,11 @@ def fx(tmp_path):
     cfg = {"tiers": TIERS, "catalog": {"sides_db": "sides.db"},
            "name_search": config.load()["name_search"]}
     return Fixes(cfg, tmp_path, client=FakeRel({}), cached=FakeRel({}), catalog=db, kinds=db)
+
+
+@pytest.fixture
+def fx(tmp_path):
+    return made(tmp_path, ROWS)
 
 
 def first(groups):
@@ -99,3 +103,19 @@ def test_confirmed_records_on_the_real_catalog():
             lost.append(r["title"])
     print(shown)
     assert lost == [] and shown["new"] >= 27 and shown["tuned"] >= 15
+
+
+def test_the_entry_the_cover_spells_out_is_suggested(tmp_path):
+    rows = [(1, 10, "Willie Nelson", "Classic Willie Nelson", "RCA", "1", "US", 1980, "LP"),
+            (2, 20, "Willie Nelson", "American Classic", "Blue Note", "2", "US", 2009, "LP"),
+            (3, 30, "No Artist", "Valle De La Locomotora De Vapor (Valley Of The Steam Locomotives)",
+             "Mobile Fidelity", "MF-14", "US", 1964, "LP"),
+            (4, 40, "The Dance Band", "Latin Dance Set (Part 3)", "RCA", "4", "US", 1955, "LP")]
+    fx = made(tmp_path, rows)
+
+    def ref(*a, text=""):
+        return (fx.best(*a, text=text) or {}).get("ref")
+    assert ref("Willie Nelson", "Classic", text="Oldies Classic llieNelson") == "m10"
+    assert ref("", "Valle del Locomotora de Vapor", text="EARLY (1964) MOBILE FIDELITY") == "m30"
+    assert fx._spelled("The Dance Band", "Latin Dance Set, Part 2", "", "", "lp", "") is None  # part 3
+    assert ref("", "", text="Willie Nelson Classic") is None  # no title read: nothing to go by

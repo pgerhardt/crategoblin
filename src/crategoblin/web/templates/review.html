@@ -27,8 +27,8 @@
     {% if c.crop %}{{ stepper(c.job, c.crop, "/jobs/" ~ c.job.id ~ "/still/" ~ c.crop ~ "?v=2") }}{% endif %}
     {% if r.art and not no %}<a href="/art/{{ r.art }}" target="_blank"><img src="/art/{{ r.art }}" alt="Catalog picture" loading="lazy" onerror="this.parentNode.remove()"></a>{% endif %}
   </div>
-  {% if c.guess and c.sides and not c.verdict and not r.row_ruled %}<div class="rv-isit" hidden aria-live="polite"><h3>{{ w.rv_isit }}</h3>
-    <div class="rv-isit-is"><img alt="" hidden><div><b></b><p class="rv-isit-no"></p><p class="rv-isit-why quiet"></p></div></div></div>{% endif %}
+  {% if c.isit %}<div class="rv-isit" data-artist="{{ c.isit.artist }}" data-title="{{ c.isit.title }}" data-catno="{{ c.isit.catno }}" data-label="{{ c.isit.label }}" hidden aria-live="polite"><h3>{{ w.rv_isit }}</h3>
+    <div class="rv-isit-is"><img alt="" hidden><div><b></b><p class="rv-isit-no"></p><p class="rv-isit-why quiet"></p><a class="src-in" target="_blank" rel="noopener">Discogs ↗</a></div></div></div>{% endif %}
   {% if c.sides %}<div class="rv-sides">
     {% for way, n in c.sides %}{% if n %}<a class="rv-side" href="/jobs/{{ c.job.id }}/results#rec={{ c.job.id }}/{{ n.rkey }}" data-sheet-open="/jobs/{{ c.job.id }}/sheet?t={{ n.rkey }}" data-near="{{ c.job.id }}-{{ n.rkey }}">
       {% if n.crop %}<img src="/jobs/{{ c.job.id }}/thumb/{{ n.crop }}" alt="" width="56" height="56" loading="lazy">{% endif %}
@@ -57,7 +57,7 @@
     <p class="quiet">{{ w.rv_which_pressing_why }}</p>
   </div>{% endif %}
   <div class="rv-btns{% if opts %} rv-btns-2{% endif %}" role="group" aria-label="Verdict">
-    {% if c.guess and c.sides and not c.verdict and not r.row_ruled %}<button type="button" class="rv-yes" hidden></button><button type="button" class="rv-skip" hidden>{{ w.rv_skip }}</button>{% endif %}
+    {% if c.isit %}<button type="button" class="rv-yes" hidden></button>{% if c.sides %}<button type="button" class="rv-skip" hidden>{{ w.rv_skip }}</button>{% endif %}{% endif %}
     {% if not opts and r.title %}<button type="button" data-v="1" aria-pressed="{{ 'true' if c.verdict == 1 else 'false' }}">{% if unread(r) %}{{ w.it_is }} “{{ r.title }}”{% else %}{{ w.right }}{% endif %}</button>{% endif %}
     <button type="button" data-v="-1" aria-pressed="{{ 'true' if c.verdict == -1 else 'false' }}">{{ w.rv_wrong_record if opts else w.wrong if r.title else w.name_it }}</button>
     <button type="button" data-v="2" aria-pressed="{{ 'true' if c.verdict == 2 else 'false' }}">{{ w.hold }}</button>

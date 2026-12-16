@@ -647,6 +647,9 @@ form[action^="/unknown/"] button { min-height: 44px; }
 .rv-isit mark { background: #ffe58a; color: #111; border-radius: 3px; padding: 0 3px; }
 .rv-btns .rv-yes :is(span, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rv-btns .rv-yes small { font-size: 12px; font-weight: 500; }
+.sh-isit { margin: 12px 0; }
+.sh-isit .rv-yes { display: block; width: 100%; min-height: 44px; margin-top: 12px; border: 0; border-radius: 10px; background: #1d7a3a; color: #fff; font: inherit; font-weight: 600; }
+.rv-isit .src-in { display: inline-block; margin-top: 6px; font-size: 14px; }
 .rv-btns .rv-yes { min-width: 0; padding: 4px 10px; grid-column: span 2; background: #1d7a3a; color: #fff; border-color: #1d7a3a; }
 
 /* Bought: the button on a record, and My records */

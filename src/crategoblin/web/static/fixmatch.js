@@ -208,6 +208,40 @@
     });
     return true;
   };
+  // "Is it this?" on a Review card or a record's sheet: the closest entry to what was read is
+  // looked up once and drawn; its Yes button carries it. Nothing is saved here. `still`: may
+  // it be shown (the owner has not begun to answer); `done`: drawn.
+  window.cgIsIt = function (host, still, done) {
+    var box = host.querySelector(".rv-isit");
+    if (!box || box.dataset.asked) return;
+    box.dataset.asked = "1";
+    var d = box.dataset;
+    fetch("/jobs/" + host.dataset.job + "/isit?" + new URLSearchParams({ artist: d.artist || "", title: d.title || "",
+      catno: d.catno || "", label: d.label || "", rk: host.dataset.rkey }), { credentials: "same-origin" })
+      .then(function (r) { if (!r.ok) throw r; return r.json(); }).then(function (c) {
+        if (!c.ref || !box.isConnected || !still()) return;
+        var fits = c.fits || [], no = box.querySelector(".rv-isit-no"), img = box.querySelector("img");
+        box.querySelector("b").textContent = c.artist + " \u2013 " + c.title;
+        [["label", c.label], ["catno", c.catno]].forEach(function (x) {
+          if (!x[1]) return;
+          var e = document.createElement(fits.indexOf(x[0]) >= 0 ? "mark" : "span");
+          e.textContent = x[1];
+          if (no.childNodes.length) no.appendChild(document.createTextNode(" \u00b7 "));
+          no.appendChild(e);
+        });
+        box.querySelector(".rv-isit-why").textContent = fits.length === 2 ? "Same label and number as yours."
+          : fits[0] === "catno" ? "Same number as yours." : d.catno ? "Yours reads " + d.catno + ": check the number."
+          : fits[0] === "label" ? "Same label as yours. No number read."
+          : c.spelled ? "Every word of this name was read on yours. No number read." : "Only the name matches. No number read.";
+        box.querySelector("a").href = "https://www.discogs.com/" + (c.ref[0] === "m" ? "master/" : "release/") + c.ref.slice(1);
+        var yes = host.querySelector(".rv-yes");
+        yes.dataset.ref = c.ref; yes.dataset.name = c.artist + " - " + c.title;
+        img.onload = function () { img.hidden = false; };
+        img.src = c.thumb ? "/art/" + c.release_id : "/art/" + c.release_id + "/0";
+        box.hidden = false;
+        if (done) done(c);
+      }).catch(function () { delete box.dataset.asked; });  // asked again when it is next near
+  };
   // undone: the box as it was before it was opened, so "Name it" fills the guess in again
   window.cgFixReset = function (form) {
     var box = form.parentNode.querySelector(".fm-preview");
