@@ -187,7 +187,8 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
                  "url": f"/jobs/{job.id}/results?open={r['kind']}-{r['id']}"} for r in early]
         for r in recs[: int(lcfg.get("list_max", 60))]:
             rows.append({"t": r.get("t"), "artist": r.get("artist"), "title": r.get("title"),
-                         "value": r.get("value"), "money": money(r.get("value")),
+                         "value": r.get("value"), "money": ("~" if r.get("provisional") and r.get("value") else "")
+                         + money(r.get("value")),
                          "tier": r.get("tier"), "badge": badge(r), "check": bool(r.get("check")),
                          "find": is_find(r, flow.min_tier), "thin": bool(r.get("thin")),
                          "store": r.get("store_price"),

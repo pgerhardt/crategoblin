@@ -475,6 +475,10 @@ workers = 3                # batches named side by side (one resident process ea
 pricers = 3                # processes that price the named batches, apart from the ones that name:
                            # 2026-12-15 a still waited 171 s (worst tenth 35 min) for a worker that
                            # was waiting for Discogs (docs/live-speed-2026-12-15.md); 0: together
+rough_first = true         # every record gets a quick price first (one Discogs request), then the full
+                           # ones, possible finds ahead (docs/store-replay-2026-12-16.md); false: in turn
+check_first = true         # a possible find has its cover compared and the shop's note read before it is
+                           # shown as one, not after the crate has closed
 same_seconds = 4.0         # the same album named again this close in time is the same cover
 close_minutes = 30         # a crate with no still this long is over (the app closed mid-crate)
 auto_redo = false          # the full video runs by itself when it arrives. Off since 2026-12-15: rows change

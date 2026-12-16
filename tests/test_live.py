@@ -583,3 +583,75 @@ def test_a_video_that_would_fill_the_disk_is_not_taken(tmp_path, monkeypatch):
     assert c.put(url, content=piece).status_code == 507          # 100 to come, 50 to spare
     monkeypatch.setattr(shutil, "disk_usage", lambda p: disk(0, 0, 11e9))
     assert c.put(url, content=piece).json() == {"offset": 12, "complete": False}
+
+
+class Pricer:
+    """A `cg live-worker` that prices: quick prices, full ones, and the closer look."""
+
+    def __init__(self, quick, full):
+        self.quick, self.full, self.did = quick, full, []
+
+    def _rows(self, batch, table):
+        return [{**table[int(p["crop"].split("_")[1])], "t": p["t"], "crop": p["crop"]}
+                for p in json.loads((batch / "predictions.json").read_text())]
+
+    def rough(self, job, batch):
+        self.did.append(("rough", batch.name))
+        return self._rows(batch, self.quick)
+
+    def check(self, job, batch, crops):
+        self.did.append(("check", batch.name, len(crops)))
+        return [{**r, "store_price": 35.0} for r in self._rows(batch, self.full)]
+
+    def __call__(self, job, batch):
+        self.did.append(("full", batch.name))
+        return self._rows(batch, self.full)
+
+
+def row(title, value, **more):
+    return {"artist": "A", "title": title, "kind": "master", "id": title, "value": value,
+            "tier": "gold" if value >= 10 else "bronze", "check": False, "score": value, **more}
+
+
+def test_every_record_gets_a_quick_price_first_and_a_possible_find_is_worked_out_next(tmp_path):
+    sent = []
+    app, c, _ = make(tmp_path, sent)
+    live = app.state.live
+    live.batch_max, live.rough_first, live.check_first = 1, True, True
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    full = {0: row("Cheap", 2.0), 1: row("Dear", 28.0), 2: row("Plain", 3.0)}
+    p = Pricer({k: {**r, "value": r["value"] + 1, "rough": True} for k, r in full.items()}, full)
+    live.pricers = [p]
+    for n in range(3):
+        still(c, job, n, 10.0 * n)
+        assert live.step(lambda j, b: [])
+    for _ in range(3):
+        assert live.price_step(p)
+    got = c.get(f"/api/live/crates/{job}").json()["records"]
+    assert [(r["title"], r["money"], r["find"]) for r in got] == [
+        ("Dear", "~$29", False), ("Plain", "~$4", False), ("Cheap", "~$3", False)]
+    assert live.price_step(p) and live.price_step(p) and live.price_step(p)
+    assert p.did == [("rough", "b0001"), ("rough", "b0002"), ("rough", "b0003"),
+                     ("full", "b0002"), ("check", "b0002", 1), ("full", "b0001"),
+                     ("full", "b0003")]
+    got = c.get(f"/api/live/crates/{job}").json()["records"]
+    # the shop asks $35 for a $28 record: never called a find, nor sent to the phone as one
+    assert [(r["title"], r["money"], r["store"], r["find"]) for r in got] == [
+        ("Dear", "$28", 35.0, False), ("Plain", "$3", None, False),
+        ("Cheap", "$2", None, False)]
+    assert not live.price_step(p) and not live.busy()
+
+
+def test_a_crate_goes_on_without_quick_prices_or_the_closer_look(tmp_path):
+    app, c, _ = make(tmp_path)
+    live = app.state.live
+    live.rough_first = live.check_first = True
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    p = Pricer({}, {0: row("Dear", 28.0)})  # its quick price fails
+    p.check = lambda *a: 1 / 0
+    still(c, job, 0, 1.0)
+    live.pricers = [p]
+    assert live.step(lambda j, b: [])
+    assert live.price_step(p) and live.price_step(p) and not live.price_step(p)
+    got = c.get(f"/api/live/crates/{job}").json()["records"]
+    assert [(r["title"], r["money"], r["find"]) for r in got] == [("Dear", "$28", True)]

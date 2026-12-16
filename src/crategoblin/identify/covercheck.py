@@ -406,13 +406,16 @@ def doubted(recs: list[dict], keep: set[str]) -> list[dict]:
 
 
 def settle(run: Path, con, client, kinds: set[str], cfg: dict, folder: Path,
-           fetch: Callable[[str], bytes], log: Callable[[str], None] = print) -> list[dict]:
-    """The predictions the cover settled, ready to be priced again: the same name made sure,
+           fetch: Callable[[str], bytes], log: Callable[[str], None] = print,
+           only: list[str] | None = None) -> list[dict]:
+    """`only`: these pictures. The predictions the cover settled, ready to be priced again: the same name made sure,
     or the right album of the act. Writes run/covercheck.json: what was said of each row."""
     recs = json.loads((run / "ranked.json").read_text())
     preds, covers, out, said = predictions(run), Covers(client, folder, cfg, fetch), [], {}
     listed = {(r.get("kind"), str(r.get("id"))) for r in recs if not r.get("check")}
     for r in doubted(recs, ruled(run)):
+        if only and r["crop"] not in only:
+            continue
         e = preds.get(r["crop"])
         if not (run / r["crop"]).is_file() or (e is None and not r.get("artist")):
             continue
