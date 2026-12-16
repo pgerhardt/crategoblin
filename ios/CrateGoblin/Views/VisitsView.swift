@@ -25,7 +25,7 @@ struct WebPage: UIViewRepresentable {
     /// hides the web app's bottom tab bar inside the app
     static let css = "nav.tabs{display:none!important} body.tabbed{padding-bottom:0!important}"
 
-    final class Coordinator: NSObject, WKUIDelegate, WKNavigationDelegate {
+    @MainActor final class Coordinator: NSObject, WKUIDelegate, WKNavigationDelegate {
         var loaded: URL?
         var home = 0
 
@@ -39,16 +39,17 @@ struct WebPage: UIViewRepresentable {
         }
 
         /// Discogs, Spotify and the like open in Safari, so this tab stays where it was
-        func webView(_ v: WKWebView, decidePolicyFor action: WKNavigationAction,
-                     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        /// (the async form: its signature cannot drift from the SDK's and silently not run)
+        func webView(_ v: WKWebView, decidePolicyFor action: WKNavigationAction) async
+            -> WKNavigationActionPolicy {
             if let url = action.request.url, let host = url.host, host != loaded?.host,
                action.targetFrame?.isMainFrame == true,
                host == "discogs.com" || host.hasSuffix(".discogs.com") || host.hasSuffix("spotify.com")
                 || host.hasSuffix("wikipedia.org") || host.hasSuffix("apple.com") {
-                UIApplication.shared.open(url)
-                return decisionHandler(.cancel)
+                _ = await UIApplication.shared.open(url)
+                return .cancel
             }
-            decisionHandler(.allow)
+            return .allow
         }
     }
     func makeCoordinator() -> Coordinator { Coordinator() }

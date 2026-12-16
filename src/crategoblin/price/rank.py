@@ -972,6 +972,49 @@ def by_title(preds: list[dict], con, cfg: dict) -> int:
     return n
 
 
+def _same_title(title: str) -> str:
+    """A title for comparing: no case, marks or leading article, "&" as "and"."""
+    words = re.findall(r"[^\W_]+", title.lower().replace("&", " and ").replace("'", ""))
+    return " ".join(words[1:] if len(words) > 1 and words[0] in ("the", "a", "an") else words)
+
+
+def whole_album(preds: list[dict], con, cfg: dict) -> int:
+    """An LP named as a lone catalog entry that belongs to no album, when one LP album of the
+    same artist has that very title, is that album: "Best Of The Pointer Sisters", a Japanese
+    pressing 1 person owns, was taken over "The Best Of The Pointer Sisters" and led the Finds
+    at $1,043. Not when the entry's own catalog number was read. Returns how many changed."""
+    if con is None or cfg.get("kind") == "45" or not (cfg.get("album") or {}).get("lone_entry"):
+        return 0
+    n = 0
+    for e in preds:
+        if e.get("master_id") or not e.get("release_id"):
+            continue
+        row = con.execute("SELECT artist, title, catno, master_id FROM releases WHERE release_id = ?",
+                          (int(e["release_id"]),)).fetchone()
+        if not row or row[3]:
+            continue
+        no = _squash(str(row[2] or ""))
+        if len(no) >= 4 and no in _squash(e.get("ocr_text") or ""):
+            continue
+        want = _same_title(str(row[1] or ""))
+        words = re.findall(r"\w+", str(row[1] or ""))
+        if len(words) > 1 and words[0].lower() in ("the", "a", "an"):
+            words = words[1:]
+        try:
+            hits = [m for m in con.execute(
+                "SELECT m.master_id, m.title, m.year, m.fmts FROM masters_fts f JOIN masters m "
+                "ON m.master_id = f.rowid WHERE masters_fts MATCH ? AND m.artist = ?",
+                ('title:"' + " ".join(words) + '"', row[0]))
+                if want and _same_title(str(m[1] or "")) == want and "LP" in str(m[3] or "").split(",")]
+        except Exception:  # noqa: BLE001 - a catalog without the formats
+            return n
+        if len(hits) == 1:
+            e.update(master_id=hits[0][0], title=hits[0][1], year=hits[0][2], lone_entry=e["release_id"])
+            e.pop("release_id")
+            n += 1
+    return n
+
+
 def _unnamed_row(e: dict) -> Priced:
     """The row of a record nobody could name: its still, and what it was read as, if anything."""
     t = float(e["t"])

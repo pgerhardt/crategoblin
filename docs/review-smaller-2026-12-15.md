@@ -41,3 +41,12 @@ comes from: the copies for sale, named as such ("the 1 copy for sale", "cheapest
 "Discogs' suggestion for VG". A possible promo or misprint links the pressing it speaks of. The
 iPhone app's web view dropped links that want a new page: nav.js opens them in place there, and
 the app itself (ios, next build) hands Discogs and the like to Safari.
+
+## The $1,043 match itself (`rank.whole_album`, `[album] lone_entry`)
+The title was read "Best of ..."; the catalog's exact hit was a Japanese entry outside any album,
+not "The Best Of The Pointer Sisters" (master 119332). Now, on LPs, an entry outside any album
+gives way to the one LP album of that very title (leading article aside) and artist, unless the
+entry's own number was read. Six records change over every stored LP crate, all to the right
+album (Pointer Sisters, Saturday Night Fever, Country Million Sellers, Marching Along Together,
+Concert By The Sea, Alley Cat / Green Onions); `cg eval` is unchanged on the four keyed videos
+it touches. Run before answered rows are put back, so an answered row keeps its match.
