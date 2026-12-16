@@ -78,3 +78,64 @@ def test_a_shown_view_gets_an_unsure_row_without_a_value_and_old_runs_do_not_cha
     assert (r.artist, r.title, r.kind, r.id, r.check, r.value) == ("", "", "read", "t137", True, None)
     assert r.crop == "c13.7.jpg" and r.why == ["seen, not named", "may say: Al Hurt – ?"]
     json.dumps(r.why)
+
+
+def crate(tmp_path, *views):
+    for e in views:
+        Image.new("RGB", (60, 80)).save(tmp_path / e["crop"])
+    return list(views)
+
+
+def says_same(messages, cfg):
+    said = messages[0]["content"][1]["text"]
+    return '{"same": true}' if said == unnamed.SAME else '{"front": "disc"}'
+
+
+def test_one_record_under_two_names_keeps_the_one_printed_on_it(tmp_path, monkeypatch):
+    """Basement Books crate 3, 1:29: Still Life, and 0.4 s later "Some Girls", a find at $24."""
+    from crategoblin.identify import ruled
+
+    cfg = {**CFG, "model": "m", "same_picture": 0.9, "join_named": True}
+    share = {"v": 0.95}
+    monkeypatch.setattr(ruled, "agreement", lambda a, b: share["v"])
+
+    def pair(text="STONES STILL LIFE"):
+        return crate(tmp_path, view(1.0, text, ("The Rolling Stones", "Still Life (Live)")),
+                     view(1.4, "LIVE ALBUM", ("The Rolling Stones", "Some Girls (Live)")))
+    share["v"] = 0.85  # the pictures do not line up: two records
+    assert unnamed.join_named(tmp_path, pair(), cfg, says_same) == 0
+    share["v"] = 0.95
+    assert unnamed.join_named(tmp_path, pair("STONES"), cfg, says_same) == 0  # neither is printed
+    assert unnamed.join_named(tmp_path, pair("STILL LIFE SOME GIRLS"), cfg, says_same) == 0
+    assert unnamed.join_named(tmp_path, pair(), {**cfg, "join_named": False}, says_same) == 0
+    a, b = pair()
+    b["artist"] = "George Winston"  # two acts: one record stands behind the other
+    assert unnamed.join_named(tmp_path, [a, b], cfg, says_same) == 0
+    a, b = pair("THE ROLLING STONES")
+    a["title"] = "The Rolling Stones"  # the act's name is on all its records
+    assert unnamed.join_named(tmp_path, [a, b], cfg, says_same) == 0
+    a, b = pair()
+    b["title"] = "The Rolling Stones"  # Sea Level by Sea Level was the right one of two
+    assert unnamed.join_named(tmp_path, [a, b], cfg, says_same) == 0
+    a, b = pair("STONES LIFE")
+    assert unnamed.join_named(tmp_path, [a, b], cfg, says_same) == 1
+    assert unnamed.is_named(a) and not unnamed.is_named(b)
+    assert b["misnamed"]["title"] == "Some Girls (Live)"
+    assert unnamed.mark(tmp_path, [a, b], cfg, says_same) == {}  # settled already
+    assert b["unnamed"] == "repeat" and b["repeat_t"] == 1.0
+
+
+def test_pictures_that_line_up_settle_a_repeat(tmp_path, monkeypatch):
+    from crategoblin.identify import ruled
+
+    share = {"v": 0.95}
+    monkeypatch.setattr(ruled, "agreement", lambda a, b: share["v"])
+    cfg = {**CFG, "model": "m", "max_gap_seconds": 3.0, "same_picture": 0.9}
+
+    def two(t=6.0):  # held up for seconds: the best pictures are far apart, the views are not
+        return crate(tmp_path, view(1.0, "ONE TWO THREE", ("Diana Ross", "Silk Electric"), t_end=2.0),
+                     view(t, "OTHER WORDS ENTIRELY", t_start=3.5, t_end=8.0))
+    assert unnamed.mark(tmp_path, two(), cfg, says_same) == {"repeat": 1}
+    share["v"] = 0.83  # Elvis in front of the Emerson, Lake & Palmer seen next
+    assert unnamed.mark(tmp_path, two(), cfg, says_same) == {"show": 1}
+    assert unnamed.mark(tmp_path, two(2.5), cfg, says_same) == {"show": 1}

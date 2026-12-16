@@ -370,6 +370,11 @@ def cmd_identify(args: argparse.Namespace) -> int:
     from crategoblin.identify import added, ruled
     from crategoblin.price.rank import whole_album
 
+    if use_vlm and cfg.get("unnamed", {}).get("enabled"):  # one record under two names
+        from crategoblin.identify import unnamed
+
+        n = unnamed.join_named(run, preds, {**vcfg, **cfg["unnamed"]})
+        print(f"{n} names taken off a second look at the record next to it", flush=True)
     if n := whole_album(preds, con, cfg):
         print(f"{n} lone catalog entries named as their album", flush=True)
     preds = ruled.restore(run, preds)  # a re-run: rows with a verdict stay as they were
