@@ -1,11 +1,11 @@
-"""Naming a 45 by the number and a song printed on its label (identify/printed.py). Offline; the
+"""Naming a 45 by the number and a song printed on its label (identify/labelprint.py). Offline; the
 labels are those of IMG_5964 and IMG_5965 (Hillcrest, 2026-12-15)."""
 import json
 import sqlite3
 
 import pytest
 
-from crategoblin.identify import printed
+from crategoblin.identify import labelprint
 from crategoblin.price.confidence import confidence
 
 RELEASES = [
@@ -49,7 +49,7 @@ def dbs():
 
 
 def found(dbs, text, **read):
-    got = printed.find(*dbs, {"ocr_text": text, "vlm_read": read}, {})
+    got = labelprint.find(*dbs, {"ocr_text": text, "vlm_read": read}, {})
     return got and got[0].id
 
 
@@ -91,6 +91,6 @@ def test_a_row_is_settled_and_one_the_owner_answered_is_not(dbs, tmp_path):
     (run / "ranked.json").write_text(json.dumps([
         {"kind": "read", "id": "x", "t": p["t"], "crop": p["crop"], "check": True} for p in preds]))
     (run / "ruled.json").write_text(json.dumps([{"t": 30.0}]))
-    (e,) = printed.settle(run, *dbs, {})
+    (e,) = labelprint.settle(run, *dbs, {})
     assert (e["release_id"], e["t"], e["print_ok"]) == (12263536, 17.7, "KSR 978")
     assert "unnamed" not in e and confidence(e, 1, {"penalty": {}}) == (1.0, [])

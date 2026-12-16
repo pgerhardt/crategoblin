@@ -378,8 +378,8 @@ later = 3                   # ... and are still there this much later, over anot
 cut = [0.08, 0.65]          # share of the picture cut off from the top: less, or more, is not tried
 join = 10                   # seconds: the same record beside it, not a second copy
 
-[printed]  # an unnamed 45 by the number and a song on its label (identify/printed.py, docs/unnamed-45s-2026-12-16.md)
-enabled = false             # 45s only: [singles.printed]
+[label_print]  # an unnamed 45 by the number and a song on its label (identify/labelprint.py, docs/unnamed-45s-2026-12-16.md)
+enabled = false             # 45s only: [singles.label_print]
 song = 90                   # a song counts as printed at this likeness (rapidfuzz ratio)
 title_words = 5             # no number read: a song title at least this long, and the company
 home = "US"                 # of several entries with the number, this country's
@@ -1127,7 +1127,7 @@ enabled = false
 [singles.behind]  # a stack lies flat: nothing stands behind
 enabled = false
 
-[singles.printed]
+[singles.label_print]
 enabled = false            # measured, waits for pmg's yes
 
 [singles.label_check]

@@ -198,7 +198,7 @@ def test_live_naming_reads_stickers_without_the_model_and_the_rest_after_the_cra
     assert ran == ["bins", "behind", "covercheck", "storenotes", "likely", "keepers", "variants", "art"]
     ran.clear()
     live.extras(SimpleNamespace(run_dir=lambda j: tmp_path))(SimpleNamespace(id="x", kind="45"))
-    assert ran[:6] == ["bins", "covercheck", "storenotes", "printed", "labelcheck", "onlabel"]
+    assert ran[:6] == ["bins", "covercheck", "storenotes", "labelprint", "labelcheck", "onlabel"]
 
 
 def test_every_command_after_a_live_crate_runs_its_function(monkeypatch, tmp_path):

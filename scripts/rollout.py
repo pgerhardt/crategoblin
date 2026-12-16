@@ -27,7 +27,7 @@ HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE / "src"))
 SWITCHES = {1: ("cover_check", "enabled"), 2: ("web", "album_unread"),
             3: ("singles.label_check", "enabled"), 9: ("web", "divider_rows"),
-            11: ("variants", "picture_disc"), 12: ("singles.printed", "enabled")}
+            11: ("variants", "picture_disc"), 12: ("singles.label_print", "enabled")}
 # question 10: the photo is another album or edition than the sure name (docs/unnamed-2026-12-16.md):
 # crate, moment, the entry listed now, the one on the photo, points of its cover that agree
 WRONG = [("518fe4b90597", 178.0, "master", "74510", "master", "74511", 125),
@@ -150,11 +150,11 @@ def apply(web: Path, root: Path, yes: set[int], to: Path | None) -> None:
             raise SystemExit(f"a crate or upload is running: stopped. Go on with --backup {to}")
         run, t0, said = web / "jobs" / job / "run", time.time(), []
         steps = ([("behind", 4)] if kind != "45" else []) + (
-            [("covercheck", 1)] if kind != "45" else [("printed", 12), ("labelcheck", 3)])
+            [("covercheck", 1)] if kind != "45" else [("labelprint", 12), ("labelcheck", 3)])
         for step, q in steps:
             if q in yes:
                 said += [x for x in cg(root, kind, step, run).splitlines()
-                         if x.startswith(("behind:", "printed:", "cover check:", "label check:", "covers "))]
+                         if x.startswith(("behind:", "label print:", "cover check:", "label check:", "covers "))]
         if 10 in yes and kind != "45":
             said += correct(job, run, root, WRONG, "cover_ok")
         if 12 in yes and kind == "45":
