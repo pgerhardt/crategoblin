@@ -27,11 +27,11 @@ def section(text: str, cfg: dict) -> str:
     m = re.fullmatch(r"(.+?)[ .]*([A-Z]) ?[-–—] ?([A-Z])", text)
     word, span = (m[1], f" {m[2]}-{m[3]}") if m and m[2] < m[3] else (text, "")
     flat = re.sub(r"[^A-Z0-9]", "", word)
-    for name in cfg.get("sections") or []:
-        want = re.sub(r"[^A-Z0-9]", "", name.upper())
-        if flat == want or len(want) >= 8 and fuzz.ratio(flat, want) >= cfg.get("ratio", 80):
-            return name + span
-    return ""
+    near = [(100.0 if flat == want else fuzz.ratio(flat, want) if len(want) >= 8 else 0.0, name)
+            for name in cfg.get("sections") or []
+            if (want := re.sub(r"[^A-Z0-9]", "", name.upper()))]
+    best = max(near, default=(0.0, ""))  # the closest: "Christian" is one slip from "Christmas"
+    return best[1] + span if best[0] >= cfg.get("ratio", 75) else ""
 
 
 def nearest(lines: list[dict], cfg: dict) -> str:

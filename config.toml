@@ -21,7 +21,7 @@ enabled = true
 sections = ["Rock", "Jazz", "R&B/Soul", "Country", "Classical", "Misc", "Christian", "Gospel",
             "Soundtracks", "Golden Oldies", "New Arrivals", "Christmas", "Bluegrass", "Comedy",
             "Reggae", "Hip Hop", "Easy Listening", "Spoken Word", "Folk", "Blues"]
-ratio = 80               # a long name may be misread this much ("Clacciral")
+ratio = 75               # a long name may be misread this much ("Claceical")
 lowest = 0.5             # text below the middle of the picture is on a cover, not on a tab
 min_conf = 0.6
 crate_share = 0.6        # this much of the crate's pictures must show the section ...

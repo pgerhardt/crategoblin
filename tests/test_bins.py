@@ -20,7 +20,7 @@ def pic(*tabs, cover="GREATEST HITS"):
 
 @pytest.mark.parametrize("text, name", [
     ("ROCK G-M", "Rock G-M"), ("ROCK A-F.", "Rock A-F"), ("R·B/SOUL", "R&B/Soul"),
-    ("Claceical", "Classical"), ("MISC.", "Misc"), ("ROCKET", ""), ("ROCK M-G", ""), ("", "")])
+    ("Claceical", "Classical"), ("MISC.", "Misc"), ("CHRISTIAM", "Christian"), ("CHRISTMAS", "Christmas"), ("ROCKET", ""), ("ROCK M-G", ""), ("", "")])
 def test_a_tab_reads_as_its_section(text, name):
     assert bins.section(text, CFG) == name
 
