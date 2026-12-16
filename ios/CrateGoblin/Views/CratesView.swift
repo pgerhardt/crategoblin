@@ -13,7 +13,7 @@ struct CratesView: View {
             List {
                 Section {
                     NavigationLink {
-                        WebTab(path: "/mine").navigationTitle("My records")
+                        WebTab(path: "/mine")  // the page has its own heading
                             .navigationBarTitleDisplayMode(.inline)
                     } label: {
                         Label("My records", systemImage: "opticaldisc")
