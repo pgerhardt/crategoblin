@@ -368,7 +368,10 @@ def cmd_identify(args: argparse.Namespace) -> int:
                            cfg["identify"].get("glimpse_min_artist", 85.0))
         print(f"added {len(preds) - n} records only seen moving", flush=True)
     from crategoblin.identify import added, ruled
+    from crategoblin.price.rank import whole_album
 
+    if n := whole_album(preds, con, cfg):
+        print(f"{n} lone catalog entries named as their album", flush=True)
     preds = ruled.restore(run, preds)  # a re-run: rows with a verdict stay as they were
     preds = added.apply(run, preds)  # records the owner added (JOB/added.json)
     if use_vlm and cfg.get("unnamed", {}).get("enabled"):  # which of the rest are records to list

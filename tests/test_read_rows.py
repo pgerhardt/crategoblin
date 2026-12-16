@@ -120,3 +120,45 @@ def test_two_spellings_of_the_act_the_printed_one_counts():
     assert [(r.artist, r.title) for r in read_rows([e], [], on)] == [
         ("Celedonio Romero", "The Poet of the Guitar")]
     assert read_rows([{**e, "ocr_text": "The Poet of the Guitar | stereo"}], [], on) == []
+
+
+def test_a_lone_entry_is_the_album_of_that_very_title():
+    """"Best Of The Pointer Sisters", a Japanese entry one person owns, led the Finds at $1,043
+    over the album everyone has (Basement Books, 2026-12-15)."""
+    import sqlite3
+
+    from crategoblin.price.rank import whole_album
+
+    con = sqlite3.connect(":memory:")
+    con.executescript("""
+        CREATE TABLE masters (master_id INTEGER PRIMARY KEY, artist TEXT, title TEXT,
+                              year INTEGER, main_release_id INTEGER, fmts TEXT);
+        CREATE VIRTUAL TABLE masters_fts USING fts5(artist, title, content='masters',
+                                                    content_rowid='master_id');
+        CREATE TABLE releases (release_id INTEGER, master_id INTEGER, artist TEXT, title TEXT,
+                               label TEXT, catno TEXT, country TEXT, year INTEGER, fmt TEXT);
+        INSERT INTO masters VALUES
+            (119332, 'Pointer Sisters', 'The Best Of The Pointer Sisters', 1976, 428945, 'LP'),
+            (1065072, 'Pointer Sisters', 'Best Of The Pointer Sisters', 1995, 1, ''),
+            (1303025, 'Pointer Sisters', 'The Best Of The Pointer Sisters 1978-1981', 1993, 2, 'LP'),
+            (7, 'Frankie Laine', 'Greatest Hits', 1958, 3, 'LP'),
+            (8, 'Frankie Laine', 'Greatest Hits', 1967, 4, 'LP');
+        INSERT INTO releases VALUES
+            (19847581, 0, 'Pointer Sisters', 'Best Of The Pointer Sisters', 'ABC', 'YZ-8056-AU', 'Japan', 1978, 'LP'),
+            (55, 0, 'Frankie Laine', 'Greatest Hits', 'Columbia', '56015', 'Brazil', 1958, 'LP'),
+            (66, 7, 'Frankie Laine', 'Greatest Hits', 'Columbia', 'CL 1231', 'US', 1958, 'LP');
+        INSERT INTO masters_fts(masters_fts) VALUES ('rebuild');
+    """)
+    on = {"album": {"lone_entry": True}}
+
+    def named(rid, text="POINTER SISTERS", cfg=on):
+        e = {"t": 1.0, "release_id": rid, "artist": "x", "title": "y", "ocr_text": text}
+        return whole_album([e], con, cfg), e
+    n, e = named(19847581)
+    assert n == 1 and e["master_id"] == 119332 and "release_id" not in e
+    assert e["title"] == "The Best Of The Pointer Sisters" and e["year"] == 1976
+    assert named(19847581, "POINTER SISTERS | YZ-8056-AU")[0] == 0   # its own number is on it
+    assert named(55)[0] == 0                                        # two albums of that title
+    assert named(66)[0] == 0                                        # in an album already
+    assert named(19847581, cfg={**on, "kind": "45"})[0] == 0
+    assert named(19847581, cfg={"album": {}})[0] == 0

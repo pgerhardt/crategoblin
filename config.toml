@@ -951,6 +951,7 @@ long_shot_formats = ["Promo", "Test Pressing", "White Label", "Misprint", "Aceta
 
 [album]  # price a master over every Discogs master for the same album (median)
 enabled = true
+lone_entry = true      # an LP matched to an entry outside any album is the one LP album of that very title and artist
 title_ratio = 90       # same title (accents and punctuation ignored)
 artist_overlap = 0.6   # shared words / words of the longer artist credit
 max_entries = 8        # at most this many masters priced together
