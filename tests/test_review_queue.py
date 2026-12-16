@@ -375,3 +375,19 @@ def test_six_at_a_time_offers_only_names_the_model_agreed_with(tmp_path):
     assert cards(page) == [(job, "1.0")] and page.count('class="six-one"') == 1
     c.post(f"/jobs/{job}/rate", headers=ALICE, data={"rkey": "1.0", "verdict": "1"})
     assert cards(c.get("/review?show=six", headers=ALICE).text) == []
+
+
+def test_a_name_read_but_not_found_is_asked_about_on_its_card_and_its_sheet(tmp_path):
+    app, c, job, recs = crate(tmp_path)
+    f = app.state.store.run_dir(job) / "ranked.json"
+    read = {**recs[0], "artist": "Doris Day", "title": "Christmas Album", "kind": "read", "id": "t70", "t": 7.0,
+            "check": True, "why": ["not found on Discogs"], "value": None, "tier": ""}
+    f.write_text(json.dumps([read, {**recs[0], "t": 9.0}]))
+    os.utime(f, (time.time() + 5,) * 2)
+    page = c.get("/review?show=rest", headers=ALICE).text + c.get("/review", headers=ALICE).text
+    assert page.count('class="rv-isit" data-artist="Doris Day" data-title="Christmas Album"') == 1
+    sheet = f"/jobs/{job}/sheet?t="
+    assert 'data-title="Christmas Album"' in c.get(sheet + "7.0", headers=ALICE).text
+    assert "sh-isit" not in c.get(sheet + "9.0", headers=ALICE).text  # found on Discogs: not asked
+    c.post(f"/jobs/{job}/rate", data={"rkey": "7.0", "verdict": "2"}, headers=ALICE)
+    assert "sh-isit" not in c.get(sheet + "7.0", headers=ALICE).text  # ruled on: not asked again

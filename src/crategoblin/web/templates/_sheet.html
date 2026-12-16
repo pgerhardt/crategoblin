@@ -10,6 +10,9 @@
     {% if r.wrong_only %}<h2 class="sh-name">Not named yet<span>Marked wrong: not {{ r.artist }} – {{ r.title }}</span></h2>
     {% else %}<h2 class="sh-name">{{ w.album_unread if unread(r) else r.title or (w.divider ~ ": " ~ r.divider if r.divider else w.unnamed) }}{% if r.series %}<span>{{ r.series }}</span>{% endif %}<span>{{ by(r, job) }}{% if unread(r) %} · {{ w.maybe_album }} “{{ r.title }}”{% endif %}</span></h2>{% endif %}
   </div>
+  {% if maybe %}<div class="rv-isit sh-isit" data-artist="{{ maybe.artist }}" data-title="{{ maybe.title }}" data-catno="{{ maybe.catno }}" data-label="{{ maybe.label }}" hidden aria-live="polite"><h3>{{ w.rv_isit }}</h3>
+    <div class="rv-isit-is"><img alt="" hidden><div><b></b><p class="rv-isit-no"></p><p class="rv-isit-why quiet"></p><a class="src-in" target="_blank" rel="noopener">Discogs ↗</a></div></div>
+    <button type="button" class="rv-yes">{{ w.isit_yes }}</button></div>{% endif %}
   <p class="sh-money">{{ r|price_long }}{% if r.tier and not r.thin %} · {{ r.tier }}{% endif %}{% if badge %} <span class="badge">{{ badge }}</span>{% endif %}</p>
   {{ sources(r, job) }}
   {% if own and not bought %}<p class="sh-own">{{ own }} · <a class="src-in" href="/mine" data-sheet-leave>{{ w.mine }}</a></p>{% endif %}

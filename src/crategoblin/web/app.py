@@ -700,6 +700,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         fix = store.reviewed(request.state.user, job_id).get(t) or {}
         return pages.TemplateResponse(request, "_sheet.html", {
             "r": r, "job": job, "k": t, "v": rated.get(t, 0), "fix": fix,
+            "maybe": {} if rated.get(t) or fix else review.isit(r, review.reads_by_crop(f.parent)),
             "added_by": added.who(f.parent, t),
             "where": visits.crate_of(job), "badge": badge_of(r),
             "gem_types": flow.gem_types,
@@ -941,11 +942,13 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
 
     @app.get("/jobs/{job_id}/isit")
     def fix_isit(request: Request, job_id: str, artist: str = "", title: str = "",
-                 catno: str = "", label: str = ""):
+                 catno: str = "", label: str = "", rk: str = ""):
         """"Is it this?": the one entry closest to the app's guess, and which of the label
-        and the number read off the record it shares. {} when nothing comes close."""
+        and the number read off the record it shares. {} when nothing comes close.
+        `rk`: the record; everything the app read off it counts too."""
         job = job_or_404(job_id, request)
-        b = fixes.best(artist, title, catno[:60], label[:120], job.kind or "lp")
+        text = read_off(job_id, rk).replace("|", " ")
+        b = fixes.best(artist, title, catno[:60], label[:120], job.kind or "lp", text)
         return JSONResponse(drawn([b])[0] if b else {}, headers={"Cache-Control": "no-store"})
 
     @app.get("/jobs/{job_id}/alike")

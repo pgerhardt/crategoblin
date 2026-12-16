@@ -115,6 +115,20 @@ def guess(r: dict) -> dict:
     return {"artist": artist if dash else "", "title": title if dash else artist} if said else {}
 
 
+def isit(r: dict, reads: dict[str, dict]) -> dict:
+    """What to look up for "Is it this?" on a record no Discogs entry was found for: what was
+    read as its name, label and number; {} for any other record. `reads`: reads_by_crop."""
+    if r.get("renamed") or r.get("fixed_url") or r.get("wrong_only") or r.get("divider"):
+        return {}
+    g = guess(r) or ({"artist": r.get("artist") or "", "title": r.get("title") or ""}
+                     if r.get("kind") == "read" and r.get("title") else {})
+    if g and g["artist"].lower() in ("unknown", "unknown artist"):
+        g = {**g, "artist": ""}
+    read = reads.get(r.get("crop") or "") or {}
+    return {**g, "label": read.get("label") or "", "catno": read.get("catalog_number_label")
+            or read.get("catalog_number") or ""} if g else {}
+
+
 def cards(job, run: Path, recs: list[dict], done: dict[str, dict],
           crate: list[dict] | None = None) -> list[dict]:
     """One card per record: what to show and the verdict already given (if any); with the
@@ -144,6 +158,7 @@ def cards(job, run: Path, recs: list[dict], done: dict[str, dict],
             "seen": [s for s in seen.get((r.get("kind"), str(r.get("id"))), [])] if len(
                 seen.get((r.get("kind"), str(r.get("id"))), [])) > 1 else [],
             "prev": _before(order, r, done), "guess": guess(r),
+            "isit": {} if d or r.get("row_ruled") else isit(r, reads),
             # a record without a name: what it stood between in the crate
             "sides": [] if r.get("title") or r.get("artist") else [
                 ("before", _beside(order, r, done, -1)), ("after", _beside(order, r, done, 1))],

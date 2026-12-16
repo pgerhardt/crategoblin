@@ -20,6 +20,7 @@ from crategoblin.price.discogs import Client, DiscogsError
 from crategoblin.price.rank import tier
 from crategoblin.web import alike
 from crategoblin.web.closest import NOBODY, Closest
+from crategoblin.web.place import SMALL, words
 from crategoblin.web.typed import Typed
 
 WORD = re.compile(r"[0-9a-z]+")
@@ -372,11 +373,49 @@ class Fixes:
         return out
 
     def best(self, artist: str, title: str, catno: str = "", label: str = "",
-             kind: str = "lp") -> dict | None:
+             kind: str = "lp", text: str = "") -> dict | None:
         """"Is it this?": the one entry that fits the app's guess best (what "Name it" would
         list first), with what read off the record agrees with it: {"fits": [...]} out of
-        "catno" and "label". None when nothing comes close."""
+        "catno" and "label". When its name alone does not settle it, the entry the rest of
+        what was read (`text`) spells out. None when nothing comes close."""
         artist, title = artist.strip()[:200], title.strip()[:200]
+        return (self._best(artist, title, catno, label, kind)
+                or self._spelled(artist, title, catno, label, kind, text))
+
+    def _spelled(self, artist: str, title: str, catno: str, label: str, kind: str,
+                 text: str) -> dict | None:
+        """The closest entry whose name is spelled out on the record: every telling word of its
+        title and artist was read (a letter wrong is forgiven), every word of the title read
+        is in its name, and it names no number the record does not show
+        (docs/suggestions-2026-12-16.md). Only ever a question to the owner."""
+        cut = {"spelled_words": 3, "spelled_alike": 84, **self.ncfg}
+
+        def tell(s: str) -> list[str]:
+            return [w for w in words(s) if w not in SMALL and (len(w) > 1 or w.isdigit())]
+
+        def bare(s: str) -> str:
+            return re.sub(r"\(.*?\)", " ", s)
+
+        def has(w: str, among: set[str]) -> bool:
+            return w in among or len(w) > 4 and any(
+                abs(len(x) - len(w)) < 2 and fuzz.ratio(w, x) >= cut["spelled_alike"] for x in among)
+        said = [w for w in tell(bare(title)) if len(w) > 3 or w.isdigit()]
+        if not said:
+            return None
+        read = set(tell(f"{artist} {title} {label} {text}"))
+        for q in (f"{artist} {title}".strip(), text[:300]):
+            for c in self.loose(q, kind, 8, text)[0][:5] if q.strip() else []:
+                who = [] if re.match(r"(?i)(various|unknown|no artist)\b", c["artist"]) else tell(c["artist"])
+                what = tell(bare(c["title"])) or tell(c["title"])
+                name = set(tell(f"{c['artist']} {c['title']}"))
+                if (len({*who, *what}) >= cut["spelled_words"] and set(what) - set(who)
+                        and all(has(w, read) for w in (*who, *what) if len(w) > 2 or w.isdigit())
+                        and all(has(w, name) for w in said)
+                        and {w for w in name if w.isdigit()} <= read):
+                    return {**self._fits(c, catno, label), "spelled": True}
+        return None
+
+    def _best(self, artist: str, title: str, catno: str, label: str, kind: str) -> dict | None:
         if not title:
             return None
         got = self.search(" - ".join(x for x in (artist, title) if x), kind, 8)

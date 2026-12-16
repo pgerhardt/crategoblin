@@ -43,6 +43,8 @@
       body.removeAttribute("aria-busy");
       panel.scrollTop = 0;
       if (window.cgLoadRec) window.cgLoadRec(body);
+      var sh = body.querySelector(".sh");
+      if (sh && window.cgIsIt) window.cgIsIt(sh, function () { return sh.dataset.v === "0"; });
       var q = focus && body.querySelector(".sh-fix [name=correction]");
       if (q) { q.scrollIntoView({ block: "center" }); q.focus({ preventScroll: true }); }
     }).catch(function () {
@@ -142,6 +144,23 @@
     if (e.target.closest("[data-sheet-leave]")) close();
     var st = e.target.closest(".sh-story");  // why it's interesting: two lines, tap for all
     if (st && !e.target.closest("a")) st.classList.toggle("open");
+  });
+
+  // "Is it this?" Yes: the record is named, as from Fix match; tapping Wrong again clears it
+  body.addEventListener("click", function (e) {
+    var b = e.target.closest(".sh-isit .rv-yes");
+    if (!b) return;
+    var sh = b.closest(".sh"), note = sh.querySelector(".sh-saved");
+    b.disabled = true;
+    fetch("/jobs/" + sh.dataset.job + "/rate", { method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "rkey=" + encodeURIComponent(sh.dataset.rkey) +
+        "&verdict=-1&correction=" + encodeURIComponent(b.dataset.name) + "&pick=" + encodeURIComponent(b.dataset.ref)
+    }).then(function (r) {
+      if (!r.ok) throw r;
+      note.textContent = "Named " + b.dataset.name.replace(" - ", " \u2013 ") + ".";
+      // redrawn with the price looked up for it (a moment for a new one)
+      setTimeout(function () { window.cgSheetReload(sh.dataset.job, sh.dataset.rkey); }, 1500);
+    }).catch(function () { b.disabled = false; note.textContent = "Not saved: no connection? Tap it again."; });
   });
 
   // Right / Wrong / Hold: tap to set, tap again to clear; Wrong shows the fix fields

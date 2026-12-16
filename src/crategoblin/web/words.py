@@ -92,7 +92,7 @@ W = {
     "added": "Added by you: the app missed this one",
     "added_build": "Added from the video frame: the app missed this one, not yet confirmed by you",
     "rv_guess": "The app's guess, read off the cover. Not saved: pick a match or change it.",
-    "rv_isit": "Is it this?", "rv_skip": "Skip", "rv_no_search": "No, search",
+    "rv_isit": "Is it this?", "isit_yes": "Yes, it is this", "rv_skip": "Skip", "rv_no_search": "No, search",
     "rv_clear": "Clear the text",
     "rv_not_this": "Not this record",
     "on_label": "On the label",
