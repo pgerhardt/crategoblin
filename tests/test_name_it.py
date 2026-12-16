@@ -126,7 +126,7 @@ def test_the_next_record_is_at_the_top_after_an_answer_and_undo_comes_back(tmp_p
                            "$('.rv-toast button').click()", where,
                            "nameIt.click()", "log()"], at=(7.0, 9.0, 11.0, 13.0))
     tops = [x for x in log if x.startswith("TOP ")]
-    assert tops == ["TOP 9.0 Not named yet (3)", "TOP 7.0 Not named yet (4)"]
+    assert tops == ["TOP 9.0 Everything else (3)", "TOP 7.0 Everything else (4)"]
     assert "|guess=true|open=true|items=1|" in log[-1]  # undone: the guess is filled in again
 
 

@@ -175,7 +175,7 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
     def crate(request: Request, job_id: str):
         job = crate_job(request, job_id)
         early = live.named(job.id) if job.status == STATUS else []  # before the ranked list
-        recs = market.annotate(flow.ranked(job), flow.thin_listings)
+        recs = market.annotate(flow.ranked(job), flow.thin_listings, flow.few_owners)
         received, waiting = live.counts(job.id)
         from crategoblin.price.rank import money
         from crategoblin.web.flow import badge, is_find

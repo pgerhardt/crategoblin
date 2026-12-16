@@ -128,7 +128,9 @@
       if (pathOf(location.href) === TOPS[tab]) return window.scrollTo(0, 0);
       return open(TOPS[tab], tab);
     }
-    open(ssGet("cgTrail:" + tab) || TOPS[tab], tab);
+    // Visits and Review open at their start, never on the page left open there (pmg,
+    // 2026-12-15: "I can't view my three different spots by tapping visits")
+    open(tab !== "visits" && tab !== "review" && ssGet("cgTrail:" + tab) || TOPS[tab], tab);
   }, true);
 
   function setFrame(title, cls, nav) {

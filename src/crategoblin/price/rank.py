@@ -712,7 +712,9 @@ def finalize(out: list[Priced], cfg: dict) -> None:
         ccfg = cfg.get("confidence") or {}
         sure = round(p.conf, 6) >= ccfg.get("flip_min", 0.0)  # 0.7999999 is 0.8
         thin_n = int((cfg.get("price_trust") or {}).get("thin_listings", 0))
-        thin = p.price_for_sale is not None and 0 < p.price_for_sale <= thin_n
+        few = int((cfg.get("price_trust") or {}).get("few_owners", 0))
+        thin = (p.price_for_sale is not None and 0 < p.price_for_sale <= thin_n
+                or p.price_have is not None and p.price_have <= few and p.want <= few)
         p.flip = (profit is not None and profit > 0 and p.trust != "low" and not p.rough
                   and sure and not thin)  # one listing is not a market to sell into
         p.check = bool(ccfg) and ccfg.get("guard", True) and p.conf < ccfg["min"]

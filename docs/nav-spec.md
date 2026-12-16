@@ -21,7 +21,7 @@ A gear (Settings) sits at the right of the header on the top screen of every tab
 ## Back and trails
 - &lt; goes to where the user came from, never a fixed parent link (today every &lt; is a hard-coded href).
 - &lt; calls history.back() when the previous entry is an in-app page reached in this session (track depth in sessionStorage); otherwise it falls back to the current tab's top screen, so a cold deep link (push alert, shared URL) gets a sensible fallback.
-- Each tab remembers its trail: store the last URL per tab in sessionStorage; tapping another tab opens that tab's last URL; tapping the current tab goes to its top screen and scrolls to top.
+- Each tab remembers its trail: store the last URL per tab in sessionStorage; tapping another tab opens that tab's last URL; (since 2026-12-15 not Visits and Review: they always open at their start, the list of visits and the latest visit's questions); tapping the current tab goes to its top screen and scrolls to top.
 - The highlighted tab is the tab the user is in, not the section the URL belongs to. A visit opened from Dig's Last visit card keeps Dig highlighted and &lt; returns to Dig.
 - Changing view, Music chip or crate chip replaces the URL (history.replaceState), it does not push. Back never replays filter taps.
 - Restore scroll position on back.
