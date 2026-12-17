@@ -387,6 +387,16 @@ pictures = 10               # ... of each entry at most
 pictures_names = 10         # ... for this many of the closest names
 by_words_points = 40        # ... which must agree this much (wrong ones had 21, right ones 50 and up)
 workers = 4
+second_look_seconds = 0    # off; 6: without a title read, the sure records seen this close are compared too
+second_look_reach = 0.47   # ... and their points must go this far down: higher up it stands behind
+act_as_title = false       # without a title read, the act's name is looked up as a title as well
+act_numbers = false        # the number on the cover is another album's of the act: that one
+number_digits = 5          # ... with at least this many digits
+
+[export]  # cg export JOB FOLDER (export.py)
+full_side = 3000           # px: a kept picture smaller than this is taken from the video again
+pause_seconds = 1          # between covers never fetched before
+site = "https://app.crategoblin.com"  # for the links in index.csv
 
 [behind]  # a record or divider behind, read in place of the one looked at (identify/behind.py, docs/behind-2026-12-16.md)
 enabled = true

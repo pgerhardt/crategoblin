@@ -687,6 +687,46 @@ def cmd_covercheck(args: argparse.Namespace) -> int:
     return rc
 
 
+def cmd_export(args: argparse.Namespace) -> int:
+    """A crate's covers and full-size stills into a new folder (export.py)."""
+    import time
+    from functools import partial
+
+    from crategoblin import export
+    from crategoblin.identify import covercheck
+    from crategoblin.identify.claude import load_env
+    from crategoblin.price import art, discogs
+    from crategoblin.video import decode
+
+    cfg, job = config.load(), ROOT / "data/web/jobs" / args.job
+    run, t0 = job / "run", time.time()
+    if not (run / "ranked.json").is_file():
+        print(f"no finished crate {args.job}")
+        return 1
+    if Path(args.folder).exists():
+        print(f"{args.folder} is there already: name a new folder")
+        return 1
+    ccfg, ecfg = cfg.get("cover_check") or {}, cfg.get("export") or {}
+    covers, fetch = ROOT / ccfg["dir"], None
+    if not args.kept_only:
+        load_env(ROOT / ".env")
+        store = covercheck.Covers(discogs.Client(
+            cfg["discogs"], ROOT / cfg["discogs"]["cache_dir"]), covers, ccfg, art.http_fetch)
+
+        def fetch(kind: str, rid: str) -> Path | None:
+            time.sleep(float(ecfg.get("pause_seconds", 1)))
+            return store.path(kind, rid)
+    video = next((v for v in sorted(job.glob("video.*")) if v.suffix != ".part"), None)
+    n = export.export(json.loads((run / "ranked.json").read_text()), run, args.job,
+                      Path(args.folder), ROOT / "data/art", covers, fetch,
+                      partial(decode.frame_at, video) if video else None,
+                      int(ecfg.get("full_side", 3000)), ecfg.get("site", ""))
+    print(f"{args.folder}: {n['stills']} stills ({n['frames']} taken again from the video), "
+          f"{n['covers']} covers ({n['fetched']} fetched), {n['unsure']} unsure without one, "
+          f"{n['no cover']} with none to be had; {time.time() - t0:.0f} s")
+    return 0
+
+
 def cmd_behind(args: argparse.Namespace) -> int:
     """A finished live crate: the rows read from a record or divider that stands behind the one
     looked at are read again below it (identify/behind.py) and priced again. A live batch is too
@@ -875,8 +915,14 @@ def cmd_storenotes(args: argparse.Namespace) -> int:
                             ncfg, near and near.ask)
         if near:
             near.save()
+        rows = json.loads(f.read_text())
+        more = storenote.link(rows, preds, had)
+        if more:
+            tmp = f.with_name("ranked.json.notes.tmp")
+            tmp.write_text(json.dumps(rows, indent=1))
+            tmp.replace(f)
         print(f"store notes: {n} of {sum(x['price'] is not None for x in had.values())} prices "
-              "have their place")
+              f"have their place; {more} rows linked to another view's")
         return 0
     found = storenote.read_run(run, only or [
         c for e in [*preds, *rows] for c in (e.get("crop"), e.get("alt_crop")) if c],
@@ -1467,6 +1513,12 @@ def main(argv: list[str] | None = None) -> int:
     sn.add_argument("--boxes", action="store_true", help="only find again where each price stands, "
                     "for a run read before that was kept: no row, price or note changes")
     sn.set_defaults(fn=cmd_storenotes)
+
+    xp = sub.add_parser("export", help="a crate's covers and full-size stills into a new folder")
+    xp.add_argument("job")
+    xp.add_argument("folder")
+    xp.add_argument("--kept-only", action="store_true", help="ask Discogs for nothing")
+    xp.set_defaults(fn=cmd_export)
 
     ut = sub.add_parser("untitled", help="which covers without a title are none to look at again")
     ut.add_argument("run_dir")

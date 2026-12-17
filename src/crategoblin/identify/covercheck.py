@@ -126,6 +126,20 @@ def albums(con, artist: str, kinds: set[str], cap: int, read: str = "") -> list[
     return [r[:4] for r in out[:cap]]
 
 
+def titled(con, words: str, kinds: set[str], cap: int) -> list[tuple]:
+    """Albums with all these words in the title, the most pressed first."""
+    from crategoblin.identify import catalog
+
+    q = " ".join(f'"{w}"' for w in catalog.normalize(words).split() if w != "and")
+    rows = con.execute(
+        "SELECT m.master_id, m.artist, m.title, m.fmts, "
+        "(SELECT count(*) FROM releases r WHERE r.master_id = m.master_id) "
+        "FROM masters_fts f JOIN masters m ON m.master_id = f.rowid "
+        "WHERE masters_fts MATCH ? LIMIT 300", (f"title : ({q})",)).fetchall() if q else []
+    rows = [r for r in rows if set((r[3] or "").split(",")) & kinds]
+    return [("master", str(i), a, t) for i, a, t, _, n in sorted(rows, key=lambda r: -r[4])[:cap]]
+
+
 class Covers:
     """Discogs' picture of an album, fetched once and kept; None when it has none."""
 
@@ -256,8 +270,9 @@ def reads(e: dict) -> tuple[list[str], str]:
     return [a for a in dict.fromkeys(str(x).strip() for x in acts if x) if a], text
 
 
-def candidates(con, e: dict, kinds: set[str], cfg: dict) -> list[tuple]:
-    """The name itself first, then the closest text matches, then the act's other albums."""
+def candidates(con, e: dict, kinds: set[str], cfg: dict, near: list[tuple] = ()) -> list[tuple]:
+    """The name itself first, then the records seen seconds away (`near`: a second look at one
+    of them shows half its name), the closest text matches, then the act's other albums."""
     out: dict[tuple[str, str], tuple] = {}
 
     def add(kind, rid, artist, title) -> None:
@@ -267,6 +282,8 @@ def candidates(con, e: dict, kinds: set[str], cfg: dict) -> list[tuple]:
     if e.get("master_id") or e.get("release_id"):
         add("master" if e.get("master_id") else "release", e.get("master_id") or
             e.get("release_id"), e.get("artist"), e.get("title"))
+    for n in near:
+        add(*n)
     for c in (e.get("candidates") or [])[: int(cfg.get("text_matches", 4))]:
         add(c.get("kind"), c.get("id"), c.get("artist"), c.get("title"))
     # a title some reader gave, whoever it is filed under: the cover says "Richard Betts", the
@@ -280,6 +297,15 @@ def candidates(con, e: dict, kinds: set[str], cfg: dict) -> list[tuple]:
                 for c in catalog.search(con, q, int(cfg.get("title_matches", 5)),
                                         int(cfg.get("title_rows", 300))):
                     add(c.kind, c.id, c.artist, c.title)
+    # no title read: what was taken for the act may be one ("Ruben & The Jets", by the Mothers)
+    if cfg.get("act_as_title") and not any((e.get(k) or {}).get("title") for k in READS):
+        for act in reads(e)[0]:
+            if len(catalog.normalize(act)) >= 8:
+                for c in catalog.search(con, act, int(cfg.get("title_matches", 5)),
+                                        int(cfg.get("title_rows", 300))):
+                    add(c.kind, c.id, c.artist, c.title)
+                for row in titled(con, act, kinds, int(cfg.get("title_matches", 5))):
+                    add(*row)
     # and a long catalog number printed on it ("APL1-1167"), though spines show theirs too
     for n in list(dict.fromkeys(NUMBER.findall(str(e.get("ocr_text") or "").upper())))[:4]:
         for c in catalog.by_catno(con, n)[:2]:
@@ -318,6 +344,8 @@ def names_it(e: dict, name: tuple) -> bool:
                 if len(w) > 3 and w not in NO_NAME}
 
     acts, text = reads(e)
+    if not any(e.get(k) for k in READS):  # a row kept from an earlier reading: its name is left
+        text = f"{text} {e.get('title') or ''}"
     read = words(*acts, text, *(d.get("label") for d in (e.get(k) or {} for k in READS)))
     have = words(name[2], name[3])
     return not have or any(fuzz.ratio(w, r) >= 80 for w in have for r in read)
@@ -421,15 +449,89 @@ def doubted(recs: list[dict], keep: set[str]) -> list[dict]:
             and not r.get("cover_ok")]
 
 
+def beside(r: dict, recs: list[dict], seconds: float, views: list[dict] = ()) -> list[tuple]:
+    """The sure records seen within `seconds` of this row, the nearest first. `views`: the
+    predictions, for the other moments a record was seen at."""
+    times: dict[tuple, list[float]] = {}
+    for e in views:
+        for kind in ("master", "release"):
+            if e.get(f"{kind}_id"):
+                times.setdefault((kind, str(e[f"{kind}_id"])), []).extend(
+                    float(t) for t in (e["t"], *(e.get("merged_t") or [])))
+    by = []
+    for x in recs:
+        if x is r or x.get("check") or x.get("kind") not in ("master", "release"):
+            continue
+        seen = [float(x["t"]), *times.get((x["kind"], str(x["id"])), [])]
+        by.append((min(abs(t - float(r["t"])) for t in seen), x))
+    return [(x["kind"], str(x["id"]), x["artist"], x["title"])
+            for far, x in sorted(by, key=lambda b: b[0]) if far <= seconds]
+
+
+def numbered(con, e: dict, kinds: set[str], cfg: dict) -> tuple | None:
+    """The one album of the act that carries the number printed on the cover, when the one
+    named never did ("David Lindley and El Rayo-X, 60178" is Win This Record!: the band's name
+    was taken for the title)."""
+    from crategoblin.identify import catalog
+
+    at = int(e.get("master_id") or 0)
+    if not at:
+        return None
+    text = " ".join([str(e.get("ocr_text") or ""), *(
+        str((e.get(k) or {}).get("catalog_number") or "") for k in READS)]).upper()
+    nums = {n for w in re.findall(r"[A-Z0-9][A-Z0-9 -]*[0-9]", text)
+            for n in (catalog._plain_catno(w), *map(catalog._plain_catno, w.split()))
+            if len(re.sub(r"\D", "", n)) >= 3}
+    long = {n for n in nums if len(re.sub(r"\D", "", n)) >= int(cfg.get("number_digits", 5))}
+    if not long:
+        return None
+    acts = [e.get("artist"), *reads(e)[0], f"{e.get('artist') or ''} {e.get('title') or ''}"]
+    ids = {a[1]: a for act in dict.fromkeys(filter(None, acts))
+           for a in albums(con, act, kinds, 200) if a[0] == "master"}
+    has = {i: {catalog._plain_catno(c or "") for (c,) in con.execute(
+        "SELECT catno FROM releases WHERE master_id = ?", (int(i),))} for i in {*ids, str(at)}}
+    if nums & has[str(at)]:
+        return None
+    hit = [ids[i] for i in ids if long & has[i]]
+    return hit[0] if len({catalog.normalize(h[3]) for h in hit}) == 1 else None
+
+
+def by_number(con, recs: list[dict], preds: dict, keep: set[str], kinds: set[str], cfg: dict,
+              only: list[str] | None) -> list[dict]:
+    """The rows, sure ones too, whose printed number is another album's of the act."""
+    out = []
+    for r in recs:
+        e = preds.get(r.get("crop"))
+        if (e is None or r.get("kind") != "master" or _rkey(r) in keep or r.get("cover_ok")
+                or only and r["crop"] not in only):
+            continue
+        e = {**e, "artist": r["artist"], "title": r["title"], "master_id": int(r["id"])}
+        hit = numbered(con, e, kinds, cfg)
+        if hit:
+            artist, title = own_name(con, hit[1]) or hit[2:]
+            out.append({**e, "artist": artist, "title": title, "master_id": int(hit[1]),
+                        "release_id": None, "print_ok": True, "behind": True, "t": r["t"],
+                        "row": _rkey(r)})
+    return out
+
+
 def settle(run: Path, con, client, kinds: set[str], cfg: dict, folder: Path,
            fetch: Callable[[str], bytes], log: Callable[[str], None] = print,
            only: list[str] | None = None) -> list[dict]:
     """`only`: these pictures. The predictions the cover settled, ready to be priced again: the same name made sure,
     or the right album of the act. Writes run/covercheck.json: what was said of each row."""
+    from crategoblin.identify import clearer
+
     recs = json.loads((run / "ranked.json").read_text())
     preds, covers, out, said = predictions(run), Covers(client, folder, cfg, fetch), [], {}
     listed = {(r.get("kind"), str(r.get("id"))) for r in recs if not r.get("check")}
-    for r in doubted(recs, ruled(run)):
+    keep = ruled(run)
+    if cfg.get("act_numbers"):
+        out = by_number(con, recs, preds, keep, kinds, cfg, only)
+    done = {e["row"] for e in out}
+    for r in doubted(recs, keep):
+        if _rkey(r) in done:
+            continue
         if only and r["crop"] not in only:
             continue
         e = preds.get(r["crop"])
@@ -441,7 +543,12 @@ def settle(run: Path, con, client, kinds: set[str], cfg: dict, folder: Path,
         if r.get("kind") in ("master", "release"):  # the row's name: the ranking may have set it
             e.update(artist=r["artist"], title=r["title"], master_id=None, release_id=None)
             e[f"{r['kind']}_id"] = int(r["id"])
-        names = candidates(con, e, kinds, cfg)
+        near = beside(r, recs, float(cfg.get("second_look_seconds", 0)), preds.values())
+        if near and not clearer.unspelled(e):
+            near = []  # it says itself what it is: the neighbour's cover stands behind it
+        names = candidates(con, e, kinds, cfg, near)
+        only_near = {n[:2] for n in near} - {n[:2] for n in candidates(con, e, kinds, cfg)
+                                             } if near else set()
         known = {n[:2] for n in names}
         more = [n for n in by_print(con, e, cfg) if n[:2] not in known]
         hit = check(run / r["crop"], names + more, covers, cfg)
@@ -452,6 +559,8 @@ def settle(run: Path, con, client, kinds: set[str], cfg: dict, folder: Path,
                 hit[0].points < int(cfg.get("by_words_points", 0)) or hit[1][:2] in listed)):
             continue
         m, (kind, rid, artist, title) = hit
+        if (kind, rid) in only_near and m.reach < float(cfg.get("second_look_reach", 0.47)):
+            continue  # the record beside it stands behind this one
         same = (r.get("kind"), str(r.get("id"))) == (kind, rid)
         if not same and not names_it(e, hit[1]):
             continue
@@ -466,7 +575,7 @@ def settle(run: Path, con, client, kinds: set[str], cfg: dict, folder: Path,
     save(run / FILE, said)
     n = sum(bool(x and x["same"]) for x in said.values())
     log(f"covers compared for {len(said)} unsure records: {n} names confirmed, "
-        f"{len(out) - n} albums found by their cover")
+        f"{len(out) - n - len(done)} albums found by their cover, {len(done)} by the number on it")
     return out
 
 

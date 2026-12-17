@@ -102,6 +102,11 @@ CLOSE = (
     "This is a close-up of a price sticker or a handwritten note on a record in a shop. Read the "
     'price on it. Answer JSON only: {"price": "exactly as written, with its dollar sign, or empty '
     'when you cannot read every digit"}. Do not guess.')
+KNOWN = (
+    "This photo shows records in a shop. A sticker or handwritten sticky note on one of them says "
+    '{price}. Answer JSON only: {{"price": "as written", "box": [x1, y1, x2, y2]}} with the box '
+    "tight around that price itself, in 0-1000 coordinates. Empty price when {price} is not on the "
+    "picture. Do not guess.")
 PRESSED = (
     "This is a close-up of a handwritten sticky note or sticker that a record shop put on a "
     "record. Does the note say which pressing the record is, with words such as \"UK pressing\", "
@@ -174,6 +179,26 @@ class Closer:
             if _dollars(near.get("price"), self.cfg) != said:
                 return None, box
         return said, box
+
+    def find(self, price: float) -> list[float] | None:
+        """Where a price known already (one put right by hand) stands, in shares of the picture:
+        pointed at by the wide look, and read again by both close ones."""
+        h, w = self.im.shape[:2]
+        for x0, x1, y0, y1 in PARTS:
+            got = self.look(x0 * w, x1 * w, y0 * h, y1 * h, self.cfg.get("ask_scale", 2.2),
+                            KNOWN.format(price=money(price)))
+            try:
+                a, b, c, d = (float(v) / 1000 for v in got.get("box") or [])
+            except (TypeError, ValueError):
+                continue
+            if _dollars(got.get("price"), self.cfg) != price:
+                continue
+            box = [x0 + a * (x1 - x0), y0 + b * (y1 - y0), x0 + c * (x1 - x0), y0 + d * (y1 - y0)]
+            cx, cy = (box[0] + box[2]) / 2 * w, (box[1] + box[3]) / 2 * h
+            if all(_dollars(self.look(cx - rx, cx + rx, cy - ry, cy + ry, 5, CLOSE).get("price"),
+                            self.cfg) == price for rx, ry in NEAR):
+                return box
+        return None
 
     def pressing(self, box: list[float]) -> dict | None:
         """The pressing the note names, as a note: a country's, or a plant's, which counts
@@ -381,22 +406,53 @@ def read_run(run: Path, crops: list[str], read: Callable[[Path], list[dict]], cf
 
 def place(run: Path, found: dict, read: Callable[[Path], list[dict]], cfg: dict,
           ask: Callable[[Path, str], str] | None = None) -> int:
-    """The box of each price of a run read before boxes were kept, where a fresh reading says the
-    same price. Nothing else in run/storenotes.json changes. How many have one."""
+    """The box of each price of a run that has none yet: where the text reader reads that price
+    on the picture (also beside another one), or the closer look says the same. Nothing else in
+    run/storenotes.json changes. How many have one."""
     for crop, n in found.items():
         if n["price"] is None or n.get("box") or not (run / crop).exists():
             continue
         lines = look(read, run / crop, cfg)
-        price, box = price_of(lines, cfg), None
-        if price is None and ask and not two_prices(lines, cfg):
-            price, _, _, box = closer(ask, run / crop, lines, None, cfg)
-        box = box or box_of(lines, price)
-        if price == n["price"] and box:
+        box = box_of(lines, n["price"])
+        if not box and price_of(lines, cfg) is None and ask and not two_prices(lines, cfg):
+            price, _, _, at = closer(ask, run / crop, lines, None, cfg)
+            box = at if price == n["price"] else None
+        if not box and ask:
+            with tempfile.TemporaryDirectory() as tmp:
+                c = Closer(ask, run / crop, cfg, Path(tmp))
+                box = None if c.im is None else c.find(n["price"])
+        if box:
             n["box"] = [round(v, 4) for v in box]
     tmp = run / f"{FILE}.{os.getpid()}.tmp"
     tmp.write_text(json.dumps(found, indent=1))
     tmp.replace(run / FILE)
     return sum(bool(n.get("box")) for n in found.values())
+
+
+def link(rows: list[dict], preds: list[dict], found: dict) -> int:
+    """Rows whose price was read on another view of the record, in a list from before that was
+    kept: r["store_crop"] says which. Only a view that shows the row's own price at a known
+    place, and not beside another record's name. Nothing else on a row changes. How many."""
+    stamp(preds, found)
+    crate, n = named(rows), 0
+    for r in rows:
+        if not r.get("store_price") or sticker(r, found):
+            continue
+        views = [c for e in preds if _same(e, r) for c in e["store"]]
+        crop = next((c for c in views
+                     if found[c].get("box") and found[c]["price"] == r["store_price"]
+                     and not not_its_own(found[c], r.get("artist") or "", r.get("title") or "",
+                                         crate)), "")
+        if crop:
+            r["store_crop"] = crop
+            n += 1
+    return n
+
+
+def _same(e: dict, r: dict) -> bool:
+    """Whether a view is of this row's record: its own look, or the same Discogs entry."""
+    return abs(float(e["t"]) - float(r["t"])) < 0.05 or bool(
+        r.get("id") and r.get("kind") and str(e.get(f"{r['kind']}_id") or "") == str(r["id"]))
 
 
 def sticker(r: dict, found: dict) -> str:

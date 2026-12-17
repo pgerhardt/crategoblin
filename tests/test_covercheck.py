@@ -363,3 +363,95 @@ def test_a_strip_is_an_albums_when_no_other_album_of_the_act_has_it(tmp_path):
     assert not cc.strip_of(p, other, [name], tmp_path, CFG)
     save(tmp_path / "master-2.jpg", cover(1))                  # one look for both
     assert not cc.strip_of(p, name, [other], tmp_path, CFG)
+
+
+def test_a_second_look_is_compared_with_the_sure_record_beside_it(tmp_path, catalog):
+    """Its act misread, its title hidden: only the neighbour's cover can settle it."""
+    run = crate(tmp_path, 2, title="Blue", mid=4)
+    row = json.loads((run / "ranked.json").read_text())[0]
+    by = {"t": 4.0, "crop": "b.jpg", "kind": "master", "id": "2", "check": False,
+          "artist": "The Comets", "title": "Second Orbit"}
+    (run / "ranked.json").write_text(json.dumps([{**row, "artist": "Com It"}, by]))
+    e = json.loads((run / "predictions_vlm.json").read_text())[0]
+
+    def told(seconds, reach=0.47, **read):
+        (run / "predictions_vlm.json").write_text(json.dumps([
+            {**e, "vlm_read": {"artist": "COM IT", "title": "", **read}, "ocr_text": "ORBIT"}]))
+        return [g["title"] for g in cc.settle(
+            run, catalog, Discogs(), {"LP"}, {**CFG, "second_look_seconds": seconds,
+                                                "second_look_reach": reach},
+            tmp_path / "covers", fetch, lambda s: None)]
+    assert told(0) == [] and told(1) == []       # off; too far away
+    assert told(6) == ["Second Orbit"]
+    assert told(6, title="BLUE") == []           # it says itself what it is
+    assert told(6, reach=1.1) == []              # its cover ends higher up: it stands behind
+    far, views = {**by, "t": 12.0}, [{"t": 12.0, "master_id": 2, "merged_t": [4.0]}]
+    assert cc.beside(row, [far], 6) == []
+    assert cc.beside(row, [far], 6, views)[0][1] == "2"  # by its other view
+
+
+def test_the_number_on_the_cover_tells_an_acts_albums_apart(tmp_path):
+    from crategoblin.identify import catalog
+
+    con = sqlite3.connect(tmp_path / "c.db")
+    con.executescript(catalog.SCHEMA)
+    con.executemany("INSERT INTO masters VALUES (?,?,?,?,?,?)", [
+        (1, "Ann Example", "The Examples", 1981, 11, "LP"),
+        (2, "Ann Example And The Examples", "Second One", 1982, 12, "LP"),
+        (3, "Somebody Else", "Other", 1982, 13, "LP")])
+    con.executemany("INSERT INTO releases VALUES (?,?,?,?,?,?,?,?,?)", [
+        (11, 1, "Ann Example", "The Examples", "X", "5E-524", "US", 1981, "LP"),
+        (12, 2, "Ann Example And The Examples", "Second One", "X", "60178", "US", 1982, "LP"),
+        (13, 3, "Somebody Else", "Other", "Y", "70001", "US", 1982, "LP")])
+    for t in ("masters", "releases"):
+        con.execute(f"INSERT INTO {t}_fts({t}_fts) VALUES ('rebuild')")
+    con.commit()
+    con.close()
+    cat = catalog.connect(tmp_path / "c.db", ["LP"])
+    e = {"artist": "Ann Example", "title": "The Examples", "master_id": 1, "crop": "a.jpg",
+         "t": 2.0, "vlm_read": {"artist": "Ann Example", "title": "and The Examples"}}
+
+    def told(text):
+        hit = cc.numbered(cat, {**e, "ocr_text": text}, {"LP"}, {})
+        return hit and hit[3]
+    assert told("STEREO | 60178") == "Second One"
+    assert told("STEREO | 60178 | 5E-524") is None    # its own number is there too
+    assert told("STEREO | 70001") is None             # another act's
+    assert told("1982 | $7") is None
+    row = {"t": 2.0, "crop": "a.jpg", "kind": "master", "id": "1", "artist": "Ann Example",
+           "title": "The Examples", "check": False}
+    preds = {"a.jpg": {**e, "ocr_text": "60178"}}
+    got = cc.by_number(cat, [row], preds, set(), {"LP"}, {}, None)
+    assert [(g["master_id"], g["row"]) for g in got] == [(2, "2.0")]
+    assert cc.by_number(cat, [row], preds, {"2.0"}, {"LP"}, {}, None) == []  # ruled on
+    new = {"kind": "master", "id": "2", "title": "Second One", "check": False, "score": 1.0}
+    run = tmp_path / "jobs" / "j1" / "run"
+    run.mkdir(parents=True)
+    (run / "ranked.json").write_text(json.dumps([row]))
+    assert cc.put_back(run, [new], got) == 1          # a sure row too
+    assert json.loads((run / "ranked.json").read_text())[0]["title"] == "Second One"
+
+
+def test_the_act_read_may_be_a_title(tmp_path):
+    from crategoblin.identify import catalog
+
+    con = sqlite3.connect(tmp_path / "c.db")
+    con.executescript(catalog.SCHEMA)
+    con.execute("INSERT INTO masters VALUES (1,'The Others','Cruising With Annie & The Ex',1968,"
+                "11,'LP')")
+    con.execute("INSERT INTO masters_fts(masters_fts) VALUES ('rebuild')")
+    con.commit()
+    con.close()
+    cat = catalog.connect(tmp_path / "c.db", ["LP"])
+    e = {"artist": "Annie & The", "vlm_read": {"artist": "Annie & The", "title": ""}}
+    assert ("master", "1") in [n[:2] for n in cc.candidates(cat, e, {"LP"},
+                                                            {"act_as_title": True})]
+    assert cc.candidates(cat, {**e, "vlm_read": {"artist": "Annie & The", "title": "So"}}, {"LP"},
+                         {"act_as_title": True, "title_matches": 0}) == []
+
+
+def test_a_kept_row_counts_its_title_as_read():
+    name = ("master", "1", "Peter Example", "Lonely Hearts Soundtrack")
+    e = {"artist": "The Others", "title": "Lonely Hearts"}
+    assert cc.names_it(e, name)
+    assert not cc.names_it({**e, "vlm_read": {"artist": "The Others", "title": ""}}, name)

@@ -279,6 +279,37 @@ def test_places_found_later_change_nothing_else(tmp_path):
     assert "box" in found["a.jpg"] and sn.load(tmp_path) == found
 
 
+def test_a_corrected_price_is_looked_for_on_the_picture(tmp_path):
+    """Put right by hand: the reader still says $5, the model is asked where the $8 stands."""
+    np, cv2 = pytest.importorskip("numpy"), pytest.importorskip("cv2")
+    cv2.imwrite(str(tmp_path / "a.jpg"), np.full((1920, 1080, 3), 99, np.uint8))
+    read = [{"text": "$5", "conf": 0.9, "look": 0, "box": [0.1, 0.2, 0.3, 0.4]}]
+
+    def place(near, pointed="$8"):
+        found = {"a.jpg": {"price": 8.0, "notes": []}}
+        said = {"tight around": {"price": pointed, "box": [500, 500, 600, 550]}}
+
+        def ask(f, q):
+            return json.dumps(next((a for k, a in said.items() if k in q), {"price": near}))
+        n = sn.place(tmp_path, found, lambda f: read, {}, ask)
+        return n, "box" in found["a.jpg"]
+    assert place("$8") == (1, True)
+    assert place("$5") == (0, False)               # read again close by: another sticker
+    assert place("$8", pointed="") == (0, False)
+
+
+def test_a_price_read_on_another_view_shows_that_views_sticker():
+    box = [0.5, 0.6, 0.6, 0.63]
+    found = {"crop_0001_0010.0s.jpg": {"price": 5.0, "notes": []},
+             "crop_0002_0012.0s.jpg": {"price": 8.0, "notes": [], "box": box}}
+    preds = [{"t": 10.0, "crop": "crop_0001_0010.0s.jpg", "master_id": 4, "merged_t": [12.0]}]
+    row = {"t": 10.0, "kind": "master", "id": "4", "artist": "A", "title": "B",
+           "crop": "crop_0001_0010.0s.jpg", "store_price": 8.0}
+    assert sn.link([row], preds, found) == 1 and row["store_crop"] == "crop_0002_0012.0s.jpg"
+    other = {**row, "store_price": 9.0, "store_crop": ""}
+    assert sn.link([other], preds, found) == 0     # no view shows that price
+
+
 def test_the_sticker_shows_by_the_price_on_the_sheet_and_the_review_card(tmp_path):
     np, cv2 = pytest.importorskip("numpy"), pytest.importorskip("cv2")
     from test_review_queue import ALICE, BOB, crate
