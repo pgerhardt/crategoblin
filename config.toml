@@ -85,6 +85,7 @@ workers = 8
 [untitled]  # which of those covers are none to look at again (cg untitled, web/untitled.py)
 above = 0.3               # the act read only this high on the picture stands above the crate
 lines_up = 0.7            # two pictures of one act: this much the same (1.0: all), and the model says same
+nameless = false          # also those with nothing to read: a plain sleeve, a bare record
 near = 6.0      # seconds: a record with a title this close may be the same one, seen better
 
 [unnamed]  # a record seen but not named still gets a row, with its own still (identify/unnamed.py)
@@ -399,6 +400,12 @@ few_reach = 0.47           # ... this far down, `lead` times those of any other 
 few_others = 3             # ... and at least this many of those
 loose_names = false        # none of them is it: what Fix match's forgiving search finds is compared too
 loose_points = 50          # ... which must agree this much
+every_album = 0            # off; 70: only the act was read: this many of its albums are compared ...
+every_points = 25          # ... and the one it is must agree this much ...
+every_reach = 0.52         # ... this far down the picture
+pressings = 0              # off; 30: the title was read: the covers of this many pressings, US first
+pressing_points = 40       # ... which must agree this much ...
+pressing_reach = 0.52      # ... this far down the picture: higher up it stands behind
 act_as_title = false       # without a title read, the act's name is looked up as a title as well
 act_numbers = false        # the number on the cover is another album's of the act: that one
 number_digits = 5          # ... with at least this many digits
@@ -467,6 +474,7 @@ use_vlm = true             # identify with the local vision model
 use_claude = true          # Claude fallback, under [budget] max_usd_per_video
 sticker_picture = true    # the sticker cut out under a shop price, on the sheet and the Review card: a neighbour's shows
 untitled_line = true      # a closed crate says "3 covers never showed a title we could read" (web/untitled.py)
+nameless_rows = false     # ... those and second looks without a name: "No name in the picture", not counted as unsure
 divider_rows = true       # "Divider: Misc" for a blank bin divider, not counted as a record; pmg's yes of 2026-12-16
 album_unread = true       # only the artist read: "Album not read", the guess as "maybe" (web/unread.py)
 stream = true              # straighten covers while prices are fetched (they need only the names)

@@ -118,7 +118,7 @@ def guess(r: dict) -> dict:
 def isit(r: dict, reads: dict[str, dict]) -> dict:
     """What to look up for "Is it this?" on a record no Discogs entry was found for: what was
     read as its name, label and number; {} for any other record. `reads`: reads_by_crop."""
-    if r.get("renamed") or r.get("fixed_url") or r.get("wrong_only") or r.get("divider"):
+    if r.get("renamed") or r.get("fixed_url") or r.get("wrong_only") or r.get("divider") or r.get("nameless"):
         return {}
     g = guess(r) or ({"artist": r.get("artist") or "", "title": r.get("title") or ""}
                      if r.get("kind") == "read" and r.get("title") else {})

@@ -36,7 +36,7 @@
     {% else %}<p class="rv-side quiet"><span><small>{{ w.rv_before if way == "before" else w.rv_after }}</small>{{ w.rv_first if way == "before" else w.rv_last }}</span></p>{% endif %}{% endfor %}
     {% for way, n in c.sides %}{% if n %}<button type="button" class="rv-as" data-row="{{ "repeat" if way == "before" else "after" }}">{{ w.rv_as_before if way == "before" else w.rv_as_after }}</button>{% else %}<span></span>{% endif %}{% endfor %}
   </div>{% endif %}
-  <h2 class="rv-name">{% if no %}{{ c.correction or w.rv_not_this }}<span>{{ w.rv_app_said }} {{ r.title }}{% if r.artist %} · {{ r.artist }}{% endif %}</span>{% elif c.verdict == -1 and c.correction %}{{ c.correction }}{% else %}{{ w.album_unread if unread(r) else r.title or (w.divider ~ ": " ~ r.divider if r.divider else w.unnamed) }}<span>{{ by(r, c.job) }}{% if unread(r) %} · {{ w.maybe_album }} “{{ r.title }}”{% endif %}</span>{% endif %}</h2>
+  <h2 class="rv-name">{% if no %}{{ c.correction or w.rv_not_this }}<span>{{ w.rv_app_said }} {{ r.title }}{% if r.artist %} · {{ r.artist }}{% endif %}</span>{% elif c.verdict == -1 and c.correction %}{{ c.correction }}{% else %}{{ w.album_unread if unread(r) else r.title or (w.divider ~ ": " ~ r.divider if r.divider else w.nameless if r.nameless else w.unnamed) }}<span>{{ by(r, c.job) }}{% if unread(r) %} · {{ w.maybe_album }} “{{ r.title }}”{% endif %}</span>{% endif %}</h2>
   {% if not no %}{{ sources(r, c.job) }}{% endif %}
   <dl class="more">
     {% if c.read_label or c.read_catno %}<dt>Read on it</dt><dd>{{ c.read_label }}{% if c.read_label and c.read_catno %} · {% endif %}{{ c.read_catno }}</dd>{% endif %}

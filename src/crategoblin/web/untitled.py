@@ -12,11 +12,19 @@ a title we could read", and the line opens their pictures. [web] untitled_line t
   Or a record with a title within seconds of it is the same, asked both ways round (the Kinks'
   Sleepwalker read as "Les Walker" a second later);
 - "self": the name is the act's and most of the cover can be seen, or the strip
-  that shows is on the catalog cover of that album: there is no other title to show.
+  that shows is on the catalog cover of that album: there is no other title to show;
+- "number": such a second look without a name, but with a catalog number to read;
+- "nothing" ([untitled] nameless): a plain sleeve, a bare record with a label too small to read, or
+  the crate's own wall. Nothing was read, and the model sees neither a printed cover nor a name.
+
+The last, and a second look ("again") without any name, can leave the count of unsure records
+([web] nameless_rows): there is nothing on them to say yes or no to. They stay in the list, say
+so, and can still be given a name.
 """
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from pathlib import Path
 
@@ -27,6 +35,13 @@ SEEN = (
     '"half": about the top half. "most": most or all of it. '
     'JSON only: {"seen": "strip"}, {"seen": "half"} or {"seen": "most"}.')
 
+NAME = (
+    "Look only at the record at the very front of this photo, facing the camera. Is any name "
+    "printed or written on it: an artist, a title or a song? A store's price sticker does not "
+    "count, nor a record company's own name or logo, nor the records behind, above or below it. "
+    'JSON only: {"name": "yes"}, {"name": "no"} or {"name": "unclear"}.')
+
+NUMBER = re.compile(r"[A-Z]{1,4}[ -]?\d{3,}|\d{4,}")  # a catalog number: "ST144R"
 NO_TITLE = {"no title read", "title not read", "name only", "seen, not named"}
 
 
@@ -61,7 +76,8 @@ def load(run: Path) -> dict[str, str]:
 
 
 def look(run: Path, recs: list[dict], lines: dict[str, list[dict]], client, cfg: dict,
-         its_cover: Callable[[Path, dict], bool] = lambda p, r: False) -> dict[str, str]:
+         its_cover: Callable[[Path, dict], bool] = lambda p, r: False,
+         tabs: Callable[[str], bool] = lambda text: False) -> dict[str, str]:
     """{crop: why it is left out} for the crate's covers without a title, kept in run/untitled.json."""
     import tempfile
 
@@ -106,14 +122,23 @@ def look(run: Path, recs: list[dict], lines: dict[str, list[dict]], client, cfg:
                 return True
         return False
 
+    def nothing(p: Path, crop: str) -> bool:
+        read = [ln["text"] for ln in lines.get(crop, []) if not tabs(ln["text"])
+                and len("".join(c for c in ln["text"] if c.isalnum())) > 2]
+        # no answer (the model is away) is not a no
+        return (not read and ask(p, unnamed.WHAT, "front") in ("plain", "disc", "edges")
+                and ask(p, NAME, "name") in ("no", "unclear"))
+
     for r in covers(recs):
         p, act = run / str(r.get("crop")), set(_tell(r.get("artist")))
         if not p.is_file():
             continue
-        if next_to(r, p):
-            out[r["crop"]] = "again"
+        if next_to(r, p):  # a number on it may still name it, and the other look may be wrong
+            out[r["crop"]] = "number" if not (act or r.get("title")) and any(
+                NUMBER.search(ln["text"]) for ln in lines.get(r["crop"], [])) else "again"
         elif not act:
-            continue
+            if cfg.get("nameless") and not r.get("title") and nothing(p, r["crop"]):
+                out[r["crop"]] = "nothing"
         elif wall(p, act, r["crop"]):
             out[r["crop"]] = "wall"
         elif again(r, p, act):
@@ -125,6 +150,20 @@ def look(run: Path, recs: list[dict], lines: dict[str, list[dict]], client, cfg:
     tmp.write_text(json.dumps(out, indent=1))
     tmp.replace(run / FILE)
     return out
+
+
+def annotate(run: Path, recs: list[dict], on: bool) -> list[dict]:
+    """r["nameless"] on the rows without any name whose picture has none to read: no question to
+    answer. Still a record in the list, unlike a divider."""
+    if not on or not any(r.get("kind") == "read" for r in recs):
+        return recs
+    left = load(run)
+    for r in recs:
+        why = left.get(r.get("crop") or "")
+        if why in ("nothing", "again") and r.get("kind") == "read" and not (
+                r.get("title") or r.get("artist") or r.get("divider")):
+            r["nameless"], r["check"], r["why"] = why, False, []
+    return recs
 
 
 def line(n: int) -> str:

@@ -541,3 +541,76 @@ def test_a_neighbour_undoes_nothing_the_first_look_settles(tmp_path, catalog, mo
         got = cc.settle(run, catalog, Twice(), {"LP"}, {**CFG, "second_look_seconds": seconds},
                         tmp_path / "covers", fetch, lambda s: None)
         assert [g["master_id"] for g in got] == [2]
+
+
+def test_an_act_read_without_a_title_is_compared_with_every_album_of_it(tmp_path, catalog, monkeypatch):
+    monkeypatch.setattr("crategoblin.identify.catalog.search", lambda *a, **k: [])
+    run = crate(tmp_path, 14, title="", mid=None)  # its cover: Live Promo, far down the list
+    row = json.loads((run / "ranked.json").read_text())[0] | {"kind": "read", "id": "t"}
+
+    class Shop(Discogs):
+        release = Discogs.master
+
+    def named(**cfg):
+        got = cc.settle(run, catalog, Shop(), {"LP"}, {**CFG, "albums": 1, **cfg},
+                        tmp_path / "covers", fetch, lambda s: None)
+        return [g["release_id"] for g in got]
+
+    def rows(*more, **row_is):
+        (run / "ranked.json").write_text(json.dumps([row | row_is, *more]))
+    rows()
+    assert named() == []
+    assert named(every_album=70) == [14]
+    assert named(every_album=70, every_points=5000) == []
+    assert named(every_album=70, every_reach=0.99) == []
+    rows({**row, "t": 30.0, "kind": "release", "id": "14", "title": "Live Promo", "check": False})
+    assert named(every_album=70) == []  # the crate has it: it stands behind this one
+    rows(kind="master", id="2", title="Second Orbit")
+    read = json.loads((run / "predictions_vlm.json").read_text())
+    read[0]["vlm_read"]["title"] = "SECOND ORBIT"
+    (run / "predictions_vlm.json").write_text(json.dumps(read))
+    assert named(every_album=70) == []  # its title was read: another album stands behind
+
+
+def test_an_acts_shared_albums_and_a_misspelt_act(catalog):
+    catalog.execute("insert into masters values (5,'Franz Liszt, Anna Bach','Sonata',1960,'LP')")
+    catalog.execute("insert into masters_fts(masters_fts) values ('rebuild')")
+
+    def got(act, **kw):
+        return [a[3] for a in cc.albums(catalog, act, {"LP"}, 9, **kw)]
+    assert got("Anna Bach") == [] and got("Anna Bach", parts=True) == ["Sonata"]
+    assert got("The Comits") == []
+    assert set(got("The Comits", parts=True)) == {"Second Orbit", "The Comets", "Live Promo"}
+
+
+def test_a_title_read_is_compared_with_the_covers_of_its_pressings(tmp_path, catalog, monkeypatch):
+    """The album's own picture is another country's cover; the US pressing has this one."""
+    monkeypatch.setattr("crategoblin.identify.catalog.search", lambda *a, **k: [])
+    catalog.execute("alter table releases add column country")
+    catalog.execute("update releases set country = 'US' where release_id = 13")
+    run = crate(tmp_path, 13, title="Second Orbit", mid=2)
+    read = json.loads((run / "predictions_vlm.json").read_text())
+    read[0]["vlm_read"]["title"] = "SECOND ORBIT"
+    (run / "predictions_vlm.json").write_text(json.dumps(read))
+    client = Discogs()
+    client.release = client.master
+
+    def named(**cfg):
+        got = cc.settle(run, catalog, client, {"LP"}, {**CFG, **cfg}, tmp_path / "covers", fetch,
+                        lambda s: None)
+        return [(g["master_id"], g["release_id"], g["title"]) for g in got]
+    assert named() == []
+    assert named(pressings=1) == [(2, None, "Second Orbit")]   # the US one comes first
+    assert named(pressings=8, pressing_points=5000) == []
+    assert named(pressings=8, pressing_reach=0.99) == []       # it stands behind
+    rows = json.loads((run / "ranked.json").read_text())
+    for far, want in ((2.0, 1), (50.0, 0)):  # already listed: a second look only seconds apart
+        (run / "ranked.json").write_text(json.dumps([*rows, {
+            **rows[0], "id": "2", "t": 2.04 + far, "crop": "x.jpg", "check": False}]))
+        assert len(named(pressings=8, second_look_seconds=6)) == want
+    orbit = [("release", "13", "", ""), ("master", "2", "The Comets", "Second Orbit"),
+             ("master", "2", "The Comets", "2nd Orbit")]
+    assert [p[1] for p in cc.pressings(catalog, {"title": "Second Orbit"}, orbit, {"LP"}, 8)
+            ] == ["12"]                                        # none is compared twice
+    assert cc.pressings(catalog, {"title": "Blue"}, [("master", "2", "The Comets", "Second Orbit")],
+                        {"LP"}, 8) == []                               # its title was not read

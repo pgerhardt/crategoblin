@@ -890,9 +890,19 @@ def cmd_untitled(args: argparse.Namespace) -> int:
                   if catalog.normalize(a[3]) != own]  # not another entry of the same album
         return covercheck.strip_of(p, name, others, ROOT / ccfg["dir"], ccfg)
 
-    out = untitled.look(run, recs, ocr._load_cache(run / ocr.CACHE_NAME), client,
-                        cfg.get("untitled") or {}, its_cover)
+    lines = ocr._load_cache(run / ocr.CACHE_NAME)
+    for crop, e in covercheck.predictions(run).items():  # read while filming: kept with the name
+        if crop not in lines and e.get("ocr_text"):
+            lines[crop] = [{"text": x} for x in str(e["ocr_text"]).split(" | ")]
+    out = untitled.look(run, recs, lines, client,
+                        cfg.get("untitled") or {}, its_cover,
+                        lambda text: bool(dividers.tab(text, cfg.get("bins") or {}, cut=True)))
     client.save()
+    said = covercheck.ruled(run)  # a row without a name the owner said something about stays as it is
+    for r in recs:
+        if f"{float(r['t']):.1f}" in said and not (r.get("title") or r.get("artist")):
+            out.pop(r.get("crop"), None)
+    (run / untitled.FILE).write_text(json.dumps(out, indent=1))
     print(f"covers without a title left out: {out}")
     return 0
 

@@ -134,9 +134,12 @@ def same_copy(photo: Path, theirs: Path, cover: Path, cfg: dict) -> bool:
     return n >= int(cfg.get("copy_points", 40)) and n >= known * float(cfg.get("copy_share", 0.5))
 
 
-def albums(con, artist: str, kinds: set[str], cap: int, read: str = "") -> list[tuple]:
+def albums(con, artist: str, kinds: set[str], cap: int, read: str = "",
+           parts: bool = False) -> list[tuple]:
     """(kind, id, artist, title) of the act's albums in the local catalog: those whose title
-    was read first, then the most pressed."""
+    was read first, then the most pressed. `parts`: also those it shares with others
+    ("Frédéric Chopin, Vladimir Horowitz"), and when there are none at all, those of an act
+    with one word spelled a little otherwise (a sticker's "Steve Back" is Steve Bach)."""
     from crategoblin.identify import catalog
 
     name = catalog.normalize(artist)
@@ -145,8 +148,9 @@ def albums(con, artist: str, kinds: set[str], cap: int, read: str = "") -> list[
     words = " ".join(f'"{w}"' for w in name.split())
 
     def close(a: str) -> bool:
-        a = catalog.normalize(a or "")
-        return max(fuzz.ratio(name, a), fuzz.token_sort_ratio(name, a)) >= 80
+        each = [a or "", *(re.split(r"(?i)[,/&]| and | with ", a or "") if parts else ())]
+        return any(max(fuzz.ratio(name, n), fuzz.token_sort_ratio(name, n)) >= 80
+                   for n in map(catalog.normalize, each))
 
     rows = con.execute(
         "SELECT m.master_id, m.artist, m.title, m.fmts, "
@@ -161,6 +165,14 @@ def albums(con, artist: str, kinds: set[str], cap: int, read: str = "") -> list[
         "WHERE releases_fts MATCH ? AND r.master_id IS NULL LIMIT 200",
         (f"artist : ({words})",)).fetchall()
     out += [("release", str(i), a, t, 1) for i, a, t, fmt in rows if fmt in kinds and close(a)]
+    if parts and not out:
+        near = {a for w in name.split() if len(w) >= 4 for (a,) in con.execute(
+            "SELECT DISTINCT m.artist FROM masters_fts f JOIN masters m ON m.master_id = f.rowid "
+            "WHERE masters_fts MATCH ? LIMIT 400", ("artist : (" + " ".join(
+                f'"{w[:max(3, len(w) // 2)]}"*' if x == w else f'"{x}"' for x in name.split()) + ")",))}
+        near = {a for a in near if fuzz.ratio(name, catalog.normalize(a)) >= 88}
+        if len(near) == 1 and len(name.split()) > 1:
+            return albums(con, near.pop(), kinds, cap, read)
     seen = catalog.normalize(read)
 
     def was_read(t: str) -> bool:
@@ -183,6 +195,33 @@ def titled(con, words: str, kinds: set[str], cap: int) -> list[tuple]:
         "WHERE masters_fts MATCH ? LIMIT 300", (f"title : ({q})",)).fetchall() if q else []
     rows = [r for r in rows if set((r[3] or "").split(",")) & kinds]
     return [("master", str(i), a, t) for i, a, t, _, n in sorted(rows, key=lambda r: -r[4])[:cap]]
+
+
+def pressings(con, e: dict, names: list[tuple], kinds: set[str], cap: int) -> list[tuple]:
+    """(kind, id, artist, title, album) of the pressings whose title was read, the closest
+    first, then the US ones: an album's own picture may be another country's cover, under
+    another title ("Spanish Guitar Music" is The Guitar In The Spanish Golden
+    Age)."""
+    from crategoblin.identify import catalog
+
+    said = [t for t in dict.fromkeys(catalog.normalize(t) for _, t in said_names(e))
+            if len(t) >= 5]
+
+    def close(title: str) -> float:
+        title = catalog.normalize(title or "")
+        return max((max(fuzz.token_set_ratio(title, t), fuzz.token_sort_ratio(title, t),
+                        fuzz.partial_ratio(title, t) if min(len(t), len(title)) >= 10 else 0)
+                    + fuzz.token_sort_ratio(title, t) / 1000 for t in said), default=0)
+
+    more = [n for act in reads(e)[0] for n in albums(con, act, kinds, 200)
+            if close(n[3]) >= 85] if said else []
+    found, have = [], {n[1] for n in names if n[0] == "release"}  # compared once, not twice at once
+    for n in {n[1]: n for n in [*more, *names] if n[0] == "master"}.values():
+        rows = con.execute("SELECT release_id, title, country FROM releases WHERE "
+                           "master_id = ?", (int(n[1]),)).fetchall()
+        found += [(-round(close(t)), c != "US", -close(t), i, n) for i, t, c in rows
+                  if close(t) >= 85 and str(i) not in have]
+    return [("release", str(i), n[2], n[3], n[1]) for *_, i, n in sorted(found)[:cap]]
 
 
 class Covers:
@@ -544,7 +583,7 @@ def beside(r: dict, recs: list[dict], seconds: float, views: list[dict] = ()) ->
     times: dict[tuple, list[float]] = {}
     for e in views:
         for kind in ("master", "release"):
-            if e.get(f"{kind}_id"):
+            if e.get(f"{kind}_id") and e.get("crop") != r.get("crop"):
                 times.setdefault((kind, str(e[f"{kind}_id"])), []).extend(
                     float(t) for t in (e["t"], *(e.get("merged_t") or [])))
     by = []
@@ -644,6 +683,7 @@ def settle(run: Path, con, client, kinds: set[str], cfg: dict, folder: Path,
             e.update(artist=r["artist"], title=r["title"], master_id=None, release_id=None)
             e[f"{r['kind']}_id"] = int(r["id"])
         near = beside(r, recs, float(cfg.get("second_look_seconds", 0)), preds.values())
+        beside_it = {n[:2] for n in near}
         if near and not clearer.unspelled(e):
             near = []  # it says itself what it is: the neighbour's cover stands behind it
         # first without the neighbours and the act as a title: of two entries of one album the
@@ -673,6 +713,38 @@ def settle(run: Path, con, client, kinds: set[str], cfg: dict, folder: Path,
                         or not half_read(e, hit[1][3])):
                 hit = None
             more = wide
+        own_title = r.get("kind") in ("master", "release") and any(fuzz.token_set_ratio(
+            catalog.normalize(t), catalog.normalize(r["title"])) >= 85
+            for k in READS for t in [str((e.get(k) or {}).get("title") or "")] if t
+            and catalog.normalize(t) not in catalog.normalize(r["artist"]))  # "Horowitz" is no title
+        if hit is None and int(cfg.get("every_album", 0)) and not own_title:
+            # only the act can be read: every album of it, not just the most pressed. One the
+            # crate has as a sure record is compared, never taken: it stands behind this one
+            tried = {n[:2] for n in names}
+            every = [n for n in dict.fromkeys(
+                n for act in reads(e)[0] for n in albums(
+                    con, act, kinds, int(cfg["every_album"]), reads(e)[1], parts=True))
+                if n[:2] not in tried]
+            hit = check(run / r["crop"], names + every, covers, cfg) if every else None
+            if hit and (hit[1] not in every or hit[1][:2] in listed
+                        or hit[0].points < int(cfg.get("every_points", 25))
+                        or hit[0].reach < float(cfg.get("every_reach", 0.52))):
+                hit = None
+            more = [n for n in more if n not in every]
+        if hit is None and int(cfg.get("pressings", 0)):
+            each = pressings(con, e, names, kinds, int(cfg["pressings"]))
+            hit = check(run / r["crop"], names + each, covers, cfg) if each else None
+            # listed as a sure record: a second look at it when seen seconds apart and clear
+            if hit and hit[1] in each and ("master", hit[1][4]) in listed and (
+                    ("master", hit[1][4]) not in beside_it
+                    or hit[0].points < int(cfg.get("alone_points", 60))):
+                hit = None
+            if hit and (hit[1] not in each
+                        or hit[0].points < int(cfg.get("pressing_points", 40))
+                        or hit[0].reach < float(cfg.get("pressing_reach", 0.52))):
+                hit = None
+            if hit:
+                hit = (hit[0], ("master", hit[1][4], *hit[1][2:4]))
         if hit is None and names and names[0][:2] == (r.get("kind"), str(r.get("id"))):
             own = few(run / r["crop"], names, covers.dir, cfg)
             hit = (own, names[0]) if own else None

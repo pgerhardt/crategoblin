@@ -636,6 +636,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         upside.annotate(recs, flow.pcfg, flow.tiers, flow.min_tier)  # the pressing state
         labelcheck.annotate(f.parent, recs, job.kind == "45" and labels_on)
         dividers.annotate(f.parent, recs, flow.dividers_on)
+        untitled.annotate(f.parent, recs, flow.nameless_on)
         onlabel.annotate(f.parent, recs)  # "On the label: sticker"
         copyfact.annotate(job.id, recs, copyfact.load(cfg, root), job.carried)  # "Loose disc: ..."
         flow.shiny.annotate(most_wanted.annotate(recs, cfg.get("most_wanted")))
