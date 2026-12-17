@@ -478,6 +478,7 @@ use_claude = true          # Claude fallback, under [budget] max_usd_per_video
 sticker_picture = true    # the sticker cut out under a shop price, on the sheet and the Review card: a neighbour's shows
 untitled_line = true      # a closed crate says "3 covers never showed a title we could read" (web/untitled.py)
 nameless_rows = true     # ... those and second looks without a name: "No name in the picture", not counted as unsure
+wall_rows = true         # a picture with no record ("wall": the crate back, or a name read off the sign or strip above): no row, no price, not in Review
 divider_rows = true       # "Divider: Misc" for a blank bin divider, not counted as a record; pmg's yes of 2026-12-16
 album_unread = true       # only the artist read: "Album not read", the guess as "maybe" (web/unread.py)
 stream = true              # straighten covers while prices are fetched (they need only the names)

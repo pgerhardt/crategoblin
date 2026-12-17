@@ -120,7 +120,7 @@
       });
       return;
     }
-    if (b.dataset.row !== undefined) {  // Discard, Same as before / after: one tap, its own state
+    if (b.dataset.row !== undefined) {  // Not a record, Same as before / after: one tap, its own state
       var row = b.dataset.row;
       b.disabled = true;
       mark(card, "row", row).then(function () {
@@ -129,7 +129,7 @@
           var told = card.querySelector(".rv-ruled");
           if (told) told.remove();
           card.removeAttribute("data-ruled");
-          b.dataset.row = "discard"; b.textContent = "Discard";
+          b.dataset.row = "none"; b.textContent = "Not a record";
           return say("Back in your list.");
         }
         leave(card, SAID[row], function () { return mark(card, "row", ""); });

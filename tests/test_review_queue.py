@@ -185,9 +185,9 @@ def test_a_guess_is_asked_about_first_and_saves_nothing_by_itself(tmp_path):
     page = c.get("/review?show=unnamed", headers=ALICE).text
     assert cards(page) == [(job, "9.0"), (job, "7.0")]  # the one with a guess first
     assert page.count('class="rv-isit"') == 1
-    for word in (">Discard<", ">Hold<", ">Same as before<", ">Same as after<"):
+    for word in (">Not a record<", ">Hold<", ">Same as before<", ">Same as after<"):
         n = page.count(word)
-        assert n == (2 if word in (">Discard<", ">Hold<") else 1), word
+        assert n == (2 if word in (">Not a record<", ">Hold<") else 1), word
     assert c.get(f"/jobs/{job}/isit?artist=Nobody&title=zzqx", headers=ALICE).json() == {}
     assert not app.state.store.reviewed(app.state.store.get(job).owner, job)
 
@@ -224,7 +224,7 @@ def test_an_unnamed_card_shows_what_it_stood_between_and_discard_is_its_own_stat
     (before, after), card = sides("8.0")
     assert ["Before", "0:05", "First", "One", "Her"] == [w for w in before if w in "Before 0:05 First One Her"]
     assert "Not named yet" in " ".join(after) and "0:09" in after
-    assert 'data-row="discard">Discard<' in card and 'data-act="none"' not in card
+    assert 'data-row="none">Not a record<' in card and 'data-act="none"' not in card
     assert f'data-sheet-open="/jobs/{job}/sheet?t=5.0"' in card
     (_, after), _ = sides("9.0")
     assert "Last One" in " ".join(after) and "unsure" in after
@@ -391,3 +391,27 @@ def test_a_name_read_but_not_found_is_asked_about_on_its_card_and_its_sheet(tmp_
     assert "sh-isit" not in c.get(sheet + "9.0", headers=ALICE).text  # found on Discogs: not asked
     c.post(f"/jobs/{job}/rate", data={"rkey": "7.0", "verdict": "2"}, headers=ALICE)
     assert "sh-isit" not in c.get(sheet + "7.0", headers=ALICE).text  # ruled on: not asked again
+
+
+def test_every_card_and_sheet_has_not_a_record_in_one_tap(tmp_path):
+    """pmg, 2026-12-17: the back of the crate came up as "Ruth Brown" with only Right, Wrong
+    and Hold. Named, unsure or not, every card and the sheet offer Not a record directly."""
+    app, c, job, recs = crate(tmp_path)
+    f = app.state.store.run_dir(job) / "ranked.json"
+    f.write_text(json.dumps([
+        {**recs[0], "t": 5.0, "title": "Ruth Brown", "artist": "Ruth Brown", "check": True,
+         "why": ["no title read", "name only", "unsure match"]},
+        {**recs[0], "t": 8.0, "id": "t80", "artist": "", "title": "", "kind": "read",
+         "check": True, "why": ["seen, not named"]}]))
+    os.utime(f, (time.time() + 5,) * 2)
+    for show in ("", "?show=rest", "?show=unnamed", "?show=all"):
+        page = c.get(f"/review{show}", headers=ALICE).text
+        for part in page.split('<section class="rv')[1:]:
+            card = part.split("</section>")[0]
+            assert 'class="rv-out" data-row="none">Not a record<' in card, (show, card[:200])
+    sheet = c.get(f"/jobs/{job}/sheet?t=5.0", headers=ALICE).text
+    assert 'name="value" value="none"' in sheet and ">Not a record<" in sheet
+    assert c.post(f"/jobs/{job}/mark", data={"rkey": "5.0", "name": "row", "value": "none"},
+                  headers=ALICE).json() == {"name": "row", "value": "none"}
+    page = c.get("/review?show=done", headers=ALICE).text
+    assert "You said: not a record" in page and ">Put it back<" in page

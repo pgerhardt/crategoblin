@@ -62,7 +62,7 @@
     {% if not opts and r.title %}<button type="button" data-v="1" aria-pressed="{{ 'true' if c.verdict == 1 else 'false' }}">{% if unread(r) %}{{ w.it_is }} “{{ r.title }}”{% else %}{{ w.right }}{% endif %}</button>{% endif %}
     <button type="button" data-v="-1" aria-pressed="{{ 'true' if c.verdict == -1 else 'false' }}">{{ w.rv_wrong_record if opts else w.wrong if r.title else w.name_it }}</button>
     <button type="button" data-v="2" aria-pressed="{{ 'true' if c.verdict == 2 else 'false' }}">{{ w.hold }}</button>
-    {% if c.sides %}<button type="button" data-row="{{ "" if r.row_ruled else "discard" }}">{{ w.rv_put_back if r.row_ruled else w.rv_discard }}</button>{% endif %}
+    <button type="button" class="rv-out" data-row="{{ "" if r.row_ruled else "none" }}">{{ w.rv_put_back if r.row_ruled else w.rv_not_record }}</button>
   </div>
   <div class="rv-wrong"{% if c.verdict != -1 %} hidden{% endif %}>
     {% if r.title %}<p class="rv-said">{{ w.rv_marked_wrong }}</p>
@@ -72,8 +72,7 @@
     <ul class="rv-alts">
       <li><button type="button" class="linkish" data-act="dunno">{{ w.rv_dunno }}</button><span class="quiet">{{ w.rv_dunno_why if r.title or r.artist else w.rv_dunno_blank }}</span></li>
       <li><button type="button" class="linkish" data-act="unknown">{{ w.rv_not_discogs }}</button><span class="quiet">{{ w.rv_not_discogs_why }}</span></li>
-      {% if not c.sides %}<li><button type="button" class="linkish" data-act="repeat">{{ w.rv_repeat }}</button><span class="quiet">{{ w.rv_repeat_why }}</span></li>
-      <li><button type="button" class="linkish" data-act="none">{{ w.rv_none }}</button><span class="quiet">{{ w.rv_none_why }}</span></li>{% endif %}
+      {% if not c.sides %}<li><button type="button" class="linkish" data-act="repeat">{{ w.rv_repeat }}</button><span class="quiet">{{ w.rv_repeat_why }}</span></li>{% endif %}
     </ul>
   </div>
   <p class="rv-saved quiet" aria-live="polite"></p>
