@@ -40,12 +40,17 @@ divider_seconds = 1.0     # its tab may be on another picture this near
 [store_notes]  # the shop's own stickers and sticky notes (identify/storenote.py): its price is the
                # shelf price above, Sealed / Promo / UK import show on the sheet and narrow the
                # pressing. Never used to name a record (docs/store-notes-2026-12-15.md)
-enabled = true           # 403 of 407 checked prices right (docs/store-notes-2026-12-15.md)
+enabled = true           # 403 of 407 prices read right (docs/store-notes-2026-12-15.md); 16 were the
+                         # next record's (docs/whose-price-2026-12-16.md)
 top = 0.15               # the part of the picture read again enlarged ...
 bottom = 0.85
 price_min_conf = 0.7     # a price line read at least this well; two different prices give none
 price_twice_from = 100   # from this price on, two of the three looks must read it
 max_price = 300
+own_reach = 0.12         # a price further than this above or below the record's own name (share of
+                         # the picture's height), with another record of the crate named within
+other_reach = 0.08       # this much of it, is that record's (docs/whose-price-2026-12-16.md)
+cut_at = 0.985           # a "$1" this close to the picture's right side is a cut "$12": not read
 note_min_conf = 0.85     # a note word read at least this well ...
 note_reach = 0.08        # ... and sure only this close to a price or a grade (share of the picture)
                          # (not while a live crate is named: it would take 73% longer; after it closes)
@@ -65,6 +70,19 @@ slack = 1.0   # ... or the Flip line, judged on rough price x this (raise for mo
 partial_first = 5         # the first best-so-far list once this many records are priced ...
 partial_every = 10        # ... then an update every N records
 fold_seconds = 2.0      # two crops this close naming the same album are one record
+
+[clearer]  # a look whose picture does not spell its name: other frames of it are read too, and the one
+           # that does is kept (identify/clearer.py, docs/clearer-2026-12-16.md). LPs only
+enabled = true      # on: pmg's yes of 2026-12-17
+step_seconds = 0.3
+frames = 5                # at most this many of a look
+max_gap_seconds = 6.0     # a name that a look this close already has is the neighbour's
+workers = 8
+
+[untitled]  # which of those covers are none to look at again (cg untitled, web/untitled.py)
+above = 0.3               # the act read only this high on the picture stands above the crate
+lines_up = 0.7            # two pictures of one act: this much the same (1.0: all), and the model says same
+near = 6.0      # seconds: a record with a title this close may be the same one, seen better
 
 [unnamed]  # a record seen but not named still gets a row, with its own still (identify/unnamed.py)
 enabled = true
@@ -427,6 +445,8 @@ max_upload_mb = 4000
 poll_seconds = 2           # how often the progress view refreshes
 use_vlm = true             # identify with the local vision model
 use_claude = true          # Claude fallback, under [budget] max_usd_per_video
+sticker_picture = true    # the sticker cut out under a shop price, on the sheet and the Review card: a neighbour's shows
+untitled_line = true      # a closed crate says "3 covers never showed a title we could read" (web/untitled.py)
 divider_rows = true       # "Divider: Misc" for a blank bin divider, not counted as a record; pmg's yes of 2026-12-16
 album_unread = true       # only the artist read: "Album not read", the guess as "maybe" (web/unread.py)
 stream = true              # straighten covers while prices are fetched (they need only the names)
@@ -1122,6 +1142,9 @@ alt_frames = 2             # a label not settled by its sharpest frame: read 2 m
 catno_side_fit = 85        # label reads disagree on a number, both real: the one whose record fits the title/artist read
 catno_prefixes = ["45", "45EP", "EP", "45RPM", "STEREO", "MONO"]  # format marks read before a catalog number ("45EP SPA-7-12")
 read_during_ocr = true     # the model reads every label while OCR runs (GPU and CPU side by side)
+
+[singles.clearer]
+enabled = false            # not measured on labels
 
 [singles.read_rows]  # 45s keys IMG_5966/5967 (2026-12-13): +1 right (a children's single not on
 enabled = true       # Discogs), wrong flat; see docs/overnight-2026-12-13.md section 17

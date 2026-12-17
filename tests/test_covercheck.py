@@ -351,3 +351,15 @@ def test_other_pictures_are_looked_at_only_when_switched_on_and_never_a_discs(tm
     covers = cc.Covers(Client(), tmp_path / "x", on, get)
     assert cc.check(p, [name], covers, on)[1] == name
     assert [f.name for f in covers.others("master", "7")] == ["master-7-1.jpg"]
+
+
+def test_a_strip_is_an_albums_when_no_other_album_of_the_act_has_it(tmp_path):
+    p = save(tmp_path / "p.jpg", photo(cover(1), 0.55))
+    name, other = ("master", "1", "A", "A"), ("master", "2", "A", "B")
+    assert not cc.strip_of(p, name, [other], tmp_path, CFG)   # its cover was never fetched
+    save(tmp_path / "master-1.jpg", cover(1))
+    save(tmp_path / "master-2.jpg", cover(2))
+    assert cc.strip_of(p, name, [other, ("master", "3", "A", "C")], tmp_path, CFG)
+    assert not cc.strip_of(p, other, [name], tmp_path, CFG)
+    save(tmp_path / "master-2.jpg", cover(1))                  # one look for both
+    assert not cc.strip_of(p, name, [other], tmp_path, CFG)

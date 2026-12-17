@@ -97,6 +97,7 @@ class Priced:
     sleeve: str = ""                  # 45s: "loose", "picture sleeve", ... (identify/sleeve.py)
     store_price: float | None = None  # on the shop's sticker or note (identify/storenote.py)
     store_notes: list = field(default_factory=list)  # [{"note": "UK import", "sure": True}]
+    store_crop: str = ""              # the picture that price was read on
     store_unread: bool = False        # the shop's note is there, its price was not read
     errors: list[str] = field(default_factory=list)
 
@@ -371,6 +372,7 @@ def _refined(client: Client, p: Priced, quest_masters: set[str], con, acfg) -> P
     q.reads, q.text, q.name_read, q.catno = p.reads, p.text, p.name_read, p.catno
     q.handwriting, q.sleeve = p.handwriting, p.sleeve
     q.store_price, q.store_notes, q.store_unread = p.store_price, p.store_notes, p.store_unread
+    q.store_crop = p.store_crop
     lookup(client, q, quest_masters, con, acfg)
     return q
 
@@ -391,7 +393,7 @@ def records(preds: list[dict], ccfg: dict | None = None) -> list[Priced]:
         k = _key(e)
         if k:
             groups.setdefault(k, []).append(e)
-    out = []
+    out, crate = [], storenote.named(preds)
     for k, es in groups.items():
         p = Priced(float(es[0]["t"]), es[0].get("artist") or "", es[0].get("title") or "", *k)
         p.sightings = len(es)
@@ -401,7 +403,7 @@ def records(preds: list[dict], ccfg: dict | None = None) -> list[Priced]:
                 if isinstance(e.get(k), dict):
                     p.reads.append(e[k])
         noted = {c: f for e in es for c, f in (e.get("store") or {}).items()}
-        vars(p).update(storenote.settle(noted, list(noted), p.title))
+        vars(p).update(storenote.settle(noted, list(noted), p.title, p.artist, crate))
         p.handwriting = next((e["handwriting"] for e in es if e.get("handwriting")), "")
         sleeves = [e["sleeve"] for e in es if e.get("sleeve")]
         p.sleeve = max(set(sleeves), key=sleeves.count) if sleeves else ""

@@ -24,7 +24,7 @@ from pathlib import Path
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from crategoblin.web import market
+from crategoblin.web import market, untitled
 from crategoblin.web.live import STATUS, Live
 from crategoblin.web.store import fingerprint, sha256_of
 
@@ -219,6 +219,12 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
                 # records a second picture could help: the phone sends its spare with alt=1
                 **({"want": want} if (want := live.spares.want(job) if job.status == STATUS
                                       else []) else {}),
+                # closed: the covers that never showed a title, to look at again in the bin
+                **({"untitled": {"line": untitled.line(len(blank)), "covers": [
+                    {**seq(r), "t": r["t"], "artist": r.get("artist") or "",
+                     "thumb": f"/jobs/{job.id}/thumb/{r['crop']}" if r.get("crop") else "",
+                     "url": f"/jobs/{job.id}/results?open={r.get('kind')}-{r.get('id')}"}
+                    for r in blank]}} if (blank := flow.untitled(job)) else {}),
                 # failed naming batches (each is retried) and stills given up: never silent
                 "failed": live.failures(job.id),
                 "video": {"received": job.received if job.rerun == "upload" or

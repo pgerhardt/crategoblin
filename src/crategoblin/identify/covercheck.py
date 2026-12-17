@@ -232,6 +232,22 @@ def choose(found: list[tuple[Match, tuple]], cfg: dict) -> tuple[Match, tuple] |
     return None
 
 
+def strip_of(photo: Path, name: tuple, others: list[tuple], folder: Path, cfg: dict) -> bool:
+    """Whether the part of a cover that shows is this album's: its points lie on the catalog
+    cover, `lead` times as many as on any other album of the act. Less than `sure`: a strip
+    with only the name on it spans too little to name a record by. Kept covers only, no fetch."""
+    side = int(cfg.get("side", 600))
+    files = [folder / f"{n[0]}-{n[1]}.jpg" for n in (name, *others)]
+    if not files[0].exists():
+        return False
+    seen = features(photo, int(cfg.get("photo_side", 1024)), cfg)
+    own = match(seen, features(files[0], side, cfg), cfg)
+    if not sure(own, {**cfg, "spread": 0}):
+        return False
+    return all(match(seen, features(f, side, cfg), cfg).points * float(cfg.get("lead", 2.0))
+               <= own.points for f in files[1:] if f.exists() and f != files[0])
+
+
 def reads(e: dict) -> tuple[list[str], str]:
     """(acts, text) read off a picture: by the models, and printed on the cover."""
     said = [e.get(k) for k in READS if isinstance(e.get(k), dict)]

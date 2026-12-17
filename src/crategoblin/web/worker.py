@@ -26,7 +26,7 @@ Runner = Callable[[Job, Path, Path, Progress], None]
 
 
 def stages(video: Path, run: Path, cfg: dict) -> list[tuple[str, list[str], Path]]:
-    ident = ["identify", str(run)]
+    ident = ["identify", str(run), "--video", str(video)]
     out = "predictions_ocr.json"
     if cfg.get("use_vlm"):
         ident.append("--vlm")
@@ -47,6 +47,8 @@ def stages(video: Path, run: Path, cfg: dict) -> list[tuple[str, list[str], Path
           ("Checking labels", ["labelcheck", str(run)], run / "labelcheck.json"),
           ("Likely names", ["likely", str(run)], run / "likely.json")]
          if cfg.get("use_vlm") else []) + [
+        *([("Covers without a title", ["untitled", str(run)], run / "untitled.json")]
+          if cfg.get("untitled_line") and cfg.get("use_vlm") else []),
         # last: the list is already up; this only adds the Keepers order
         ("Keepers", ["keepers", str(run)], run / "keepers.json"),
         ("Notable pressings", ["variants", str(run)], run / "variants.json"),

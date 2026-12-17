@@ -773,7 +773,7 @@ def extras(store: Store) -> Callable[[Job], None]:
 
     def rest(job: Job) -> None:
         labels = (["labelprint", "labelcheck", "onlabel"]
-                  if getattr(job, "kind", "lp") == "45" else [])
+                  if getattr(job, "kind", "lp") == "45" else ["untitled"])
         steps(job, ["covercheck", "storenotes", *labels, "likely", "keepers", "variants", "art"])
 
     def run(job: Job) -> None:

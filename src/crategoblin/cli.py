@@ -391,6 +391,13 @@ def cmd_identify(args: argparse.Namespace) -> int:
         print(f"{n} names taken off a second look at the record next to it", flush=True)
     if n := whole_album(preds, con, cfg):
         print(f"{n} lone catalog entries named as their album", flush=True)
+    video = getattr(args, "video", None)
+    if use_vlm and video and cfg.get("clearer", {}).get("enabled") and not getattr(args, "quick", False):
+        from crategoblin.identify import clearer  # the frame where a name was read best
+
+        n = clearer.look(run, Path(video), con, preds, cfg["clearer"], {**cfg["identify"], **retitle},
+                         vcfg)
+        print(f"{len(n)} records took the frame their name was read best on", flush=True)
     preds = ruled.restore(run, preds)  # a re-run: rows with a verdict stay as they were
     preds = added.apply(run, preds)  # records the owner added (JOB/added.json)
     if use_vlm and cfg.get("unnamed", {}).get("enabled"):  # which of the rest are records to list
@@ -812,6 +819,38 @@ def cmd_bins(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_untitled(args: argparse.Namespace) -> int:
+    """Which covers without a title are none to look at again (web/untitled.py)."""
+    from crategoblin.identify import catalog, covercheck, dividers, ocr, vlm
+    from crategoblin.web import untitled
+
+    cfg, run = config.load(), Path(args.run_dir)
+    if not cfg["web"].get("untitled_line"):
+        print("covers without a title: off")
+        return 0
+    if cfg.get("kind") == "45":  # LP crates only
+        (run / untitled.FILE).write_text("{}")
+        return 0
+    client = vlm.Client({**cfg["vlm"], "answer_cache": str(ROOT / cfg["vlm"]["answer_cache"]),
+                         **cfg["unnamed"], "fill_hole": False}, run / "vlm_cache")
+    recs = json.loads((run / "ranked.json").read_text())
+    dividers.annotate(run, recs, True)
+    ccfg, allowed = cfg["cover_check"], cfg["formats"]["allowed"]
+    con = catalog.connect(ROOT / cfg["catalog"]["db_path"], allowed)
+
+    def its_cover(p: Path, r: dict) -> bool:
+        name, own = (r["kind"], str(r["id"]), r["artist"], r["title"]), catalog.normalize(r["title"])
+        others = [a for a in covercheck.albums(con, r["artist"], set(allowed), int(ccfg["albums"]))
+                  if catalog.normalize(a[3]) != own]  # not another entry of the same album
+        return covercheck.strip_of(p, name, others, ROOT / ccfg["dir"], ccfg)
+
+    out = untitled.look(run, recs, ocr._load_cache(run / ocr.CACHE_NAME), client,
+                        cfg.get("untitled") or {}, its_cover)
+    client.save()
+    print(f"covers without a title left out: {out}")
+    return 0
+
+
 def cmd_storenotes(args: argparse.Namespace) -> int:
     """The shop's stickers of a finished run, with the closer look live naming has no time for
     (it shares the vision model's card): the store fields of ranked.json, nothing else."""
@@ -831,6 +870,14 @@ def cmd_storenotes(args: argparse.Namespace) -> int:
                        "fill_hole": False, "image_long_side": ncfg.get("ask_side", 1280)},
                       run / "vlm_cache") if ncfg.get("ask") else None
     only, had = getattr(args, "only", None), storenote.load(run)
+    if getattr(args, "boxes", False):
+        n = storenote.place(run, had, ocr.rapidocr_engine(cfg["identify"].get("use_cuda", True)),
+                            ncfg, near and near.ask)
+        if near:
+            near.save()
+        print(f"store notes: {n} of {sum(x['price'] is not None for x in had.values())} prices "
+              "have their place")
+        return 0
     found = storenote.read_run(run, only or [
         c for e in [*preds, *rows] for c in (e.get("crop"), e.get("alt_crop")) if c],
                                ocr.rapidocr_engine(cfg["identify"].get("use_cuda", True)), ncfg,
@@ -1417,7 +1464,13 @@ def main(argv: list[str] | None = None) -> int:
 
     sn = sub.add_parser("storenotes", help="the shop's stickers on a finished run's rows")
     sn.add_argument("run_dir")
+    sn.add_argument("--boxes", action="store_true", help="only find again where each price stands, "
+                    "for a run read before that was kept: no row, price or note changes")
     sn.set_defaults(fn=cmd_storenotes)
+
+    ut = sub.add_parser("untitled", help="which covers without a title are none to look at again")
+    ut.add_argument("run_dir")
+    ut.set_defaults(fn=cmd_untitled)
 
     kp = sub.add_parser("keepers", help="keeper scores for a run's sure records (after rank)")
     kp.add_argument("run_dir")
@@ -1488,6 +1541,7 @@ def main(argv: list[str] | None = None) -> int:
     ide.add_argument("run_dir")
     ide.add_argument("--out", help="default: RUN_DIR/predictions_ocr.json (_vlm with --vlm)")
     ide.add_argument("--db")
+    ide.add_argument("--video", help="the run's video: lets [clearer] read other frames of a look")
     ide.add_argument("--vlm", action="store_true", help="ask the vision model about the rest")
     ide.add_argument("--claude", action="store_true",
                      help="ask the Claude API about crops still unnamed (budget in config.toml)")
