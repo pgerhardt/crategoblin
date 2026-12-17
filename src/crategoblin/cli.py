@@ -674,9 +674,15 @@ def cmd_covercheck(args: argparse.Namespace) -> int:
     allowed = cfg["formats"]["allowed"]
     con = catalog.connect(ROOT / cfg["catalog"]["db_path"], allowed)
     ccfg["leave"] = (cfg.get("bins") or {}).get("sections") or []  # words on the dividers
+    propose = None
+    if ccfg.get("loose_names"):
+        from crategoblin.web.fixes import Fixes
+
+        fixes = Fixes(cfg, ROOT, client=client)
+        propose = lambda reads, text: fixes.proposals(reads, text, set(allowed))
     settled = covercheck.settle(run, con, client, set(allowed), ccfg, ROOT / ccfg["dir"],
                                 art.http_fetch, log=lambda s: print(s, flush=True),
-                                only=getattr(args, "only", None))
+                                only=getattr(args, "only", None), propose=propose)
     if not settled:
         return 0
     rc, priced = _price_apart(run, settled)
@@ -939,6 +945,40 @@ def cmd_storenotes(args: argparse.Namespace) -> int:
     tmp.write_text(json.dumps(rows, indent=1))
     tmp.replace(f)
     print(f"store notes: a price on {n} of {len(rows)} rows")
+    return 0
+
+
+def cmd_copies(args: argparse.Namespace) -> int:
+    """Two copies of one record, each with the shop's own note, as two rows of a finished run
+    (identify/copies.py). Nothing the owner ruled on changes."""
+    import os
+
+    from crategoblin.identify import copies, covercheck, storenote, vlm
+    from crategoblin.identify.claude import load_env
+    from crategoblin.price import art, discogs
+
+    cfg, run = config.load(), Path(args.run_dir)
+    ncfg, ccfg = cfg.get("store_notes") or {}, cfg["cover_check"]
+    if not ncfg.get("copies") or os.environ.get("CG_KIND") == "45":  # a sleeve has no cover
+        covercheck.save(run / "copies.json", {"added": 0})
+        print("copies: off")
+        return 0
+    load_env(ROOT / ".env")
+    covers = covercheck.Covers(discogs.Client(cfg["discogs"], ROOT / cfg["discogs"]["cache_dir"]),
+                               ROOT / ccfg["dir"], ccfg, art.http_fetch)
+    near = vlm.Client({**cfg["vlm"], "answer_cache": str(ROOT / cfg["vlm"]["answer_cache"]),
+                       "fill_hole": False, "image_long_side": ncfg.get("ask_side", 1280)},
+                      run / "vlm_cache")
+    f = run / "ranked.json"
+    rows, found = json.loads(f.read_text()), storenote.load(run)
+    n = copies.split(run, rows, list(covercheck.predictions(run).values()), found, covers.path,
+                     ccfg, ncfg, near.ask, covercheck.ruled(run))
+    near.save()
+    if n:
+        covercheck.save(run / storenote.FILE, found, 1)
+        covercheck.save(f, rows, 1)
+    covercheck.save(run / "copies.json", {"added": n})
+    print(f"copies: {n} more rows")
     return 0
 
 
@@ -1513,6 +1553,10 @@ def main(argv: list[str] | None = None) -> int:
     sn.add_argument("--boxes", action="store_true", help="only find again where each price stands, "
                     "for a run read before that was kept: no row, price or note changes")
     sn.set_defaults(fn=cmd_storenotes)
+
+    cs = sub.add_parser("copies", help="two copies of one record, a note on each, as two rows")
+    cs.add_argument("run_dir")
+    cs.set_defaults(fn=cmd_copies)
 
     xp = sub.add_parser("export", help="a crate's covers and full-size stills into a new folder")
     xp.add_argument("job")

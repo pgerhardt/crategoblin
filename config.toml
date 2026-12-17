@@ -59,6 +59,9 @@ ask_side = 1280
 ask_scale = 2.2
 ask_workers = 2
 ask_edge = 0.015         # a price this close to the picture's side is cut off: not read
+copies = false           # two copies of one record with a note each stay two rows (identify/copies.py)
+copy_colour = 22         # notes further apart than this in colour (Lab), or
+copy_far = 0.3           # than this in place (share of the cover), are two notes
 cents_min = 4            # $3.98 is an old sticker unless this many prices in the crate, and most, have cents
 
 [two_pass]  # price in two passes to save Discogs requests (see rank.price_run)
@@ -389,6 +392,13 @@ by_words_points = 40        # ... which must agree this much (wrong ones had 21,
 workers = 4
 second_look_seconds = 0    # off; 6: without a title read, the sure records seen this close are compared too
 second_look_reach = 0.47   # ... and their points must go this far down: higher up it stands behind
+copy_points = 40           # ... and under alone_points, its own photo here must share this many too
+copy_share = 0.5           # ... and this share of those its photo has in common with the cover
+few_points = 0             # off; 8: the name read is sure with this many points on its own cover ...
+few_reach = 0.47           # ... this far down, `lead` times those of any other album compared,
+few_others = 3             # ... and at least this many of those
+loose_names = false        # none of them is it: what Fix match's forgiving search finds is compared too
+loose_points = 50          # ... which must agree this much
 act_as_title = false       # without a title read, the act's name is looked up as a title as well
 act_numbers = false        # the number on the cover is another album's of the act: that one
 number_digits = 5          # ... with at least this many digits

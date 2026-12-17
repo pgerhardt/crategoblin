@@ -55,28 +55,49 @@ def features(path: Path, side: int, cfg: dict):
     return np.float32([k.pt for k in kp]), d, g.shape
 
 
+def _fit(photo, cover, cfg: dict):
+    """(homography, cover points, photo points, agreeing) of a cover laid on a photo, or None."""
+    import cv2
+    import numpy as np
+
+    if photo is None or cover is None or len(cover[0]) < 8:
+        return None
+    ratio = float(cfg.get("ratio", 0.75))
+    pairs = cv2.BFMatcher(cv2.NORM_L2).knnMatch(cover[1], photo[1], k=2)
+    good = [p[0] for p in pairs if len(p) == 2 and p[0].distance < ratio * p[1].distance]
+    if len(good) < 6:
+        return None
+    src = np.float32([cover[0][m.queryIdx] for m in good])
+    dst = np.float32([photo[0][m.trainIdx] for m in good])
+    cv2.setRNGSeed(7)  # the same picture gives the same answer every time
+    hom, mask = cv2.findHomography(src, dst, cv2.RANSAC, 5.0)
+    return None if hom is None else (hom, src, dst, mask.ravel() > 0)
+
+
+def _count(dst, on) -> int:
+    import numpy as np
+
+    return len({tuple(p) for p in np.round(dst[on]).tolist()})  # one photo spot counts once
+
+
+def _corners(hom, shape):
+    import cv2
+    import numpy as np
+
+    h, w = shape
+    return cv2.perspectiveTransform(np.float32([[[0, 0], [w, 0], [w, h], [0, h]]]), hom)[0]
+
+
 def match(photo, cover, cfg: dict) -> Match:
     """How well a catalog cover is found in a photo (both from `features`)."""
     import cv2
     import numpy as np
 
-    if photo is None or cover is None:
+    fit = _fit(photo, cover, cfg)
+    if fit is None:
         return Match()
-    ratio = float(cfg.get("ratio", 0.75))
-    pairs = cv2.BFMatcher(cv2.NORM_L2).knnMatch(cover[1], photo[1], k=2)
-    good = [p[0] for p in pairs if len(p) == 2 and p[0].distance < ratio * p[1].distance]
-    if len(good) < 6:
-        return Match()
-    src = np.float32([cover[0][m.queryIdx] for m in good])
-    dst = np.float32([photo[0][m.trainIdx] for m in good])
-    cv2.setRNGSeed(7)  # the same picture gives the same answer every time
-    hom, mask = cv2.findHomography(src, dst, cv2.RANSAC, 5.0)
-    if hom is None:
-        return Match()
-    on = mask.ravel() > 0
-    points = len({tuple(p) for p in np.round(dst[on]).tolist()})  # one photo spot counts once
-    h, w = cover[2]
-    box = cv2.perspectiveTransform(np.float32([[[0, 0], [w, 0], [w, h], [0, h]]]), hom)[0]
+    hom, src, dst, on = fit
+    points, (h, w), box = _count(dst, on), cover[2], _corners(hom, cover[2])
     ph, pw = photo[2]
     area = float(cv2.contourArea(box)) / (ph * pw)
     if (not cv2.isContourConvex(np.round(box).astype(np.int32)) or np.linalg.det(hom[:2, :2]) <= 0
@@ -87,6 +108,30 @@ def match(photo, cover, cfg: dict) -> Match:
                  any(cv2.pointPolygonTest(box, (pw / 2, ph * y), False) >= 0
                      for y in (0.35, 0.5, 0.65)), round(spread, 3),
                  round(float(np.percentile(dst[on][:, 1], 90)) / ph, 3))
+
+
+def same_copy(photo: Path, theirs: Path, cover: Path, cfg: dict) -> bool:
+    """Whether a photo shows the record another photo shows: compared only where that record's
+    cover lies in the other photo, so that the crate and the sleeves around do not count. The
+    same copy agrees in far more than its cover's print (the light, the sleeve, the sticker)."""
+    import cv2
+    import numpy as np
+
+    side = int(cfg.get("photo_side", 1024))
+    b = features(theirs, side, cfg)
+    fit = _fit(b, features(cover, int(cfg.get("side", 600)), cfg), cfg)
+    if fit is None:
+        return False
+    known = _count(fit[2], fit[3])
+    h, w = cv2.imread(str(cover), cv2.IMREAD_GRAYSCALE).shape
+    s = int(cfg.get("side", 600)) / max(h, w)
+    box = _corners(fit[0], (round(h * s), round(w * s)))
+    on = np.array([cv2.pointPolygonTest(box, (float(x), float(y)), False) >= 0 for x, y in b[0]])
+    if known < int(cfg.get("points", 20)) * 0.75:
+        return False
+    got = _fit(features(photo, side, cfg), (b[0][on], b[1][on], b[2]), cfg)
+    n = 0 if got is None else _count(got[2], got[3])
+    return n >= int(cfg.get("copy_points", 40)) and n >= known * float(cfg.get("copy_share", 0.5))
 
 
 def albums(con, artist: str, kinds: set[str], cap: int, read: str = "") -> list[tuple]:
@@ -262,6 +307,26 @@ def strip_of(photo: Path, name: tuple, others: list[tuple], folder: Path, cfg: d
                <= own.points for f in files[1:] if f.exists() and f != files[0])
 
 
+def few(photo: Path, names: list[tuple], folder: Path, cfg: dict) -> Match | None:
+    """The row's own name (the first of `names`) with too few points to name a record by, yet
+    enough to end the doubt about one: well down the cover, and `lead` times those of every
+    other album compared, of which there must be some (one cover alone says little: the film's
+    Hair had 11 points on the stage cast's). Kept covers only, no fetch."""
+    least = int(cfg.get("few_points", 0))
+    files = [f for n in names if (f := folder / f"{n[0]}-{n[1]}.jpg").exists()]
+    if not least or len(files) <= int(cfg.get("few_others", 3)) or files[0].stem != "-".join(
+            names[0][:2]):
+        return None
+    side = int(cfg.get("side", 600))
+    seen = features(photo, int(cfg.get("photo_side", 1024)), cfg)
+    own = match(seen, features(files[0], side, cfg), cfg)
+    if own.points < least or not own.centre or own.reach < float(cfg.get("few_reach", 0.47)):
+        return None
+    lead = float(cfg.get("lead", 2.0))
+    return own if all(match(seen, features(f, side, cfg), cfg).points * lead <= own.points
+                      for f in files[1:]) else None
+
+
 def reads(e: dict) -> tuple[list[str], str]:
     """(acts, text) read off a picture: by the models, and printed on the cover."""
     said = [e.get(k) for k in READS if isinstance(e.get(k), dict)]
@@ -332,6 +397,13 @@ def by_print(con, e: dict, cfg: dict) -> list[tuple]:
 
 
 NO_NAME = ("various", "artist", "artists", "unknown", "orchestra", "volume", "with", "from")
+
+
+def said_names(e: dict) -> list[tuple[str, str]]:
+    """(artist, title) as each reader of the picture gave them."""
+    got = [(str(d.get("artist") or ""), str(d.get("title") or ""))
+           for d in (*(e.get(k) or {} for k in READS), e)]
+    return [g for g in dict.fromkeys(got) if any(g)]
 
 
 def names_it(e: dict, name: tuple) -> bool:
@@ -496,6 +568,14 @@ def numbered(con, e: dict, kinds: set[str], cfg: dict) -> tuple | None:
     return hit[0] if len({catalog.normalize(h[3]) for h in hit}) == 1 else None
 
 
+def _photos(run: Path, key: tuple, recs: list[dict], preds: dict, t: float) -> list[Path]:
+    """The run's pictures of a record, the nearest in time first."""
+    seen = {x["crop"]: abs(float(x["t"]) - t) for x in [*preds.values(), *recs] if x.get("crop")
+            and key in ((x.get("kind"), str(x.get("id"))), ("master", str(x.get("master_id"))),
+                        ("release", str(x.get("release_id"))))}
+    return [run / c for c in sorted(seen, key=seen.get) if (run / c).is_file()]
+
+
 def by_number(con, recs: list[dict], preds: dict, keep: set[str], kinds: set[str], cfg: dict,
               only: list[str] | None) -> list[dict]:
     """The rows, sure ones too, whose printed number is another album's of the act."""
@@ -517,9 +597,12 @@ def by_number(con, recs: list[dict], preds: dict, keep: set[str], kinds: set[str
 
 def settle(run: Path, con, client, kinds: set[str], cfg: dict, folder: Path,
            fetch: Callable[[str], bytes], log: Callable[[str], None] = print,
-           only: list[str] | None = None) -> list[dict]:
-    """`only`: these pictures. The predictions the cover settled, ready to be priced again: the same name made sure,
-    or the right album of the act. Writes run/covercheck.json: what was said of each row."""
+           only: list[str] | None = None,
+           propose: Callable[[list, str], list[tuple]] | None = None) -> list[dict]:
+    """The predictions the cover settled, ready to be priced again: the same name made sure, or
+    the right album of the act. Writes run/covercheck.json: what was said of each row. `only`:
+    these pictures. `propose`: more albums to compare when none of the first is it, from a
+    search that forgives misread words ([cover_check] loose_names)."""
     from crategoblin.identify import clearer
 
     recs = json.loads((run / "ranked.json").read_text())
@@ -552,6 +635,16 @@ def settle(run: Path, con, client, kinds: set[str], cfg: dict, folder: Path,
         known = {n[:2] for n in names}
         more = [n for n in by_print(con, e, cfg) if n[:2] not in known]
         hit = check(run / r["crop"], names + more, covers, cfg)
+        if hit is None and propose:
+            text = " ".join(str(e.get(k) or "") for k in ("ocr", "ocr_text"))
+            tried = {n[:2] for n in names + more} | listed
+            more = [n for n in propose(said_names(e), text) if n[:2] not in tried]
+            hit = check(run / r["crop"], more, covers, cfg)
+            if hit and hit[0].points < int(cfg.get("loose_points", 50)):
+                hit = None
+        if hit is None and names and names[0][:2] == (r.get("kind"), str(r.get("id"))):
+            own = few(run / r["crop"], names, covers.dir, cfg)
+            hit = (own, names[0]) if own else None
         said[_rkey(r)] = None
         # found by its words alone: it must agree more, and when the crate has that album anyway
         # it stands behind this one
@@ -559,8 +652,15 @@ def settle(run: Path, con, client, kinds: set[str], cfg: dict, folder: Path,
                 hit[0].points < int(cfg.get("by_words_points", 0)) or hit[1][:2] in listed)):
             continue
         m, (kind, rid, artist, title) = hit
-        if (kind, rid) in only_near and m.reach < float(cfg.get("second_look_reach", 0.47)):
-            continue  # the record beside it stands behind this one
+        if (kind, rid) in only_near:
+            if m.reach < float(cfg.get("second_look_reach", 0.47)):
+                continue  # the record beside it stands behind this one
+            if m.points < int(cfg.get("alone_points", 60)):  # few points: two albums of one act
+                by = [p for p in _photos(run, (kind, rid), recs, preds, float(r["t"]))
+                      if p.name != r["crop"]]
+                if not any(same_copy(run / r["crop"], p, covers.path(kind, rid), cfg)
+                           for p in by[:3]):
+                    continue
         same = (r.get("kind"), str(r.get("id"))) == (kind, rid)
         if not same and not names_it(e, hit[1]):
             continue

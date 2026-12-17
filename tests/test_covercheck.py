@@ -455,3 +455,59 @@ def test_a_kept_row_counts_its_title_as_read():
     e = {"artist": "The Others", "title": "Lonely Hearts"}
     assert cc.names_it(e, name)
     assert not cc.names_it({**e, "vlm_read": {"artist": "The Others", "title": ""}}, name)
+
+
+def test_the_same_copy_is_told_by_its_own_photo(tmp_path):
+    """Few points on the cover: two albums of one act share a logo. The other photo settles it."""
+    def shelf(im, seed):
+        rng = np.random.default_rng(seed)
+        for _ in range(60):  # the same crate around both
+            x, y = int(rng.integers(0, 560)), int(rng.integers(800, 1010))
+            cv2.circle(im, (x, y), 9, rng.integers(0, 255, 3).tolist(), -1)
+        return im
+    flat = save(tmp_path / "c.jpg", cover(1))
+    first = save(tmp_path / "1.jpg", shelf(photo(cover(1)), 5))
+    again = save(tmp_path / "2.jpg", shelf(photo(cover(1), 0.6), 5))
+    other = save(tmp_path / "3.jpg", shelf(photo(cover(2)), 5))
+    assert cc.same_copy(again, first, flat, CFG)
+    assert not cc.same_copy(other, first, flat, CFG)      # the crate around does not count
+    assert not cc.same_copy(again, other, flat, CFG)      # that photo does not show the cover
+
+
+def test_a_wider_search_only_proposes_and_the_cover_decides(tmp_path, catalog, monkeypatch):
+    """The words were misread: nothing to compare until Fix match's search is asked."""
+    run = crate(tmp_path, 4, title="", mid=None)
+    row = json.loads((run / "ranked.json").read_text())[0] | {"kind": "read", "artist": "", "id": "t"}
+    (run / "ranked.json").write_text(json.dumps([row]))
+    (run / "predictions_vlm.json").write_text(json.dumps([{
+        "t": 2.04, "crop": row["crop"], "vlm_read": {"artist": "", "title": "BURNING FLRE"}}]))
+    monkeypatch.setattr(cc, "own_name", lambda *_: None)
+    monkeypatch.setattr(cc, "candidates", lambda *_: [])  # the words lead to no album
+    asked = []
+
+    def told(points, *albums):
+        def propose(reads, _text):
+            asked.append(reads)
+            return list(albums)
+        return [g["master_id"] for g in cc.settle(
+            run, catalog, Discogs(), {"LP"}, {**CFG, "loose_points": points}, tmp_path / "covers",
+            fetch, lambda s: None, propose=propose)]
+    right, wrong = ("master", "4", "Other", "Burning Fire"), ("master", "2", "Other", "Burning Out")
+    assert told(20, wrong, right) == [4] and asked[0] == [("", "BURNING FLRE")]
+    assert told(20, wrong) == []
+    assert told(5000, right) == []                                    # too few points agree
+    assert told(20, ("master", "4", "Other", "Nothing Alike")) == []  # no word of it was read
+
+
+def test_a_few_points_on_its_own_cover_end_the_doubt_about_a_name_read(tmp_path):
+    for n in range(1, 6):
+        save(tmp_path / f"master-{n}.jpg", cover(n))
+    p = save(tmp_path / "p.jpg", photo(cover(1), 0.6))
+    names = [("master", str(n), "The Comets", f"No. {n}") for n in range(1, 6)]
+    on = {**CFG, "few_points": 8}
+    assert cc.few(p, names, tmp_path, on).points >= 8
+    assert cc.few(p, names, tmp_path, CFG) is None                   # off
+    assert cc.few(p, [names[1], names[0], *names[2:]], tmp_path, on) is None  # another's cover
+    assert cc.few(p, names[:3], tmp_path, on) is None                # too few to tell it from
+    top = save(tmp_path / "t.jpg", photo(cover(1), 0.3))
+    assert cc.few(top, names, tmp_path, on) is None                  # it stands behind

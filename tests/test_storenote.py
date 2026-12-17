@@ -200,7 +200,7 @@ def test_live_naming_reads_stickers_without_the_model_and_the_rest_after_the_cra
     ran = []
     monkeypatch.setattr(live.subprocess, "run", lambda cmd, **kw: ran.append(cmd[3]))
     live.extras(SimpleNamespace(run_dir=lambda j: tmp_path))(SimpleNamespace(id="x", kind="lp"))
-    assert ran == ["bins", "behind", "covercheck", "storenotes", "untitled", "likely", "keepers", "variants", "art"]
+    assert ran == ["bins", "behind", "covercheck", "storenotes", "copies", "untitled", "likely", "keepers", "variants", "art"]
     ran.clear()
     live.extras(SimpleNamespace(run_dir=lambda j: tmp_path))(SimpleNamespace(id="x", kind="45"))
     assert ran[:6] == ["bins", "covercheck", "storenotes", "labelprint", "labelcheck", "onlabel"]

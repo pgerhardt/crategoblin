@@ -436,7 +436,7 @@ def link(rows: list[dict], preds: list[dict], found: dict) -> int:
     stamp(preds, found)
     crate, n = named(rows), 0
     for r in rows:
-        if not r.get("store_price") or sticker(r, found):
+        if not r.get("store_price") or r.get("views") or sticker(r, found):
             continue
         views = [c for e in preds if _same(e, r) for c in e["store"]]
         crop = next((c for c in views
@@ -540,10 +540,12 @@ def fill(rows: list[dict], preds: list[dict], found: dict) -> int:
             by.setdefault(k, {}).update(e["store"])
     crate = named(rows)
     for r in rows:
+        if r.get("views"):  # one of two copies: its own note was read apart (identify/copies.py)
+            continue
         mine = {**by.get(f"{float(r['t']):.1f}", {}), **by.get((r.get("kind"), str(r.get("id"))), {})}
         crops = [*mine, *filter(None, (r.get("crop"), r.get("alt_crop")))]
         r.update(settle(found, crops, r.get("title") or "", r.get("artist") or "", crate))
-    return sum(r["store_price"] is not None for r in rows)
+    return sum(r.get("store_price") is not None for r in rows)
 
 
 def line(r: dict) -> str:
