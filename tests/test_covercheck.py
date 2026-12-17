@@ -474,6 +474,30 @@ def test_the_same_copy_is_told_by_its_own_photo(tmp_path):
     assert not cc.same_copy(again, other, flat, CFG)      # that photo does not show the cover
 
 
+def test_a_second_look_is_told_by_the_photo_when_only_the_act_was_read(tmp_path, catalog):
+    """A self-titled guess beside the sure album of that act: its photo shows the same record."""
+    run = crate(tmp_path, 2, title="The Comets", mid=1)
+    row = json.loads((run / "ranked.json").read_text())[0]
+    by = {"t": 4.0, "crop": "b.jpg", "kind": "master", "id": "2", "check": False,
+          "artist": "The Comets", "title": "Second Orbit"}
+    (run / "ranked.json").write_text(json.dumps([row, by]))
+    save(run / "b.jpg", photo(cover(2)))
+
+    def told(share, seconds=5, by=by):
+        (run / "ranked.json").write_text(json.dumps([row, by]))
+        # the cover itself is out of reach here (points): only the other photo can tell
+        return [g["title"] for g in cc.settle(
+            run, catalog, Discogs(), {"LP"}, {**CFG, "points": 10 ** 6, "again_share": share,
+                                                "again_seconds": seconds},
+            tmp_path / "covers", fetch, lambda s: None)]
+    assert told(0) == []                                  # off
+    assert told(0.25) == ["Second Orbit"]
+    assert told(0.25, seconds=1) == []                    # too far apart
+    assert told(0.25, by={**by, "artist": "Someone Else"}) == []  # another act's record
+    save(run / "b.jpg", photo(cover(3)))                  # that photo shows another cover
+    assert told(0.25) == []
+
+
 def test_a_wider_search_only_proposes_and_the_cover_decides(tmp_path, catalog, monkeypatch):
     """The words were misread: nothing to compare until Fix match's search is asked."""
     run = crate(tmp_path, 4, title="", mid=None)

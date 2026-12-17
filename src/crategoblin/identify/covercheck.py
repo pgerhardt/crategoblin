@@ -134,6 +134,31 @@ def same_copy(photo: Path, theirs: Path, cover: Path, cfg: dict) -> bool:
     return n >= int(cfg.get("copy_points", 40)) and n >= known * float(cfg.get("copy_share", 0.5))
 
 
+def looked_again(photo: Path, theirs: Path, cover: Path, cfg: dict) -> bool:
+    """Whether a photo shows the record another photo shows, when too little of the cover is in
+    it to tell by the cover. Only points where that cover is really seen in the other photo
+    count, not the records in front of it, whose tops are in both photos."""
+    import cv2
+    import numpy as np
+
+    side, small = int(cfg.get("photo_side", 1024)), int(cfg.get("side", 600))
+    b = features(theirs, side, cfg)
+    fit = _fit(b, features(cover, small, cfg), cfg)
+    if fit is None or _count(fit[2], fit[3]) < int(cfg.get("again_known", 10)):
+        return False
+    h, w = cv2.imread(str(cover), cv2.IMREAD_GRAYSCALE).shape
+    s = small / max(h, w)
+    box = _corners(fit[0], (round(h * s), round(w * s)))
+    low = np.percentile(fit[2][fit[3]][:, 1], 97) + 8
+    on = np.array([y <= low and cv2.pointPolygonTest(box, (float(x), float(y)), False) >= 0
+                   for x, y in b[0]])
+    if on.sum() < int(cfg.get("again_points", 30)):
+        return False
+    got = _fit(features(photo, side, cfg), (b[0][on], b[1][on], b[2]), cfg)
+    n = 0 if got is None else _count(got[2], got[3])
+    return n >= int(cfg.get("again_points", 30)) and n >= on.sum() * float(cfg["again_share"])
+
+
 def albums(con, artist: str, kinds: set[str], cap: int, read: str = "",
            parts: bool = False) -> list[tuple]:
     """(kind, id, artist, title) of the act's albums in the local catalog: those whose title
@@ -667,7 +692,7 @@ def settle(run: Path, con, client, kinds: set[str], cfg: dict, folder: Path,
     keep = ruled(run)
     if cfg.get("act_numbers"):
         out = by_number(con, recs, preds, keep, kinds, cfg, only)
-    done = {e["row"] for e in out}
+    done, left = {e["row"] for e in out}, []
     for r in doubted(recs, keep):
         if _rkey(r) in done:
             continue
@@ -748,6 +773,8 @@ def settle(run: Path, con, client, kinds: set[str], cfg: dict, folder: Path,
         if hit is None and names and names[0][:2] == (r.get("kind"), str(r.get("id"))):
             own = few(run / r["crop"], names, covers.dir, cfg)
             hit = (own, names[0]) if own else None
+        if hit is None and float(cfg.get("again_share", 0)) and not own_title:
+            left.append((r, e))
         said[_rkey(r)] = None
         if hit is None or (hit[1] in more and not stands(hit, listed, cfg)):
             continue
@@ -772,6 +799,27 @@ def settle(run: Path, con, client, kinds: set[str], cfg: dict, folder: Path,
         e[f"{kind}_id"] = int(rid)
         e.pop("unnamed", None)
         out.append(e)
+    # the act was read, no title: the same record as a sure one seen seconds apart? Last, so the
+    # rows just made sure count too
+    now = {e["row"]: {"check": False, "kind": k, "id": str(e[f"{k}_id"]), "artist": e["artist"],
+                      "title": e["title"]}
+           for e in out for k in ["master" if e.get("master_id") else "release"]}
+    recs = [{**r, **now.get(_rkey(r), {})} for r in recs] if left else recs
+    for r, e in left:
+        acts = [a for a in map(catalog.normalize, reads(e)[0]) if a]
+        for n in beside(r, recs, float(cfg.get("again_seconds", 5)), preds.values()):
+            theirs = next((p for p in _photos(run, n[:2], recs, preds, float(r["t"]))
+                           if p.name != r["crop"]), None)
+            flat = covers.path(*n[:2]) if theirs and any(fuzz.token_set_ratio(
+                a, catalog.normalize(n[2])) >= 85 for a in acts) else None
+            if flat and looked_again(run / r["crop"], theirs, flat, cfg):
+                said[_rkey(r)] = {"kind": n[0], "id": n[1], "points": 0, "same": False}
+                e.update(artist=n[2], title=n[3], master_id=None, release_id=None, t=r["t"],
+                         row=_rkey(r))
+                e[f"{n[0]}_id"] = int(n[1])
+                e.pop("unnamed", None)
+                out.append(e)
+                break
     save(run / FILE, said)
     n = sum(bool(x and x["same"]) for x in said.values())
     log(f"covers compared for {len(said)} unsure records: {n} names confirmed, "
