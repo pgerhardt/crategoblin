@@ -73,7 +73,7 @@ W = {
     "lm_is": "Label matches this pressing", "lm_of": "of {} compared, label against label",
     "lm_open": "Which pressing: not settled", "lm_list": "{} pressings it could be ›",
     "album_unread": "Album not read", "maybe_album": "maybe the album", "it_is": "It is",
-    "divider": "Divider", "unnamed": "Not named yet", "seen_unnamed": "seen, not named",
+    "divider": "Divider", "nameless": "No name in the picture", "unnamed": "Not named yet", "seen_unnamed": "seen, not named",
     "wantlist": "Wantlist", "on_wantlist": "On your wantlist", "in_demand": "In demand",
     "to_review": "To review", "check_pressing": "Check pressing", "flip": "Flip",
     "shiny": "Shiny",

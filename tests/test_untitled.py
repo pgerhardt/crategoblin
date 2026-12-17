@@ -81,6 +81,9 @@ def test_what_is_no_cover_to_look_at_again(tmp_path, monkeypatch):
         kinks = row(r["t"] - 0.9, act, title="Its Title", crop="h.jpg")
         assert go([kinks, r], same=True, **bare) == {r["crop"]: "again"}
         assert go([kinks, r], same=False, **bare) == {}
+        number = {r["crop"]: [{"text": "ST144R", "box": [0.4, 0.5, 0.5, 0.6]}]}
+        assert go([kinks, r], lines=number, same=True, **bare) == {
+            r["crop"]: "again" if r is walker else "number"}
         assert go([{**kinks, "t": r["t"] - 9}, r], same=True, **bare) == {}   # too long before
         unread = {**kinks, "check": True, "why": ["title not read"]}
         assert go([unread, r], same=True, **bare) == {}                       # that has none either
@@ -93,3 +96,25 @@ def test_what_is_no_cover_to_look_at_again(tmp_path, monkeypatch):
         assert got == ({"i.jpg": "self"} if yes else {})
     other = {**flash, "title": "Take Another Picture"}
     assert U.look(tmp_path, [other], {}, Model(**bare), {}, lambda p, r: True) == {}
+
+
+def test_a_picture_with_nothing_to_read_asks_nothing(tmp_path, monkeypatch):
+    r = row(52.7, "", ["seen, not named"], title="", crop="a.jpg", kind="read")
+    Image.new("RGB", (40, 60)).save(tmp_path / "a.jpg")
+    on = {"nameless": True}
+
+    def go(cfg=on, text="", **says):
+        lines = {"a.jpg": [{"text": text}]} if text else {}
+        return U.look(tmp_path, [dict(r)], lines, Model(**says), cfg, tabs=lambda t: t == "MISC.")
+    assert go(front="plain", name="no") == {"a.jpg": "nothing"} == go(front="disc", name="unclear")
+    assert go(front="disc", name="no", text="MISC.") == {"a.jpg": "nothing"}
+    assert go(front="disc", name="no", text="ST144R") == {}     # its number can be read
+    assert go(front="cover", name="no") == {} == go(front="plain", name="yes")
+    assert go(front="plain") == {} == go({}, front="plain", name="no")  # no answer; switched off
+
+    go(front="plain", name="no")
+    fixed = {**r, "title": "Farther On"}
+    assert U.annotate(tmp_path, [dict(r)], False)[0]["check"]
+    got = U.annotate(tmp_path, [dict(r), fixed], True)
+    assert (got[0]["nameless"], got[0]["check"]) == ("nothing", False)
+    assert "nameless" not in got[1] and got[1]["check"]

@@ -8,7 +8,7 @@
   <div class="sh-head">
     {% if r.art and not unread(r) %}<img class="sh-cover" src="/art/{{ r.art }}" alt="">{% endif %}
     {% if r.wrong_only %}<h2 class="sh-name">Not named yet<span>Marked wrong: not {{ r.artist }} – {{ r.title }}</span></h2>
-    {% else %}<h2 class="sh-name">{{ w.album_unread if unread(r) else r.title or (w.divider ~ ": " ~ r.divider if r.divider else w.unnamed) }}{% if r.series %}<span>{{ r.series }}</span>{% endif %}<span>{{ by(r, job) }}{% if unread(r) %} · {{ w.maybe_album }} “{{ r.title }}”{% endif %}</span></h2>{% endif %}
+    {% else %}<h2 class="sh-name">{{ w.album_unread if unread(r) else r.title or (w.divider ~ ": " ~ r.divider if r.divider else w.nameless if r.nameless else w.unnamed) }}{% if r.series %}<span>{{ r.series }}</span>{% endif %}<span>{{ by(r, job) }}{% if unread(r) %} · {{ w.maybe_album }} “{{ r.title }}”{% endif %}</span></h2>{% endif %}
   </div>
   {% if maybe %}<div class="rv-isit sh-isit" data-artist="{{ maybe.artist }}" data-title="{{ maybe.title }}" data-catno="{{ maybe.catno }}" data-label="{{ maybe.label }}" hidden aria-live="polite"><h3>{{ w.rv_isit }}</h3>
     <div class="rv-isit-is"><img alt="" hidden><div><b></b><p class="rv-isit-no"></p><p class="rv-isit-why quiet"></p><a class="src-in" target="_blank" rel="noopener">Discogs ↗</a></div></div>

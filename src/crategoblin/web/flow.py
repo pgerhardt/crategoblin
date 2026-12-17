@@ -161,6 +161,7 @@ def held_near(recs: list[dict]) -> None:
 class Flow:
     def __init__(self, cfg, store, visits, places, push, pages, job_or_404, worker):
         self.web, self.store, self.visits = cfg["web"], store, visits
+        self.nameless_on = bool(self.web.get("nameless_rows"))  # no name on the picture: not unsure
         self.dividers_on = bool(self.web.get("divider_rows"))  # "Divider: Misc", not counted
         self.unread = Unread(self.web)  # only the artist read: the album is a "maybe"
         self.places, self.push, self.pages = places, push, pages
@@ -514,10 +515,12 @@ class Flow:
         try:
             k, a, g = f.parent / keeper.FILE, f.parent / art.FILE, f.parent / gems.FILE
             ok, dv = f.parent / likely.FILE, f.parent / dividers.FILE
+            un = f.parent / untitled.FILE
             mtime = (f.stat().st_mtime, k.stat().st_mtime if k.exists() else 0,
                      a.stat().st_mtime if a.exists() else 0, g.stat().st_mtime if g.exists() else 0,
                      ok.stat().st_mtime if ok.exists() else 0,
-                     dv.stat().st_mtime if dv.exists() else 0)
+                     dv.stat().st_mtime if dv.exists() else 0,
+                     un.stat().st_mtime if un.exists() else 0)
         except OSError:
             return []
         with self._lock:
@@ -531,6 +534,7 @@ class Flow:
         gems.merge(recs, f.parent)
         likely.merge(recs, f.parent)
         dividers.annotate(f.parent, recs, self.dividers_on)
+        untitled.annotate(f.parent, recs, self.nameless_on)
         most_wanted.annotate(art.merge(keeper.merge(recs, f.parent), f.parent), self.mw)
         self.shiny.annotate(recs)
         market.annotate(recs, self.thin_listings, self.few_owners)

@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 import sqlite3
 import threading
+from itertools import zip_longest
 from pathlib import Path
 
 from rapidfuzz import fuzz, utils
@@ -303,6 +304,22 @@ class Fixes:
         if not out:
             return self.search(q, kind, limit), {}
         return out, {} if whole else {0: "Closest matches:"}
+
+    def proposals(self, reads: list[tuple[str, str]], text: str, allowed: set[str],
+                  most: int = 24) -> list[tuple[str, str, str, str]]:
+        """[(kind, id, artist, title)]: what the forgiving search makes of what was read, for
+        the cover check to compare. Never a name by itself: its first answer is often wrong."""
+        out: dict[tuple[str, str], tuple] = {}
+        for artist, title in dict.fromkeys(reads):
+            whole = self.loose(f"{artist} {title}".strip(), "lp", most, text[:300])[0]
+            alone = self.loose(title, "lp", most)[0] if title.strip() and artist.strip() else []
+            both = [c for pair in zip_longest(whole, alone) for c in pair if c]
+            for e in filter(None, (self.entry(c["ref"], "lp") for c in both)):
+                album = str(e.get("master_id") or "0")
+                k, i = ("release", str(e["release_id"])) if album == "0" else ("master", album)
+                if e.get("fmt") is None or e["fmt"] in allowed:
+                    out.setdefault((k, i), (k, i, e.get("artist") or "", e.get("title") or ""))
+        return list(out.values())[:most]
 
     def tracks(self, kind: str, rid: str, job_kind: str = "lp") -> list[str]:
         """The songs on a record, from what is already kept of Discogs (never the network):

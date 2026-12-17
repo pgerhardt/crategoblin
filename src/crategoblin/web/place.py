@@ -18,6 +18,8 @@ def name_of(r: dict) -> str:
         return " – ".join(x for x in (r.get("artist"), r["title"]) if x)
     if r.get("divider"):
         return f"the divider {r['divider']}"
+    if r.get("nameless"):
+        return "a record with no name in the picture"
     g = "" if r.get("wrong_only") else guess(r)
     return f"not named, maybe {g}" if g else "a record not named yet"
 

@@ -674,9 +674,15 @@ def cmd_covercheck(args: argparse.Namespace) -> int:
     allowed = cfg["formats"]["allowed"]
     con = catalog.connect(ROOT / cfg["catalog"]["db_path"], allowed)
     ccfg["leave"] = (cfg.get("bins") or {}).get("sections") or []  # words on the dividers
+    propose = None
+    if ccfg.get("loose_names"):
+        from crategoblin.web.fixes import Fixes
+
+        fixes = Fixes(cfg, ROOT, client=client)
+        propose = lambda reads, text: fixes.proposals(reads, text, set(allowed))
     settled = covercheck.settle(run, con, client, set(allowed), ccfg, ROOT / ccfg["dir"],
                                 art.http_fetch, log=lambda s: print(s, flush=True),
-                                only=getattr(args, "only", None))
+                                only=getattr(args, "only", None), propose=propose)
     if not settled:
         return 0
     rc, priced = _price_apart(run, settled)
@@ -685,6 +691,46 @@ def cmd_covercheck(args: argparse.Namespace) -> int:
         covercheck.remember(run, settled)
         print(f"cover check: {n} records made sure")
     return rc
+
+
+def cmd_export(args: argparse.Namespace) -> int:
+    """A crate's covers and full-size stills into a new folder (export.py)."""
+    import time
+    from functools import partial
+
+    from crategoblin import export
+    from crategoblin.identify import covercheck
+    from crategoblin.identify.claude import load_env
+    from crategoblin.price import art, discogs
+    from crategoblin.video import decode
+
+    cfg, job = config.load(), ROOT / "data/web/jobs" / args.job
+    run, t0 = job / "run", time.time()
+    if not (run / "ranked.json").is_file():
+        print(f"no finished crate {args.job}")
+        return 1
+    if Path(args.folder).exists():
+        print(f"{args.folder} is there already: name a new folder")
+        return 1
+    ccfg, ecfg = cfg.get("cover_check") or {}, cfg.get("export") or {}
+    covers, fetch = ROOT / ccfg["dir"], None
+    if not args.kept_only:
+        load_env(ROOT / ".env")
+        store = covercheck.Covers(discogs.Client(
+            cfg["discogs"], ROOT / cfg["discogs"]["cache_dir"]), covers, ccfg, art.http_fetch)
+
+        def fetch(kind: str, rid: str) -> Path | None:
+            time.sleep(float(ecfg.get("pause_seconds", 1)))
+            return store.path(kind, rid)
+    video = next((v for v in sorted(job.glob("video.*")) if v.suffix != ".part"), None)
+    n = export.export(json.loads((run / "ranked.json").read_text()), run, args.job,
+                      Path(args.folder), ROOT / "data/art", covers, fetch,
+                      partial(decode.frame_at, video) if video else None,
+                      int(ecfg.get("full_side", 3000)), ecfg.get("site", ""))
+    print(f"{args.folder}: {n['stills']} stills ({n['frames']} taken again from the video), "
+          f"{n['covers']} covers ({n['fetched']} fetched), {n['unsure']} unsure without one, "
+          f"{n['no cover']} with none to be had; {time.time() - t0:.0f} s")
+    return 0
 
 
 def cmd_behind(args: argparse.Namespace) -> int:
@@ -844,9 +890,19 @@ def cmd_untitled(args: argparse.Namespace) -> int:
                   if catalog.normalize(a[3]) != own]  # not another entry of the same album
         return covercheck.strip_of(p, name, others, ROOT / ccfg["dir"], ccfg)
 
-    out = untitled.look(run, recs, ocr._load_cache(run / ocr.CACHE_NAME), client,
-                        cfg.get("untitled") or {}, its_cover)
+    lines = ocr._load_cache(run / ocr.CACHE_NAME)
+    for crop, e in covercheck.predictions(run).items():  # read while filming: kept with the name
+        if crop not in lines and e.get("ocr_text"):
+            lines[crop] = [{"text": x} for x in str(e["ocr_text"]).split(" | ")]
+    out = untitled.look(run, recs, lines, client,
+                        cfg.get("untitled") or {}, its_cover,
+                        lambda text: bool(dividers.tab(text, cfg.get("bins") or {}, cut=True)))
     client.save()
+    said = covercheck.ruled(run)  # a row without a name the owner said something about stays as it is
+    for r in recs:
+        if f"{float(r['t']):.1f}" in said and not (r.get("title") or r.get("artist")):
+            out.pop(r.get("crop"), None)
+    (run / untitled.FILE).write_text(json.dumps(out, indent=1))
     print(f"covers without a title left out: {out}")
     return 0
 
@@ -875,8 +931,14 @@ def cmd_storenotes(args: argparse.Namespace) -> int:
                             ncfg, near and near.ask)
         if near:
             near.save()
+        rows = json.loads(f.read_text())
+        more = storenote.link(rows, preds, had)
+        if more:
+            tmp = f.with_name("ranked.json.notes.tmp")
+            tmp.write_text(json.dumps(rows, indent=1))
+            tmp.replace(f)
         print(f"store notes: {n} of {sum(x['price'] is not None for x in had.values())} prices "
-              "have their place")
+              f"have their place; {more} rows linked to another view's")
         return 0
     found = storenote.read_run(run, only or [
         c for e in [*preds, *rows] for c in (e.get("crop"), e.get("alt_crop")) if c],
@@ -893,6 +955,40 @@ def cmd_storenotes(args: argparse.Namespace) -> int:
     tmp.write_text(json.dumps(rows, indent=1))
     tmp.replace(f)
     print(f"store notes: a price on {n} of {len(rows)} rows")
+    return 0
+
+
+def cmd_copies(args: argparse.Namespace) -> int:
+    """Two copies of one record, each with the shop's own note, as two rows of a finished run
+    (identify/copies.py). Nothing the owner ruled on changes."""
+    import os
+
+    from crategoblin.identify import copies, covercheck, storenote, vlm
+    from crategoblin.identify.claude import load_env
+    from crategoblin.price import art, discogs
+
+    cfg, run = config.load(), Path(args.run_dir)
+    ncfg, ccfg = cfg.get("store_notes") or {}, cfg["cover_check"]
+    if not ncfg.get("copies") or os.environ.get("CG_KIND") == "45":  # a sleeve has no cover
+        covercheck.save(run / "copies.json", {"added": 0})
+        print("copies: off")
+        return 0
+    load_env(ROOT / ".env")
+    covers = covercheck.Covers(discogs.Client(cfg["discogs"], ROOT / cfg["discogs"]["cache_dir"]),
+                               ROOT / ccfg["dir"], ccfg, art.http_fetch)
+    near = vlm.Client({**cfg["vlm"], "answer_cache": str(ROOT / cfg["vlm"]["answer_cache"]),
+                       "fill_hole": False, "image_long_side": ncfg.get("ask_side", 1280)},
+                      run / "vlm_cache")
+    f = run / "ranked.json"
+    rows, found = json.loads(f.read_text()), storenote.load(run)
+    n = copies.split(run, rows, list(covercheck.predictions(run).values()), found, covers.path,
+                     ccfg, ncfg, near.ask, covercheck.ruled(run))
+    near.save()
+    if n:
+        covercheck.save(run / storenote.FILE, found, 1)
+        covercheck.save(f, rows, 1)
+    covercheck.save(run / "copies.json", {"added": n})
+    print(f"copies: {n} more rows")
     return 0
 
 
@@ -1467,6 +1563,16 @@ def main(argv: list[str] | None = None) -> int:
     sn.add_argument("--boxes", action="store_true", help="only find again where each price stands, "
                     "for a run read before that was kept: no row, price or note changes")
     sn.set_defaults(fn=cmd_storenotes)
+
+    cs = sub.add_parser("copies", help="two copies of one record, a note on each, as two rows")
+    cs.add_argument("run_dir")
+    cs.set_defaults(fn=cmd_copies)
+
+    xp = sub.add_parser("export", help="a crate's covers and full-size stills into a new folder")
+    xp.add_argument("job")
+    xp.add_argument("folder")
+    xp.add_argument("--kept-only", action="store_true", help="ask Discogs for nothing")
+    xp.set_defaults(fn=cmd_export)
 
     ut = sub.add_parser("untitled", help="which covers without a title are none to look at again")
     ut.add_argument("run_dir")

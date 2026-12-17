@@ -363,3 +363,278 @@ def test_a_strip_is_an_albums_when_no_other_album_of_the_act_has_it(tmp_path):
     assert not cc.strip_of(p, other, [name], tmp_path, CFG)
     save(tmp_path / "master-2.jpg", cover(1))                  # one look for both
     assert not cc.strip_of(p, name, [other], tmp_path, CFG)
+
+
+def test_a_second_look_is_compared_with_the_sure_record_beside_it(tmp_path, catalog):
+    """Its act misread, its title hidden: only the neighbour's cover can settle it."""
+    run = crate(tmp_path, 2, title="Blue", mid=4)
+    row = json.loads((run / "ranked.json").read_text())[0]
+    by = {"t": 4.0, "crop": "b.jpg", "kind": "master", "id": "2", "check": False,
+          "artist": "The Comets", "title": "Second Orbit"}
+    (run / "ranked.json").write_text(json.dumps([{**row, "artist": "Com It"}, by]))
+    e = json.loads((run / "predictions_vlm.json").read_text())[0]
+
+    def told(seconds, reach=0.47, **read):
+        (run / "predictions_vlm.json").write_text(json.dumps([
+            {**e, "vlm_read": {"artist": "COM IT", "title": "", **read}, "ocr_text": "ORBIT"}]))
+        return [g["title"] for g in cc.settle(
+            run, catalog, Discogs(), {"LP"}, {**CFG, "second_look_seconds": seconds,
+                                                "second_look_reach": reach},
+            tmp_path / "covers", fetch, lambda s: None)]
+    assert told(0) == [] and told(1) == []       # off; too far away
+    assert told(6) == ["Second Orbit"]
+    assert told(6, title="BLUE") == []           # it says itself what it is
+    assert told(6, reach=1.1) == []              # its cover ends higher up: it stands behind
+    far, views = {**by, "t": 12.0}, [{"t": 12.0, "master_id": 2, "merged_t": [4.0]}]
+    assert cc.beside(row, [far], 6) == []
+    assert cc.beside(row, [far], 6, views)[0][1] == "2"  # by its other view
+
+
+def test_the_number_on_the_cover_tells_an_acts_albums_apart(tmp_path):
+    from crategoblin.identify import catalog
+
+    con = sqlite3.connect(tmp_path / "c.db")
+    con.executescript(catalog.SCHEMA)
+    con.executemany("INSERT INTO masters VALUES (?,?,?,?,?,?)", [
+        (1, "Ann Example", "The Examples", 1981, 11, "LP"),
+        (2, "Ann Example And The Examples", "Second One", 1982, 12, "LP"),
+        (3, "Somebody Else", "Other", 1982, 13, "LP")])
+    con.executemany("INSERT INTO releases VALUES (?,?,?,?,?,?,?,?,?)", [
+        (11, 1, "Ann Example", "The Examples", "X", "5E-524", "US", 1981, "LP"),
+        (12, 2, "Ann Example And The Examples", "Second One", "X", "60178", "US", 1982, "LP"),
+        (13, 3, "Somebody Else", "Other", "Y", "70001", "US", 1982, "LP")])
+    for t in ("masters", "releases"):
+        con.execute(f"INSERT INTO {t}_fts({t}_fts) VALUES ('rebuild')")
+    con.commit()
+    con.close()
+    cat = catalog.connect(tmp_path / "c.db", ["LP"])
+    e = {"artist": "Ann Example", "title": "The Examples", "master_id": 1, "crop": "a.jpg",
+         "t": 2.0, "vlm_read": {"artist": "Ann Example", "title": "and The Examples"}}
+
+    def told(text):
+        hit = cc.numbered(cat, {**e, "ocr_text": text}, {"LP"}, {})
+        return hit and hit[3]
+    assert told("STEREO | 60178") == "Second One"
+    assert told("STEREO | 60178 | 5E-524") is None    # its own number is there too
+    assert told("STEREO | 70001") is None             # another act's
+    assert told("1982 | $7") is None
+    row = {"t": 2.0, "crop": "a.jpg", "kind": "master", "id": "1", "artist": "Ann Example",
+           "title": "The Examples", "check": False}
+    preds = {"a.jpg": {**e, "ocr_text": "60178"}}
+    got = cc.by_number(cat, [row], preds, set(), {"LP"}, {}, None)
+    assert [(g["master_id"], g["row"]) for g in got] == [(2, "2.0")]
+    assert cc.by_number(cat, [row], preds, {"2.0"}, {"LP"}, {}, None) == []  # ruled on
+    new = {"kind": "master", "id": "2", "title": "Second One", "check": False, "score": 1.0}
+    run = tmp_path / "jobs" / "j1" / "run"
+    run.mkdir(parents=True)
+    (run / "ranked.json").write_text(json.dumps([row]))
+    assert cc.put_back(run, [new], got) == 1          # a sure row too
+    assert json.loads((run / "ranked.json").read_text())[0]["title"] == "Second One"
+
+
+def test_the_act_read_may_be_a_title(tmp_path):
+    from crategoblin.identify import catalog
+
+    con = sqlite3.connect(tmp_path / "c.db")
+    con.executescript(catalog.SCHEMA)
+    con.execute("INSERT INTO masters VALUES (1,'The Others','Cruising With Annie & The Ex',1968,"
+                "11,'LP')")
+    con.execute("INSERT INTO masters_fts(masters_fts) VALUES ('rebuild')")
+    con.commit()
+    con.close()
+    cat = catalog.connect(tmp_path / "c.db", ["LP"])
+    e = {"artist": "Annie & The", "vlm_read": {"artist": "Annie & The", "title": ""}}
+    assert ("master", "1") in [n[:2] for n in cc.candidates(cat, e, {"LP"},
+                                                            {"act_as_title": True})]
+    assert cc.candidates(cat, {**e, "vlm_read": {"artist": "Annie & The", "title": "So"}}, {"LP"},
+                         {"act_as_title": True, "title_matches": 0}) == []
+
+
+def test_a_kept_row_counts_its_title_as_read():
+    name = ("master", "1", "Peter Example", "Lonely Hearts Soundtrack")
+    e = {"artist": "The Others", "title": "Lonely Hearts"}
+    assert cc.names_it(e, name)
+    assert not cc.names_it({**e, "vlm_read": {"artist": "The Others", "title": ""}}, name)
+
+
+def test_the_same_copy_is_told_by_its_own_photo(tmp_path):
+    """Few points on the cover: two albums of one act share a logo. The other photo settles it."""
+    def shelf(im, seed):
+        rng = np.random.default_rng(seed)
+        for _ in range(60):  # the same crate around both
+            x, y = int(rng.integers(0, 560)), int(rng.integers(800, 1010))
+            cv2.circle(im, (x, y), 9, rng.integers(0, 255, 3).tolist(), -1)
+        return im
+    flat = save(tmp_path / "c.jpg", cover(1))
+    first = save(tmp_path / "1.jpg", shelf(photo(cover(1)), 5))
+    again = save(tmp_path / "2.jpg", shelf(photo(cover(1), 0.6), 5))
+    other = save(tmp_path / "3.jpg", shelf(photo(cover(2)), 5))
+    assert cc.same_copy(again, first, flat, CFG)
+    assert not cc.same_copy(other, first, flat, CFG)      # the crate around does not count
+    assert not cc.same_copy(again, other, flat, CFG)      # that photo does not show the cover
+
+
+def test_a_second_look_is_told_by_the_photo_when_only_the_act_was_read(tmp_path, catalog):
+    """A self-titled guess beside the sure album of that act: its photo shows the same record."""
+    run = crate(tmp_path, 2, title="The Comets", mid=1)
+    row = json.loads((run / "ranked.json").read_text())[0]
+    by = {"t": 4.0, "crop": "b.jpg", "kind": "master", "id": "2", "check": False,
+          "artist": "The Comets", "title": "Second Orbit"}
+    (run / "ranked.json").write_text(json.dumps([row, by]))
+    save(run / "b.jpg", photo(cover(2)))
+
+    def told(share, seconds=5, by=by):
+        (run / "ranked.json").write_text(json.dumps([row, by]))
+        # the cover itself is out of reach here (points): only the other photo can tell
+        return [g["title"] for g in cc.settle(
+            run, catalog, Discogs(), {"LP"}, {**CFG, "points": 10 ** 6, "again_share": share,
+                                                "again_seconds": seconds},
+            tmp_path / "covers", fetch, lambda s: None)]
+    assert told(0) == []                                  # off
+    assert told(0.25) == ["Second Orbit"]
+    assert told(0.25, seconds=1) == []                    # too far apart
+    assert told(0.25, by={**by, "artist": "Someone Else"}) == []  # another act's record
+    save(run / "b.jpg", photo(cover(3)))                  # that photo shows another cover
+    assert told(0.25) == []
+
+
+def test_a_wider_search_only_proposes_and_the_cover_decides(tmp_path, catalog, monkeypatch):
+    """The words were misread: nothing to compare until Fix match's search is asked."""
+    run = crate(tmp_path, 4, title="", mid=None)
+    row = json.loads((run / "ranked.json").read_text())[0] | {"kind": "read", "artist": "", "id": "t"}
+    (run / "ranked.json").write_text(json.dumps([row]))
+    (run / "predictions_vlm.json").write_text(json.dumps([{
+        "t": 2.04, "crop": row["crop"], "vlm_read": {"artist": "", "title": "BURNING FLRE"}}]))
+    monkeypatch.setattr(cc, "own_name", lambda *_: None)
+    monkeypatch.setattr(cc, "candidates", lambda *_: [])  # the words lead to no album
+    asked = []
+
+    def told(points, *albums):
+        def propose(reads, _text):
+            asked.append(reads)
+            return list(albums)
+        return [g["master_id"] for g in cc.settle(
+            run, catalog, Discogs(), {"LP"}, {**CFG, "loose_points": points}, tmp_path / "covers",
+            fetch, lambda s: None, propose=propose)]
+    right, wrong = ("master", "4", "Other", "Burning Fire"), ("master", "2", "Other", "Burning Out")
+    assert told(20, wrong, right) == [4] and asked[0] == [("", "BURNING FLRE")]
+    assert told(20, wrong) == []
+    assert told(5000, right) == []                                    # too few points agree
+    assert told(20, ("master", "4", "Other", "Nothing Alike")) == []  # no word of it was read
+    series = ("master", "4", "Other", "Burning Fire: Nutcracker Suite And Favorite Waltzes")
+    assert told(20, series) == []                   # one jacket, many records
+    (run / "ranked.json").write_text(json.dumps([row | {
+        "kind": "master", "id": "1", "artist": "Band", "title": "Piano Panorama"}]))
+    assert told(20, right) == []                    # the row's own record may stand behind this one
+    (run / "ranked.json").write_text(json.dumps([row | {
+        "kind": "master", "id": "1", "artist": "Band", "title": "Burning Fire"}]))
+    assert told(20, right) == [4]                   # the same title, another act's
+
+
+def test_a_few_points_on_its_own_cover_end_the_doubt_about_a_name_read(tmp_path):
+    for n in range(1, 6):
+        save(tmp_path / f"master-{n}.jpg", cover(n))
+    p = save(tmp_path / "p.jpg", photo(cover(1), 0.6))
+    names = [("master", str(n), "The Comets", f"No. {n}") for n in range(1, 6)]
+    on = {**CFG, "few_points": 8}
+    assert cc.few(p, names, tmp_path, on).points >= 8
+    assert cc.few(p, names, tmp_path, CFG) is None                   # off
+    assert cc.few(p, [names[1], names[0], *names[2:]], tmp_path, on) is None  # another's cover
+    assert cc.few(p, names[:3], tmp_path, on) is None                # too few to tell it from
+    top = save(tmp_path / "t.jpg", photo(cover(1), 0.3))
+    assert cc.few(top, names, tmp_path, on) is None                  # it stands behind
+
+
+def test_a_neighbour_undoes_nothing_the_first_look_settles(tmp_path, catalog, monkeypatch):
+    """One picture on two entries: the closer to what was read wins, neighbours or not."""
+    run = crate(tmp_path, 2, title="", mid=None)
+    row = json.loads((run / "ranked.json").read_text())[0] | {"kind": "read", "artist": "", "id": "t"}
+    by = {"t": 4.0, "crop": "b.jpg", "kind": "master", "id": "3", "check": False,
+          "artist": "Others", "title": "Elsewhere"}
+    (run / "ranked.json").write_text(json.dumps([row, by]))
+    (run / "predictions_vlm.json").write_text(json.dumps([{
+        "t": 2.04, "crop": row["crop"], "vlm_read": {"artist": "", "title": "ORBIT"}}]))
+
+    class Twice(Discogs):
+        def master(self, i):
+            return super().master(2 if str(i) == "7" else i)
+    entries = [("master", "2", "X", "Second Orbit"), ("master", "7", "X", "Orbit And Others")]
+    monkeypatch.setattr(cc, "own_name", lambda *_: None)
+    monkeypatch.setattr(cc, "candidates", lambda _c, _e, _k, _cfg, near=(): [*near, *entries])
+    for seconds in (0, 6):
+        got = cc.settle(run, catalog, Twice(), {"LP"}, {**CFG, "second_look_seconds": seconds},
+                        tmp_path / "covers", fetch, lambda s: None)
+        assert [g["master_id"] for g in got] == [2]
+
+
+def test_an_act_read_without_a_title_is_compared_with_every_album_of_it(tmp_path, catalog, monkeypatch):
+    monkeypatch.setattr("crategoblin.identify.catalog.search", lambda *a, **k: [])
+    run = crate(tmp_path, 14, title="", mid=None)  # its cover: Live Promo, far down the list
+    row = json.loads((run / "ranked.json").read_text())[0] | {"kind": "read", "id": "t"}
+
+    class Shop(Discogs):
+        release = Discogs.master
+
+    def named(**cfg):
+        got = cc.settle(run, catalog, Shop(), {"LP"}, {**CFG, "albums": 1, **cfg},
+                        tmp_path / "covers", fetch, lambda s: None)
+        return [g["release_id"] for g in got]
+
+    def rows(*more, **row_is):
+        (run / "ranked.json").write_text(json.dumps([row | row_is, *more]))
+    rows()
+    assert named() == []
+    assert named(every_album=70) == [14]
+    assert named(every_album=70, every_points=5000) == []
+    assert named(every_album=70, every_reach=0.99) == []
+    rows({**row, "t": 30.0, "kind": "release", "id": "14", "title": "Live Promo", "check": False})
+    assert named(every_album=70) == []  # the crate has it: it stands behind this one
+    rows(kind="master", id="2", title="Second Orbit")
+    read = json.loads((run / "predictions_vlm.json").read_text())
+    read[0]["vlm_read"]["title"] = "SECOND ORBIT"
+    (run / "predictions_vlm.json").write_text(json.dumps(read))
+    assert named(every_album=70) == []  # its title was read: another album stands behind
+
+
+def test_an_acts_shared_albums_and_a_misspelt_act(catalog):
+    catalog.execute("insert into masters values (5,'Franz Liszt, Anna Bach','Sonata',1960,'LP')")
+    catalog.execute("insert into masters_fts(masters_fts) values ('rebuild')")
+
+    def got(act, **kw):
+        return [a[3] for a in cc.albums(catalog, act, {"LP"}, 9, **kw)]
+    assert got("Anna Bach") == [] and got("Anna Bach", parts=True) == ["Sonata"]
+    assert got("The Comits") == []
+    assert set(got("The Comits", parts=True)) == {"Second Orbit", "The Comets", "Live Promo"}
+
+
+def test_a_title_read_is_compared_with_the_covers_of_its_pressings(tmp_path, catalog, monkeypatch):
+    """The album's own picture is another country's cover; the US pressing has this one."""
+    monkeypatch.setattr("crategoblin.identify.catalog.search", lambda *a, **k: [])
+    catalog.execute("alter table releases add column country")
+    catalog.execute("update releases set country = 'US' where release_id = 13")
+    run = crate(tmp_path, 13, title="Second Orbit", mid=2)
+    read = json.loads((run / "predictions_vlm.json").read_text())
+    read[0]["vlm_read"]["title"] = "SECOND ORBIT"
+    (run / "predictions_vlm.json").write_text(json.dumps(read))
+    client = Discogs()
+    client.release = client.master
+
+    def named(**cfg):
+        got = cc.settle(run, catalog, client, {"LP"}, {**CFG, **cfg}, tmp_path / "covers", fetch,
+                        lambda s: None)
+        return [(g["master_id"], g["release_id"], g["title"]) for g in got]
+    assert named() == []
+    assert named(pressings=1) == [(2, None, "Second Orbit")]   # the US one comes first
+    assert named(pressings=8, pressing_points=5000) == []
+    assert named(pressings=8, pressing_reach=0.99) == []       # it stands behind
+    rows = json.loads((run / "ranked.json").read_text())
+    for far, want in ((2.0, 1), (50.0, 0)):  # already listed: a second look only seconds apart
+        (run / "ranked.json").write_text(json.dumps([*rows, {
+            **rows[0], "id": "2", "t": 2.04 + far, "crop": "x.jpg", "check": False}]))
+        assert len(named(pressings=8, second_look_seconds=6)) == want
+    orbit = [("release", "13", "", ""), ("master", "2", "The Comets", "Second Orbit"),
+             ("master", "2", "The Comets", "2nd Orbit")]
+    assert [p[1] for p in cc.pressings(catalog, {"title": "Second Orbit"}, orbit, {"LP"}, 8)
+            ] == ["12"]                                        # none is compared twice
+    assert cc.pressings(catalog, {"title": "Blue"}, [("master", "2", "The Comets", "Second Orbit")],
+                        {"LP"}, 8) == []                               # its title was not read
