@@ -497,6 +497,14 @@ def test_a_wider_search_only_proposes_and_the_cover_decides(tmp_path, catalog, m
     assert told(20, wrong) == []
     assert told(5000, right) == []                                    # too few points agree
     assert told(20, ("master", "4", "Other", "Nothing Alike")) == []  # no word of it was read
+    series = ("master", "4", "Other", "Burning Fire: Nutcracker Suite And Favorite Waltzes")
+    assert told(20, series) == []                   # one jacket, many records
+    (run / "ranked.json").write_text(json.dumps([row | {
+        "kind": "master", "id": "1", "artist": "Band", "title": "Piano Panorama"}]))
+    assert told(20, right) == []                    # the row's own record may stand behind this one
+    (run / "ranked.json").write_text(json.dumps([row | {
+        "kind": "master", "id": "1", "artist": "Band", "title": "Burning Fire"}]))
+    assert told(20, right) == [4]                   # the same title, another act's
 
 
 def test_a_few_points_on_its_own_cover_end_the_doubt_about_a_name_read(tmp_path):
@@ -511,3 +519,25 @@ def test_a_few_points_on_its_own_cover_end_the_doubt_about_a_name_read(tmp_path)
     assert cc.few(p, names[:3], tmp_path, on) is None                # too few to tell it from
     top = save(tmp_path / "t.jpg", photo(cover(1), 0.3))
     assert cc.few(top, names, tmp_path, on) is None                  # it stands behind
+
+
+def test_a_neighbour_undoes_nothing_the_first_look_settles(tmp_path, catalog, monkeypatch):
+    """One picture on two entries: the closer to what was read wins, neighbours or not."""
+    run = crate(tmp_path, 2, title="", mid=None)
+    row = json.loads((run / "ranked.json").read_text())[0] | {"kind": "read", "artist": "", "id": "t"}
+    by = {"t": 4.0, "crop": "b.jpg", "kind": "master", "id": "3", "check": False,
+          "artist": "Others", "title": "Elsewhere"}
+    (run / "ranked.json").write_text(json.dumps([row, by]))
+    (run / "predictions_vlm.json").write_text(json.dumps([{
+        "t": 2.04, "crop": row["crop"], "vlm_read": {"artist": "", "title": "ORBIT"}}]))
+
+    class Twice(Discogs):
+        def master(self, i):
+            return super().master(2 if str(i) == "7" else i)
+    entries = [("master", "2", "X", "Second Orbit"), ("master", "7", "X", "Orbit And Others")]
+    monkeypatch.setattr(cc, "own_name", lambda *_: None)
+    monkeypatch.setattr(cc, "candidates", lambda _c, _e, _k, _cfg, near=(): [*near, *entries])
+    for seconds in (0, 6):
+        got = cc.settle(run, catalog, Twice(), {"LP"}, {**CFG, "second_look_seconds": seconds},
+                        tmp_path / "covers", fetch, lambda s: None)
+        assert [g["master_id"] for g in got] == [2]

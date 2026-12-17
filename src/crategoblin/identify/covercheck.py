@@ -399,6 +399,23 @@ def by_print(con, e: dict, cfg: dict) -> list[tuple]:
 NO_NAME = ("various", "artist", "artists", "unknown", "orchestra", "volume", "with", "from")
 
 
+def half_read(e: dict, title: str) -> bool:
+    """Half the words of an album's title were read. One jacket serves a whole series, and
+    "Music Treasures Of The World: Nutcracker Suite" is not the Wagner in it."""
+    from crategoblin.identify import catalog
+
+    read = catalog.normalize(" ".join([reads(e)[1], *(t for _, t in said_names(e))])).split()
+    want = [w for w in catalog.normalize(title).split() if len(w) > 2 and w not in ("the", "and")]
+    have = sum(any(fuzz.ratio(w, r) >= 75 for r in read) for w in want)
+    return bool(want) and 2 * have >= len(want)
+
+
+def stands(hit: tuple, listed: set, cfg: dict) -> bool:
+    """An album found by its words alone must agree more, and when the crate has that album
+    anyway it stands behind this one."""
+    return hit[0].points >= int(cfg.get("by_words_points", 0)) and hit[1][:2] not in listed
+
+
 def said_names(e: dict) -> list[tuple[str, str]]:
     """(artist, title) as each reader of the picture gave them."""
     got = [(str(d.get("artist") or ""), str(d.get("title") or ""))
@@ -603,7 +620,7 @@ def settle(run: Path, con, client, kinds: set[str], cfg: dict, folder: Path,
     the right album of the act. Writes run/covercheck.json: what was said of each row. `only`:
     these pictures. `propose`: more albums to compare when none of the first is it, from a
     search that forgives misread words ([cover_check] loose_names)."""
-    from crategoblin.identify import clearer
+    from crategoblin.identify import catalog, clearer
 
     recs = json.loads((run / "ranked.json").read_text())
     preds, covers, out, said = predictions(run), Covers(client, folder, cfg, fetch), [], {}
@@ -629,27 +646,38 @@ def settle(run: Path, con, client, kinds: set[str], cfg: dict, folder: Path,
         near = beside(r, recs, float(cfg.get("second_look_seconds", 0)), preds.values())
         if near and not clearer.unspelled(e):
             near = []  # it says itself what it is: the neighbour's cover stands behind it
-        names = candidates(con, e, kinds, cfg, near)
-        only_near = {n[:2] for n in near} - {n[:2] for n in candidates(con, e, kinds, cfg)
-                                             } if near else set()
-        known = {n[:2] for n in names}
-        more = [n for n in by_print(con, e, cfg) if n[:2] not in known]
+        # first without the neighbours and the act as a title: of two entries of one album the
+        # closest to what was read wins, and a neighbour put before them would undo that
+        names = candidates(con, e, kinds, {**cfg, "act_as_title": False})
+        more = [n for n in by_print(con, e, cfg) if n[:2] not in {x[:2] for x in names}]
         hit = check(run / r["crop"], names + more, covers, cfg)
+        if hit and hit[1] in more and not stands(hit, listed, cfg):
+            hit = None
+        only_near: set = set()
+        if hit is None and (near or cfg.get("act_as_title")):
+            own = candidates(con, e, kinds, cfg)
+            names = candidates(con, e, kinds, cfg, near) if near else own
+            only_near = {n[:2] for n in near} - {n[:2] for n in own}
+            more = [n for n in more if n[:2] not in {x[:2] for x in names}]
+            hit = check(run / r["crop"], names + more, covers, cfg)
         if hit is None and propose:
             text = " ".join(str(e.get(k) or "") for k in ("ocr", "ocr_text"))
             tried = {n[:2] for n in names + more} | listed
-            more = [n for n in propose(said_names(e), text) if n[:2] not in tried]
-            hit = check(run / r["crop"], more, covers, cfg)
-            if hit and hit[0].points < int(cfg.get("loose_points", 50)):
+            wide = [n for n in propose(said_names(e), text) if n[:2] not in tried]
+            if r.get("kind") in ("master", "release"):  # only another entry of the title read:
+                wide = [n for n in wide if fuzz.token_set_ratio(  # else a record behind is lost
+                    catalog.normalize(n[3]), catalog.normalize(r["title"])) >= 85]
+            # beside the first ones: a band's logo is on all its albums (The New Christy Minstrels)
+            hit = check(run / r["crop"], names + more + wide, covers, cfg) if wide else None
+            if hit and (hit[1] not in wide or hit[0].points < int(cfg.get("loose_points", 50))
+                        or not half_read(e, hit[1][3])):
                 hit = None
+            more = wide
         if hit is None and names and names[0][:2] == (r.get("kind"), str(r.get("id"))):
             own = few(run / r["crop"], names, covers.dir, cfg)
             hit = (own, names[0]) if own else None
         said[_rkey(r)] = None
-        # found by its words alone: it must agree more, and when the crate has that album anyway
-        # it stands behind this one
-        if hit is None or (hit[1] in more and (
-                hit[0].points < int(cfg.get("by_words_points", 0)) or hit[1][:2] in listed)):
+        if hit is None or (hit[1] in more and not stands(hit, listed, cfg)):
             continue
         m, (kind, rid, artist, title) = hit
         if (kind, rid) in only_near:

@@ -306,7 +306,7 @@ class Fixes:
         return out, {} if whole else {0: "Closest matches:"}
 
     def proposals(self, reads: list[tuple[str, str]], text: str, allowed: set[str],
-                  most: int = 16) -> list[tuple[str, str, str, str]]:
+                  most: int = 24) -> list[tuple[str, str, str, str]]:
         """[(kind, id, artist, title)]: what the forgiving search makes of what was read, for
         the cover check to compare. Never a name by itself: its first answer is often wrong."""
         out: dict[tuple[str, str], tuple] = {}
