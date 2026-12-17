@@ -73,7 +73,7 @@ fold_seconds = 2.0      # two crops this close naming the same album are one rec
 
 [clearer]  # a look whose picture does not spell its name: other frames of it are read too, and the one
            # that does is kept (identify/clearer.py, docs/clearer-2026-12-16.md). LPs only
-enabled = false
+enabled = true      # on: pmg's yes of 2026-12-17
 step_seconds = 0.3
 frames = 5                # at most this many of a look
 max_gap_seconds = 6.0     # a name that a look this close already has is the neighbour's
@@ -445,8 +445,8 @@ max_upload_mb = 4000
 poll_seconds = 2           # how often the progress view refreshes
 use_vlm = true             # identify with the local vision model
 use_claude = true          # Claude fallback, under [budget] max_usd_per_video
-sticker_picture = false   # the sticker cut out under a shop price, on the sheet and the Review card: a neighbour's shows
-untitled_line = false     # a closed crate says "3 covers never showed a title we could read" (web/untitled.py)
+sticker_picture = true    # the sticker cut out under a shop price, on the sheet and the Review card: a neighbour's shows
+untitled_line = true      # a closed crate says "3 covers never showed a title we could read" (web/untitled.py)
 divider_rows = true       # "Divider: Misc" for a blank bin divider, not counted as a record; pmg's yes of 2026-12-16
 album_unread = true       # only the artist read: "Album not read", the guess as "maybe" (web/unread.py)
 stream = true              # straighten covers while prices are fetched (they need only the names)
