@@ -27,3 +27,28 @@ def test_the_pressing_shown_is_the_marked_the_picked_or_its_own():
     assert K.pressing(r, {"9.8": "111"}, {}) == "111"
     assert K.pressing({"t": 9.8, "kind": "master", "id": 1}, {}, {"9.8": {"pick": "r222"}}) == "222"
     assert K.pressing({"t": 9.8, "kind": "master", "id": 1}, {}, {}) == ""
+
+
+def test_a_reading_saved_as_the_name_shows_with_no_price(tmp_path):
+    """"It's <what was read>, not on Discogs" (pmg 2026-12-18): Wrong with that name, no pick."""
+    import json
+    import os
+    import time
+
+    from crategoblin.web import answers
+    from test_accounts import ALICE
+    from test_review_queue import crate
+    app, c, job, recs = crate(tmp_path)
+    f = app.state.store.run_dir(job) / "ranked.json"
+    f.write_text(json.dumps([{**recs[0], "t": 7.0, "artist": "", "title": "", "kind": "read",
+                              "id": "t70", "check": True, "value": None, "tier": "",
+                              "why": ["seen, not named", "may say: Joe E. Parks – Songs"]}]))
+    os.utime(f, (time.time() + 5,) * 2)
+    h = {**ALICE, "Content-Type": "application/x-www-form-urlencoded"}
+    assert c.post(f"/jobs/{job}/rate", content="rkey=7.0&verdict=-1&correction=Joe%20E.%20Parks%20-%20Songs",
+                  headers=h).status_code == 200
+    flow = app.state.flow
+    owner = next(iter(flow.store.db.execute("select owner from jobs where id = ?", (job,))))[0]
+    n, bad, _ = answers.check(flow, owner)
+    assert n >= 1 and bad == []
+    assert "Joe E. Parks" in c.get(f"/jobs/{job}/results", headers=ALICE).text

@@ -264,6 +264,33 @@ def test_name_it_keeps_the_card_in_place_with_its_picture(tmp_path, size):
     at = [x.split() for x in log if x.startswith("AT")]
     assert len(at) == 3, log
     y0 = int(at[0][1])
-    assert all(abs(int(a[1]) - y0) <= 300 for a in at[1:]), at  # no jump to another part
+    half = int(size.split(",")[1]) // 2  # a card with "It's ..., not on Discogs" is taller
+    assert all(abs(int(a[1]) - y0) <= half for a in at[1:]), at  # no jump to another part
     assert all(a[2] == "true" for a in at), at                     # its picture stays in view
     assert at[1][3] == "rv-wrong-pic" and saved(log) == []
+
+
+@needs_browser
+def test_it_is_what_was_read_not_on_discogs_in_one_tap_at_phone_width(tmp_path):
+    """pmg, 2026-12-18: records read right that Discogs has not got (Joe E. Parks, Songs From The
+    Southland) needed the whole name typed. One tap saves the reading as the name, no link."""
+    log = drive(tmp_path, [("var b=$('.rv-asread'); b.scrollIntoView({block:'center'});"
+                           "var r=b.getBoundingClientRect();"
+                           "calls.push('SEE '+(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===b)+' '+b.textContent);"
+                           "b.click()"), "log()"], size="390,844")
+    assert log[0].startswith("SEE true It's “Joe E. Parks – Songs from the Southland”, not on Discogs"), log
+    got = saved(log)
+    assert "verdict=-1" in got[0] and "correction=Joe%20E.%20Parks%20-%20Songs%20from%20the%20Southland" in got[0]
+    assert "pick" not in got[0]
+    assert got[1].startswith("unknown t=") and "name=Joe%20E.%20Parks" in got[1]
+    assert log[-1].endswith("left=true")
+
+
+@needs_browser
+def test_not_on_discogs_in_the_box_saves_the_text_there_as_the_name(tmp_path):
+    log = drive(tmp_path, ["nameIt.click()",
+                           "$('[name=correction]').value='Joe E. Parks - Songs From The Southland No. 2'",
+                           "$('[data-act=unknown]').click()", "log()"])
+    got = saved(log)
+    assert got[0].startswith("unknown t=") and "name=Joe%20E.%20Parks" in got[0]
+    assert "verdict=-1" in got[1] and "correction=Joe%20E.%20Parks%20-%20Songs%20From%20The%20Southland%20No.%202" in got[1]
