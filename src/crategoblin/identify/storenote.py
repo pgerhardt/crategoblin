@@ -14,6 +14,7 @@ docs/store-notes-2026-12-15.md.
 """
 from __future__ import annotations
 
+import itertools
 import json
 import os
 import re
@@ -498,6 +499,37 @@ def stamp(preds: list[dict], found: dict) -> None:
         times = [e["t"], *e.get("merged_t", [])]
         at = {e.get("crop"), (e.get("clearer") or {}).get("crop"), *(by_time.get(f"{float(t):06.1f}") for t in times)}
         e["store"] = {c: found[c] for c in sorted(filter(None, at)) if c in found}
+    between(preds, found, by_time)
+
+
+def _who(e: dict) -> tuple:
+    ids = [(k, str(e[f"{k}_id"])) for k in ("master", "release") if e.get(f"{k}_id")]
+    return ids[0] if ids else (str(e.get("artist") or "").lower(), str(e.get("title") or "").lower())
+
+
+def between(preds: list[dict], found: dict, by_time: dict[str, str]) -> int:
+    """A picture of no view of its own that lies between two views of one record, with no
+    other record's view between them, is that record's too (Steely Dan's Gold, CSNY crate
+    2:10.6: its $20 note was read on a still dropped between the record's two views; pmg,
+    2026-12-18). How many pictures were given."""
+    taken = {c for e in preds for c in e["store"]}
+    order = sorted((e for e in preds if e.get("artist") or e.get("title")),
+                   key=lambda e: float(e["t"]))
+    n = 0
+    for a, b in itertools.pairwise(order):
+        if _who(a) != _who(b) or not _who(a)[1]:
+            continue
+        lo, hi = float(a.get("t_end") or a["t"]), float(b.get("t_start") or b["t"])
+        for t, c in by_time.items():
+            try:
+                at = float(t)
+            except ValueError:
+                continue
+            if lo < at < hi and c not in taken and found[c].get("price") is not None:
+                a["store"][c] = b["store"][c] = found[c]
+                taken.add(c)
+                n += 1
+    return n
 
 
 def settle(found: dict, crops: list[str], title: str = "", artist: str = "",
@@ -523,6 +555,22 @@ def settle(found: dict, crops: list[str], title: str = "", artist: str = "",
                 and not not_its_own(found[c], artist, title, others))}
 
 
+def respell(notes: list[dict], text: str) -> list[dict]:
+    """A plant's name as the text reader saw it on the same record, where the model's reading
+    is another word with its first letters ("EUROPEAN PRESS" for the Europadisk Press note on
+    Steely Dan's Gold, CSNY crate 2:08; pmg 2026-12-18)."""
+    seen = {w.lower() for w in re.findall(r"[A-Za-z]{6,}", text or "")}
+    for n in notes:
+        word = str(n.get("plant") or "").strip().lower()
+        if not word or " " in word or word in seen:
+            continue
+        like = [w for w in seen if w[:5] == word[:5] and w != word]
+        if len(like) == 1:
+            n["plant"] = like[0].upper()
+            n["note"] = f"{like[0].title()} pressing"
+    return notes
+
+
 def named(rows: list[dict]) -> list[tuple[str, str]]:
     return sorted({(r["artist"], r["title"]) for r in rows if r.get("artist") and r.get("title")})
 
@@ -545,6 +593,7 @@ def fill(rows: list[dict], preds: list[dict], found: dict) -> int:
         mine = {**by.get(f"{float(r['t']):.1f}", {}), **by.get((r.get("kind"), str(r.get("id"))), {})}
         crops = [*mine, *filter(None, (r.get("crop"), r.get("alt_crop")))]
         r.update(settle(found, crops, r.get("title") or "", r.get("artist") or "", crate))
+        respell(r["store_notes"], r.get("text") or "")
     return sum(r.get("store_price") is not None for r in rows)
 
 

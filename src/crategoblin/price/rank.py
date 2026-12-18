@@ -404,6 +404,7 @@ def records(preds: list[dict], ccfg: dict | None = None) -> list[Priced]:
                     p.reads.append(e[k])
         noted = {c: f for e in es for c, f in (e.get("store") or {}).items()}
         vars(p).update(storenote.settle(noted, list(noted), p.title, p.artist, crate))
+        storenote.respell(p.store_notes, " ".join(e.get("ocr_text") or "" for e in es))
         p.handwriting = next((e["handwriting"] for e in es if e.get("handwriting")), "")
         sleeves = [e["sleeve"] for e in es if e.get("sleeve")]
         p.sleeve = max(set(sleeves), key=sleeves.count) if sleeves else ""
