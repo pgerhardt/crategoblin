@@ -19,3 +19,11 @@ def test_wrong_then_a_pressing_of_the_same_album_counts_as_shown():
     from crategoblin.web.answers import _shown
     assert _shown({"corrected": "Robby Robber - The Twist", "confirmed": True}, -1)
     assert not _shown({"title": "The Twist"}, -1)
+
+
+def test_the_pressing_shown_is_the_marked_the_picked_or_its_own():
+    r = {"t": 9.8, "kind": "release", "id": 5913606}
+    assert K.pressing(r, {}, {}) == "5913606"
+    assert K.pressing(r, {"9.8": "111"}, {}) == "111"
+    assert K.pressing({"t": 9.8, "kind": "master", "id": 1}, {}, {"9.8": {"pick": "r222"}}) == "222"
+    assert K.pressing({"t": 9.8, "kind": "master", "id": 1}, {}, {}) == ""
