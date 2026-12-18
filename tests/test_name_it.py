@@ -131,7 +131,7 @@ def test_the_next_record_is_at_the_top_after_an_answer_and_undo_comes_back(tmp_p
 
 
 @needs_browser
-@pytest.mark.parametrize("row,button", [("discard", ".rv-btns [data-row]"),
+@pytest.mark.parametrize("row,button", [("none", ".rv-btns [data-row]"),
                                         ("repeat", ".rv-as[data-row=repeat]"), ("after", ".rv-as[data-row=after]")])
 def test_one_tap_takes_a_card_off_and_undo_brings_it_back(tmp_path, row, button):
     near = "calls.push('NEAR '+$('[data-near$=\"-9.0\"] b').textContent)"
@@ -199,7 +199,7 @@ def test_use_this_one_saves_that_entry_in_one_tap(tmp_path):
     assert len(got) == 1 and got[0].startswith("rate ") and "pick=r11" in got[0]
 
 
-SWIPE = """window.sw=function(a,b,down){var el=document.querySelector('.rv [data-row="discard"]');
+SWIPE = """window.sw=function(a,b,down){var el=document.querySelector('.rv [data-row="none"]');
  function t(x,y){return new Touch({identifier:1,target:el,clientX:x,clientY:y})}
  el.dispatchEvent(new TouchEvent('touchstart',{bubbles:true,touches:[t(a,300)],changedTouches:[t(a,300)]}));
  el.dispatchEvent(new TouchEvent('touchend',{bubbles:true,touches:[],changedTouches:[t(b,300+(down||0))]})); el.click();
@@ -214,3 +214,35 @@ def test_a_swipe_only_moves_to_the_next_card(tmp_path):
     assert "AT 01 hidden 0" in log and saved(log) == []
     log = drive(tmp_path / "b", [SWIPE, "sw(300,270)"], size="500,844")
     assert "AT 01 hidden 0" not in log and saved(log)      # a tap that slid a little is still a tap
+
+
+@needs_browser
+@pytest.mark.parametrize("show", ["?show=rest", "?show=unnamed"])
+def test_not_a_record_is_in_view_and_tappable_at_phone_width(tmp_path, show):
+    """pmg, 2026-12-17: a named card (the back of the crate read as "Ruth Brown") had no way to
+    say it is no record without Wrong first. Each card shows it, not under the tab bar."""
+    app, c, job, recs = crate(tmp_path)
+    f = app.state.store.run_dir(job) / "ranked.json"
+    f.write_text(json.dumps([
+        {**recs[0], "t": 5.0, "title": "Ruth Brown", "artist": "Ruth Brown", "check": True,
+         "why": ["no title read", "name only", "unsure match"]},
+        {**recs[0], "t": 8.0, "id": "t80", "artist": "", "title": "", "kind": "read",
+         "check": True, "value": None, "tier": "", "why": ["seen, not named"]}]))
+    os.utime(f, (time.time() + 5,) * 2)
+    html = c.get(f"/review{show}", headers=ALICE).text
+    assert 'class="rv-out"' in html
+    html = html.replace("</body>", """<pre id=o></pre><script>setTimeout(function(){var out=[];
+document.querySelectorAll('.rv:not([hidden])').forEach(function(card){var b=card.querySelector('.rv-out');
+ if(!b){out.push('MISSING');return;} b.scrollIntoView({block:'center'}); var r=b.getBoundingClientRect(),
+ x=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+ out.push('OUT '+(x===b)+' '+b.textContent+' '+Math.round(r.height));});
+document.getElementById('o').textContent=out.join('\\n');},500);</script></body>""")
+    page = tmp_path / "p.html"
+    page.write_text(html)
+    out = subprocess.run([CHROME, "--headless", "--no-sandbox", "--disable-gpu",
+                          f"--user-data-dir={tmp_path / 'c'}", "--virtual-time-budget=4000",
+                          "--window-size=390,844", "--dump-dom", page.as_uri()],
+                         capture_output=True, text=True, timeout=60, check=False).stdout
+    log = re.search(r'<pre id="o">(.*?)</pre>', out, re.DOTALL).group(1).splitlines()
+    assert log and all(x.startswith("OUT true Not a record") for x in log), log
+    assert all(int(x.split()[-1]) >= 40 for x in log), log

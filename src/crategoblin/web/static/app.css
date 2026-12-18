@@ -260,6 +260,8 @@ html:has(.rv-top) { scroll-padding-top: 66px; }  /* clear of it */
 .rv-name { font-size: 19px; margin: 12px 0 6px; line-height: 1.25; }
 .rv-name span { display: block; font-size: 15px; font-weight: 450; color: var(--muted); }
 .rv-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.rv-btns .rv-out { grid-column: 1 / -1; min-height: 44px; font-weight: 500; }  /* Not a record: its own row, under the three */
+.sh-bar .sh-mark .sh-out { width: 100%; margin-top: 6px; }
 .rv-btns button { min-height: 52px; font-size: 16px; font-weight: 600; border-radius: 10px;
   border: 1px solid var(--line); background: var(--card); color: var(--fg); }
 /* at phone size the card's buttons stay in thumb reach, above the tab bar, until the card's own

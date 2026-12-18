@@ -152,6 +152,17 @@ def look(run: Path, recs: list[dict], lines: dict[str, list[dict]], client, cfg:
     return out
 
 
+def walls(run: Path, recs: list[dict], on: bool) -> list[dict]:
+    """The rows whose picture holds no record, named or not ("wall": the crate's back or the
+    shop's wall, the name read off a sign or a strip of covers above it), taken out: no price, no
+    "if right" headline, not in Review ([web] wall_rows). pmg, 2026-12-17: crate 8 at 1:30, the
+    back of the crate, came up as Ruth Brown, $25 legendary if right."""
+    if not on:
+        return recs
+    left = load(run)
+    return [r for r in recs if left.get(r.get("crop") or "") != "wall"]
+
+
 def annotate(run: Path, recs: list[dict], on: bool) -> list[dict]:
     """r["nameless"] on the rows without any name whose picture has none to read: no question to
     answer. Still a record in the list, unlike a divider."""

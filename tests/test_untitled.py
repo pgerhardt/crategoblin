@@ -118,3 +118,14 @@ def test_a_picture_with_nothing_to_read_asks_nothing(tmp_path, monkeypatch):
     got = U.annotate(tmp_path, [dict(r), fixed], True)
     assert (got[0]["nameless"], got[0]["check"]) == ("nothing", False)
     assert "nameless" not in got[1] and got[1]["check"]
+
+
+def test_a_picture_with_no_record_is_no_row(tmp_path):
+    """The back of the crate, named off the sign above it ("Ruth Brown", $25 legendary if right):
+    "wall" rows leave the list, priced or not, when [web] wall_rows is on."""
+    from crategoblin.web import untitled
+    (tmp_path / untitled.FILE).write_text(json.dumps({"c2.jpg": "wall", "c3.jpg": "nothing"}))
+    recs = [{"crop": "c1.jpg", "title": "A"}, {"crop": "c2.jpg", "title": "Ruth Brown", "value": 25},
+            {"crop": "c3.jpg", "title": ""}, {"title": "no crop"}]
+    assert [r.get("crop") for r in untitled.walls(tmp_path, recs, True)] == ["c1.jpg", "c3.jpg", None]
+    assert untitled.walls(tmp_path, recs, False) == recs

@@ -83,6 +83,8 @@
       <button type="button" data-v="-1" aria-pressed="{{ 'true' if v == -1 else 'false' }}">{{ w.wrong if r.title else w.name_it }}</button>
       <button type="button" data-v="2" aria-pressed="{{ 'true' if v == 2 else 'false' }}">{{ w.hold }}</button>
     </div>
+    {% if r.row_ruled %}<p class="quiet sh-ruled">{{ w.rv_ruled[r.row_ruled] }}</p>{{ mark_btn("row", "", w.rv_put_back, "ghost sh-out") }}
+    {% else %}{{ mark_btn("row", "none", w.rv_not_record, "ghost sh-out") }}{% endif %}
     <form class="sh-fix"{% if v != -1 %} hidden{% endif %}><input type="hidden" name="pick" value="{{ fix.pick or '' }}"><input name="correction" value="{{ fix.correction or '' }}" maxlength="200" placeholder="{{ w.rv_find_ph }}" aria-label="{{ w.rv_what }}" autocomplete="off" enterkeyhint="search"></form>
     {% if unknown.get(k) %}<p class="quiet sh-unknown-done"{% if v != -1 %} hidden{% endif %}><a href="/unknown#u-{{ unknown[k] }}">Saved as an unknown cover</a></p>
     {% else %}<form class="sh-unknown" method="post" action="/jobs/{{ job.id }}/unknown"{% if v != -1 %} hidden{% endif %}><input type="hidden" name="t" value="{{ k }}"><input name="link" maxlength="200" placeholder="Discogs link (optional)" aria-label="Discogs link"><button class="ghost">Save as unknown cover</button></form>{% endif %}

@@ -162,6 +162,7 @@ class Flow:
     def __init__(self, cfg, store, visits, places, push, pages, job_or_404, worker):
         self.web, self.store, self.visits = cfg["web"], store, visits
         self.nameless_on = bool(self.web.get("nameless_rows"))  # no name on the picture: not unsure
+        self.walls_on = bool(self.web.get("wall_rows"))  # no record in the picture: not listed
         self.dividers_on = bool(self.web.get("divider_rows"))  # "Divider: Misc", not counted
         self.unread = Unread(self.web)  # only the artist read: the album is a "maybe"
         self.places, self.push, self.pages = places, push, pages
@@ -535,6 +536,7 @@ class Flow:
         likely.merge(recs, f.parent)
         dividers.annotate(f.parent, recs, self.dividers_on)
         untitled.annotate(f.parent, recs, self.nameless_on)
+        recs = untitled.walls(f.parent, recs, self.walls_on)
         most_wanted.annotate(art.merge(keeper.merge(recs, f.parent), f.parent), self.mw)
         self.shiny.annotate(recs)
         market.annotate(recs, self.thin_listings, self.few_owners)

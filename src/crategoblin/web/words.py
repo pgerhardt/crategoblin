@@ -116,6 +116,7 @@ W = {
                  "discard": "You discarded this picture (left out of the counts).",
                  "none": "You said: not a record (left out of the counts)."},
     "rv_discard": "Discard", "rv_put_back": "Put it back",
+    "rv_not_record": "Not a record",  # on every card and sheet: one tap, no Wrong first
     "rv_before": "Before", "rv_after": "After",
     "rv_as_before": "Same as before", "rv_as_after": "Same as after",
     "rv_first": "Nothing: this is the first", "rv_last": "Nothing: this is the last",

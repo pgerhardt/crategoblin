@@ -127,7 +127,7 @@ def test_review_page_saves_correct_incorrect_hold_and_exports_key_rows(tmp_path)
     page = c.get(f"/jobs/{job}/review")
     assert page.status_code == 200 and "0 of " + str(len(recs)) in page.text
     for word in ("Right", "Wrong", "Hold", "What is it?", "It&#39;s not on Discogs",
-                 "Not a record (between records)"):
+                 ">Not a record<"):
         assert word in page.text
     assert f'href="/jobs/{job}/review"' in c.get(f"/jobs/{job}/results").text
     a, b, d = recs[0], recs[1], recs[2]
