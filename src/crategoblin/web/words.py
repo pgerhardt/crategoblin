@@ -106,6 +106,7 @@ W = {
     "rv_dunno_blank": "Leaves this list, with no name and no price.",
     "rv_dunno_why": "Stays marked wrong, with no name and no price.",
     "rv_not_discogs": "It's not on Discogs",
+    "rv_as_read": "It's", "rv_as_read_tail": "not on Discogs",
     "rv_not_discogs_why": "Keeps this cover in Unknown covers, to name later and to teach the app what it looks like.",
     "rv_repeat": "Same record as the one before",
     "rv_repeat_why": "The same sleeve seen twice: counted once.",

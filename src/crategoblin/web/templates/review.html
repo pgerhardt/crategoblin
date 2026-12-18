@@ -62,6 +62,7 @@
     {% if not opts and r.title %}<button type="button" data-v="1" aria-pressed="{{ 'true' if c.verdict == 1 else 'false' }}">{% if unread(r) %}{{ w.it_is }} “{{ r.title }}”{% else %}{{ w.right }}{% endif %}</button>{% endif %}
     <button type="button" data-v="-1" aria-pressed="{{ 'true' if c.verdict == -1 else 'false' }}">{{ w.rv_wrong_record if opts else w.wrong if r.title else w.name_it }}</button>
     <button type="button" data-v="2" aria-pressed="{{ 'true' if c.verdict == 2 else 'false' }}">{{ w.hold }}</button>
+    {% if c.guess and c.guess.title and not r.title %}<button type="button" class="rv-asread" data-name="{{ ((c.guess.artist ~ ' - ') if c.guess.artist else '') ~ c.guess.title }}">{{ w.rv_as_read }} “{{ ((c.guess.artist ~ ' – ') if c.guess.artist else '') ~ c.guess.title }}”, {{ w.rv_as_read_tail }}</button>{% endif %}
     <button type="button" class="rv-out" data-row="{{ "" if r.row_ruled else "none" }}">{{ w.rv_put_back if r.row_ruled else w.rv_not_record }}</button>
   </div>
   <div class="rv-wrong"{% if c.verdict != -1 %} hidden{% endif %}>

@@ -147,13 +147,34 @@
       }).catch(function () { b.disabled = false; say("Not saved: no connection? Tap it again."); });
       return;
     }
+    if (b.classList.contains("rv-asread")) {
+      // "It's <what was read>, not on Discogs": the reading saved as this person's name for it,
+      // no price, no link, and kept in Unknown covers (pmg 2026-12-18). One tap.
+      var named = b.dataset.name;
+      b.disabled = true;
+      rate(card, -1, named, "").then(function () {
+        return post("/jobs/" + card.dataset.job + "/unknown", "t=" + encodeURIComponent(card.dataset.rkey)
+          + "&name=" + encodeURIComponent(named)).catch(function () {});
+      }).then(function () {
+        b.disabled = false;
+        leave(card, "Saved as " + named + ", not on Discogs.", function () {
+          return post("/jobs/" + card.dataset.job + "/unknown", "remove=1&t=" + encodeURIComponent(card.dataset.rkey))
+            .catch(function () {}).then(function () { return rate(card, 0); });
+        });
+      }).catch(function () { b.disabled = false; say("Not saved: no connection? Tap it again."); });
+      return;
+    }
     if (b.dataset.act) {  // a choice under "What is it?" (Wrong is already saved)
       var act = b.dataset.act, done, blank = card.classList.contains("rv-blank");
+      var typed = act === "unknown" && blank ? (card.querySelector(".rv-fix [name=correction]") || {}).value || "" : "";
+      typed = typed.trim().slice(0, 200);
       if (act === "dunno") done = rate(card, -1, "", "");
-      else if (act === "unknown") done = post("/jobs/" + card.dataset.job + "/unknown", "t=" + encodeURIComponent(card.dataset.rkey));
+      else if (act === "unknown") done = post("/jobs/" + card.dataset.job + "/unknown", "t=" + encodeURIComponent(card.dataset.rkey)
+        + (typed ? "&name=" + encodeURIComponent(typed) : ""));
       else done = mark(card, "row", act);
-      // no name yet: opening "Name it" saved nothing, so the choice itself takes it off the list
-      if (blank && act !== "dunno") done = done.then(function () { return rate(card, -1, "", ""); });
+      // no name yet: opening "Name it" saved nothing, so the choice itself takes it off the list,
+      // with the text in the box as its name: the reading, or as changed (pmg 2026-12-18)
+      if (blank && act !== "dunno") done = done.then(function () { return rate(card, -1, typed, ""); });
       b.disabled = true;
       done.then(function () {
         b.disabled = false;
