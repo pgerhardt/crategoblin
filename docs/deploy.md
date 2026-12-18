@@ -194,3 +194,7 @@ eval/truth only, never into the app.
   joined, took out, or marked Wrong with no name.
 - **Its limits:** it doesn't check pressings, and a span the app has no row for is listed
   separately (a record the app never listed).
+- **Pressings too (2026-12-18):** where a key names a pressing (release_id), the app must show
+  it: the row's own release, pmg's pick, the pressing pmg marked, or the catalog number pmg gave
+  (Fix details). Rows pmg held, or whose pressing the key leaves "not pinned", aren't checked.
+  A name shown up to 2 s outside the key's span counts as shown.
