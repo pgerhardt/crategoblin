@@ -246,3 +246,24 @@ document.getElementById('o').textContent=out.join('\\n');},500);</script></body>
     log = re.search(r'<pre id="o">(.*?)</pre>', out, re.DOTALL).group(1).splitlines()
     assert log and all(x.startswith("OUT true Not a record") for x in log), log
     assert all(int(x.split()[-1]) >= 40 for x in log), log
+
+
+@needs_browser
+@pytest.mark.parametrize("size", ["390,844", "1280,800"])
+def test_name_it_keeps_the_card_in_place_with_its_picture(tmp_path, size):
+    """pmg, 2026-12-18: "if i tap name it, something scrolljacks me and takes me to a differnt
+    part of the page and the images dissapear". The page stays where it is and the picture of
+    the record is in view while naming."""
+    look = ("var c=document.querySelectorAll('.rv')[1], p=c.querySelector('.rv-wrong:not([hidden]) .rv-wrong-pic')"
+            "||c.querySelector('.rv-pics img'), r=p.getBoundingClientRect();"
+            "calls.push('AT '+Math.round(scrollY)+' '+(r.bottom>0&&r.top<innerHeight)+' '+p.className+' '+Math.round(r.top))")
+    log = drive(tmp_path, ["document.querySelectorAll('.rv')[1].scrollIntoView({block:'start'})", look,
+                           "document.querySelectorAll('.rv')[1].querySelector('.rv-btns [data-v=\"-1\"]').click()",
+                           look, "calls.push('WAIT')", look],
+                at=(7.0, 9.0, 11.0, 13.0), size=size)
+    at = [x.split() for x in log if x.startswith("AT")]
+    assert len(at) == 3, log
+    y0 = int(at[0][1])
+    assert all(abs(int(a[1]) - y0) <= 300 for a in at[1:]), at  # no jump to another part
+    assert all(a[2] == "true" for a in at), at                     # its picture stays in view
+    assert at[1][3] == "rv-wrong-pic" and saved(log) == []
