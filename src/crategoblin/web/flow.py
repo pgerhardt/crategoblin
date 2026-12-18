@@ -19,7 +19,17 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from crategoblin.identify import dividers, likely
 from crategoblin.price import art, gems, keeper, sets, shiny
 from crategoblin.price import wanted as most_wanted
-from crategoblin.web import bought, by_artist, market, place, stores, untitled, upside, verdicts
+from crategoblin.web import (
+    bought,
+    by_artist,
+    hole,
+    market,
+    place,
+    stores,
+    untitled,
+    upside,
+    verdicts,
+)
 from crategoblin.web import mine as mine_page
 from crategoblin.web.push import alert_for, rank, wanted
 from crategoblin.web.unread import Unread
@@ -185,7 +195,9 @@ class Flow:
     def __init__(self, cfg, store, visits, places, push, pages, job_or_404, worker):
         self.web, self.store, self.visits = cfg["web"], store, visits
         self.nameless_on = bool(self.web.get("nameless_rows"))  # no name on the picture: not unsure
-        self.walls_on = bool(self.web.get("wall_rows"))  # no record in the picture: not listed
+        self.walls_on = bool(self.web.get("wall_rows"))
+        self.hole_on = bool(self.web.get("hole_words"))  # 45s: what the centre hole shows
+        self.hole_seconds = float(self.web.get("hole_seconds", 8.0))  # no record in the picture: not listed
         self.dividers_on = bool(self.web.get("divider_rows"))  # "Divider: Misc", not counted
         self.unread = Unread(self.web)  # only the artist read: the album is a "maybe"
         self.places, self.push, self.pages = places, push, pages
@@ -560,6 +572,8 @@ class Flow:
         dividers.annotate(f.parent, recs, self.dividers_on)
         untitled.annotate(f.parent, recs, self.nameless_on)
         recs = untitled.walls(f.parent, recs, self.walls_on)
+        if getattr(job, "kind", "lp") == "45":  # words read inside the centre hole
+            hole.annotate(f.parent, recs, self.hole_on, self.hole_seconds)
         most_wanted.annotate(art.merge(keeper.merge(recs, f.parent), f.parent), self.mw)
         self.shiny.annotate(recs)
         market.annotate(recs, self.thin_listings, self.few_owners)
