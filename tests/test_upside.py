@@ -218,7 +218,7 @@ def test_a_pressing_choice_shows_the_same_on_the_card_the_list_finds_and_the_she
     app, c, job, _ = crate
     flow = app.state.flow
     flow.tiers = {"black": 0, "silver": 5, "gold": 10, "mythic": 50}
-    a, b = setup(app, job, hint="sells fast")  # the reissue's, not the original's
+    a, _b = setup(app, job, hint="sells fast")  # the reissue's, not the original's
     v = flow.visits.get(visit(app))
     t, owner = key(a), v.owner
 
@@ -242,7 +242,10 @@ def test_a_pressing_choice_shows_the_same_on_the_card_the_list_finds_and_the_she
     finds_n = flow.visit_card(v)["finds"]
     c.post(f"/jobs/{job}/mark", content=f"rkey={t}&name=pressing&value=", headers=FORM)
     c.post(f"/jobs/{job}/rate", content=f"rkey={t}&verdict=-1", headers=FORM)
-    assert best() == b["title"] and flow.visit_card(v)["finds"] == finds_n - 1
+    # the card leads with the list's own first row now (pmg 2026-12-18), never the wrong one
+    from crategoblin.web.flow import first_row
+    assert best() != a["title"] and best() == first_row(flow.visit_sure(v))["r"]["title"]
+    assert flow.visit_card(v)["finds"] == finds_n - 1
     assert answers.check(flow, owner)[1] == []
 
 
@@ -255,7 +258,7 @@ def test_an_answer_no_screen_shows_is_reported(crate):  # noqa: F811
     assert len(answers.check(app.state.flow, owner)[1]) == 1
 
 
-def test_an_unsure_record_marked_right_can_be_the_best(crate):  # noqa: F811
+def test_an_unsure_top_record_leads_the_card_said_unsure_until_marked_right(crate):  # noqa: F811
     app, c, job, _ = crate
     f = app.state.store.run_dir(job) / "ranked.json"
     rows = json.loads(f.read_text())
@@ -263,9 +266,11 @@ def test_an_unsure_record_marked_right_can_be_the_best(crate):  # noqa: F811
     f.write_text(json.dumps(rows))
     flow = app.state.flow
     v = flow.visits.get(visit(app))
-    assert flow.visit_card(v)["best"]["title"] != "Was Unsure"
+    card = flow.visit_card(v)  # the list's top row, said to be unsure (pmg 2026-12-18)
+    assert card["best"]["title"] == "Was Unsure" and card["best_note"] == "if right"
     c.post(f"/jobs/{job}/rate", content=f"rkey={key(rows[0])}&verdict=1", headers=FORM)
-    assert flow.visit_card(v)["best"]["title"] == "Was Unsure"
+    card = flow.visit_card(v)
+    assert card["best"]["title"] == "Was Unsure" and card["best_note"] == ""
 
 
 def test_editions_with_one_name_are_told_apart_in_the_headline():

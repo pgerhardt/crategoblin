@@ -14,7 +14,7 @@
   <span class="card-top"><b>{{ c.v|vname }}</b><span class="quiet">{{ c.v.started|weekday }}</span></span>
   {% if c.covers %}<span class="strip">{% for u in c.covers %}<img src="{{ u }}" alt="" width="44" height="44" loading="lazy">{% endfor %}</span>{% endif %}
   <span class="quiet">{{ c.rows|length }} crate{{ '' if c.rows|length == 1 else 's' }} · {{ c.records }} records{% if c.finds %} · {{ c.finds }} find{{ '' if c.finds == 1 else 's' }}{% endif %}{% if c.check %} · {{ c.check }} {{ w.to_review|lower }}{% endif %}{% if c.busy %} · working{% endif %}</span>
-  </a>{% if c.best %}<a class="crate-best" href="{{ c.best_open }}" data-sheet-open="{{ c.best_sheet }}">{{ c.best|headline }}<span class="artist">{{ c.best.title }}</span></a>{% endif %}
+  </a>{% if c.best %}<a class="crate-best" href="{{ c.best_open }}" data-sheet-open="{{ c.best_sheet }}">{{ c.best|headline }}{% if c.best_note %} <span class="quiet">({{ c.best_note }})</span>{% endif %}<span class="artist">{{ c.best.title }}</span></a>{% endif %}
 </div>
 {% else %}
 <p class="quiet">No visits yet.</p>

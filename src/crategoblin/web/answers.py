@@ -42,9 +42,9 @@ def check(flow, owner: str) -> tuple[int, list[str], list[str]]:
                 bad.append(f"{said}: {(recs.get(k) or {}).get('title')}")
     for v in flow.visits.all(owner):  # the card and the list are one
         card = flow.visit_card(v)["best"]
-        first = next((x["r"] for x in flow.visit_records(owner, v)["sure"]
-                      if not x["r"].get("check") and not x["r"].get("wrong_only")
-                      and x["r"].get("kind") != "read"), None)
+        from crategoblin.web.flow import first_row
+        top = first_row(flow.visit_sure(v))
+        first = top and top["r"]
         if (card and (card["id"], card.get("value"))) != (first and (first["id"], first.get("value"))):
             bad.append(f"visit {v.id}: the card and the list differ")
     return n, bad, orphans
