@@ -27,6 +27,29 @@ from crategoblin.web.visits import Visit
 from crategoblin.web.words import W
 
 HERE = Path(__file__).parent
+NO_ARTIST = {"", "unknown artist", "various", "no artist"}
+
+
+def first_row(recs: list[dict]) -> dict | None:
+    """The first row a visit's list shows (visit_records): its card's headline."""
+    return next((x for x in recs if x["r"].get("title") and "divider" not in x["r"]
+                 and not x["r"].get("wrong_only")), None)
+
+
+def unsure(r: dict) -> bool:
+    return bool(r.get("check") or r.get("kind") == "read") and not r.get("confirmed")
+
+
+def best_note(r: dict | None) -> str:
+    """Plain words for a headline that is not a sure name: "if right", "no artist credited"."""
+    if not r:
+        return ""
+    said = []
+    if unsure(r):
+        said.append("if right")
+    if (r.get("artist") or "").strip().lower() in NO_ARTIST:
+        said.append("no artist credited")
+    return ", ".join(said)
 # share of the bar each stage fills (the rest of the time is mostly these)
 STAGES = {"Finding records": (0, 30), "Naming them": (30, 70), "Pricing": (70, 95),
           "Cover pictures": (95, 97), "Keepers": (97, 98), "Notable pressings": (98, 98),
@@ -573,18 +596,20 @@ class Flow:
     def visit_card(self, v: Visit) -> dict:
         """A visit in short. Its best record, covers and count of finds come from the very
         rows its list shows (visit_records), so the owner's verdicts, fixes and pressing
-        choices count here too: the best is the list's first sure one, never a wrong one."""
+        choices count here too. The headline is the list's own first row, never a wrong one
+        (pmg 2026-12-18: the card said $6 while the list opened on $10); one that is unsure
+        or has no artist credited says so (best_note)."""
         rows = self.visit_rows(v)
         recs = self.visit_sure(v)
         sure = [x for x in recs if not x["r"].get("check") and x["r"].get("kind") != "read"]
         covers = [f"/jobs/{x['job'].id}/thumb/{x['r']['crop']}" for x in sure if x["r"].get("crop")]
-        best = sure[0] if sure else None
+        best = first_row(recs)
         r, at = (best["r"], best["job"].id) if best else (None, "")
         return {"v": v, "rows": rows, "covers": covers[:6],
                 "records": sum(c["records"] for c in rows),
                 "check": sum(c["check"] for c in rows),
                 "finds": self.count_finds(recs),
-                "best": r,
+                "best": r, "best_note": best_note(r),
                 "best_open": f"/r/{at}/{r.get('kind')}-{r.get('id')}?t={r['t']:.1f}" if r else "",
                 "best_sheet": f"/jobs/{at}/sheet?t={r['t']:.1f}" if r else "",
                 "busy": any(c["progress"] for c in rows)}
