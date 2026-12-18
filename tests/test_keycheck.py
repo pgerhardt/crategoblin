@@ -12,3 +12,10 @@ def test_a_row_agrees_by_name_join_or_a_plain_wrong():
     # a one-word title read as the act's name
     assert K.agrees({"t": 2.1, "artist": "Richard Wagner", "title": "Ride Of The Valkyries"},
                     K.words("Wagner"), {}, {})
+
+
+def test_wrong_then_a_pressing_of_the_same_album_counts_as_shown():
+    """pmg, 2026-12-18, IMG_5962 1:07: Wrong on The Twist, then its own release picked."""
+    from crategoblin.web.answers import _shown
+    assert _shown({"corrected": "Robby Robber - The Twist", "confirmed": True}, -1)
+    assert not _shown({"title": "The Twist"}, -1)
