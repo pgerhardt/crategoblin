@@ -20,6 +20,7 @@ from crategoblin.identify import dividers, likely
 from crategoblin.price import art, gems, keeper, sets, shiny
 from crategoblin.price import wanted as most_wanted
 from crategoblin.web import (
+    again45,
     bought,
     by_artist,
     hole,
@@ -196,7 +197,9 @@ class Flow:
         self.web, self.store, self.visits = cfg["web"], store, visits
         self.nameless_on = bool(self.web.get("nameless_rows"))  # no name on the picture: not unsure
         self.walls_on = bool(self.web.get("wall_rows"))
-        self.hole_on = bool(self.web.get("hole_words"))  # 45s: what the centre hole shows
+        self.hole_on = bool(self.web.get("hole_words"))
+        self.again45_on = bool(self.web.get("again45_rows"))
+        self.again45_seconds = float(self.web.get("again45_seconds", 6.0))  # 45s: what the centre hole shows
         self.hole_seconds = float(self.web.get("hole_seconds", 8.0))  # no record in the picture: not listed
         self.dividers_on = bool(self.web.get("divider_rows"))  # "Divider: Misc", not counted
         self.unread = Unread(self.web)  # only the artist read: the album is a "maybe"
@@ -574,6 +577,11 @@ class Flow:
         recs = untitled.walls(f.parent, recs, self.walls_on)
         if getattr(job, "kind", "lp") == "45":  # words read inside the centre hole
             hole.annotate(f.parent, recs, self.hole_on, self.hole_seconds)
+            if self.again45_on:  # an unsure 45 seen again beside its sure row
+                answered = {k for (k,) in self.store.db.execute(
+                    "select rkey from ratings where job = ? union select rkey from marks "
+                    "where job = ?", (job.id, job.id))}
+                recs = again45.drop(recs, True, self.again45_seconds, answered)
         most_wanted.annotate(art.merge(keeper.merge(recs, f.parent), f.parent), self.mw)
         self.shiny.annotate(recs)
         market.annotate(recs, self.thin_listings, self.few_owners)
