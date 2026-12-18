@@ -1,33 +1,50 @@
-"""What shows through a 45's centre hole is the record underneath (IMG_5966 0:04.8): it is
-painted over before the label is read."""
+"""Words read inside a 45's centre hole are the record underneath's (pmg 2026-12-18)."""
+import json
+
 import cv2
 import numpy as np
 
-from crategoblin.identify import labelcrop
+from crategoblin.web import hole
 
 
-def label(hole_r=90):
+def picture(tmp_path):
     img = np.full((1200, 900, 3), 60, np.uint8)
     cv2.circle(img, (450, 600), 400, (15, 15, 15), -1)
     cv2.circle(img, (450, 600), 210, (40, 140, 230), -1)
-    cv2.circle(img, (450, 600), hole_r, (230, 230, 230), -1)
-    cv2.putText(img, "OTHER", (395, 612), 0, 1.1, (0, 0, 0), 3)
-    return img
+    cv2.circle(img, (450, 600), 90, (230, 230, 230), -1)
+    cv2.imwrite(str(tmp_path / "crop_0001_0004.8s.jpg"), img)
+    cv2.imwrite(str(tmp_path / "crop_0002_0009.8s.jpg"), img)
+    inside = [0.45, 0.48, 0.55, 0.52]   # the middle: through the hole
+    outside = [0.40, 0.70, 0.60, 0.74]  # on the label below the hole
+    lines = {"crop_0001_0004.8s.jpg": [{"text": "ROY HAMILTON", "box": inside},
+                                       {"text": "LUIS OLIVEIRA", "box": outside}],
+             "crop_0002_0009.8s.jpg": [{"text": "ROY HAMILTON", "box": outside}]}
+    (tmp_path / "ocr_cache_v2.json").write_text(json.dumps(lines))
 
 
-def test_the_centre_hole_is_found_and_painted_over(tmp_path):
-    at = labelcrop.hole(label())
-    assert at and abs(at[0] - 450) < 8 and abs(at[1] - 600) < 8 and abs(at[2] - 90) < 8
-    f = tmp_path / "c.jpg"
-    cv2.imwrite(str(f), label())
-    out = labelcrop.filled(f)
-    assert out != f and labelcrop.filled(f) == out
-    middle = cv2.imread(str(out))[560:640, 400:500]
-    assert int(middle.max()) - int(middle.min()) < 12  # no lettering left
+def test_a_guess_read_only_through_the_hole_is_the_next_records(tmp_path):
+    picture(tmp_path)
+    front = {"t": 4.8, "crop": "crop_0001_0004.8s.jpg", "artist": "", "title": "",
+             "why": ["seen, not named", "may say: Roy Hamilton – So Let There Be Love"]}
+    nxt = {"t": 9.8, "crop": "crop_0002_0009.8s.jpg", "artist": "Roy Hamilton",
+           "title": "If I Loved You / So Let There Be Love", "why": []}
+    hole.annotate(tmp_path, [front, nxt], True)
+    assert not any(w.startswith("may say") for w in front["why"])
+    assert front["hole_next"] == 9.8 and "check" not in nxt  # read outside its own hole
 
 
-def test_a_frame_with_no_big_hole_is_read_as_it_is(tmp_path):
-    f = tmp_path / "c.jpg"
-    cv2.imwrite(str(f), np.full((1200, 900, 3), 60, np.uint8))
-    assert labelcrop.hole(label(hole_r=14)) is None  # an LP-sized hole
-    assert labelcrop.filled(f) == f
+def test_a_guess_also_read_around_the_hole_stays(tmp_path):
+    picture(tmp_path)
+    r = {"t": 4.8, "crop": "crop_0001_0004.8s.jpg", "artist": "", "title": "",
+         "why": ["may say: Luis Oliveira – Latin Dance Set"]}
+    hole.annotate(tmp_path, [r], True)
+    assert r["why"] == ["may say: Luis Oliveira – Latin Dance Set"]
+    hole.annotate(tmp_path, [r], False)
+
+
+def test_a_name_read_only_through_the_hole_is_unsure(tmp_path):
+    picture(tmp_path)
+    r = {"t": 4.8, "crop": "crop_0001_0004.8s.jpg", "artist": "Roy Hamilton", "title": "x",
+         "why": []}
+    hole.annotate(tmp_path, [r], True)
+    assert r["check"] and "name read through the centre hole" in r["why"]
