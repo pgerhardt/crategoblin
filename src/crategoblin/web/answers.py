@@ -78,6 +78,6 @@ def _shown(r: dict | None, verdict: int) -> bool:
     if verdict == 1:  # right, though its price may still be in doubt
         return not r.get("check") or any(d in w for d in verdicts.PRICE_DOUBT
                                          for w in r.get("why") or [])
-    if verdict == -1:
-        return bool(r.get("renamed"))
+    if verdict == -1:  # renamed, or the pressing of the same album they picked is shown
+        return bool(r.get("renamed") or (r.get("corrected") and r.get("confirmed")))
     return bool(r.get("held"))
