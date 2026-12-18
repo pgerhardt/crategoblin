@@ -74,6 +74,17 @@
     });
   }
   function unnamed(card) { return card.classList.contains("rv-blank"); }
+  // pmg, 2026-12-18: "if i tap name it, something scrolljacks me ... and the images dissapear".
+  // The box that opens is not scrolled to: the page stays put, and only if the box begins
+  // below the screen does it move up, just enough to show the box's top. The box shows the
+  // card's picture too (.rv-wrong-pic), so it is in view while naming.
+  function peek(box) {
+    function show() {  // again once "Is it this?" above it has come in and moved it down
+      var top = box.getBoundingClientRect().top, room = window.innerHeight;
+      if (!box.hidden && top > room - 260) window.scrollBy({ top: top - (room - 260), behavior: "instant" });
+    }
+    show(); setTimeout(show, 500);
+  }
   // the card leaves; Undo brings it back as it was and clears what was saved
   function leave(card, text, undo) {
     card.hidden = true;
@@ -163,7 +174,7 @@
       if (!open) return;
       var form = card.querySelector(".rv-fix");
       if (!window.cgFixGuess(form)) form.querySelector("[name=correction]").focus({ preventScroll: true });
-      box.scrollIntoView({ behavior: "smooth", block: "start" });
+      peek(box);
       return;
     }
     var was = Number(card.dataset.v);
@@ -174,6 +185,7 @@
       else if (v === -1) {
         say("Marked wrong. Tell us what it is if you know.");
         card.querySelector(".rv-fix [name=correction]").focus({ preventScroll: true });
+        peek(card.querySelector(".rv-wrong"));
       } else say("Cleared.");
     }).catch(function () {
       pressed(card, was);
@@ -249,7 +261,7 @@
   function busy() {
     var a = document.activeElement;
     return document.body.classList.contains("sheet-open") || !toast.hidden || (a && a.matches("input, textarea")) ||
-      !!list.querySelector(".rv-blank:not([hidden]) .rv-wrong:not([hidden]), .fm-list li");
+      !!list.querySelector(".rv:not([hidden]) .rv-wrong:not([hidden]), .fm-list li");
   }
   function fresh() {
     if (document.hidden || busy()) return;

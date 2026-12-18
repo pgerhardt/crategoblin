@@ -65,6 +65,7 @@
     <button type="button" class="rv-out" data-row="{{ "" if r.row_ruled else "none" }}">{{ w.rv_put_back if r.row_ruled else w.rv_not_record }}</button>
   </div>
   <div class="rv-wrong"{% if c.verdict != -1 %} hidden{% endif %}>
+    {% if c.crop %}<img class="rv-wrong-pic" src="/jobs/{{ c.job.id }}/still/{{ c.crop }}?v=2" alt="This record" loading="lazy">{% endif %}
     {% if r.title %}<p class="rv-said">{{ w.rv_marked_wrong }}</p>
     {% endif %}    <h3>{{ w.rv_what }}</h3>
     {% if c.guess %}<p class="rv-guess quiet" hidden>{{ w.rv_guess }}</p>{% endif %}
