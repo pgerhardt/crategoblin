@@ -177,3 +177,20 @@ So a fix goes live without a new ask when all of these hold:
 
 pmg is told afterwards. Still asked first: deletions, paid lookups, writing answers or Bought for
 pmg, and anything on Discogs or Cloudflare.
+
+## pmg's chat answers: one way in, checked before every deploy (2026-12-18)
+
+pmg: "that seems a bit careless huh?". Some of their Dec 15 chat answers had gone into
+eval/truth only, never into the app.
+- **One way in:** `cg rule JOB T --origin "pmg chat YYYY-MM-DD" [--right | --name "A - T"]
+  [--pick r123|m123] [--row repeat|after|none] [--pressing ID|held] [--note ...]`. It posts to
+  the app's own /rate and /mark, the same as a tap in Review, so a pick is priced too, and the
+  answer carries its origin. Run it with the site overlay
+  (`CG_CONFIG_OVERLAY=~/.config/crategoblin/site.toml`). The answer key is updated after, to
+  match what the app shows.
+- **The check** is `cg keycheck` (web/keycheck.py). It runs in the deploy smoke test, which
+  fails on a mismatch, and nightly after `cg refresh`, which writes data/web/keycheck.txt.
+  Every answer-key row of pmg's must show in the app: that name in the span, or a row pmg
+  joined, took out, or marked Wrong with no name.
+- **Its limits:** it doesn't check pressings, and a span the app has no row for is listed
+  separately (a record the app never listed).

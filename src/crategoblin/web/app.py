@@ -905,7 +905,9 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
             "version": VERSION,
             "correction": correction,
             "catno_fix": (form.get("catno") or "").strip()[:60] or None,
-            "pick": pick})
+            "pick": pick,
+            # where an answer came from: "" a tap, or "pmg chat 2026-12-18" (cg rule)
+            "origin": (form.get("origin") or "").strip()[:60]})
         print(f"answer: {job.id} {rkey(r)} verdict={verdict} saved", flush=True)
         fix = store.reviewed(request.state.user, job.id).get(rkey(r)) or {}
         if fix.get("catno_fix") or fix.get("correction") or fix.get("pick"):

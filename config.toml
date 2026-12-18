@@ -507,6 +507,7 @@ require_access = false
 lan_listen = []             # extra listeners for the home network or VPN, e.g. ["192.168.4.18"]:
                             # no Access there, private sources only, as the box's one person
 lan_port = 8797
+rule_url = ""               # cg rule posts pmg's chat answers here; "" = the first lan_listen
 lan_allow = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "fd00::/8"]
 lan_trusted_proxies = []    # peers whose X-Forwarded-For is believed (none by default)
 access_team_domain = ""    # e.g. "yourteam.cloudflareaccess.com"

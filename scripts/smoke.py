@@ -107,7 +107,14 @@ def answers_shown(cfg: dict, root: Path, tmp: Path) -> str:
           f"{'ok' if not bad else 'FAIL'}", flush=True)
     for x in bad[:10]:
         print("  " + x)
-    return "answers" if bad else ""
+    # pmg's answers in the answer keys are in the app too (web/keycheck.py)
+    from crategoblin.web import keycheck
+    k, off, gone = keycheck.check(app.state.flow, root / "eval" / "truth")
+    print(f"keys: {k} answers of pmg's, {len(off)} not in the app "
+          f"{'ok' if not off else 'FAIL'} ({len(gone)} spans with no row)", flush=True)
+    for x in off[:10]:
+        print("  " + x)
+    return "answers" if bad else "keys" if off else ""
 
 
 def main() -> int:

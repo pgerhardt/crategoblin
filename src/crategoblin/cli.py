@@ -1292,6 +1292,70 @@ def cmd_refresh(args: argparse.Namespace) -> int:
     got = refresh.run(client, web / "jobs", web / "jobs.db",
                       {**rcfg, **({"budget": args.budget} if args.budget else {})})
     print("refresh: " + " ".join(f"{k}={v}" for k, v in got.items()), flush=True)
+    cmd_keycheck(args)  # nightly too: a report in data/web/keycheck.txt on a mismatch
+    return 0
+
+
+def cmd_keycheck(args: argparse.Namespace) -> int:
+    """pmg's answers in the answer keys against what the app shows (web/keycheck.py). Exit 1
+    and a report in data/web/keycheck.txt on a mismatch."""
+    import shutil
+    import tempfile
+
+    from crategoblin.web import keycheck
+
+    tmp = Path(tempfile.mkdtemp(prefix="cg-keycheck-"))
+    try:
+        n, bad, gone = keycheck.run(config.load(), ROOT, tmp / "live")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    report = ROOT / "data" / "web" / "keycheck.txt"
+    line = f"keycheck: {n} answers of pmg's, {len(bad)} not in the app, {len(gone)} spans with no row"
+    print(line, flush=True)
+    for x in bad:
+        print("  " + x)
+    if bad:
+        report.write_text("\n".join([time.strftime("%Y-%m-%d %H:%M"), line, *bad, ""]))
+    elif report.exists():
+        report.unlink()
+    return 1 if bad else 0
+
+
+def cmd_rule(args: argparse.Namespace) -> int:
+    """Enter an answer pmg gave in chat, the one way: the app's own /rate and /mark, as a tap
+    in Review would (it prices a pick too), marked with where it came from. Then the answer
+    key follows the app (docs/deploy.md)."""
+    import urllib.parse
+    import urllib.request
+
+    web = config.load()["web"]
+    lan = web.get("lan_listen") or []
+    base = (web.get("rule_url") or (f"http://{lan[0]}:{web.get('lan_port', 8797)}" if lan
+                                    else "")).rstrip("/")
+    if not base:
+        print("rule: no [web] rule_url or lan_listen (the site overlay, CG_CONFIG_OVERLAY)")
+        return 2
+    if not args.origin.startswith("pmg "):
+        print('rule: --origin says where it came from, e.g. "pmg chat 2026-12-18"')
+        return 2
+    rkey = f"{float(args.t):.1f}"
+
+    def post(path: str, **form) -> None:
+        body = urllib.parse.urlencode({"rkey": rkey, **form}).encode()
+        with urllib.request.urlopen(urllib.request.Request(
+                f"{base}/jobs/{args.job}/{path}", data=body, method="POST"), timeout=30) as r:
+            print(f"rule: {args.job} {rkey} {path} {form} -> {r.status}")
+    if args.right:
+        post("rate", verdict="1", origin=args.origin)
+    elif args.name or args.pick:
+        post("rate", verdict="-1", correction=args.name or "", pick=args.pick or "",
+             origin=args.origin)
+    if args.row:
+        post("mark", name="row", value=args.row)
+    if args.pressing:
+        post("mark", name="pressing", value=args.pressing)
+    if args.note:
+        post("mark", name="note", value="1", note=f"{args.note} ({args.origin})")
     return 0
 
 
@@ -1619,6 +1683,20 @@ def main(argv: list[str] | None = None) -> int:
     rf.add_argument("--budget", type=int, default=0, help="most requests this run")
     rf.add_argument("--force", action="store_true", help="run even with [refresh] off")
     rf.set_defaults(fn=cmd_refresh)
+    kc = sub.add_parser("keycheck", help="pmg's answers in the answer keys are in the app")
+    kc.set_defaults(fn=cmd_keycheck)
+    ru = sub.add_parser("rule", help="enter an answer pmg gave in chat, through the app")
+    ru.add_argument("job")
+    ru.add_argument("t", help="the row's time in seconds, e.g. 86.4")
+    ru.add_argument("--origin", required=True, help='e.g. "pmg chat 2026-12-18"')
+    ru.add_argument("--right", action="store_true", help="the app's name is right")
+    ru.add_argument("--name", help='"Artist - Title" (Wrong, then this name)')
+    ru.add_argument("--pick", help="the Discogs entry: r123 (release) or m123 (master)")
+    ru.add_argument("--row", choices=["repeat", "after", "none", "discard", ""],
+                    help="same as the record before / after, or not a record")
+    ru.add_argument("--pressing", help="a release id, or held")
+    ru.add_argument("--note", help="shown on the card")
+    ru.set_defaults(fn=cmd_rule)
     gd = sub.add_parser("guard", help="run a batch job guarded: memory ceiling, stopped "
                         "when the box runs low, one at a time (cg guard -- cmd ...)")
     gd.add_argument("cmd", nargs=argparse.REMAINDER)
