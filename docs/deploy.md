@@ -157,3 +157,23 @@ redirects to Access, and the Tailscale listener answers. `site.toml`, `.env`,
   video's GPS) is sent there. The owner agreed 2026-12-12; `[places] provider = "none"` turns it off.
 - The phone's location prompt needs https; on the plain-http Tailscale address the store
   name is typed, or filled in later from the first video's GPS.
+
+## pmg's standing rule for safe fixes (2026-12-18)
+
+The coordinator asked pmg on 2026-12-17: "may I put fixes live without asking you each time, when
+they are tested on your checked records, cost $0, have a backup and a tested undo, and change no
+record you answered yourself? I would tell you afterwards what changed. I would still ask before
+deleting anything, spending on paid lookups, writing answers or Bought marks for you, or changing
+anything on Discogs or Cloudflare." pmg answered "yes" (2026-12-18 17:57Z). The coordinator
+restated the rule to pmg ("From now on, safe fixes go live without asking you first, and you'll
+get a note afterwards on what changed"), and pmg's reply to that (17:58Z) did not object.
+
+So a fix goes live without a new ask when all of these hold:
+- measured clean on the answer keys;
+- $0;
+- backup first, tested undo;
+- changes no row pmg answered;
+- deployed only while the app is idle.
+
+pmg is told afterwards. Still asked first: deletions, paid lookups, writing answers or Bought for
+pmg, and anything on Discogs or Cloudflare.

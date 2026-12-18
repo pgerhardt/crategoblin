@@ -354,3 +354,16 @@ def test_is_it_this_takes_the_entry_that_carries_the_number_read(fixes, monkeypa
     monkeypatch.setattr(fixes, "loose", lambda *a, **k: (both, {}))
     assert fixes.best("Ricky Nelson", "Something Else", "XW077", "", "45")["catno"] == "XW077"
     assert fixes.best("Ricky Nelson", "Something Else", "1320", "", "45")["catno"] == "XW007"
+
+
+def test_wrong_then_a_record_of_the_same_name_is_another_record(fm):
+    """Wilson Pickett's 1987 promo 12-inch "In The Midnight Hour", picked after Wrong on his
+    1965 LP of that name: the 1965 album's art and scores go; the same album again stays."""
+    r = {**wrongly_named(), "id": "777", "title": "When I Dream"}
+    fm.warm(r, wrong(r, pick="r9794275")[rkey(r)])
+    [other] = fm.apply([r], wrong(r, "Crystal Gayle - When I Dream", "r9794275"), rkey)
+    assert other["renamed"] and "art" not in other and "gem" not in other
+    assert other["value"] == 6.0 and other["fixed_release"] == "9794275"
+    same = {**r, "id": "140867"}
+    [kept] = fm.apply([same], wrong(same, "Crystal Gayle - When I Dream", "r9794275"), rkey)
+    assert not kept.get("renamed") and kept["art"] == "5000001"
