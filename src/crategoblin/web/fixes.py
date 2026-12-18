@@ -594,6 +594,11 @@ class Fixes:
                  "corrected_was": was}
             rel = got["release"]
             renamed = (got["artist"], got["title"]) != (was["artist"], was["title"])
+            if not renamed and fix["verdict"] == -1 and rel and rel.get("master_id"):
+                # Wrong, then a record of the same name: another album (Wilson Pickett's 1987
+                # promo 12-inch "In The Midnight Hour", not his 1965 LP) is still a new name
+                own = r.get("id") if r.get("kind") == "master" else r.get("master_id")
+                renamed = str(rel["master_id"]) != str(own or "")
             if renamed:  # what the wrong name brought along goes with it
                 for k in WRONG_NAME:
                     if not (k == "set_line" and r.get("set_label")):  # the disc's own label
