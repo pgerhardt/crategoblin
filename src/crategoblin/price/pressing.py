@@ -513,8 +513,11 @@ def named_plant(client, q: Pressing) -> str:
     local = getattr(client, "local", None)
     d = (local.release(q.id) if local is not None else None) or {}
     said = " , ".join(str(f.get("text") or "") for f in d.get("formats") or [])
-    m = re.search(r"([A-Za-z][A-Za-z .]+?)\s+pressing\b", said, re.IGNORECASE)
-    return m[1].strip() if m else ""
+    m = re.search(r"([A-Za-z][A-Za-z .]+?)\s+press(?:ing)?\b", said, re.IGNORECASE)
+    if m:  # "Pinckneyville Pressing", "Europadisk Press"
+        return m[1].strip()
+    return next((str(c.get("name") or "") for c in d.get("companies") or []
+                 if c.get("entity_type_name") == "Pressed By"), "")
 
 
 def noted(pressings: list[Pressing], notes: list[dict], cfg: dict,
