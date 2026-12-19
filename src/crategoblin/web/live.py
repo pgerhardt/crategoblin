@@ -452,11 +452,12 @@ class Live:
             # already listed (replay 2026-12-19: priced beside first pictures, the slowest
             # tenth of first prices went from 124 s to 241 s)
             waits.sort(key=lambda w: all(s >= ALT for s in w[1].get("seqs", [])))
-            if self._to_look and not any(any(s < ALT for s in w[1].get("seqs", []))
-                                         for w in waits):
-                return self._look_later(runner)  # before the spares, after first prices
-            if waits:
+            look = bool(self._to_look) and not any(any(s < ALT for s in w[1].get("seqs", []))
+                                                   for w in waits)
+            if waits and not look:
                 self._pricing.add((waits[0][0].id, waits[0][1]["batch"]))
+        if look:  # outside the lock: it takes the lock itself
+            return self._look_later(runner)  # before the spares, after first prices
         for job, u in waits[:1]:
             n, bdir = u["batch"], self.dir(job.id) / f"b{u['batch']:04d}"
             todo = [s for s in [*self._stills(job.id), *self.spares.all(job.id)]
