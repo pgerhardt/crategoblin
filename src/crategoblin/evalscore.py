@@ -230,7 +230,10 @@ def _names_match(t_artist: str, t_title: str, artist: str, title: str,
 
 
 def score(truth: list[Truth], preds: list[dict], slack: float = 0.5,
-          threshold: float = 85) -> Score:
+          threshold: float = 85, rows: dict | None = None) -> Score:
+    """`rows`, when given, is filled with each truth record's outcome by its index:
+    "right", "wrong", "unnamed" (found, never named either way), "missed" (no crop) or
+    "excluded"."""
     s = Score(truth_records=len(truth), predictions=len(preds),
               excluded=sum(tr.exclude for tr in truth))
     hits: dict[int, list[dict]] = {}
@@ -260,6 +263,12 @@ def score(truth: list[Truth], preds: list[dict], slack: float = 0.5,
             s.right += 1
         elif any(v is False for v in verdicts):
             s.wrong += 1
+        if rows is not None:
+            rows[i] = ("right" if any(v is True for v in verdicts) else
+                       "wrong" if any(v is False for v in verdicts) else "unnamed")
+    if rows is not None:
+        for i, tr in enumerate(truth):
+            rows[i] = "excluded" if tr.exclude else rows.get(i, "missed")
     return s
 
 
