@@ -132,8 +132,11 @@ def test_on_demand_the_dearest_plain_pressing_is_told_from_its_common_copy(tmp_p
             {"id": "1", "role": "up", "name": "1974 original", "sold": 222.0},
             {"id": "2", "role": "common", "name": "2014 reissue", "sold": 10.0}]}]}
     assert guide.editions_of(row, var)["up"]["id"] == "1"
+    assert guide.long_shot_of(var["options"][0], ["US"]) == "promo"
+    assert guide.long_shot_of({"country": "UK"}, ["US"]) == "UK"
+    assert guide.long_shot_of({"country": "USA & Canada"}, ["US"]) == ""
     g = guide.for_row(row, LOGOS, rel(LOGOS_D), CFG, tmp_path, variant=var)
-    assert g["tree"]["ask"] == "label" and g["up_price"] == 222.0
+    assert g["tree"]["ask"] == "label" and g["up_price"] == 222.0 and g["shot"] == ""
     alike = [p("1", "Verve", "V-1", 1956, "US"), p("2", "Verve", "V-1", 1964, "US")]
     none = guide.for_row({**row, "id": 5}, alike, rel({}), CFG, tmp_path, variant={**var, "id": "5"})
     assert none["tree"] is None and none["up_name"] == "1974 original"   # said plainly
@@ -216,18 +219,22 @@ def test_on_demand_with_no_tell_in_the_data_it_says_so_and_keeps_the_owners_own(
     f.write_text(json.dumps(recs))
     (run / guide.RUN_FILE).write_text(json.dumps({"15.0": {
         "version": guide.VERSION, "up": "1", "common": "2", "tree": None,
-        "up_name": "1968 original", "common_name": "1972 reissue", "up_price": 24.59}}))
+        "up_name": "1968 original", "common_name": "1972 reissue", "up_price": 24.59,
+        "shot": "UK"}}))
     os.utime(f, (time.time() + 9,) * 2)
     sheet = c.get(f"/jobs/{job}/sheet?t=15.0", headers=ALICE).text
     assert "Check which pressing it is" in sheet and "sh-guide-any" in sheet
     log = drive(tmp_path, c, job, [
         "document.querySelector('.sh-guide-any summary').click()",
         "calls.push('SAY '+document.querySelector('.gd-say').textContent)",
+        "calls.push('SHOT '+document.querySelector('.gd-shot').textContent)",
         ("var i=document.querySelector('.gd-tells input'); i.value='Blue Verve label, silver lettering';"
          " document.querySelector('.gd-tells button').click()"),
         "calls.push('LI '+document.querySelector('.gd-tells li').textContent)"])
-    assert "SAY Nothing in Discogs' data tells the 1968 original ($24.59) from the 1972 reissue" \
-        in "\n".join(log), log
+    said = "\n".join(log)
+    assert "SAY Nothing in Discogs' data tells the 1968 original ($24.59 sold-based) from the copy " \
+        "as priced here" in said, log
+    assert "SHOT A long shot here: the dearer pressing is a UK pressing" in said, log
     assert "tell rkey=15.0&text=Blue+Verve+label%2C+silver+lettering" in log, log
     assert "LI Blue Verve label, silver lettering" in log, log
 

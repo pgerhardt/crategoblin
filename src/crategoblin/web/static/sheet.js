@@ -69,7 +69,13 @@
     tree = view.tree;
     var tells = view.tells || [];
     var sh = g.closest(".sh");
-    function money(x) { return x == null ? "" : " ($" + Number(x).toFixed(2) + ")"; }
+    function dollars(x) { return "$" + Number(x).toFixed(2); }
+    // every price with its kind, the same figure the sheet shows for it
+    function sold(x) { return x == null ? "" : " (" + dollars(x) + " sold-based" + (view.grade ? ", " + view.grade : "") + ")"; }
+    var upSaid = "the " + view.up_name + sold(view.up_price);
+    var commonSaid = any
+      ? "the copy as priced here" + (view.row_price == null ? "" : " (" + dollars(view.row_price) + (view.row_source ? ", " + view.row_source : "") + ")")
+      : "the " + (view.common_name || "common copies") + sold(view.common_price);
     function tellBox() {  // the owner's own tells for this album, and one more
       var box = el("div", "gd-tells");
       if (tells.length) {
@@ -105,8 +111,11 @@
     function back() { trail.pop(); draw(); }
     function ending(end, say) {
       var box = el("div", "gd-end");
+      if (any && end === "common") {  // on demand the row keeps its own price
+        say = (/^Almost surely/.test(say) ? "Almost surely not " : "Not ") + upSaid + ". The price shown stays: " + commonSaid.replace(/^the copy as priced here ?/, "").replace(/^\(|\)$/g, "") + ".";
+      }
       box.appendChild(el("p", "gd-say", say));
-      var val = { up: view.up, common: view.common, hold: "held" }[end];
+      var val = { up: view.up, common: any ? "" : view.common, hold: "held" }[end];
       var words = { up: "Yes, mark it this pressing", common: "Mark it the common copy", hold: "Hold it to check later" }[end];
       if (!val || (any && end === "hold")) return box;  // on demand: no hold on a settled row
       var f = el("form", "sh-mark");
@@ -139,13 +148,17 @@
       g.textContent = "";
       var at = trail.length ? trail[trail.length - 1].node : null;
       if (!at) {
+        if (view.shot) {
+          g.appendChild(el("p", "gd-shot", "A long shot here: the dearer pressing is " + (view.shot === "promo"
+            ? "a promo copy, " + upSaid + ", rarely in a shop bin."
+            : "a " + view.shot + " pressing, " + upSaid + ", unlikely in a bin in your country.")
+            + (tree ? " To check anyway:" : "")));
+        }
         if (!tree) {
-          g.appendChild(el("p", "gd-say", "Nothing in Discogs' data tells the " + view.up_name + money(view.up_price)
-            + " from the " + (view.common_name || "common copies") + money(view.common_price)
+          g.appendChild(el("p", "gd-say", "Nothing in Discogs' data tells " + upSaid + " from " + commonSaid
             + " at the bin: no label, number, country, colour or runout differs."));
         } else {
-          g.appendChild(el("p", "quiet", "Tells the " + view.up_name + money(view.up_price) + " from the "
-            + (view.common_name || "common copies") + money(view.common_price) + "."));
+          g.appendChild(el("p", "quiet", "Tells " + upSaid + " from " + commonSaid + "."));
           g.appendChild(btn(any ? "Start" : "Check which pressing it is, step by step", "gd-start", function () { go(tree, ""); }));
         }
         g.appendChild(tellBox());

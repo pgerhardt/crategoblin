@@ -26,7 +26,7 @@ from pathlib import Path
 
 from crategoblin.price.pressing import Pressing, _alnum, long_shot
 
-VERSION = 3
+VERSION = 4
 
 # (key, cost, question, where to look). Cheapest first: what is on the jacket front, then the
 # back and spine, then the record itself (pull it half out), then the runout (light needed).
@@ -284,19 +284,34 @@ def display(e: dict) -> str:
     return f"{name} ({tell})" if tell and tell not in name else name or tell
 
 
+def option_of(r: dict, variant: dict | None) -> dict | None:
+    """For the guide on demand: the dearest notable pressing of the album the crate's variants
+    found (a promo only when no plain one is dearer than the common copy)."""
+    opts = [o for o in (variant or {}).get("options") or []
+            if str((variant or {}).get("id")) == str(r.get("id")) and o.get("editions")]
+    plain = [o for o in opts if not o.get("kind")]
+    return max(plain or opts, key=lambda o: o.get("value") or 0) if opts else None
+
+
+def long_shot_of(o: dict | None, home: list[str]) -> str:
+    """What makes the guide's dearer pressing a long shot in a bin here ('' when it is not):
+    'promo', or its country (a foreign pressing)."""
+    if not o:
+        return ""
+    if o.get("kind") == "promo":
+        return "promo"
+    c = o.get("country") or ""
+    return c if c and not any(c == h or c.startswith(h) for h in home) else ""
+
+
 def editions_of(r: dict, variant: dict | None) -> dict[str, dict]:
     """The two editions a guide tells apart, by role: an open Check pressing row's own; else,
     for the guide on demand, the dearest notable pressing of the album the crate's variants
     found (run/variants.json; a promo only when nothing else is dearer than the common copy)."""
     if r.get("check_pressing") and r.get("editions"):
         return {e.get("role"): e for e in r["editions"]}
-    opts = [o for o in (variant or {}).get("options") or []
-            if str((variant or {}).get("id")) == str(r.get("id")) and o.get("editions")]
-    if not opts:
-        return {}
-    plain = [o for o in opts if not o.get("kind")]
-    o = max(plain or opts, key=lambda o: o.get("value") or 0)
-    return {e.get("role"): e for e in o["editions"]}
+    o = option_of(r, variant)
+    return {e.get("role"): e for e in o["editions"]} if o else {}
 
 
 def for_row(r: dict, pressings: list[Pressing], release, cfg: dict, root: Path,
@@ -310,9 +325,12 @@ def for_row(r: dict, pressings: list[Pressing], release, cfg: dict, root: Path,
     if "up" not in eds:
         return None
     up_id = str(eds["up"]["id"])
+    open_row = bool(r.get("check_pressing") and r.get("editions"))
+    shot = "" if open_row else long_shot_of(option_of(r, variant),
+                                            list(cfg.get("home_countries") or ["US"]))
     hit = load(root, r["id"], up_id)
     if hit is not None:
-        return hit
+        return {**hit, "shot": shot}
     up = next((q for q in pressings if q.id == up_id), None)
     common_id = str((eds.get("common") or {}).get("id") or "")
     common = next((q for q in pressings if q.id == common_id), None)
@@ -324,9 +342,10 @@ def for_row(r: dict, pressings: list[Pressing], release, cfg: dict, root: Path,
     g = build(pressings, up, common, release, cfg, up_name, common_name, value) or {
         "version": VERSION, "up": up_id, "common": common_id, "tree": None}
     g.update(up_name=up_name, common_name=common_name,
-             up_price=eds["up"].get("sold"), common_price=(eds.get("common") or {}).get("sold"))
+             up_price=eds["up"].get("sold"), common_price=(eds.get("common") or {}).get("sold"),
+             grade=eds["up"].get("grade") or "")
     save(root, r["id"], up_id, g)
-    return g
+    return {**g, "shot": shot}
 
 
 def attach(run: Path, recs: list[dict], on: bool, tells: dict | None = None) -> None:
@@ -349,6 +368,9 @@ def attach(run: Path, recs: list[dict], on: bool, tells: dict | None = None) -> 
         view = {"tree": g.get("tree"), "up": str(g.get("up")), "common": str(g.get("common") or ""),
                 "up_name": g.get("up_name") or "", "common_name": g.get("common_name") or "",
                 "up_price": g.get("up_price"), "common_price": g.get("common_price"),
+                "grade": g.get("grade") or "", "shot": g.get("shot") or "",
+                # on demand the common side is the row as priced: its own figure and kind
+                "row_price": r.get("value"), "row_source": r.get("source") or "",
                 "tells": [t["text"] for t in own]}
         if r.get("check_pressing") and str(g.get("up")) in up_ids:
             if g.get("tree"):
