@@ -97,8 +97,10 @@ answer or a change to the crates, or once a minute.
 ## Shop prices against online (2026-12-19)
 
 A past visit whose shop prices its records (10 or more sure records with both a shop price
-and an online one) opens with "Shop prices: about N× online", the median of shop price over
-online price, with both totals. Under it, the records the shop asks least for: priced within
+and an online one) opens with "Shop prices: a typical record here is about N× its cheapest copy online": the
+median, per record, of shop price over the online price, with a line saying that online is the
+cheapest copy for sale on Discogs in any condition (2026-12-19: totals dropped, a few dear
+records outweigh the rest of a sum). Under it, the records the shop asks least for: priced within
 1.5× of online, or under it, cheapest relative first (at most 8). [web] shop_baseline_min,
 shop_baseline_near, shop_baseline_list. Unsure rows and records bought are left out.
 

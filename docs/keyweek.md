@@ -7,3 +7,6 @@ the last run: right to wrong, unnamed or missed; wrong or unnamed to missed. The
 data/keyweek/latest.txt. Exit 1 when a row got worse.
 
 It reads only: jobs.db (read-only), ranked.json, the keys. It changes no row and no key.
+
+Weekly: the nightly price refresh (`cg refresh`, the existing user timer) runs it on the night
+given by [refresh] keyweek_day ("Sun"). No timer of its own.
