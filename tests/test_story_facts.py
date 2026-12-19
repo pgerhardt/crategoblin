@@ -49,3 +49,12 @@ def test_a_well_owned_record_is_said_wanted_only_when_many_want_it_and_last():
     assert [x["sentence"] for x in local_facts(d, people({5: {"groups": ["The Falcons"]}}))] == [
         "Wilson Pickett was also in The Falcons.", "473 collectors want it on Discogs (908 have it)."]
     assert local_facts({"artists": [], "want": 120, "have": 900}) == []
+
+
+def test_a_note_from_discogs_alone_names_only_discogs(tmp_path):
+    from crategoblin.web.stories import Stories
+    st = Stories({"stories": {"local_facts": True}}, tmp_path)
+    got = st._facts({"sentences": [], "by": "plain", "sources": [
+        {"name": "Wikipedia", "url": "w"}, {"name": "Discogs", "url": "d"}]},
+        {"artists": [], "want": 143, "have": 35})
+    assert got["by"] == "facts" and got["sources"] == [{"name": "Discogs", "url": "d"}]
