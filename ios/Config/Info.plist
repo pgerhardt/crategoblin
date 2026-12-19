@@ -8,6 +8,14 @@
 	<string>Your location names the store you are visiting.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>CrateGoblin talks to your crategoblin box on your home network.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.pgerhardt.crategoblin.alerts</string>
+	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<!-- the box's Tailscale / LAN address is plain http (private addresses only) -->
