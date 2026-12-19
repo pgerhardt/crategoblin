@@ -53,6 +53,7 @@ def stages(video: Path, run: Path, cfg: dict) -> list[tuple[str, list[str], Path
         # last: the list is already up; this only adds the Keepers order
         ("Keepers", ["keepers", str(run)], run / "keepers.json"),
         ("Notable pressings", ["variants", str(run)], run / "variants.json"),
+        ("Pressing guides", ["guides", str(run)], run / "guides.json"),
         ("Cover art", ["art", str(run)], run / "art.json"),
         # every record's still, so viewing never decodes video (docs/box-limits.md)
         ("Stills", ["stills", str(run), "--video", str(video)], run / "stills" / "done.json")]

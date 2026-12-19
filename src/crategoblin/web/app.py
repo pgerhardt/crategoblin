@@ -634,7 +634,8 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         recs = market.annotate(flow.rule(request.state.user, job, fixes.apply(
             recs, store.reviewed(request.state.user, job.id), rkey, job.kind or "lp")), thin_n)
         upside.annotate(recs, flow.pcfg, flow.tiers, flow.min_tier)  # the pressing state
-        guide.attach(f.parent, recs, flow.guide_on)  # its guided check, while still open
+        guide.attach(f.parent, recs, flow.guide_on,  # its guided check: open, or on demand
+                     guide.tells_for(root, request.state.user))
         labelcheck.annotate(f.parent, recs, job.kind == "45" and labels_on)
         dividers.annotate(f.parent, recs, flow.dividers_on)
         untitled.annotate(f.parent, recs, flow.nameless_on)
@@ -744,6 +745,26 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         if back.startswith("/review") and "//" not in back:  # a plain form (Review)
             return RedirectResponse(back, 303)
         return JSONResponse({"name": name, "value": value})
+
+    @app.post("/jobs/{job_id}/tell")
+    async def add_tell(request: Request, job_id: str):
+        """The owner's own tell for an album's pressings (what they look at to tell them
+        apart), kept per album for them and shown in its pressing guide."""
+        from urllib.parse import parse_qs
+
+        job = job_or_404(job_id, request)
+        form = {k: v[0] for k, v in parse_qs((await request.body()).decode()[:2000]).items()}
+        f = store.run_dir(job_id) / "ranked.json"
+        recs = json.loads(f.read_text()) if f.exists() else []
+        r = next((r for r in recs if rkey(r) == form.get("rkey")), None)
+        if r is None or r.get("kind") != "master":
+            raise HTTPException(404, "no such album")
+        text = (form.get("text") or "").strip()
+        if not text:
+            raise HTTPException(400, "text: what you look at")
+        ts = guide.add_tell(root, request.state.user, r["id"], text, time.time())
+        print(f"answer: {job.id} {rkey(r)} tell saved", flush=True)
+        return JSONResponse({"tells": [t["text"] for t in ts]})
 
     @app.get("/r/{job_id}/{key}")
     def record_link(request: Request, job_id: str, key: str, t: str = ""):

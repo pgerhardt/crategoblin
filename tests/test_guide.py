@@ -112,11 +112,40 @@ def test_the_album_guide_is_cached_and_used_again(tmp_path):
     assert guide.for_row(row, [], rel({}), CFG, tmp_path) == g   # from the cache
     recs = [dict(row)]
     (tmp_path / guide.RUN_FILE).write_text(json.dumps({"9.0": g}))
-    guide.attach(tmp_path, recs, True)
-    assert recs[0]["guide"] == g["tree"]
+    guide.attach(tmp_path, recs, True, {"753633": [{"text": "a red cover"}]})
+    assert recs[0]["guide"]["tree"] == g["tree"] and recs[0]["guide"]["up"] == "1"
+    assert recs[0]["guide"]["tells"] == ["a red cover"] and "guide_any" not in recs[0]
     other = [dict(row, editions=[{"id": "7", "role": "up"}])]   # a different upside now
     guide.attach(tmp_path, other, True)
-    assert "guide" not in other[0]
+    assert "guide" not in other[0] and "guide_any" not in other[0]
+    answered = [dict(row, check_pressing=False, editions=[])]   # answered: on demand only
+    guide.attach(tmp_path, answered, True)
+    assert "guide" not in answered[0] and answered[0]["guide_any"]["tree"] == g["tree"]
+
+
+def test_on_demand_the_dearest_plain_pressing_is_told_from_its_common_copy(tmp_path):
+    row = {"t": 7.6, "kind": "master", "id": 753633, "check_pressing": False}
+    var = {"id": "753633", "options": [
+        {"id": "9", "kind": "promo", "value": 365.0, "editions": [
+            {"id": "9", "role": "up", "name": "promo"}, {"id": "2", "role": "common", "name": "x"}]},
+        {"id": "1", "kind": "", "value": 222.0, "editions": [
+            {"id": "1", "role": "up", "name": "1974 original", "sold": 222.0},
+            {"id": "2", "role": "common", "name": "2014 reissue", "sold": 10.0}]}]}
+    assert guide.editions_of(row, var)["up"]["id"] == "1"
+    g = guide.for_row(row, LOGOS, rel(LOGOS_D), CFG, tmp_path, variant=var)
+    assert g["tree"]["ask"] == "label" and g["up_price"] == 222.0
+    alike = [p("1", "Verve", "V-1", 1956, "US"), p("2", "Verve", "V-1", 1964, "US")]
+    none = guide.for_row({**row, "id": 5}, alike, rel({}), CFG, tmp_path, variant={**var, "id": "5"})
+    assert none["tree"] is None and none["up_name"] == "1974 original"   # said plainly
+
+
+def test_tells_are_the_owners_own_and_kept_once(tmp_path):
+    guide.add_tell(tmp_path, "a@x", 36745, "Blue  Verve label,  silver lettering", 1.0)
+    guide.add_tell(tmp_path, "a@x", 36745, "Blue Verve label, silver lettering", 2.0)
+    guide.add_tell(tmp_path, "b@x", 36745, "something else", 3.0)
+    assert [t["text"] for t in guide.tells_for(tmp_path, "a@x")["36745"]] == [
+        "Blue Verve label, silver lettering"]
+    assert "a@x" not in (tmp_path / "data" / "guides" / "tells.json").read_text()
 
 
 # ---- on the sheet, in a real browser -----------------------------------------------------
@@ -159,20 +188,12 @@ def test_the_sheet_carries_the_guide_only_when_switched_on(tmp_path):
 
 @pytest.mark.skipif(CHROME is None, reason="no browser here")
 @pytest.mark.parametrize(("taps", "typed", "said", "value"), [
-    (["Audio House"], "", "That's the 1974 original.", "up"),
-    (["Can't see it"], "osr 025", "Not the 1974 original: priced as the 2014 reissue.", "common"),
+    (["Audio House"], "", "That's the 1974 original.", "1"),
+    (["Can't see it"], "osr 025", "Not the 1974 original: priced as the 2014 reissue.", "2"),
 ])
 def test_tapping_through_the_guide_marks_the_pressing(tmp_path, taps, typed, said, value):
     _app, c, job = sheet_with_guide(tmp_path)
-    sheet = c.get(f"/jobs/{job}/sheet?t=15.0", headers=ALICE).text
-    page = c.get(f"/jobs/{job}/results", headers=ALICE).text
-    stub = """<script>var calls=[], SHEET=@@;
-window.fetch=function(u,o){var b=(o&&o.body)||""; if(/mark/.test(u)) calls.push("mark "+b);
- if(/sheet/.test(u)) return Promise.resolve({ok:true,status:200,text:function(){return Promise.resolve(SHEET)}});
- return Promise.resolve({ok:true,status:200,json:function(){return Promise.resolve({})},text:function(){return Promise.resolve("")}})};
-</script>""".replace("@@", json.dumps(sheet).replace("</", "<\\/"))
-    steps = ["location.hash='#rec=" + job + "/15.0'",
-             "document.querySelector('.gd-start').click()"]
+    steps = ["document.querySelector('.gd-start').click()"]
     steps += ["[].find.call(document.querySelectorAll('.gd-opts button'),function(b){return b.textContent==="
               + json.dumps(t) + "}).click()" for t in taps]
     if typed:
@@ -180,6 +201,48 @@ window.fetch=function(u,o){var b=(o&&o.body)||""; if(/mark/.test(u)) calls.push(
                   + "; document.querySelector('.gd-type button').click()"]
     steps += ["calls.push('SAY '+document.querySelector('.gd-say').textContent)",
               "document.querySelector('.gd-end form button').click()"]
+    log = "\n".join(drive(tmp_path, c, job, steps))
+    assert f"SAY {said}" in log, log
+    assert re.search(rf"mark rkey=15\.0&name=pressing&value={value}\b", log), log
+
+
+@pytest.mark.skipif(CHROME is None, reason="no browser here")
+def test_on_demand_with_no_tell_in_the_data_it_says_so_and_keeps_the_owners_own(tmp_path):
+    app, c, job = sheet_with_guide(tmp_path)
+    run = app.state.store.run_dir(job)
+    f = run / "ranked.json"
+    recs = json.loads(f.read_text())
+    recs[1].update(check_pressing=False, editions=[])
+    f.write_text(json.dumps(recs))
+    (run / guide.RUN_FILE).write_text(json.dumps({"15.0": {
+        "version": guide.VERSION, "up": "1", "common": "2", "tree": None,
+        "up_name": "1968 original", "common_name": "1972 reissue", "up_price": 24.59}}))
+    os.utime(f, (time.time() + 9,) * 2)
+    sheet = c.get(f"/jobs/{job}/sheet?t=15.0", headers=ALICE).text
+    assert "Check which pressing it is" in sheet and "sh-guide-any" in sheet
+    log = drive(tmp_path, c, job, [
+        "document.querySelector('.sh-guide-any summary').click()",
+        "calls.push('SAY '+document.querySelector('.gd-say').textContent)",
+        ("var i=document.querySelector('.gd-tells input'); i.value='Blue Verve label, silver lettering';"
+         " document.querySelector('.gd-tells button').click()"),
+        "calls.push('LI '+document.querySelector('.gd-tells li').textContent)"])
+    assert "SAY Nothing in Discogs' data tells the 1968 original ($24.59) from the 1972 reissue" \
+        in "\n".join(log), log
+    assert "tell rkey=15.0&text=Blue+Verve+label%2C+silver+lettering" in log, log
+    assert "LI Blue Verve label, silver lettering" in log, log
+
+
+def drive(tmp_path, c, job, steps):
+    """The sheet of 15.0 opened on the crate's page in a real browser, `steps` run on it."""
+    sheet = c.get(f"/jobs/{job}/sheet?t=15.0", headers=ALICE).text
+    page = c.get(f"/jobs/{job}/results", headers=ALICE).text
+    stub = """<script>var calls=[], SHEET=@@;
+window.fetch=function(u,o){var b=(o&&o.body)||""; if(/mark|tell/.test(u)) calls.push(u.replace(/.*\\//,"")+" "+b);
+ if(/sheet/.test(u)) return Promise.resolve({ok:true,status:200,text:function(){return Promise.resolve(SHEET)}});
+ var j=/tell/.test(u)?{tells:[new URLSearchParams(String(b)).get("text")]}:{};
+ return Promise.resolve({ok:true,status:200,json:function(){return Promise.resolve(j)},text:function(){return Promise.resolve("")}})};
+</script>""".replace("@@", json.dumps(sheet).replace("</", "<\\/"))
+    steps = ["location.hash='#rec=" + job + "/15.0'", *steps]
     page = page.replace("<head>", "<head>" + stub, 1).replace("</body>", """<pre id=o></pre><script>
 var steps=[@@], i=0; (function go(){ if(i<steps.length){ try{steps[i++]();}catch(e){calls.push("ERR "+e)} setTimeout(go,400);} else document.getElementById("o").textContent=calls.join("\\n"); })();
 </script></body>""".replace("@@", ",".join(f"function(){{{s}}}" for s in steps)))
@@ -190,8 +253,7 @@ var steps=[@@], i=0; (function go(){ if(i<steps.length){ try{steps[i++]();}catch
                           "--window-size=390,844", "--dump-dom", f.as_uri()],
                          capture_output=True, text=True, timeout=60, check=False).stdout
     log = re.search(r'<pre id="o">(.*?)</pre>', out, re.DOTALL).group(1).replace("&amp;", "&")
-    assert f"SAY {said}" in log, log
-    assert re.search(rf"mark rkey=15\.0&name=pressing&value={value}\b", log), log
+    return log.splitlines()
 
 
 def test_a_twin_of_the_sought_after_edition_counts_only_with_its_own_sold_figure():
@@ -204,3 +266,13 @@ def test_a_twin_of_the_sought_after_edition_counts_only_with_its_own_sold_figure
     ok = [guide.sought(q, up, common, 2, CFG, lambda q: sold.get(q.id)) for q in [up, *twins]]
     assert ok == [True, False, True]
     assert guide.sought(twins[0], up, common, 2, CFG, lambda q: None) is False
+
+
+def test_a_tell_saved_on_the_sheet_comes_back_in_its_guide(tmp_path):
+    _app, c, job = sheet_with_guide(tmp_path)
+    got = c.post(f"/jobs/{job}/tell", data={"rkey": "15.0", "text": "a red cover"}, headers=ALICE)
+    assert got.json() == {"tells": ["a red cover"]}
+    assert c.post(f"/jobs/{job}/tell", data={"rkey": "99.0", "text": "x"},
+                  headers=ALICE).status_code == 404
+    sheet = c.get(f"/jobs/{job}/sheet?t=15.0", headers=ALICE).text
+    assert "a red cover" in sheet

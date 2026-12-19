@@ -18,7 +18,7 @@ RULES: list[tuple[re.Pattern, str]] = [
 START = {"Finding records": "Finding records…", "Naming them": "Naming…",
          "Pricing": "Getting prices…",
          "Cover pictures": "Straightening covers…", "Keepers": "Picking keepers…",
-         "Notable pressings": "Checking rare pressings…",
+         "Notable pressings": "Checking rare pressings…", "Pressing guides": "Checking rare pressings…",
          "Cover art": "Getting cover art…", "Stills": "Saving stills…"}
 
 
