@@ -195,7 +195,18 @@ def rule(recs: list[dict], rulings: dict[str, str], rkey, tiers: dict | None,
     sold-based figure, and its link); Hold keeps the check open, marked held."""
     for r in recs:
         got = rulings.get(rkey(r))
-        if not got or got == LEGACY_HOLD or not r.get("check_pressing") or r.get("renamed"):
+        if not got or got == LEGACY_HOLD or r.get("renamed"):
+            continue
+        if not r.get("check_pressing"):
+            # pricing again can close a check the owner already answered (White Nights,
+            # IMG_5962 1:00, 2026-12-18): the release they picked stays theirs, shown as such
+            if got.isdigit() and r.get("kind") == "master" and not r.get("fixed_url"):
+                was = (r.get("pressing_ids") or [None])[0]
+                r["pressing_ruled"], r["pressing_ids"] = got, [got]
+                r["pressing"] = "you picked this pressing"
+                r["pressing_name"] = r.get("pressing_name") or "the pressing you picked"
+                if was and str(was) != got:  # another pressing's price: no longer this one's
+                    r["source"] = (r.get("source") or "") + " (priced before your pick)"
             continue
         if got == HOLD:
             r["held"] = True
