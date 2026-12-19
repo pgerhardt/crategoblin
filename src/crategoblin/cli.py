@@ -1032,8 +1032,8 @@ def cmd_keepers(args: argparse.Namespace) -> int:
         f = keeper.facts(rel, keeper.master_year(con, mid) if mid else None,
                          keeper.artist_masters(con, r.get("artist") or ""))
         s, why = keeper.score(f, want, have, kcfg)
-        gl = listen.score(f["rating"], f["votes"], want,
-                          cfg.get("good_listen") or {})
+        gl = listen.score(f["rating"], f["votes"], want, cfg.get("good_listen") or {},
+                          have, listen.compilation(rel))
         done[f"{r['kind']}-{r['id']}"] = {"keeper": s, "why": why, "rating": f["rating"],
                                          "votes": f["votes"], "good_listen": gl}
     tmp = out.with_suffix(".tmp")
