@@ -182,6 +182,7 @@ class Live:
         # pricers are idle, not only when the crate has closed (replay 2026-12-19)
         self.look_unsure = bool(self.cfg.get("look_unsure"))
         self._to_look: list[tuple[str, int, list[str]]] = []  # (job, batch, crops)
+        self._looking: list[str] = []  # crates with a look under way
         # a record worth this much could be a find: the lowest tier that alerts
         self.hope = float((cfg.get("tiers") or {}).get(
             (cfg.get("push") or {}).get("min_tier", "gold"), 10))
@@ -380,6 +381,8 @@ class Live:
                 if spares:
                     later.append((job, spares))
                 closing = (not todo and not held and not spares and not st.get("unpriced")
+                           and not any(x[0] == job.id for x in self._to_look)
+                           and job.id not in self._looking
                            and not self._closed(job.id))
                 if todo:
                     held.update(s["seq"] for s in todo)
@@ -452,8 +455,12 @@ class Live:
             # already listed (replay 2026-12-19: priced beside first pictures, the slowest
             # tenth of first prices went from 124 s to 241 s)
             waits.sort(key=lambda w: all(s >= ALT for s in w[1].get("seqs", [])))
-            look = bool(self._to_look) and not any(any(s < ALT for s in w[1].get("seqs", []))
-                                                   for w in waits)
+            # a crate filmed out: its unsure rows are looked at once every first picture has
+            # its quick price (with no quick prices: once no first picture waits at all),
+            # ahead of full prices and spares, so the phone has them in the minute after
+            look = any(self.ended(j) for j, _n, _c in self._to_look) and not any(
+                any(s < ALT for s in w[1].get("seqs", [])) and (not quick or "rough" not in w[1])
+                for w in waits)
             if waits and not look:
                 self._pricing.add((waits[0][0].id, waits[0][1]["batch"]))
         if look:  # outside the lock: it takes the lock itself
@@ -501,12 +508,22 @@ class Live:
         for every row), the batch's rows replaced by what the check gives."""
         with self._lock:
             live = {j.id: j for j in self.jobs()}
-            while self._to_look and self._to_look[0][0] not in live:
-                self._to_look.pop(0)  # closed meanwhile: its own checks run there
-            if not self._to_look:
+            self._to_look = [x for x in self._to_look if x[0] in live]  # closed: its own checks
+            due = [x for x in self._to_look if self.ended(x[0])]
+            if not due:
                 return False
-            jid, n, crops = self._to_look.pop(0)
-        job, bdir = live[jid], self.dir(jid) / f"b{n:04d}"
+            jid, n, crops = due[0]
+            self._to_look.remove(due[0])
+            self._looking.append(jid)
+        try:
+            return self._look(live[jid], n, crops, runner)
+        finally:
+            with self._lock:
+                self._looking.remove(jid)
+            self._wake.set()  # the crate may close now
+
+    def _look(self, job: Job, n: int, crops: list[str], runner: BatchRunner) -> bool:
+        jid, bdir = job.id, self.dir(job.id) / f"b{n:04d}"
         try:
             got = runner.check(job, bdir, crops)
         except Exception as e:  # noqa: BLE001 - the closed crate's own checks come later
