@@ -9,7 +9,7 @@
   <div class="chips" id="near"></div>
   <button class="go">Start visit</button>
 </form>
-<p class="quiet" id="alerts" hidden></p>
+<p class="quiet" id="alerts" data-words="Turn on alerts for Gold+ finds" hidden></p>
 {% if last %}
 <a class="last" href="/visits/{{ last.v.id }}">
   <span><span class="quiet">Last visit</span><br><b>{{ last.v|vname }}</b> · {{ last.v.started|weekday }}</span>

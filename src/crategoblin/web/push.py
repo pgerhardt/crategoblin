@@ -24,6 +24,10 @@ SCHEMA = """
 create table if not exists push (
   endpoint text primary key, owner text not null, sub text not null, at real not null);
 create table if not exists alerted (job text primary key, at real not null);
+create table if not exists alert_log (
+  owner text not null, at real not null, title text not null, body text not null,
+  url text not null);
+create index if not exists alert_log_owner on alert_log (owner, at);
 create table if not exists settings (
   owner text not null, name text not null, value text not null, at real not null,
   primary key (owner, name));
@@ -242,7 +246,27 @@ class Push:
             return 0
         return self.send_all(owner, msg)
 
-    def send_all(self, owner: str, msg: dict) -> int:
+    def log(self, owner: str, msg: dict) -> None:
+        """Every alert is kept, phone or not: the Settings page lists the latest, and the
+        native app shows them as its own notifications (recent)."""
+        with self._lock:
+            self.db.execute("insert into alert_log (owner, at, title, body, url) "
+                            "values (?, ?, ?, ?, ?)",
+                            (owner, time.time(), str(msg.get("title") or ""),
+                             str(msg.get("body") or ""), str(msg.get("url") or "/")))
+            self.db.commit()
+
+    def recent(self, owner: str, since: float = 0.0, n: int = 50) -> list[dict]:
+        """This person's alerts after `since` (epoch seconds), newest first."""
+        with self._lock:
+            rows = self.db.execute(
+                "select at, title, body, url from alert_log where owner = ? and at > ? "
+                "order by at desc limit ?", (owner, since, n)).fetchall()
+        return [{"at": a, "title": t, "body": b, "url": u} for a, t, b, u in rows]
+
+    def send_all(self, owner: str, msg: dict, keep: bool = True) -> int:
+        if keep:
+            self.log(owner, msg)
         with self._lock:
             subs = self.db.execute("select endpoint, sub from push where owner = ?",
                                    (owner,)).fetchall()

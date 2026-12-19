@@ -59,6 +59,12 @@ answer or a change to the crates, or once a minute.
 - Alerts with the phone locked come from the existing web push to the Home Screen web app
   (same owner). The native app shows its own banner and haptic while open. Native push
   needs the $99/yr Apple account; not bought.
+- Every alert is also kept on the box (table alert_log), phone or not (2026-12-19). Settings
+  lists the latest five, has "Send a test alert" once a phone is signed up, and shows how to
+  sign one up. `GET /api/alerts?since=<epoch>` gives this person's alerts newest first, with
+  the box's `now` to pass back next time: the native app can show them as its own local
+  notifications (UNUserNotificationCenter needs no paid account), while open, during a live
+  crate's background upload, and on background refresh when iOS allows one.
 
 ## Building on the Mac (free Apple account)
 

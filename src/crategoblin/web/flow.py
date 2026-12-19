@@ -1113,7 +1113,24 @@ class Flow:
                           for k, label, _ in KINDS],
                 "foreign": self.push.pref(request.state.user, "foreign", "1") == "1",
                 "home": self.home_country(request.state.user),
-                "countries": self.vcfg.get("countries") or ["US"]})
+                "countries": self.vcfg.get("countries") or ["US"],
+                "recent": self.push.recent(request.state.user, n=5),
+                "reached": request.query_params.get("reached", "")})
+
+        @app.post("/push/test")
+        def push_test(request: Request):
+            """One test alert to each of this person's phones (not kept in the list)."""
+            n = self.push.send_all(request.state.user, {
+                "title": "crategoblin: test alert", "body": "Alerts reach this phone.",
+                "url": "/settings"}, keep=False) if self.push.on else 0
+            return RedirectResponse(f"/settings?saved=test&reached={n}#alerts-on", 303)
+
+        @app.get("/api/alerts")
+        def recent_alerts(request: Request, since: float = 0.0):
+            """This person's alerts after `since` (epoch seconds), newest first: the native
+            iPhone app shows them as its own notifications (no paid Apple account needed)."""
+            return JSONResponse({"alerts": self.push.recent(request.state.user, since),
+                                 "now": time.time()})
 
         @app.post("/settings")
         async def save_settings(request: Request):
