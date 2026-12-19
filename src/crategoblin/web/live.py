@@ -178,6 +178,10 @@ class Live:
         self.retries = int(self.cfg.get("retries", 2))
         self.rough_first = bool(self.cfg.get("rough_first"))
         self.check_first = bool(self.cfg.get("check_first"))
+        # [live] look_unsure: an unsure row's cover compared and its note read while the
+        # pricers are idle, not only when the crate has closed (replay 2026-12-19)
+        self.look_unsure = bool(self.cfg.get("look_unsure"))
+        self._to_look: list[tuple[str, int, list[str]]] = []  # (job, batch, crops)
         # a record worth this much could be a find: the lowest tier that alerts
         self.hope = float((cfg.get("tiers") or {}).get(
             (cfg.get("push") or {}).get("min_tier", "gold"), 10))
@@ -448,6 +452,9 @@ class Live:
             # already listed (replay 2026-12-19: priced beside first pictures, the slowest
             # tenth of first prices went from 124 s to 241 s)
             waits.sort(key=lambda w: all(s >= ALT for s in w[1].get("seqs", [])))
+            if self._to_look and not any(any(s < ALT for s in w[1].get("seqs", []))
+                                         for w in waits):
+                return self._look_later(runner)  # before the spares, after first prices
             if waits:
                 self._pricing.add((waits[0][0].id, waits[0][1]["batch"]))
         for job, u in waits[:1]:
@@ -475,12 +482,46 @@ class Live:
                     if not got:
                         return True
                 self._named(job, todo, n, got, t0, bdir)
+                if self.look_unsure and getattr(runner, "check", None) and "of" not in todo[0]:
+                    crops = [r["crop"] for r in got if r.get("check") and r.get("crop")
+                             and not r.get("cover_ok")]
+                    if crops:
+                        with self._lock:
+                            self._to_look.append((job.id, n, crops))
             finally:
                 with self._lock:
                     self._pricing.discard((job.id, n))
                 self._wake.set()  # it may have been the last one: the crate can close
             return True
         return False
+
+    def _look_later(self, runner: BatchRunner) -> bool:
+        """One batch's unsure rows: cover compared, note read (the closed crate does it again
+        for every row), the batch's rows replaced by what the check gives."""
+        with self._lock:
+            live = {j.id: j for j in self.jobs()}
+            while self._to_look and self._to_look[0][0] not in live:
+                self._to_look.pop(0)  # closed meanwhile: its own checks run there
+            if not self._to_look:
+                return False
+            jid, n, crops = self._to_look.pop(0)
+        job, bdir = live[jid], self.dir(jid) / f"b{n:04d}"
+        try:
+            got = runner.check(job, bdir, crops)
+        except Exception as e:  # noqa: BLE001 - the closed crate's own checks come later
+            print(f"live {jid} b{n:04d}: unsure not looked at: {e}", flush=True)
+            return True
+        if not got:
+            return True
+        with self._lock:
+            mine = {r.get("crop") for r in got}
+            have = [r for r in self._ranked(jid) if r.get("crop") not in mine]
+            recs, _ = merge(have, got, self.same_seconds)
+            self._write_ranked(jid, recs)
+        print(f"live {jid} b{n:04d}: {len(crops)} unsure looked at, "
+              f"{sum(1 for r in got if r.get('crop') in crops and not r.get('check'))} settled",
+              flush=True)
+        return True
 
     def _roughly(self, job: Job, todo: list[dict], n: int, quick, bdir: Path) -> None:
         """A batch's quick prices go on the list marked provisional: shown, never a find nor

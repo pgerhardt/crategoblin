@@ -539,6 +539,7 @@ pricers = 3                # processes that price the named batches, apart from 
                            # was waiting for Discogs (docs/live-speed-2026-12-15.md); 0: together
 rough_first = true         # every record gets a quick price first (one Discogs request), then the full
                            # ones, possible finds ahead (docs/store-replay-2026-12-16.md); false: in turn
+look_unsure = true         # an unsure row's cover compared while the pricers are idle, before spares (2026-12-19)
 check_first = true         # a possible find has its cover compared and the shop's note read before it is
                            # shown as one, not after the crate has closed
 near_find = 0.7            # of the full prices, possible finds come first, then rows whose quick price is
