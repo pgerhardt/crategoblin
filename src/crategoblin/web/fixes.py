@@ -677,4 +677,5 @@ class Fixes:
         want, have = int(com.get("want") or 0), int(com.get("have") or 0)
         r["keeper"], r["keeper_why"] = keeper.score(f, want, have, self.kcfg)
         r["rating"], r["votes"] = f["rating"], f["votes"]
-        r["good_listen"] = listen.score(f["rating"], f["votes"], want, self.lcfg)
+        r["good_listen"] = listen.score(f["rating"], f["votes"], want, self.lcfg, have,
+                                        listen.compilation(d))

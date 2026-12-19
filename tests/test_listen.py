@@ -21,3 +21,13 @@ def test_a_master_is_rated_by_its_most_owned_lp(tmp_path):
     q = rank.Priced(0, "a", "b", "master", "10")              # no LP priced: not rated
     listen.rate(client(tmp_path, fake), q, CFG)
     assert q.good_listen is None
+
+
+def test_an_album_everyone_owns_is_not_lifted_on_popularity_and_compilations_rate_lower():
+    cfg = {"m": 10, "prior": 3.7, "want_weight": 0.15}
+    plain = listen.score(4.2, 500, 2000, cfg)
+    assert listen.score(4.2, 500, 2000, cfg, 2000) == plain            # as many want as own
+    assert listen.score(4.2, 500, 2000, cfg, 40000) < plain            # owned everywhere
+    assert listen.score(4.2, 500, 2000, cfg, 500) > plain              # more want than own
+    assert listen.score(4.2, 500, 2000, cfg, 0) == plain               # owners not counted
+    assert listen.score(4.2, 500, 2000, cfg, 2000, True) == round(plain - 0.2, 3)
