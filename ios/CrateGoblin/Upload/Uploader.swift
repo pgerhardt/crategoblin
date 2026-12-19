@@ -208,7 +208,7 @@ final class Uploader: NSObject, ObservableObject {
     private func stillRequest(_ c: Crate, _ s: StillItem, alt: Bool = false) throws -> URLRequest {
         var r = try API.shared.request(
             "/api/live/crates/\(c.serverId!)/stills?seq=\(s.seq)&t=\(s.t)&sharp=\(s.sharpness)"
-                + (alt ? "&alt=1" : ""),
+                + (alt ? "&alt=\(s.sparesDone + 1)" : ""),
             method: "POST")
         r.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
         if !s.text.isEmpty, let data = try? JSONSerialization.data(withJSONObject: s.text) {
@@ -221,7 +221,7 @@ final class Uploader: NSObject, ObservableObject {
     private func sendStills(_ c: Crate) {
         // covers first, then the second views the box asked for ("a" keys)
         let firsts = c.stills.filter { !$0.sent }.map { ($0, false) }
-        let spares = c.stills.filter { $0.spareWanted == true && $0.spareSent != true }
+        let spares = c.stills.filter { $0.spareWanted == true && $0.sparesDone < $0.sparesKept }
             .map { ($0, true) }
         let waiting = (firsts + spares).filter {
             !inFlight.contains("\(c.id)/\($0.1 ? "a" : "")\($0.0.seq)")
@@ -230,7 +230,8 @@ final class Uploader: NSObject, ObservableObject {
         for (s, alt) in waiting.prefix(active ? max(0, 3 - busy) : waiting.count) {
             let key = "\(c.id)/\(alt ? "a" : "")\(s.seq)"
             guard let req = try? stillRequest(c, s, alt: alt) else { return }
-            let file = alt ? CrateStore.spareFile(c.id, s.seq) : CrateStore.stillFile(c.id, s.seq)
+            let file = alt ? CrateStore.spareFile(c.id, s.seq, alt: s.sparesDone + 1)
+                : CrateStore.stillFile(c.id, s.seq)
             inFlight.insert(key)
             if active {
                 Task {
@@ -258,7 +259,9 @@ final class Uploader: NSObject, ObservableObject {
             if code != 0 {
                 store.update(crate) { c in
                     if let i = c.stills.firstIndex(where: { $0.seq == seq }) {
-                        c.stills[i].spareSent = true
+                        // this view is done; the next goes only when the box names the seq again
+                        c.stills[i].sparesSent = c.stills[i].sparesDone + 1
+                        c.stills[i].spareWanted = false
                     }
                 }
             }

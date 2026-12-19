@@ -21,6 +21,7 @@ struct Hello: Decodable {
     let still: Still
     let video_chunk_mb: Int
     let video_piece_max_mb: Int?   // newer boxes: the largest piece taken (written as it comes)
+    let spares: Int?               // extra views kept per cover (newer boxes; else 4)
     let alert_tier: String
 }
 
