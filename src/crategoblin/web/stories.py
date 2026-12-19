@@ -645,7 +645,8 @@ class Stories:
         got = {**got, "facts": facts}
         if facts:
             got.update(sentences=[x["sentence"] for x in facts][: int(self.cfg["max_sentences"])],
-                       by="facts")
+                       by="facts",  # from Discogs alone: no other page is its source
+                       sources=[s for s in got.get("sources") or [] if s.get("name") == "Discogs"])
         return got
 
     def _refresh(self, rec: dict, got: dict) -> dict:
