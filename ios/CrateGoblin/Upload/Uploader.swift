@@ -416,6 +416,10 @@ extension Uploader: URLSessionTaskDelegate, URLSessionDataDelegate {
                 if error == nil { self.stillAnswered(crate, seq, code) }
             }
             self.pump()
+            // woken by an upload: a moment to fetch any new find alerts too
+            if UIApplication.shared.applicationState != .active {
+                await Alerts.shared.poll(every: 60)
+            }
         }
     }
 

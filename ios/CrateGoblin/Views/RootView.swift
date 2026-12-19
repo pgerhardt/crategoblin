@@ -4,6 +4,7 @@ import SwiftUI
 /// Opens on Visits; Finds and Review are the web app's pages, Record and Crates the app's.
 struct RootView: View {
     @EnvironmentObject var live: LiveSession
+    @ObservedObject private var alerts = Alerts.shared
     @State private var tab = "visits"
     @State private var waiting = 0
     @State private var home: [String: Int] = [:]  // tab -> times it was tapped
@@ -33,6 +34,13 @@ struct RootView: View {
                 .tag("crates")
         }
         .safeAreaInset(edge: .top, spacing: 0) { UploadStatusBar() }
+        .sheet(item: $alerts.open) { page in
+            NavigationStack {
+                WebTab(path: page.path)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { Button("Done") { alerts.open = nil } }
+            }
+        }
         .task { await countWaiting() }
         .onReceive(tick) { _ in Task { await countWaiting() } }
         .onChange(of: phase) { _, p in if p == .active { Task { await countWaiting() } } }
