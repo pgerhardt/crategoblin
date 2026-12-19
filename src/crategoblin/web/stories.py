@@ -149,6 +149,73 @@ def quoted(quote: str, text: str) -> bool:
     return bool(parts) and all(p in t for p in parts)
 
 
+def _names(xs: list[str]) -> str:
+    xs = list(dict.fromkeys(xs))
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+def local_facts(d: dict, people=None, cfg: dict | None = None) -> list[dict]:
+    """Plain sentences from the Discogs data this box holds, each with the field it comes
+    from ({"sentence", "from"}): who the artist is (the dump's artists: real name, members,
+    the groups a person was in), who produced it (the release's credits), and how wanted
+    it is (Discogs' want and have counts). Nothing else; [] when there is nothing to say.
+    `people(artist_id) -> {"realname", "members", "groups"}` reads artists.db."""
+    cfg = cfg or {}
+    out = []
+    a = next((x for x in d.get("artists") or [] if x.get("id")), None)
+    name = clean_artist((a or {}).get("name", ""))
+    if a and people and name.lower() not in ("various", "unknown artist"):
+        p = people(int(a["id"])) or {}
+        real = clean_artist(p.get("realname") or "")
+        if real and real.lower() != name.lower() and " " in real:
+            out.append({"sentence": f"{name}'s real name is {real}.",
+                        "from": "Discogs artist data: real name"})
+        members = [clean_artist(m) for m in p.get("members") or []]
+        if 2 <= len(members) <= 4:  # a whole small line-up; a long one is not who they "were"
+            out.append({"sentence": f"{name} were {_names(members)}.",
+                        "from": "Discogs artist data: members"})
+        groups = [g for g in (clean_artist(g) for g in p.get("groups") or [])
+                  if norm(name.split()[-1]) not in norm(g)][:3]  # not "<name> And His Orchestra"
+        if groups:
+            out.append({"sentence": f"{name} also played in {_names(groups)}.",
+                        "from": "Discogs artist data: groups"})
+    made = [n for n, role in d.get("credits") or [] if re.search(r"\bProducer\b", role or "")]
+    if made:
+        out.append({"sentence": f"Produced by {_names(made[:2])}.",
+                    "from": "Discogs credits: Producer"})
+    want, have = int(d.get("want") or 0), int(d.get("have") or 0)
+    if want >= int(cfg.get("facts_want_min", 25)) and want > have:
+        out.append({"sentence": f"More collectors want it than have it on Discogs: {want:,} "
+                                f"want it, {have:,} have it.",
+                    "from": "Discogs community: want, have"})
+    elif want >= int(cfg.get("facts_want_many", 300)):
+        out.append({"sentence": f"{want:,} collectors want it on Discogs ({have:,} have it).",
+                    "from": "Discogs community: want, have"})
+    return out
+
+
+def people_reader(path: Path):
+    """people(artist_id) from artists.db (the dump's artists: real names, groups, aliases)."""
+    import sqlite3
+
+    if not path.exists():
+        return None
+    lock = threading.Lock()
+    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True, check_same_thread=False)
+
+    def people(aid: int) -> dict:
+        with lock:
+            row = con.execute("select realname from artists where id = ?", (aid,)).fetchone()
+            members = [r[0] for r in con.execute(
+                "select x.name from links l join artists x on x.id = l.b "
+                "where l.a = ? and l.kind = 'member' order by x.name", (aid,))]
+            groups = [r[0] for r in con.execute(
+                "select x.name from links l join artists x on x.id = l.a "
+                "where l.b = ? and l.kind = 'member' order by x.name", (aid,))]
+        return {"realname": row[0] if row else "", "members": members, "groups": groups}
+    return people
+
+
 def plain_line(f: dict) -> str:
     """One plain line from the Discogs facts (label, year, country, style), or ""."""
     bits = [x for x in (f.get("label"), str(f.get("year") or "") or None,
@@ -175,6 +242,8 @@ class Stories:
         if claude is None and self.cfg["claude_fallback"] and cfg.get("claude"):
             self._claude = claude_writer(cfg["claude"], root, self.cfg)
         self._checker = checker
+        art = (cfg.get("catalog") or {}).get("artists_db", "data/discogs/artists.db")
+        self._people = people_reader(root / art) if self.cfg.get("local_facts", True) else None
         if checker is None and self.cfg["claude_check"] and cfg.get("claude"):
             self._checker = claude_checker(cfg["claude"], root, self.cfg)
         self._lock = threading.Lock()
@@ -297,7 +366,12 @@ class Stories:
         url = (f"https://www.discogs.com/master/{m['id']}" if m.get("id")
                else f"https://www.discogs.com/release/{rel.get('id')}" if rel.get("id") else "")
         return {"lines": lines, "label": label, "year": year, "country": rel.get("country"),
-                "styles": styles or genres, "url": url}
+                "styles": styles or genres, "url": url,
+                "want": int(com.get("want") or 0), "have": int(com.get("have") or 0),
+                "artists": [{"id": a.get("id"), "name": a.get("name", "")}
+                            for a in rel.get("artists") or []],
+                "credits": [(clean_artist(x.get("name", "")), x.get("role", ""))
+                            for x in rel.get("extraartists") or [] if x.get("name")]}
 
     def relevant(self, text: str, mention: list[str]) -> str:
         """The page's introduction plus the paragraphs that mention the record, to the
@@ -409,7 +483,7 @@ class Stories:
             return {"sentences": [], "plain": "", "sources": [], "dropped": [], "by": ""}
         got = self.cached(rec)
         if got is not None:
-            return got
+            return self._refresh(rec, got)
         with self._lock:
             lock = self._writing.setdefault(self.key(rec), threading.Lock())
         with lock:  # one writer per record
@@ -443,7 +517,7 @@ class Stories:
             return self.story(rec, kind45)
         got = self.cached(rec)
         if got is not None:
-            return got
+            return self._refresh(rec, got)
         k = self.key(rec)
         with self._wake:
             if k not in self._queued:
@@ -492,7 +566,7 @@ class Stories:
                 "wiki": f["wiki"], "at": time.time()}
         if not f["wiki"] and not any("notes" in x for x in f["discogs"].get("lines") or []):
             # nothing beyond label, year and style: the plain line, not a padded story
-            return {**base, "sentences": [], "dropped": [], "by": "plain"}
+            return self._facts({**base, "sentences": [], "dropped": [], "by": "plain"}, f["discogs"])
         prompt = PROMPT.format(artist=rec.get("artist"), title=rec.get("title"),
                                kind="a 45 single" if kind45 else "an LP", facts=f["text"])
         said = self._ask(prompt, self._llm)[: int(self.cfg["max_sentences"])]
@@ -533,9 +607,29 @@ class Stories:
                                         "missing": [f"claude: {v.get('why') or 'dropped'}"]})
                 kept = final
         if len(kept) < int(self.cfg["min_sentences"]):
-            kept, by = [], "plain"
+            return self._facts({**base, "sentences": [], "dropped": dropped, "by": "plain",
+                                "usd": round(usd, 6), "checked": checked}, f["discogs"])
         return {**base, "sentences": kept, "dropped": dropped, "by": by, "usd": round(usd, 6),
                 "checked": checked}
+
+    def _facts(self, got: dict, d: dict) -> dict:
+        """A story with nothing written: the plain sentences the box's own Discogs data
+        supports (local_facts), each kept with the field it comes from; else as it was."""
+        facts = local_facts(d, self._people, self.cfg) if self.cfg.get("local_facts", True) else []
+        got = {**got, "facts": facts}
+        if facts:
+            got.update(sentences=[x["sentence"] for x in facts][: int(self.cfg["max_sentences"])],
+                       by="facts")
+        return got
+
+    def _refresh(self, rec: dict, got: dict) -> dict:
+        """A plain story cached before the box's own facts were used: those added once."""
+        if got.get("by") != "plain" or "facts" in got or not self.cfg.get("local_facts", True):
+            return got
+        got = self._facts(got, self.discogs(str(rec.get("kind") or ""), str(rec.get("id") or "")))
+        self.dir.mkdir(parents=True, exist_ok=True)
+        (self.dir / f"{self.key(rec)}.json").write_text(json.dumps(got, indent=1))
+        return got
 
     @staticmethod
     def check(sentences: list[str], text: str, ask=None) -> tuple[list[str], list[dict]]:

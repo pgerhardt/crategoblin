@@ -9,7 +9,7 @@ import UserNotifications
 /// refresh. Tapping an alert opens its page inside the app.
 @MainActor final class Alerts: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
     static let shared = Alerts()
-    static let refreshID = "com.pgerhardt.crategoblin.alerts"
+    nonisolated static let refreshID = "com.pgerhardt.crategoblin.alerts"
 
     /// the page an alert asked to open (RootView shows it)
     @Published var open: OpenPage?
