@@ -547,6 +547,8 @@ near_find = 0.7            # of the full prices, possible finds come first, then
 second_still = true        # ask the phone for its spare picture of a record whose name or store price
                            # could not be read (docs/second-picture-2026-12-16.md)
 second_batch = 2           # spares read at a time, by one naming worker at most
+second_most = 1            # views of one record the phone may send (alt=1..this); above 1, a record still
+                           # without a title after its views are read is asked for again
 second_wait = 12           # s a filmed-out crate stays open for the spares just asked for
 cut_edge = 0.01            # print this close to the picture's edge is cut off there
 same_seconds = 4.0         # the same album named again this close in time is the same cover

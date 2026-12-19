@@ -25,15 +25,15 @@ import shutil
 import time
 from pathlib import Path
 
-ALT = 1_000_000  # a spare's number beside the stills': its record's seq plus this
+ALT = 1_000_000  # a spare's number beside the stills': its record's seq plus this (times its alt)
 # why a row is unsure, where another view of the cover can settle it; the shop's
 # note giving another year is a doubt about the pressing, which it can not
 NAME = {"no title read", "name only", "no artist read", "seen, not named", "title differs",
         "artist differs", "not found on Discogs", "name not read on the cover"}
 
 
-def spare_name(seq: int, t: float) -> str:
-    return f"crop_{seq:04d}b_{t:06.1f}s.jpg"
+def spare_name(seq: int, t: float, alt: int = 1) -> str:
+    return f"crop_{seq:04d}b{alt if alt > 1 else ''}_{t:06.1f}s.jpg"
 
 
 def unsure_name(r: dict) -> bool:
@@ -129,6 +129,9 @@ class Spares:
         self.edge = float(cfg.get("cut_edge", 0.01))
         self.wait = float(cfg.get("second_wait", 12))
         self.batch = int(cfg.get("second_batch", 2))
+        # more views of one record (alt=2, 3...), asked for again while its title is unread;
+        # the installed app sends alt=1 once and ignores the asking again (2026-12-19)
+        self.most = max(1, int(cfg.get("second_most", 1)))
         self._asked: dict[tuple[str, int], float] = {}  # (job, seq) -> first asked
         self._why: dict[tuple[str, str], tuple[str, str]] = {}  # what runs off a picture
 
@@ -142,23 +145,25 @@ class Spares:
                 s = json.loads(line)
             except ValueError:
                 continue
-            out.append({**s, "of": s["seq"], "seq": s["seq"] + ALT})
+            alt = int(s.get("alt", 1))
+            out.append({**s, "of": s["seq"], "alt": alt, "seq": s["seq"] + ALT * alt})
         return out
 
-    def add(self, job, seq: int, t: float, sharp: float, jpeg: bytes) -> bool:
-        """Keep a spare, once per seq. After the crate has closed it is kept, not read."""
+    def add(self, job, seq: int, t: float, sharp: float, jpeg: bytes, alt: int = 1) -> bool:
+        """Keep a spare, once per seq and alt. After the crate has closed it is kept, not read."""
         with self.live._lock:
-            if any(s["of"] == seq for s in self.all(job.id)):
+            if any(s["of"] == seq and s["alt"] == alt for s in self.all(job.id)):
                 return False
             d = self.live.dir(job.id)
             d.mkdir(parents=True, exist_ok=True)
-            name = spare_name(seq, t)
+            name = spare_name(seq, t, alt)
             tmp = d / (name + ".part")
             tmp.write_bytes(jpeg)
             tmp.replace(d / name)
             with (d / "spares.jsonl").open("a") as f:
-                f.write(json.dumps({"seq": seq, "crop": name, "t": round(t, 2), "sharpness":
-                                    round(sharp, 1), "at": round(time.time(), 2)}) + "\n")
+                f.write(json.dumps({"seq": seq, **({"alt": alt} if alt > 1 else {}), "crop": name,
+                                    "t": round(t, 2), "sharpness": round(sharp, 1),
+                                    "at": round(time.time(), 2)}) + "\n")
         self.live._wake.set()
         return True
 
@@ -166,19 +171,28 @@ class Spares:
 
     def want(self, job) -> list[dict]:
         """[{"seq", "why"}]: the records a second picture could help, oldest first; each stays
-        listed until its spare is here or the crate closes."""
+        listed until its spare is here or the crate closes. With second_most above 1, a record
+        whose spares were all read and still has no title is listed again, for its next view."""
         if not self.on or self.live._closed(job.id):
             return []
         with self.live._lock:
-            have = {s["of"] for s in self.all(job.id)}
-            rows = {r["crop"]: r for r in self.live._ranked(job.id) if r.get("crop")}
+            got = self.all(job.id)
+            have = {s["of"] for s in got}
+            recs = self.live._ranked(job.id)
+            rows = {r["crop"]: r for r in recs if r.get("crop")}
+            by_alt = {r["alt_crop"]: r for r in recs if r.get("alt_crop")}
             stills = self.live._stills(job.id)
             done = set(self.live._state(job.id).get("done", []))
         ruled = self.live.store.ruled(job.id)
         out = []
         for s in stills:
             r = rows.get(s["crop"])
-            if s["seq"] in have or r and f"{float(r['t']):.1f}" in ruled:
+            if s["seq"] in have:
+                if (more := self._again(job.id, s, got, done, rows.get(s["crop"]) or by_alt.get(
+                        s["crop"]), ruled)):
+                    out.append(more)
+                continue
+            if r and f"{float(r['t']):.1f}" in ruled:
                 continue
             why = (self._reason(job.id, s["crop"], r) if r else "cover not read"
                    if s["seq"] in done and self._nameless(job.id, s["crop"]) else "")
@@ -186,6 +200,19 @@ class Spares:
                 self._asked.setdefault((job.id, s["seq"]), time.time())
                 out.append({"seq": s["seq"], "why": why})
         return out
+
+    def _again(self, job_id: str, s: dict, got: list[dict], done: set, r: dict | None,
+               ruled: set) -> dict | None:
+        """The next view of a record whose views so far are all read and its title still not."""
+        mine = [x for x in got if x["of"] == s["seq"]]
+        if len(mine) >= self.most or not r or any(x["seq"] not in done for x in mine) \
+                or f"{float(r['t']):.1f}" in ruled:
+            return None
+        why = self._reason(job_id, s["crop"], r) if unsure_name(r) else ""
+        if not why or "price" in why:
+            return None
+        self._asked.setdefault((job_id, s["seq"] + ALT * (len(mine) + 1)), time.time())
+        return {"seq": s["seq"], "why": why}
 
     def _reason(self, job_id: str, crop: str, r: dict) -> str:
         name, price = unsure_name(r), bool(r.get("store_unread"))
@@ -231,9 +258,12 @@ class Spares:
 
     def waiting(self, job_id: str) -> bool:
         """A crate whose phone sends spares stays open a moment for the ones just asked for."""
-        have = {s["of"] for s in self.all(job_id)}
-        return bool(have) and any(j == job_id and q not in have and time.time() - at < self.wait
-                                  for (j, q), at in list(self._asked.items()))
+        got = self.all(job_id)
+        have = {s["of"] for s in got} | {s["seq"] for s in got}
+        more = any(s["alt"] > 1 for s in got)  # a phone that sends more views: wait for them too
+        return bool(have) and any(
+            j == job_id and q not in have and (q < ALT * 2 or more) and time.time() - at < self.wait
+            for (j, q), at in list(self._asked.items()))
 
     # ---- what a spare changes -----------------------------------------------------------
 
@@ -320,7 +350,8 @@ class Spares:
                    == (r.get("kind"), str(r.get("id"))) for x in recs):
                 continue  # its own picture named it
             first = firsts.get(s["of"], s)
-            old = next((x for x in recs if x.get("crop") == first["crop"]), None)
+            old = next((x for x in recs if x.get("crop") == first["crop"]), None) or next(
+                (x for x in recs if x.get("alt_crop") == first["crop"]), None)  # an earlier view
             if old and (not unsure_name(old) or f"{float(old['t']):.1f}" in ruled):
                 continue
             if old and not same_record(r, read_on(old)):
