@@ -11,7 +11,11 @@
 {% endfor %}
   <button>Save</button>{% if saved == "1" %} <span class="quiet" role="status">Saved</span>{% endif %}
 </form>
-<p class="quiet">Records in "{{ w.to_review }}" never send an alert. {% if phones %}Alerts go to {{ phones }} phone{{ '' if phones == 1 else 's' }}.{% else %}No phone is signed up for alerts yet: allow them from the {{ w.dig }} tab on the Home Screen app.{% endif %}</p>
+<p class="quiet" id="alerts-on">Records in "{{ w.to_review }}" never send an alert. {% if phones %}Alerts go to {{ phones }} phone{{ '' if phones == 1 else 's' }}.{% else %}No phone is signed up for alerts yet.{% endif %}</p>
+<p class="quiet" id="alerts" hidden></p>
+{% if phones %}<form method="post" action="/push/test"><button class="ghost">Send a test alert</button>{% if saved == "test" %} <span class="quiet" role="status">Sent: {{ reached }} phone{{ '' if reached == "1" else 's' }} reached</span>{% endif %}</form>{% endif %}
+{% if not phones %}<p class="quiet">On an iPhone: open app.crategoblin.com in Safari, Share › Add to Home Screen, open crategoblin from the Home Screen, sign in, then tap "Turn on alerts" here.</p>{% endif %}
+{% if recent %}<h3>Latest alerts</h3><ul class="alerts-recent">{% for a in recent %}<li><a href="{{ a.url }}">{{ a.title }}</a><br><span class="quiet">{{ a.body }}</span></li>{% endfor %}</ul>{% endif %}
 <h2 class="section" id="pressings">Pressings</h2>
 <form method="post" action="/settings" class="settings"><input type="hidden" name="what" value="pressings">
   <label class="switch"><input type="checkbox" name="foreign" value="1"{% if foreign %} checked{% endif %}> <span>{{ w.foreign_on }}</span></label>

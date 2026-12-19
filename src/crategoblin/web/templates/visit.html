@@ -33,7 +33,7 @@
 <p class="quiet center">Record, or pick clips you filmed in Camera (full quality)</p>
 <ul class="queue" id="queue"></ul>
 <p class="quiet center" id="stay" hidden>Uploads keep going while you look around the app. Closing it, reloading or locking the phone pauses them.</p>
-<p class="quiet" id="alerts" hidden></p>
+<p class="quiet" id="alerts" data-words="Turn on alerts for Gold+ finds" hidden></p>
 {% endif %}
 {% if card.rows or live %}<div class="strip" id="crates" data-url="/visits/{{ v.id }}/crates" data-every="{{ poll }}"{% if not card.busy %} data-settled="1"{% endif %}>{% include "_crates.html" %}</div>{% endif %}
 {% if recs and recs.held %}<section class="held"><h2 class="section">Held to check ({{ recs.held|length }})</h2>

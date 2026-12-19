@@ -22,7 +22,8 @@
     return reg.pushManager.getSubscription().then(function (sub) {
       if (sub && Notification.permission === "granted") return;
       var b = document.createElement("button");
-      b.className = "ghost"; b.type = "button"; b.textContent = "Turn on alerts for Gold+ finds";
+      b.className = "ghost"; b.type = "button";
+      b.textContent = box.dataset.words || "Turn on alerts on this phone";
       box.textContent = ""; box.appendChild(b); box.hidden = false;
       b.addEventListener("click", function () {
         Notification.requestPermission().then(function (p) {
@@ -31,7 +32,10 @@
             .then(function (s) {
               return fetch("/push/subscribe", { method: "POST", body: JSON.stringify(s),
                 headers: { "Content-Type": "application/json" } });
-            }).then(function (r) { box.textContent = r.ok ? "Alerts on." : "Could not turn alerts on."; });
+            }).then(function (r) {
+              box.textContent = r.ok ? "Alerts on for this phone." : "Could not turn alerts on.";
+              if (r.ok && /\/settings/.test(location.pathname)) location.reload();
+            });
         });
       });
     });
