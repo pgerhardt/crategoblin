@@ -9,9 +9,9 @@ struct SeenCover {
     let t: Double
     let sharpness: Double
     let jpeg: Data
-    /// a second view of the same cover, framed differently, kept in case the box asks
-    /// (the first one may have the cover cut off)
-    var spare: Data?
+    /// more views of the same cover, spread over the time it was in view, in sending order,
+    /// kept in case the box asks (the first may have the cover or title cut off)
+    var spares: [Data] = []
 }
 
 /// A frame kept while its cover is in view.
@@ -66,7 +66,11 @@ final class CameraController: NSObject, ObservableObject {
     private var seq = 0
     /// frame index -> the sharpest frames of the cover still open
     private var candidates: [Int: Candidate] = [:]
-    private let keep = 6
+    /// frames kept per open cover: the sharpest in each `slot` seconds, at most this many
+    private let keep = 12
+    private let slot = 0.3
+    /// extra views handed over per cover (the box's hello can change it)
+    var spareCount = 4
 
     // MARK: setup
 
@@ -293,22 +297,61 @@ final class CameraController: NSObject, ObservableObject {
         let i = index
         index += 1
         let done = segmenter.add(AnalysedFrame(index: i, t: t, signature: sig, sharpness: sharp))
-        // keep this frame's picture if it is among the sharpest of the run it is in
+        // Keep this frame's picture if it is the sharpest yet in its time slot of the run it
+        // is in: frames spread over the time the cover is in view, not six neighbours.
         let run = segmenter.runIndexes
         let kept = candidates.filter { run.contains($0.key) }
-        if kept.count < keep || sharp > (kept.values.map(\.sharp).min() ?? 0),
+        let mySlot = Int(t / slot)
+        let rival = kept.first { Int($0.value.t / slot) == mySlot }
+        let better = rival.map { sharp > $0.value.sharp } ?? true
+        if better, kept.count < keep || rival != nil
+            || sharp > (kept.values.map(\.sharp).min() ?? 0),
            let jpeg = analyzer.jpeg(buffer) {
+            if let r = rival { candidates[r.key] = nil }
             candidates[i] = Candidate(sharp: sharp, jpeg: jpeg, signature: sig, t: t)
         }
         if let s = done { hand(s) }
-        // forget pictures of covers reported, and all but the sharpest of each open set
+        // forget pictures of covers reported; keep one per slot and at most `keep` per set
         for set in [segmenter.groupIndexes, segmenter.runIndexes] {
+            var bySlot: [Int: (Int, Double)] = [:]
+            for (k, c) in candidates where set.contains(k) {
+                let s = Int(c.t / slot)
+                if let have = bySlot[s], have.1 >= c.sharp { candidates[k] = nil; continue }
+                if let have = bySlot[s] { candidates[have.0] = nil }
+                bySlot[s] = (k, c.sharp)
+            }
             let mine = candidates.filter { set.contains($0.key) }
                 .sorted { $0.value.sharp > $1.value.sharp }
             for (k, _) in mine.dropFirst(keep) { candidates[k] = nil }
         }
         let open = segmenter.groupIndexes.union(segmenter.runIndexes)
         candidates = candidates.filter { open.contains($0.key) }
+    }
+
+    /// Up to `spareCount` other views: the cover's time in view split into that many
+    /// slices, the sharpest frame of each (at least 0.3 s from the sent one and half as
+    /// sharp). Sent in this order: the most differently framed first (a cover cut off in one
+    /// frame is often whole in another), then the sharpest.
+    private func spares(_ all: Dictionary<Int, Candidate>.Values, besides picked: Candidate)
+        -> [Data] {
+        let pool = all.filter { abs($0.t - picked.t) >= 0.3 && $0.sharp >= picked.sharp * 0.5 }
+        guard spareCount > 0, let t0 = pool.map(\.t).min(), let t1 = pool.map(\.t).max() else {
+            return []
+        }
+        let width = max((t1 - t0) / Double(spareCount), 0.001)
+        var chosen: [Candidate] = []
+        for k in 0..<spareCount {
+            let lo = t0 + Double(k) * width
+            let hi = k == spareCount - 1 ? t1 + 1 : lo + width
+            if let best = pool.filter({ $0.t >= lo && $0.t < hi }).max(by: { $0.sharp < $1.sharp }) {
+                chosen.append(best)
+            }
+        }
+        guard let first = chosen.max(by: { Self.distance($0.signature, picked.signature)
+                                           < Self.distance($1.signature, picked.signature) })
+        else { return [] }
+        let rest = chosen.filter { $0.t != first.t }.sorted { $0.sharp > $1.sharp }
+        return ([first] + rest).map(\.jpeg)
     }
 
     private static func distance(_ a: [Float], _ b: [Float]) -> Float {
@@ -320,14 +363,8 @@ final class CameraController: NSObject, ObservableObject {
         let mine = candidates.filter { (s.firstIndex...s.lastIndex).contains($0.key) }
         let pick = candidates[s.bestIndex] ?? mine.max { $0.value.sharp < $1.value.sharp }?.value
         guard let picked = pick else { return }
-        // The spare: at least 0.3 s away from the pick, reasonably sharp, and framed most
-        // differently from it (a cover cut off in one frame is often whole in another).
-        let spare = mine.values
-            .filter { abs($0.t - picked.t) >= 0.3 && $0.sharp >= picked.sharp * 0.5 }
-            .max { Self.distance($0.signature, picked.signature)
-                    < Self.distance($1.signature, picked.signature) }
         let cover = SeenCover(seq: seq, t: s.tBest, sharpness: picked.sharp, jpeg: picked.jpeg,
-                              spare: spare?.jpeg)
+                              spares: spares(mine.values, besides: picked))
         seq += 1
         DispatchQueue.main.async { self.covers += 1 }
         onCover?(cover)
