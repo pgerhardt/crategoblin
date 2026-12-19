@@ -278,3 +278,17 @@ def test_editions_with_one_name_are_told_apart_in_the_headline():
            {"id": "2", "name": "1959 Wing", "choice": "1959 Canada mono", "sold": 5.0}]
     assert upside.short_names({"editions": eds}) == ["1959 US mono", "1959 Canada mono"]
     assert upside.short_names({"editions": EDITIONS}) == ["original", "reissue"]
+
+
+def test_a_pressing_picked_stays_shown_when_pricing_again_closed_the_check():
+    """White Nights (IMG_5962 1:00): pmg picked release 1453798; pricing the crate again
+    closed its check, so no edition of the row was that release any more."""
+    row = {"t": 60.5, "kind": "master", "id": 101259, "check_pressing": False, "editions": [],
+           "pressing_ids": [], "value": 0.31, "source": "lowest asking price"}
+    r = dict(row)
+    recs = upside.rule([r], {"60.5": "1453798"}, lambda r: f"{r['t']:.1f}", None)
+    assert recs[0]["pressing_ruled"] == "1453798" and recs[0]["pressing_ids"] == ["1453798"]
+    assert upside.unshown(recs, {"60.5": "1453798"}, lambda r: f"{r['t']:.1f}") == []
+    held = dict(row)
+    upside.rule([held], {"60.5": "hold"}, lambda r: f"{r['t']:.1f}", None)
+    assert "pressing_ruled" not in held
