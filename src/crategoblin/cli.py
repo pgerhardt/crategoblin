@@ -507,6 +507,10 @@ def cmd_rank(args: argparse.Namespace) -> int:
             print(rank.line(i, p, args.details))
     (run / "ranked.json").write_text(json.dumps([p.__dict__ for p in out], indent=1))
     (run / "ranked.partial.json").unlink(missing_ok=True)
+    try:  # the guided pressing check of each Check pressing row (price/guide.py)
+        _guides(run, [p.__dict__ for p in out], client, cfg)
+    except Exception as e:  # noqa: BLE001 - a guide never stops a crate's pricing
+        print(f"guides: {e}", flush=True)
     try:  # Discogs requests this crate has cost, every pricing run added up (accounts.usage)
         used = json.loads((run / "usage.json").read_text())
     except (OSError, ValueError):
@@ -1129,6 +1133,56 @@ def _details(cfg: dict):
     return details.open_local(cfg, ROOT)
 
 
+def _guides(run: Path, rows: list[dict], client, cfg: dict) -> int:
+    """run/guides.json: the guided check of each open Check pressing row (price/guide.py),
+    from cached Discogs data and the dump's release details. How many rows have one."""
+    from crategoblin.price import formats, guide, pressing
+    from crategoblin.price.rank import _versions
+
+    pc = cfg.get("pressing") or {}
+    if not pc.get("guide", True):
+        return 0
+    if getattr(client, "local", None) is None:
+        client.local = _details(cfg)
+    release = (client.local.release if client.local is not None else (lambda _id: None))
+    got = {}
+    for r in rows:
+        if not r.get("check_pressing") or r.get("kind") != "master":
+            continue
+        try:
+            vs = _versions(client, r["id"])
+        except Exception as e:  # noqa: BLE001 - no versions list, no guide
+            print(f"guide: no versions for master {r['id']}: {e}", flush=True)
+            continue
+        ps = pressing.vinyl(vs, formats.for_versions(vs, pc.get("formats")))
+
+        def value(q):  # a twin's sold-based figure: one free Discogs read, cached
+            pressing.sold(client, q, pc)
+            return q.sold
+
+        g = guide.for_row(r, ps, release, pc, ROOT, value)
+        if g is not None:
+            got[f"{float(r['t']):.1f}"] = g
+    tmp = run / (guide.RUN_FILE + ".tmp")
+    tmp.write_text(json.dumps(got, indent=1))
+    tmp.replace(run / guide.RUN_FILE)
+    return len(got)
+
+
+def cmd_guides(args: argparse.Namespace) -> int:
+    """Guided pressing checks for finished runs (cached data; no ranking again)."""
+    from crategoblin.price import discogs
+
+    cfg = config.load()
+    client = discogs.Client(cfg["discogs"], ROOT / cfg["discogs"]["cache_dir"])
+    client.local = _details(cfg)
+    for d in args.run_dir:
+        run = Path(d)
+        rows = json.loads((run / "ranked.json").read_text())
+        print(f"{run}: {_guides(run, rows, client, cfg)} guides", flush=True)
+    return 0
+
+
 def cmd_details_build(args: argparse.Namespace) -> int:
     """The release-details side table from the Discogs releases dump (identify/details.py)."""
     from crategoblin.identify import catalog, details
@@ -1683,6 +1737,9 @@ def main(argv: list[str] | None = None) -> int:
     rf.add_argument("--budget", type=int, default=0, help="most requests this run")
     rf.add_argument("--force", action="store_true", help="run even with [refresh] off")
     rf.set_defaults(fn=cmd_refresh)
+    gu = sub.add_parser("guides", help="guided pressing checks for finished runs (cached data)")
+    gu.add_argument("run_dir", nargs="+")
+    gu.set_defaults(fn=cmd_guides)
     kc = sub.add_parser("keycheck", help="pmg's answers in the answer keys are in the app")
     kc.set_defaults(fn=cmd_keycheck)
     ru = sub.add_parser("rule", help="enter an answer pmg gave in chat, through the app")
