@@ -507,10 +507,6 @@ def cmd_rank(args: argparse.Namespace) -> int:
             print(rank.line(i, p, args.details))
     (run / "ranked.json").write_text(json.dumps([p.__dict__ for p in out], indent=1))
     (run / "ranked.partial.json").unlink(missing_ok=True)
-    try:  # the guided pressing check of each Check pressing row (price/guide.py)
-        _guides(run, [p.__dict__ for p in out], client, cfg)
-    except Exception as e:  # noqa: BLE001 - a guide never stops a crate's pricing
-        print(f"guides: {e}", flush=True)
     try:  # Discogs requests this crate has cost, every pricing run added up (accounts.usage)
         used = json.loads((run / "usage.json").read_text())
     except (OSError, ValueError):
@@ -1134,8 +1130,9 @@ def _details(cfg: dict):
 
 
 def _guides(run: Path, rows: list[dict], client, cfg: dict) -> int:
-    """run/guides.json: the guided check of each open Check pressing row (price/guide.py),
-    from cached Discogs data and the dump's release details. How many rows have one."""
+    """run/guides.json: the guided check of each open Check pressing row, and the one on
+    demand of each other album with a dearer pressing (price/guide.py), from cached Discogs
+    data and the dump's release details. How many rows have one."""
     from crategoblin.price import formats, guide, pressing
     from crategoblin.price.rank import _versions
 
@@ -1145,9 +1142,15 @@ def _guides(run: Path, rows: list[dict], client, cfg: dict) -> int:
     if getattr(client, "local", None) is None:
         client.local = _details(cfg)
     release = (client.local.release if client.local is not None else (lambda _id: None))
+    try:
+        found = json.loads((run / "variants.json").read_text())
+    except (OSError, ValueError):
+        found = {}
     got = {}
     for r in rows:
-        if not r.get("check_pressing") or r.get("kind") != "master":
+        key = f"{float(r['t']):.1f}"
+        if (r.get("kind") != "master" or r.get("check")
+                or not guide.editions_of(r, found.get(key)).get("up")):
             continue
         try:
             vs = _versions(client, r["id"])
@@ -1160,9 +1163,9 @@ def _guides(run: Path, rows: list[dict], client, cfg: dict) -> int:
             pressing.sold(client, q, pc)
             return q.sold
 
-        g = guide.for_row(r, ps, release, pc, ROOT, value)
+        g = guide.for_row(r, ps, release, pc, ROOT, value, found.get(key))
         if g is not None:
-            got[f"{float(r['t']):.1f}"] = g
+            got[key] = g
     tmp = run / (guide.RUN_FILE + ".tmp")
     tmp.write_text(json.dumps(got, indent=1))
     tmp.replace(run / guide.RUN_FILE)
@@ -1178,8 +1181,11 @@ def cmd_guides(args: argparse.Namespace) -> int:
     client.local = _details(cfg)
     for d in args.run_dir:
         run = Path(d)
-        rows = json.loads((run / "ranked.json").read_text())
-        print(f"{run}: {_guides(run, rows, client, cfg)} guides", flush=True)
+        try:  # a guide never fails a crate
+            rows = json.loads((run / "ranked.json").read_text())
+            print(f"{run}: {_guides(run, rows, client, cfg)} guides", flush=True)
+        except Exception as e:  # noqa: BLE001
+            print(f"{run}: no guides: {e}", flush=True)
     return 0
 
 

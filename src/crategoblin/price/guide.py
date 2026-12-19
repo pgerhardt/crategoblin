@@ -26,7 +26,7 @@ from pathlib import Path
 
 from crategoblin.price.pressing import Pressing, _alnum, long_shot
 
-VERSION = 2
+VERSION = 3
 
 # (key, cost, question, where to look). Cheapest first: what is on the jacket front, then the
 # back and spine, then the record itself (pull it half out), then the runout (light needed).
@@ -284,11 +284,30 @@ def display(e: dict) -> str:
     return f"{name} ({tell})" if tell and tell not in name else name or tell
 
 
+def editions_of(r: dict, variant: dict | None) -> dict[str, dict]:
+    """The two editions a guide tells apart, by role: an open Check pressing row's own; else,
+    for the guide on demand, the dearest notable pressing of the album the crate's variants
+    found (run/variants.json; a promo only when nothing else is dearer than the common copy)."""
+    if r.get("check_pressing") and r.get("editions"):
+        return {e.get("role"): e for e in r["editions"]}
+    opts = [o for o in (variant or {}).get("options") or []
+            if str((variant or {}).get("id")) == str(r.get("id")) and o.get("editions")]
+    if not opts:
+        return {}
+    plain = [o for o in opts if not o.get("kind")]
+    o = max(plain or opts, key=lambda o: o.get("value") or 0)
+    return {e.get("role"): e for e in o["editions"]}
+
+
 def for_row(r: dict, pressings: list[Pressing], release, cfg: dict, root: Path,
-            value=None) -> dict | None:
-    """The guide of one Check pressing row, from the album's cache when built before."""
-    eds = {e.get("role"): e for e in r.get("editions") or []}
-    if not r.get("check_pressing") or "up" not in eds or r.get("kind") != "master":
+            value=None, variant: dict | None = None) -> dict | None:
+    """The guide of one row, from the album's cache when built before: an open Check pressing
+    row's, or (with `variant`) the one on demand. A guide with no tree says no check at the
+    bin tells the two apart in Discogs' data; None when there is nothing to tell apart."""
+    if r.get("kind") != "master" or r.get("check") or r.get("renamed"):
+        return None
+    eds = editions_of(r, variant)
+    if "up" not in eds:
         return None
     up_id = str(eds["up"]["id"])
     hit = load(root, r["id"], up_id)
@@ -300,15 +319,21 @@ def for_row(r: dict, pressings: list[Pressing], release, cfg: dict, root: Path,
     if up is None:
         return None
     up.sold = eds["up"].get("sold")
-    g = build(pressings, up, common, release, cfg, display(eds["up"]),
-              display(eds["common"]) if "common" in eds else "", value)
-    if g is not None:
-        save(root, r["id"], up_id, g)
+    up_name = display(eds["up"])
+    common_name = display(eds["common"]) if "common" in eds else ""
+    g = build(pressings, up, common, release, cfg, up_name, common_name, value) or {
+        "version": VERSION, "up": up_id, "common": common_id, "tree": None}
+    g.update(up_name=up_name, common_name=common_name,
+             up_price=eds["up"].get("sold"), common_price=(eds.get("common") or {}).get("sold"))
+    save(root, r["id"], up_id, g)
     return g
 
 
-def attach(run: Path, recs: list[dict], on: bool) -> None:
-    """r["guide"]: the tree for each open Check pressing row that has one (run/guides.json)."""
+def attach(run: Path, recs: list[dict], on: bool, tells: dict | None = None) -> None:
+    """r["guide"]: the guide of each open Check pressing row whose sought-after edition it
+    is (run/guides.json), shown in its place; r["guide_any"]: the guide on demand of any
+    other row of an album with a dearer pressing, behind a quiet link. `tells`: the owner's
+    own tells, by master id (tells_for), shown in both."""
     if not on:
         return
     try:
@@ -317,9 +342,58 @@ def attach(run: Path, recs: list[dict], on: bool) -> None:
         return
     for r in recs:
         g = got.get(f"{float(r['t']):.1f}")
-        if g and r.get("check_pressing") and str(g.get("up")) in {
-                str(e.get("id")) for e in r.get("editions") or [] if e.get("role") == "up"}:
-            r["guide"] = g["tree"]
+        if not g or r.get("kind") != "master" or r.get("check") or r.get("renamed"):
+            continue
+        up_ids = {str(e.get("id")) for e in r.get("editions") or [] if e.get("role") == "up"}
+        own = (tells or {}).get(str(r.get("id"))) or []
+        view = {"tree": g.get("tree"), "up": str(g.get("up")), "common": str(g.get("common") or ""),
+                "up_name": g.get("up_name") or "", "common_name": g.get("common_name") or "",
+                "up_price": g.get("up_price"), "common_price": g.get("common_price"),
+                "tells": [t["text"] for t in own]}
+        if r.get("check_pressing") and str(g.get("up")) in up_ids:
+            if g.get("tree"):
+                r["guide"] = view
+        elif not r.get("check_pressing"):
+            r["guide_any"] = view
+
+
+TELLS = "tells.json"  # data/guides/tells.json: {master id: [{text, who, at}]}, who = a hash
+
+
+def _who(owner: str) -> str:
+    import hashlib
+
+    return hashlib.sha256(owner.encode()).hexdigest()[:16]
+
+
+def tells_for(root: Path, owner: str) -> dict[str, list[dict]]:
+    """An owner's own tells by master id: what they look at to tell an album's pressings apart."""
+    try:
+        got = json.loads((root / "data" / "guides" / TELLS).read_text())
+    except (OSError, ValueError):
+        return {}
+    me = _who(owner)
+    return {m: [t for t in ts if t.get("who") == me] for m, ts in got.items()
+            if any(t.get("who") == me for t in ts)}
+
+
+def add_tell(root: Path, owner: str, master_id, text: str, at: float) -> list[dict]:
+    """Keep one more tell of the owner's for an album (the same text once); theirs, after."""
+    f = root / "data" / "guides" / TELLS
+    try:
+        got = json.loads(f.read_text())
+    except (OSError, ValueError):
+        got = {}
+    text = " ".join(text.split())[:300]
+    ts = got.setdefault(str(master_id), [])
+    me = _who(owner)
+    if text and not any(t.get("who") == me and t["text"] == text for t in ts):
+        ts.append({"text": text, "who": me, "at": at})
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps(got, indent=1))
+    tmp.replace(f)
+    return [t for t in ts if t.get("who") == me]
 
 
 def path(root: Path, master_id, up_id) -> Path:
@@ -331,7 +405,7 @@ def load(root: Path, master_id, up_id) -> dict | None:
         g = json.loads(path(root, master_id, up_id).read_text())
     except (OSError, ValueError):
         return None
-    return g if g.get("version") == VERSION and g.get("tree") else None
+    return g if g.get("version") == VERSION and "up_name" in g else None
 
 
 def save(root: Path, master_id, up_id, g: dict) -> None:

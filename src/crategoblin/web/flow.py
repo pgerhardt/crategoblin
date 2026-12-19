@@ -63,7 +63,7 @@ def best_note(r: dict | None) -> str:
     return ", ".join(said)
 # share of the bar each stage fills (the rest of the time is mostly these)
 STAGES = {"Finding records": (0, 30), "Naming them": (30, 70), "Pricing": (70, 95),
-          "Cover pictures": (95, 97), "Keepers": (97, 98), "Notable pressings": (98, 98),
+          "Cover pictures": (95, 97), "Keepers": (97, 98), "Notable pressings": (98, 98), "Pressing guides": (98, 98),
           "Cover art": (98, 99), "Stills": (99, 100)}
 OF = re.compile(r"(\d+) of (\d+)")
 FILTERS = {"flip": W["flip"], "pressing": W["check_pressing"], "quest": W["wantlist"],

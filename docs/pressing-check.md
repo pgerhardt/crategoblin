@@ -99,3 +99,15 @@ Porter Song Book at the catalog number, then the runout (MG V-4001-2 has five pr
 The Diamonds at label, country, catalog number and the disc's label colour (blue: almost surely
 the $30 US mono, as pmg read on 2026-12-15); Ry Cooder and This Is Clarence Carter come down to
 the runout. Undo: [web] pressing_guide = false.
+
+### On demand, and your own tells (2026-12-19)
+
+The coordinator, 2026-12-19: no record was waiting on a pressing check, so the guide could not
+be seen. Now any album the crate's notable-pressings step found a dearer pressing for gets a
+quiet "Check which pressing it is" on its sheet (r.guide_any): the same guide, telling the
+dearest plain pressing (a promo only when nothing else is dearer) from its common copy, marking
+by release id. When nothing in Discogs' data tells them apart it says so plainly. Either way
+the owner can keep their own tell for the album (data/guides/tells.json, per album, keyed by a
+hash of the owner, never the name): pmg's blue Verve label tip for Cruising With Ruben & The
+Jets (Dec 17) is the first. Guides are built by a worker stage after Notable pressings
+("Pressing guides", `cg guides`), no longer at pricing time.

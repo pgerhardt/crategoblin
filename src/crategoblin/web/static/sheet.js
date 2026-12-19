@@ -64,9 +64,37 @@
     return e;
   }
   function guide(g) {
-    var tree, trail = [];
-    try { tree = JSON.parse(g.dataset.guide); } catch (e) { return; }
+    var view, tree, trail = [], any = !!g.dataset.any;
+    try { view = JSON.parse(g.dataset.guide); } catch (e) { return; }
+    tree = view.tree;
+    var tells = view.tells || [];
     var sh = g.closest(".sh");
+    function money(x) { return x == null ? "" : " ($" + Number(x).toFixed(2) + ")"; }
+    function tellBox() {  // the owner's own tells for this album, and one more
+      var box = el("div", "gd-tells");
+      if (tells.length) {
+        box.appendChild(el("p", "quiet", "Your tell" + (tells.length > 1 ? "s" : "") + " for this album:"));
+        var ul = el("ul");
+        tells.forEach(function (t) { ul.appendChild(el("li", "", t)); });
+        box.appendChild(ul);
+      }
+      var row = el("div", "gd-type");
+      var i = el("input");
+      i.type = "text"; i.autocomplete = "off"; i.maxLength = 300;
+      i.placeholder = "Your own tell: what you look at";
+      i.setAttribute("aria-label", "Your own tell for this album");
+      row.appendChild(i);
+      row.appendChild(btn("Save tell", "ghost", function () {
+        var text = i.value.trim();
+        if (!text) return;
+        fetch(g.dataset.tell, { method: "POST", credentials: "same-origin",
+          body: new URLSearchParams({ rkey: sh.dataset.rkey, text: text }) })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) { if (d) { tells = d.tells; draw(); } });
+      }));
+      box.appendChild(row);
+      return box;
+    }
     function btn(label, cls, fn) {
       var b = el("button", cls, label);
       b.type = "button";
@@ -78,8 +106,9 @@
     function ending(end, say) {
       var box = el("div", "gd-end");
       box.appendChild(el("p", "gd-say", say));
-      var val = { up: "up", common: "common", hold: "held" }[end];
+      var val = { up: view.up, common: view.common, hold: "held" }[end];
       var words = { up: "Yes, mark it this pressing", common: "Mark it the common copy", hold: "Hold it to check later" }[end];
+      if (!val || (any && end === "hold")) return box;  // on demand: no hold on a settled row
       var f = el("form", "sh-mark");
       f.method = "post";
       f.action = g.dataset.action;
@@ -110,13 +139,23 @@
       g.textContent = "";
       var at = trail.length ? trail[trail.length - 1].node : null;
       if (!at) {
-        g.appendChild(btn("Check which pressing it is, step by step", "gd-start", function () { go(tree, ""); }));
+        if (!tree) {
+          g.appendChild(el("p", "gd-say", "Nothing in Discogs' data tells the " + view.up_name + money(view.up_price)
+            + " from the " + (view.common_name || "common copies") + money(view.common_price)
+            + " at the bin: no label, number, country, colour or runout differs."));
+        } else {
+          g.appendChild(el("p", "quiet", "Tells the " + view.up_name + money(view.up_price) + " from the "
+            + (view.common_name || "common copies") + money(view.common_price) + "."));
+          g.appendChild(btn(any ? "Start" : "Check which pressing it is, step by step", "gd-start", function () { go(tree, ""); }));
+        }
+        g.appendChild(tellBox());
         return;
       }
       var said = trail.filter(function (s) { return s.said; }).map(function (s) { return s.said; });
       if (said.length) g.appendChild(el("p", "gd-trail quiet", said.join(" · ")));
       if (at.end) {
         g.appendChild(ending(at.end, at.say));
+        g.appendChild(tellBox());
       } else {
         g.appendChild(el("p", "gd-q", at.q));
         g.appendChild(el("p", "gd-where quiet", at.where));
