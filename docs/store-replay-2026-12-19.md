@@ -25,3 +25,18 @@ while no crate is being filmed and no still waits.
 
 **Still slower than Dec 16** in the slowest tenth (104 s against 64 s), crates 3 and 4 above all
 (crate 3: 231 s against 50 s). Next to look at.
+
+## Later the same night
+
+- **Run-to-run spread is wide.** The live code replayed twice on a quiet box: 23 / 25 s typical,
+  104 / 129 s slowest tenth, 83 / 75 % within a minute, 30 / 31 % unsure at one minute. Two
+  replays tried after it (unsure covers checked before full prices; five pricers) were slower,
+  but leftover naming workers of the stopped replays were still running beside them, so they
+  are not counted either way. look_unsure stays off. From now on: no replay starts until the
+  last one's workers are gone, and never beside the nightly refresh.
+- **The 132 unsure at one minute (quiet-box run), by what settles them later:** the full video
+  95 (more frames read the title or another album: 53 the same name made sure, 42 another
+  name), the crate's own closing steps 35 (cover check 3, the rest late prices and joins),
+  nothing 2. The step that matters is frames: one still and one spare per record is not
+  enough for covers whose title is small or cut off. Next: the phone sends a third frame (it
+  keeps the six sharpest) for rows unsure for "no title read" or "name only".
