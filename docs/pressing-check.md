@@ -72,3 +72,30 @@ Pressings confirmed by a cover or label read still confirm as today.
   check's guesses.
 - Open, unchanged: the scarce original's own reissue is never priced as its comparison base
   (only the album's common copies are).
+
+## Stage 2: guided checks (2026-12-19)
+
+pmg, 2026-12-19: "please just keep working through the queue" (the queue's first item).
+Tap and type only, no photos. On an open Check pressing row the sheet offers "Check which
+pressing it is, step by step" (price/guide.py, [pressing] guide_*, [web] pressing_guide):
+
+- The pool: the album's vinyl pressings a home-country bin holds (no promos, test pressings,
+  other countries), plus the two editions shown. The sought-after edition is the upside
+  pressing and its twins (same label, catalog number and country, within 2 years) whose own
+  sold-based figure is at least half of it; a twin without one is not counted.
+- Checks, cheapest first: label name on the cover, Mono/Stereo, catalog number (spine or back,
+  typed or tapped), where it was made, a barcode, the label colour on the disc, the vinyl
+  colour, the runout (typed, matched to the runouts Discogs records). Each step asks the check
+  that settles the most copies owned per unit of effort; "Can't see it" skips to the next.
+- It ends as soon as no sought-after pressing remains, or all that remain are it (or 90% of
+  the copies owned that look the same, "almost surely"), or nothing visible tells them apart
+  (Hold). The end confirms through the same pressing mark as the edition buttons.
+- Built when a crate is priced, and by `cg guides RUN...` for finished crates; cached per
+  album and sought-after edition in data/guides/.
+
+On the 7 open rows of 2026-12-19: Logos ends at the cover's label (Audio House); The In Crowd
+at the label then the catalog number (Chess CRL 4511); Petra at the label (A&M); Ella's Cole
+Porter Song Book at the catalog number, then the runout (MG V-4001-2 has five priced twins);
+The Diamonds at label, country, catalog number and the disc's label colour (blue: almost surely
+the $30 US mono, as pmg read on 2026-12-15); Ry Cooder and This Is Clarence Carter come down to
+the runout. Undo: [web] pressing_guide = false.

@@ -507,6 +507,7 @@ require_access = false
 lan_listen = []             # extra listeners for the home network or VPN, e.g. ["192.168.4.18"]:
                             # no Access there, private sources only, as the box's one person
 lan_port = 8797
+pressing_guide = true       # Check pressing rows: guided checks, one at a time (price/guide.py)
 hole_words = true           # 45s: a name or guess read only inside the centre hole is the record under it (web/hole.py)
 hole_seconds = 8.0          # ... and a later row this near with that name is that record, seen early
 again45_rows = true         # 45s: an unsure row beside a sure one of that title (or kept from an earlier reading, same moment) is that record seen again (web/again45.py)
@@ -1072,6 +1073,13 @@ cache_days = 7
 retry_minutes = 60         # refused (seller settings not filled): asked again after this
 
 [pressing]  # "Check pressing": a dearer pressing of the album could be the one in the crate
+guide = true                # build the guided check of each Check pressing row (price/guide.py)
+guide_depth = 4             # at most this many checks on any path
+guide_min_gain = 0.05       # a check must settle at least this share of copies owned to be asked
+guide_options = 6           # answers shown as buttons (the rest: "Something else")
+guide_same_years = 2        # the sought-after edition: its label, catalog number and country, pressed within this many years
+guide_up_share = 0.5        # ... and, beside the one priced, only those whose own sold-based figure is at least this share of it
+guide_sure_share = 0.9      # "almost surely" when this share of copies that look the same are (or are not) it
 enabled = true
 min_upside = 15.0      # a pressing asking this much more than the common copy is worth a look
 want_ratio = 0.3       # pressings priced as possible upsides: collectors' wants per owner ...

@@ -198,6 +198,7 @@ class Flow:
         self.nameless_on = bool(self.web.get("nameless_rows"))  # no name on the picture: not unsure
         self.walls_on = bool(self.web.get("wall_rows"))
         self.hole_on = bool(self.web.get("hole_words"))
+        self.guide_on = bool(self.web.get("pressing_guide"))  # guided pressing checks on the sheet
         self.again45_on = bool(self.web.get("again45_rows"))
         self.again45_seconds = float(self.web.get("again45_seconds", 6.0))  # 45s: what the centre hole shows
         self.hole_seconds = float(self.web.get("hole_seconds", 8.0))  # no record in the picture: not listed

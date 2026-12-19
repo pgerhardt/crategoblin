@@ -38,6 +38,7 @@
   <table class="sh-eds"><thead><tr><th>Pressing</th><th>Sold-based ({{ r.editions[0].grade }})</th><th>For sale</th><th>Want</th></tr></thead><tbody>
   {% for e in r.editions %}<tr><td>{{ e.name }}<br><span class="quiet">{{ e.label }} {{ e.catno }}{% if e.country %} · {{ e.country }}{% endif %}</span></td><td>{{ e.sold|money if e.sold is not none else "—" }}</td><td>{% if e.for_sale %}{{ e.for_sale }} from {{ e.ask|money }} asking{% else %}none{% endif %}</td><td>{{ "{:,}".format(e.want or 0) }}</td></tr>{% endfor %}
   </tbody></table>
+  {% if r.guide %}<div class="sh-guide" data-guide='{{ r.guide|tojson }}' data-action="/jobs/{{ job.id }}/mark"></div>{% endif %}
   <div class="sh-pressing" role="group" aria-label="Which pressing"><span class="quiet">Which is yours?</span>
     {% for val, label in pressing_choices(r) %}{% if not (val == "held" and r.held) %}{{ mark_btn("pressing", val, label, "ghost" if val == "hold" else "") }}{% endif %}{% endfor %}{% if r.held %}{{ mark_btn("pressing", "", "Unhold", "ghost") }}{% endif %}</div>
   {% elif r.pressing_ruled %}<div class="sh-pressing">{{ mark_btn("pressing", "", "Undo pressing choice", "ghost") }}</div>{% endif %}

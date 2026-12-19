@@ -21,7 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from crategoblin.identify import added, dividers, labelcheck, onlabel, storenote
-from crategoblin.price import art, gems, keeper
+from crategoblin.price import art, gems, guide, keeper
 from crategoblin.price import wanted as most_wanted
 from crategoblin.web import copyfact, market, place, review, untitled, upside, verdicts
 from crategoblin.web.fixes import Fixes
@@ -634,6 +634,7 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         recs = market.annotate(flow.rule(request.state.user, job, fixes.apply(
             recs, store.reviewed(request.state.user, job.id), rkey, job.kind or "lp")), thin_n)
         upside.annotate(recs, flow.pcfg, flow.tiers, flow.min_tier)  # the pressing state
+        guide.attach(f.parent, recs, flow.guide_on)  # its guided check, while still open
         labelcheck.annotate(f.parent, recs, job.kind == "45" and labels_on)
         dividers.annotate(f.parent, recs, flow.dividers_on)
         untitled.annotate(f.parent, recs, flow.nameless_on)

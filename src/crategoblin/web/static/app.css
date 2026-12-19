@@ -544,6 +544,20 @@ body.sheet-open { overflow: hidden; }
 /* the pressing check: no headline price until the pressing is known */
 .price.pcheck { color: #c06a00; font-weight: 600; }
 .price.unknown { color: var(--muted, #888); font-weight: 400; }
+.sh-guide { margin: 6px 0 10px; }
+.sh-guide button { min-height: 44px; border-radius: 12px; border: 1px solid var(--fg); background: none; color: var(--fg); font-weight: 600; font-size: 15px; padding: 6px 12px; }
+.sh-guide button.ghost { border-color: var(--line); font-weight: 500; }
+.sh-guide .gd-start { width: 100%; }
+.gd-q { font-weight: 600; margin: 6px 0 0; }
+.gd-where { margin: 0 0 6px; font-size: 13px; }
+.gd-opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.gd-opts button { flex: 1 1 40%; overflow-wrap: anywhere; white-space: normal; }
+.gd-type { display: flex; gap: 8px; margin-top: 8px; }
+.gd-type input { flex: 1; min-width: 0; min-height: 44px; font-size: 16px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: none; color: var(--fg); }
+.gd-end form { margin: 6px 0; }
+.gd-end form button { width: 100%; }
+.gd-say { margin: 6px 0; }
+.gd-back { margin-top: 8px; }
 .sh-opp { color: #c06a00; font-weight: 600; margin: 8px 0 4px; }
 .sh-eds { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 8px; }
 .sh-eds th, .sh-eds td { text-align: left; padding: 4px 6px 4px 0; vertical-align: top; }

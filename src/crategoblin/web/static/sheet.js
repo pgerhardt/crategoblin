@@ -43,6 +43,7 @@
       body.removeAttribute("aria-busy");
       panel.scrollTop = 0;
       if (window.cgLoadRec) window.cgLoadRec(body);
+      body.querySelectorAll(".sh-guide").forEach(guide);
       var sh = body.querySelector(".sh");
       if (sh && window.cgIsIt) window.cgIsIt(sh, function () { return sh.dataset.v === "0"; });
       var q = focus && body.querySelector(".sh-fix [name=correction]");
@@ -53,6 +54,108 @@
       body.removeAttribute("aria-busy");
     });
   }
+  // Guided pressing check (price/guide.py): one check at a time, cheapest first; the end
+  // confirms the pressing through the same mark as the edition buttons.
+  function alnum(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text) e.textContent = text;
+    return e;
+  }
+  function guide(g) {
+    var tree, trail = [];
+    try { tree = JSON.parse(g.dataset.guide); } catch (e) { return; }
+    var sh = g.closest(".sh");
+    function btn(label, cls, fn) {
+      var b = el("button", cls, label);
+      b.type = "button";
+      b.addEventListener("click", fn);
+      return b;
+    }
+    function go(node, said) { trail.push({ node: node, said: said }); draw(); }
+    function back() { trail.pop(); draw(); }
+    function ending(end, say) {
+      var box = el("div", "gd-end");
+      box.appendChild(el("p", "gd-say", say));
+      var val = { up: "up", common: "common", hold: "held" }[end];
+      var words = { up: "Yes, mark it this pressing", common: "Mark it the common copy", hold: "Hold it to check later" }[end];
+      var f = el("form", "sh-mark");
+      f.method = "post";
+      f.action = g.dataset.action;
+      [["rkey", sh.dataset.rkey], ["name", "pressing"], ["value", val]].forEach(function (kv) {
+        var i = el("input");
+        i.type = "hidden"; i.name = kv[0]; i.value = kv[1];
+        f.appendChild(i);
+      });
+      var b = el("button", end === "hold" ? "ghost" : "", words);
+      f.appendChild(b);
+      box.appendChild(f);
+      return box;
+    }
+    function runout(node, typed) {
+      var t = alnum(typed);
+      if (t.length < 4) return null;
+      var hit = node.runouts.filter(function (c) {
+        return c.m.some(function (m) { return m.indexOf(t) >= 0 || (m.length >= 4 && t.indexOf(m) >= 0); });
+      });
+      if (!hit.length) return { end: "common", say: node.ends.none };
+      var all = hit.reduce(function (a, c) { return a + c.w; }, 0);
+      var share = hit.reduce(function (a, c) { return a + (c.up ? c.w : 0); }, 0) / all;
+      var o = share >= 1 ? "up" : share <= 0 ? "common" : share >= node.sure ? "likely" : share <= 1 - node.sure ? "unlikely" : "hold";
+      var end = { up: "up", likely: "up", common: "common", unlikely: "common", hold: "hold" }[o];
+      return { end: end, say: node.ends[o].replace("{n}", String(Math.round(share * 100))) };
+    }
+    function draw() {
+      g.textContent = "";
+      var at = trail.length ? trail[trail.length - 1].node : null;
+      if (!at) {
+        g.appendChild(btn("Check which pressing it is, step by step", "gd-start", function () { go(tree, ""); }));
+        return;
+      }
+      var said = trail.filter(function (s) { return s.said; }).map(function (s) { return s.said; });
+      if (said.length) g.appendChild(el("p", "gd-trail quiet", said.join(" · ")));
+      if (at.end) {
+        g.appendChild(ending(at.end, at.say));
+      } else {
+        g.appendChild(el("p", "gd-q", at.q));
+        g.appendChild(el("p", "gd-where quiet", at.where));
+        var row = el("div", "gd-opts");
+        (at.options || []).forEach(function (o) {
+          row.appendChild(btn(o.label, "", function () { go(o.next, o.label); }));
+        });
+        if (at.more) row.appendChild(btn("Something else", "ghost", function () { go(at.more, "something else"); }));
+        row.appendChild(btn("Can't see it", "ghost", function () { go(at.unsure, ""); }));
+        g.appendChild(row);
+        if (at.typed) {
+          var f = el("div", "gd-type");
+          var i = el("input");
+          i.type = "text"; i.autocomplete = "off"; i.setAttribute("aria-label", at.q);
+          i.placeholder = at.ask === "runout" ? "A few letters or numbers you can read" : "Type what it says";
+          var ok = btn("Check", "", function () {
+            if (at.ask === "runout") {
+              var r = runout(at, i.value);
+              if (r) go(r, "runout " + i.value);
+              return;
+            }
+            var t = alnum(i.value);
+            if (t.length < 3) return;
+            var o = (at.options || []).filter(function (o) {
+              return (o.match || []).some(function (m) { return m.indexOf(t) >= 0 || t.indexOf(m) >= 0; });
+            });
+            if (o.length === 1) go(o[0].next, o[0].label);
+            else if (!o.length) go(at.more || { end: "common", say: "No pressing Discogs lists has that. Priced as the common copies." }, i.value);
+          });
+          f.appendChild(i);
+          f.appendChild(ok);
+          g.appendChild(f);
+        }
+      }
+      g.appendChild(btn("Back", "gd-back ghost", back));
+    }
+    draw();
+  }
+
   // Fix match (fixmatch.js): the record the owner picked, shown at once
   window.cgSheetReload = function (job, rkey, focus) {
     if (!box.hidden) load("/jobs/" + job + "/sheet?t=" + rkey, focus);
