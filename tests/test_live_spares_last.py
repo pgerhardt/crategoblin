@@ -25,6 +25,8 @@ def test_extras_wait_while_a_crate_is_filmed_or_a_still_waits():
 
 
 def test_unsure_rows_are_looked_at_only_when_no_first_price_waits():
+    from pathlib import Path
+
     from crategoblin.web.live import Live
-    src = open(Live.price_step.__code__.co_filename).read()
+    src = Path(Live.price_step.__code__.co_filename).read_text()
     assert "return self._look_later(runner)  # before the spares, after first prices" in src
