@@ -7,10 +7,16 @@ struct StillItem: Codable, Equatable {
     let sharpness: Double
     var text: [String]
     var sent = false
-    // the spare (second view): kept on disk, sent only when the box asks (nil: older items)
+    // Extra views of the cover, kept on disk and sent one at a time (alt 1, 2, ...) each
+    // time the box asks. hasSpare/spareSent: builds that kept one spare.
     var hasSpare: Bool?
     var spareWanted: Bool?
     var spareSent: Bool?
+    var spareCount: Int?
+    var sparesSent: Int?
+
+    var sparesKept: Int { spareCount ?? (hasSpare == true ? 1 : 0) }
+    var sparesDone: Int { sparesSent ?? (spareSent == true ? 1 : 0) }
 }
 
 /// One crate filmed on this phone. Kept on disk (Application Support/crates.json) so a
@@ -60,8 +66,8 @@ final class CrateStore: ObservableObject {
         stillsDir(crate).appendingPathComponent(String(format: "%05d.jpg", seq))
     }
 
-    static func spareFile(_ crate: UUID, _ seq: Int) -> URL {
-        stillsDir(crate).appendingPathComponent(String(format: "%05d-alt1.jpg", seq))
+    static func spareFile(_ crate: UUID, _ seq: Int, alt: Int) -> URL {
+        stillsDir(crate).appendingPathComponent(String(format: "%05d-alt%d.jpg", seq, alt))
     }
 
     static var videosDir: URL {

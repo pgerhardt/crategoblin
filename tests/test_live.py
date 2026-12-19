@@ -1003,3 +1003,66 @@ def test_a_closed_crate_says_which_covers_showed_no_title(tmp_path, monkeypatch)
         said = "1 cover never showed a title we could read"
         assert (said in page) == on and ("untitled" in got) == on
     assert got["untitled"]["line"] == said and got["untitled"]["covers"][0]["t"] == 30.0
+
+
+def test_a_record_still_without_a_title_is_asked_for_its_next_view_only_after_the_last_is_read(tmp_path):
+    app, c, _ = make(tmp_path)
+    live = app.state.live
+    live.spares.on, live.spares.most = True, 3
+    assert c.get("/api/live/hello").json()["spares"] == 3
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    p = Pricer({}, {0: row("Got Rhythm", 1.0, check=True, why=["no title read"])})
+    live.pricers = [p]
+    still(c, job, 0, 1.0)
+    while live.step(lambda j, b: []):
+        pass
+    while live.price_step(p):
+        pass
+    want = lambda: c.get(f"/api/live/crates/{job}").json().get("want", [])
+    assert want() == [{"seq": 0, "why": "title not read"}]
+    assert spare(c, job, 0, 1.2).json()["new"]
+    assert want() == []  # the phone polls every 3 s: never asked again before this one is read
+
+    def reads(title):
+        def run(j, batch):
+            preds = json.loads((batch / "predictions.json").read_text())
+            for e in preds:
+                if title and "b" in e["crop"][9:11]:
+                    e.update(artist="Ry Cooder", title=title, master_id=77, method="vlm", score=100,
+                             ocr_text=f"RY COODER {title}")
+            (batch / "predictions_vlm.json").write_text(json.dumps(preds))
+            return []
+        return run
+    live.confidence = None
+    while live.step(reads("")):  # the first spare read nothing
+        pass
+    assert want() == [{"seq": 0, "why": "title not read"}]
+    assert not spare(c, job, 0, 1.2).json()["new"]  # the same view again is taken once
+    assert spare(c, job, 0, 1.6, alt=2).json()["new"] and want() == []
+    assert spare(c, job, 0, 1.9, alt=4).status_code == 400  # past second_most
+    p.full = {0: row("Get Rhythm", 4.0)}
+    while live.step(reads("Get Rhythm")):
+        pass
+    while live.price_step(p):
+        pass
+    assert want() == []  # settled by its second view
+    assert [r["title"] for r in c.get(f"/api/live/crates/{job}").json()["records"]] == ["Get Rhythm"]
+
+
+def test_the_installed_app_sending_one_view_is_never_asked_again(tmp_path):
+    app, c, _ = make(tmp_path)
+    live = app.state.live
+    live.spares.on = True  # second_most 1, as in config.toml today
+    job = c.post("/api/live/crates", content=b"{}").json()["id"]
+    p = Pricer({}, {0: row("Debut", 1.0, check=True, why=["no title read"])})
+    live.pricers = [p]
+    still(c, job, 0, 1.0)
+    while live.step(lambda j, b: []):
+        pass
+    while live.price_step(p):
+        pass
+    assert spare(c, job, 0, 1.2).json()["new"]
+    while live.step(spare_batches({})):
+        pass
+    assert "want" not in c.get(f"/api/live/crates/{job}").json()
+    assert spare(c, job, 0, 1.6, alt=2).status_code == 400

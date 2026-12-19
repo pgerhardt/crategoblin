@@ -61,6 +61,7 @@ final class LiveSession: NSObject, ObservableObject, CLLocationManagerDelegate {
             camera.analyzer.analysisWidth = h.segment.analysis_width
             camera.analyzer.stillLongSide = h.still.long_side
             camera.analyzer.stillQuality = h.still.quality
+            if let k = h.spares { camera.spareCount = max(0, min(k, 8)) }
             status = "Box ready"
         } catch {
             status = "Box not reached: \(error.localizedDescription)"
@@ -162,14 +163,16 @@ final class LiveSession: NSObject, ObservableObject, CLLocationManagerDelegate {
         let file = CrateStore.stillFile(id, cover.seq)
         do {
             try cover.jpeg.write(to: file, options: .atomic)
-            var spare = false
-            if let s = cover.spare {
-                spare = (try? s.write(to: CrateStore.spareFile(id, cover.seq), options: .atomic)) != nil
+            var spares = 0
+            for (k, data) in cover.spares.enumerated() {  // alt 1, 2, ... in sending order
+                guard (try? data.write(to: CrateStore.spareFile(id, cover.seq, alt: k + 1),
+                                       options: .atomic)) != nil else { break }
+                spares = k + 1
             }
             store.update(id) {
                 var item = StillItem(seq: cover.seq, t: cover.t,
                                      sharpness: cover.sharpness, text: text)
-                item.hasSpare = spare
+                item.spareCount = spares
                 $0.stills.append(item)
             }
         } catch {
@@ -202,8 +205,10 @@ final class LiveSession: NSObject, ObservableObject, CLLocationManagerDelegate {
         let wanted = Set((state.want ?? []).map(\.seq))
         if !wanted.isEmpty {
             store.update(id) { c in
+                // each time the box names a seq again: the next view not yet sent, if any
                 for i in c.stills.indices where wanted.contains(c.stills[i].seq)
-                    && c.stills[i].hasSpare == true && c.stills[i].spareWanted != true {
+                    && c.stills[i].spareWanted != true
+                    && c.stills[i].sparesDone < c.stills[i].sparesKept {
                     c.stills[i].spareWanted = true
                 }
             }

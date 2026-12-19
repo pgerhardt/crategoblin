@@ -6,7 +6,8 @@ online (a service token for the app), or the LAN / Tailscale listener at home.
   POST /api/live/visits/{vid}/end
   POST /api/live/crates                   a new live crate {visit, kind}
   POST /api/live/crates/{id}/stills?seq=&t=&sharp=   one JPEG still (body), once per seq
-  ... &alt=1   a second picture of that record, one the crate's "want" asked for
+  ... &alt=1   a second picture of that record, one the crate's "want" asked for; alt=2, 3...
+               the next views, each when "want" names the record again ([live] second_most)
   POST /api/live/crates/{id}/end?seconds=&stills=   filming stopped; stills = how many in all
   GET  /api/live/crates/{id}              the crate's records so far
   GET  /api/live/crates/{id}/video        bytes of the full video received so far
@@ -99,7 +100,9 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
                 # over Cloudflare a request may carry 100 MB at most
                 "video_piece_max_mb": min(int(max_piece // (1024 * 1024)),
                                           90 if request.state.via_access else 1 << 20),
-                "tiers": cfg.get("tiers", {}), "alert_tier": flow.min_tier}
+                "tiers": cfg.get("tiers", {}), "alert_tier": flow.min_tier,
+                # views of one record the phone keeps and may send (alt=1..spares)
+                "spares": live.spares.most}
 
     @app.post("/api/live/visits")
     async def start_visit(request: Request):
@@ -146,10 +149,12 @@ def routes(app, *, cfg: dict, store, visits, places, flow, worker, live: Live, j
         body = await capped_body(request, max_still)
         if body[:3] != b"\xff\xd8\xff":
             raise HTTPException(415, "JPEG expected")
-        if alt:  # taken whether it is still needed or not: the phone sends it only once
+        if alt:  # taken whether it is still needed or not: the phone sends each once
+            if not 1 <= alt <= live.spares.most:
+                raise HTTPException(400, "alt out of range")
             if len(live.spares.all(job.id)) >= max_stills:
                 raise HTTPException(413, "too many stills in one crate")
-            return {"ok": True, "new": live.spares.add(job, seq, t, sharp, body)}
+            return {"ok": True, "new": live.spares.add(job, seq, t, sharp, body, alt)}
         text: list[str] = []
         raw = request.headers.get("X-CG-Text", "")
         if raw:
