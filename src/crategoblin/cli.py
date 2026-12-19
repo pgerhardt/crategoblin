@@ -1410,6 +1410,9 @@ def cmd_refresh(args: argparse.Namespace) -> int:
                       {**rcfg, **({"budget": args.budget} if args.budget else {})})
     print("refresh: " + " ".join(f"{k}={v}" for k, v in got.items()), flush=True)
     cmd_keycheck(args)  # nightly too: a report in data/web/keycheck.txt on a mismatch
+    day = str(rcfg.get("keyweek_day", "Sun"))
+    if day and time.strftime("%a") == day:  # once a week: every key re-scored (docs/keyweek.md)
+        cmd_keyweek(args)
     return 0
 
 

@@ -320,6 +320,7 @@ stats_from_release = true  # a pressing's price and copies for sale from GET /re
 enabled = true      # on since 2026-12-14 (pmg said yes): user timer crategoblin-refresh, docs/nightly-refresh.md
 budget = 600        # most Discogs requests a night (~11 min at 55 a minute)
 days = 60           # albums from crates finished this recently
+keyweek_day = "Sun" # that night's run also re-scores every answer key (cg keyweek, docs/keyweek.md); "" never
 ahead_days = 1.0    # refresh an answer this close to going stale
 
 [liquidity]  # placeholder "how fast it sells": community wants across pressings per copy for sale

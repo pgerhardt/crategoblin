@@ -148,5 +148,4 @@ Settled by the coordinator's call, not yours; say so to undo:
 14. **Disk below the 60 GB floor** (58 GB free, 2026-12-19; crate videos and photos grew from
     7.7 to 20 GB since Dec 14). May I clear my own scratch working copies (about 11 GB, all
     copies of work already in the project)? Nothing of the app's is touched.
-15. **Weekly answer-key check** (`cg keyweek`): run it once a week by a user timer on the box,
-    like the nightly price refresh? Today it runs by hand.
+15. [withdrawn 2026-12-19: cg keyweek runs from the nightly refresh's Sunday run, no new timer]

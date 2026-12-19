@@ -170,6 +170,8 @@ class Live:
         self._inflight: dict[str, set[int]] = {}   # job -> stills a worker is naming
         self._numbered: dict[str, int] = {}       # job -> last batch number handed out
         self.on_find, self.on_end, self.after = on_find, on_end, after
+        if self.after is not None and hasattr(self.after, "rest"):
+            self.after.busy = self.filming  # extras step aside for a crate being filmed
         self.confidence = cfg.get("confidence") or None
         self.batch_max = int(self.cfg.get("batch_max", 6))
         self.same_seconds = float(self.cfg.get("same_seconds", 4.0))
@@ -350,6 +352,12 @@ class Live:
         return any(self.counts(j.id)[1] or self._state(j.id).get("unpriced")
                    for j in self.jobs())
 
+    def filming(self) -> bool:
+        """A crate is being filmed (not ended), or a still waits for a name or a price: a
+        closed crate's next extras step waits (2026-12-19: a cover check started in a gap
+        between stills ran for minutes beside the next crate's first prices)."""
+        return any(not self.ended(j.id) for j in self.jobs()) or self.busy()
+
     def step(self, runner: BatchRunner | None = None) -> bool:
         """Name one batch of one live crate, or close a crate that is over. False when
         there was nothing to do. Several workers may call this at once: each takes stills
@@ -400,8 +408,8 @@ class Live:
         first pictures cost those 2 to 4 seconds.)"""
         for job, spares in later:
             with self._lock:
-                if any(self._inflight.values()):
-                    return False
+                if any(self._inflight.values()) or self._first_unpriced():
+                    return False  # 2026-12-19: spares never ahead of a first picture's price
                 done = set(self._state(job.id).get("done", []))
                 todo = [s for s in spares if s["seq"] not in done][: self.spares.batch]
                 if not todo:
@@ -417,6 +425,11 @@ class Live:
             return True
         return False
 
+    def _first_unpriced(self) -> bool:
+        """A batch of first pictures (not spares) waits for a price in any crate."""
+        return any(any(s < ALT for s in u.get("seqs", [])) for j in self.jobs()
+                   for u in self._state(j.id).get("unpriced", []))
+
     def price_step(self, runner: BatchRunner) -> bool:
         """Price one named batch, the crate being filmed first. False when none waits.
 
@@ -431,6 +444,10 @@ class Live:
             if quick:  # sorted() is stable: the order above holds within each kind
                 waits.sort(key=lambda w: ("rough" in w[1], (w[1].get("rough") or 0) < self.hope,
                                           (w[1].get("rough") or 0) < self.near))
+            # second pictures last of all, quick prices included: they only ever settle a row
+            # already listed (replay 2026-12-19: priced beside first pictures, the slowest
+            # tenth of first prices went from 124 s to 241 s)
+            waits.sort(key=lambda w: all(s >= ALT for s in w[1].get("seqs", [])))
             if waits:
                 self._pricing.add((waits[0][0].id, waits[0][1]["batch"]))
         for job, u in waits[:1]:
@@ -764,6 +781,9 @@ def extras(store: Store) -> Callable[[Job], None]:
 
     def steps(job: Job, names: list[str]) -> None:
         for step in names:
+            busy = getattr(run, "busy", None)
+            while busy and busy():  # a crate being filmed comes first, between every step
+                time.sleep(5.0)
             subprocess.run([sys.executable, "-m", "crategoblin.cli", step,
                             str(store.run_dir(job.id))], env=job_env(job),
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
