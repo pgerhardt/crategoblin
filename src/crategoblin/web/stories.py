@@ -154,48 +154,50 @@ def _names(xs: list[str]) -> str:
     return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
 
 
-def local_facts(d: dict, people=None, cfg: dict | None = None) -> list[dict]:
-    """Plain sentences from the Discogs data this box holds, each with the field it comes
-    from ({"sentence", "from"}): who the artist is (the dump's artists: real name, members,
-    the groups a person was in), who produced it (the release's credits), and how wanted
-    it is (Discogs' want and have counts). Nothing else; [] when there is nothing to say.
-    `people(artist_id) -> {"realname", "members", "groups"}` reads artists.db."""
+def local_facts(d: dict, people=None, cfg: dict | None = None, known=None) -> list[dict]:
+    """At most two plain sentences from the Discogs data this box holds, the most telling
+    first, each with the field it comes from ({"sentence", "from"}): how wanted it is
+    (Discogs' want and have counts), who the artist is (the dump's artists: a line-up of 2
+    to 4, the groups a person was in) and who produced it (the release's credits, when that
+    is another name with records of its own: `known(name)`). [] when there is nothing to
+    say. `people(artist_id) -> {"members", "groups"}` reads artists.db."""
     cfg = cfg or {}
-    out = []
+    demand, who, made = [], [], []
     a = next((x for x in d.get("artists") or [] if x.get("id")), None)
     name = clean_artist((a or {}).get("name", ""))
     if a and people and name.lower() not in ("various", "unknown artist"):
         p = people(int(a["id"])) or {}
-        real = clean_artist(p.get("realname") or "")
-        if real and real.lower() != name.lower() and " " in real:
-            out.append({"sentence": f"{name}'s real name is {real}.",
-                        "from": "Discogs artist data: real name"})
         members = [clean_artist(m) for m in p.get("members") or []]
         if 2 <= len(members) <= 4:  # a whole small line-up; a long one is not who they "were"
-            out.append({"sentence": f"{name} were {_names(members)}.",
+            who.append({"sentence": f"{name} were {_names(members)}.",
                         "from": "Discogs artist data: members"})
         groups = [g for g in (clean_artist(g) for g in p.get("groups") or [])
                   if norm(name.split()[-1]) not in norm(g)][:3]  # not "<name> And His Orchestra"
         if groups:
-            out.append({"sentence": f"{name} also played in {_names(groups)}.",
+            who.append({"sentence": f"{name} was also in {_names(groups)}.",
                         "from": "Discogs artist data: groups"})
-    made = [n for n, role in d.get("credits") or [] if re.search(r"\bProducer\b", role or "")]
-    if made:
-        out.append({"sentence": f"Produced by {_names(made[:2])}.",
-                    "from": "Discogs credits: Producer"})
+    by = [n for n, role in d.get("credits") or [] if re.search(r"\bProducer\b", role or "")
+          and norm(n) not in norm(name) and known and known(n)]  # not Herb Alpert's own
+    if by:
+        made.append({"sentence": f"Produced by {_names(by[:2])}.",
+                     "from": "Discogs credits: Producer"})
     want, have = int(d.get("want") or 0), int(d.get("have") or 0)
     if want >= int(cfg.get("facts_want_min", 25)) and want > have:
-        out.append({"sentence": f"More collectors want it than have it on Discogs: {want:,} "
-                                f"want it, {have:,} have it.",
-                    "from": "Discogs community: want, have"})
-    elif want >= int(cfg.get("facts_want_many", 300)):
-        out.append({"sentence": f"{want:,} collectors want it on Discogs ({have:,} have it).",
-                    "from": "Discogs community: want, have"})
-    return out
+        demand.append({"sentence": f"More collectors want it than have it on Discogs: "
+                                   f"{want:,} want it, {have:,} have it.",
+                       "from": "Discogs community: want, have"})
+        order = demand + who + made
+    else:
+        if want >= int(cfg.get("facts_want_many", 300)):
+            demand.append({"sentence": f"{want:,} collectors want it on Discogs "
+                                       f"({have:,} have it).",
+                           "from": "Discogs community: want, have"})
+        order = who + made + demand
+    return order[:2]
 
 
 def people_reader(path: Path):
-    """people(artist_id) from artists.db (the dump's artists: real names, groups, aliases)."""
+    """people(artist_id) from artists.db (the dump's artists: groups and members)."""
     import sqlite3
 
     if not path.exists():
@@ -205,15 +207,36 @@ def people_reader(path: Path):
 
     def people(aid: int) -> dict:
         with lock:
-            row = con.execute("select realname from artists where id = ?", (aid,)).fetchone()
             members = [r[0] for r in con.execute(
                 "select x.name from links l join artists x on x.id = l.b "
                 "where l.a = ? and l.kind = 'member' order by x.name", (aid,))]
             groups = [r[0] for r in con.execute(
                 "select x.name from links l join artists x on x.id = l.a "
                 "where l.b = ? and l.kind = 'member' order by x.name", (aid,))]
-        return {"realname": row[0] if row else "", "members": members, "groups": groups}
+        return {"members": members, "groups": groups}
     return people
+
+
+def known_reader(path: Path):
+    """known(name): the name has records of its own in the catalog (the dump's masters)."""
+    import sqlite3
+
+    if not path.exists():
+        return None
+    lock = threading.Lock()
+    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True, check_same_thread=False)
+
+    def known(name: str) -> bool:
+        words = re.findall(r"\w+", clean_artist(name))
+        if not words:
+            return False
+        q = " ".join(f'"{w}"' for w in words)
+        with lock:
+            rows = con.execute("select m.artist from masters_fts f join masters m on "
+                               "m.master_id = f.rowid where masters_fts match ? limit 200",
+                               (f"artist: ({q})",)).fetchall()
+        return any(norm(clean_artist(a or "")) == norm(clean_artist(name)) for (a,) in rows)
+    return known
 
 
 def plain_line(f: dict) -> str:
@@ -244,6 +267,8 @@ class Stories:
         self._checker = checker
         art = (cfg.get("catalog") or {}).get("artists_db", "data/discogs/artists.db")
         self._people = people_reader(root / art) if self.cfg.get("local_facts", True) else None
+        cat = (cfg.get("catalog") or {}).get("db_path", "")
+        self._known = known_reader(root / cat) if cat and self._people else None
         if checker is None and self.cfg["claude_check"] and cfg.get("claude"):
             self._checker = claude_checker(cfg["claude"], root, self.cfg)
         self._lock = threading.Lock()
@@ -615,7 +640,8 @@ class Stories:
     def _facts(self, got: dict, d: dict) -> dict:
         """A story with nothing written: the plain sentences the box's own Discogs data
         supports (local_facts), each kept with the field it comes from; else as it was."""
-        facts = local_facts(d, self._people, self.cfg) if self.cfg.get("local_facts", True) else []
+        facts = (local_facts(d, self._people, self.cfg, self._known)
+                 if self.cfg.get("local_facts", True) else [])
         got = {**got, "facts": facts}
         if facts:
             got.update(sentences=[x["sentence"] for x in facts][: int(self.cfg["max_sentences"])],
