@@ -330,7 +330,7 @@ def for_row(r: dict, pressings: list[Pressing], release, cfg: dict, root: Path,
                                             list(cfg.get("home_countries") or ["US"]))
     hit = load(root, r["id"], up_id)
     if hit is not None:
-        return {**hit, "shot": shot}
+        return {**hit, "shot": shot, "master": str(r["id"])}
     up = next((q for q in pressings if q.id == up_id), None)
     common_id = str((eds.get("common") or {}).get("id") or "")
     common = next((q for q in pressings if q.id == common_id), None)
@@ -341,11 +341,11 @@ def for_row(r: dict, pressings: list[Pressing], release, cfg: dict, root: Path,
     common_name = display(eds["common"]) if "common" in eds else ""
     g = build(pressings, up, common, release, cfg, up_name, common_name, value) or {
         "version": VERSION, "up": up_id, "common": common_id, "tree": None}
-    g.update(up_name=up_name, common_name=common_name,
+    g.update(master=str(r["id"]), up_name=up_name, common_name=common_name,
              up_price=eds["up"].get("sold"), common_price=(eds.get("common") or {}).get("sold"),
              grade=eds["up"].get("grade") or "")
     save(root, r["id"], up_id, g)
-    return {**g, "shot": shot}
+    return {**g, "shot": shot, "master": str(r["id"])}
 
 
 def attach(run: Path, recs: list[dict], on: bool, tells: dict | None = None) -> None:
@@ -361,10 +361,16 @@ def attach(run: Path, recs: list[dict], on: bool, tells: dict | None = None) -> 
         return
     for r in recs:
         g = got.get(f"{float(r['t']):.1f}")
-        if not g or r.get("kind") != "master" or r.get("check") or r.get("renamed"):
+        if not g or r.get("check"):
+            continue
+        # the album shown: the owner's pick (Fix match, an album not a pressing), else the row's
+        picked = r.get("renamed") and r.get("fixed_master") and "/sell/list" in (r.get("fixed_url") or "")
+        album = str(r.get("fixed_master")) if picked else (
+            str(r.get("id")) if r.get("kind") == "master" and not r.get("renamed") else "")
+        if not album or str(g.get("master") or album) != album:
             continue
         up_ids = {str(e.get("id")) for e in r.get("editions") or [] if e.get("role") == "up"}
-        own = (tells or {}).get(str(r.get("id"))) or []
+        own = (tells or {}).get(album) or []
         view = {"tree": g.get("tree"), "up": str(g.get("up")), "common": str(g.get("common") or ""),
                 "up_name": g.get("up_name") or "", "common_name": g.get("common_name") or "",
                 "up_price": g.get("up_price"), "common_price": g.get("common_price"),

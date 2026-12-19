@@ -18,7 +18,11 @@ struct CrateGoblinApp: App {
         .onChange(of: phase) { _, now in
             // .inactive (Control Center, a notification pulled down) changes nothing
             if now != .inactive { Uploader.shared.setActive(now == .active) }
-            if now == .active { Task { await LiveSession.shared.connect() } }
+            if now == .active {
+                Task { await LiveSession.shared.connect() }
+                Task { await Alerts.shared.poll(every: 0) }
+            }
+            if now == .background { Alerts.schedule() }
         }
     }
 }
@@ -28,9 +32,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
                      didFinishLaunchingWithOptions opts: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        Alerts.register()  // must be before launch ends
+        Alerts.schedule()
         Task { @MainActor in
             CrateStore.shared.tidy()
             Uploader.shared.start()
+            Alerts.shared.start()
         }
         return true
     }

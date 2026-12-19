@@ -1166,10 +1166,67 @@ def _guides(run: Path, rows: list[dict], client, cfg: dict) -> int:
         g = guide.for_row(r, ps, release, pc, ROOT, value, found.get(key))
         if g is not None:
             got[key] = g
+    for r, key in _renamed(run, cfg):  # the albums the owner picked in place of the app's
+        try:
+            vs = _versions(client, r["id"])
+            found_r = _variants_of(client, r, cfg)
+        except Exception as e:  # noqa: BLE001 - no versions list, no guide
+            print(f"guide: no versions for master {r['id']}: {e}", flush=True)
+            continue
+        ps = pressing.vinyl(vs, formats.for_versions(vs, pc.get("formats")))
+
+        def value(q):
+            pressing.sold(client, q, pc)
+            return q.sold
+
+        g = guide.for_row(r, ps, release, pc, ROOT, value, found_r)
+        if g is not None:
+            got[key] = g
     tmp = run / (guide.RUN_FILE + ".tmp")
     tmp.write_text(json.dumps(got, indent=1))
     tmp.replace(run / guide.RUN_FILE)
     return len(got)
+
+
+def _renamed(run: Path, cfg: dict) -> list[tuple[dict, str]]:
+    """The rows of this run whose album the owner picked by Fix match (a Discogs master,
+    Wrong then picked): (the picked album as a row, its row key). From the box's answers."""
+    import sqlite3
+
+    db = ROOT / (cfg.get("web") or {}).get("data_dir", "data/web") / "jobs.db"
+    if not db.exists():
+        return []
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    try:
+        rows = con.execute("select rkey, pick from ratings where job = ? and verdict = -1 "
+                           "and pick like 'm%'", (run.parent.name,)).fetchall()
+    except sqlite3.Error:
+        rows = []
+    finally:
+        con.close()
+    out = []
+    for k, pick in rows:
+        mid = pick[1:]
+        if mid.isdigit():
+            out.append(({"t": float(k), "kind": "master", "id": int(mid), "check": False,
+                         "picked": True}, k))
+    return out
+
+
+def _variants_of(client, r: dict, cfg: dict) -> dict:
+    """The notable pressings of one album (price/variants.py), as `cg variants` measures them."""
+    import sqlite3
+
+    from crategoblin.price import variants
+
+    pcfg = {**cfg["pressing"], "common_pressings": cfg["album"].get("common_pressings", 3),
+            "formats": cfg.get("formats") or {}, "suggestions": cfg.get("suggestions") or {}}
+    db = ROOT / (cfg.get("catalog") or {}).get("details_db", "data/discogs/release-details.db")
+    details = sqlite3.connect(f"file:{db}?mode=ro", uri=True) if db.exists() else None
+    got = variants.run(client, [r], [], pcfg,
+                       cfg.get("price_trust") or {"min_have": 0, "max_listings": -1},
+                       (cfg.get("variants") or {}).get("kinds") or {}, details)
+    return got.get(f"{float(r['t']):.1f}") or {}
 
 
 def cmd_guides(args: argparse.Namespace) -> int:

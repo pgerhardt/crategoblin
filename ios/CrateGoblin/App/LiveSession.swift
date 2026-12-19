@@ -225,8 +225,8 @@ final class LiveSession: NSObject, ObservableObject, CLLocationManagerDelegate {
             try? await Task.sleep(nanoseconds: 6_000_000_000)
             if banner == r { banner = nil }
         }
-        // in the background: a local notification (the box's web push covers a locked phone)
-        if UIApplication.shared.applicationState != .active {
+        // in the background: a local notification, unless the box's alerts already bring it
+        if UIApplication.shared.applicationState != .active, Alerts.shared.boxHasAlerts != true {
             let content = UNMutableNotificationContent()
             content.title = "\(r.badge.isEmpty ? (r.tier ?? "find").capitalized : r.badge) · \(r.money)"
             content.body = "\(r.title ?? "?"), \(r.artist ?? "?")"
