@@ -1128,7 +1128,10 @@ class Flow:
         @app.get("/api/alerts")
         def recent_alerts(request: Request, since: float = 0.0):
             """This person's alerts after `since` (epoch seconds), newest first: the native
-            iPhone app shows them as its own notifications (no paid Apple account needed)."""
+            iPhone app shows them as its own notifications (no paid Apple account needed).
+            Only those after `since`, never one at it; 404 while alerts are off on the box."""
+            if not self.push.on:
+                raise HTTPException(404, "alerts are off on this box")
             return JSONResponse({"alerts": self.push.recent(request.state.user, since),
                                  "now": time.time()})
 

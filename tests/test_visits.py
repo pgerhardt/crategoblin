@@ -239,6 +239,8 @@ def test_alert_once_per_crate_and_gone_phones_are_forgotten(tmp_path, filmed):
     msg = sent[0][1]
     assert msg["title"].startswith("Crate 1, Goodwill on Lamar") and "$" in msg["body"]
     assert msg["url"] == f"/jobs/{job}/results"
+    feed = c.get("/api/alerts").json()["alerts"]   # the native app's feed: the job in its url
+    assert [a["url"] for a in feed] == [f"/jobs/{job}/results"]
     assert app.state.store.db.execute("select count(*) from push").fetchone()[0] == 1
     app.state.worker.on_done(app.state.store.get(job))   # once per crate
     time.sleep(0.1)

@@ -757,12 +757,15 @@ def create_app(cfg: dict, root: Path, runner: Runner, start_worker: bool = True,
         f = store.run_dir(job_id) / "ranked.json"
         recs = json.loads(f.read_text()) if f.exists() else []
         r = next((r for r in recs if rkey(r) == form.get("rkey")), None)
-        if r is None or r.get("kind") != "master":
+        pick = (store.reviewed(request.state.user, job.id).get(rkey(r) if r else "") or {}).get("pick") or ""
+        album = pick[1:] if pick.startswith("m") and pick[1:].isdigit() else (
+            str(r["id"]) if r and r.get("kind") == "master" else "")
+        if r is None or not album:
             raise HTTPException(404, "no such album")
         text = (form.get("text") or "").strip()
         if not text:
             raise HTTPException(400, "text: what you look at")
-        ts = guide.add_tell(root, request.state.user, r["id"], text, time.time())
+        ts = guide.add_tell(root, request.state.user, album, text, time.time())
         print(f"answer: {job.id} {rkey(r)} tell saved", flush=True)
         return JSONResponse({"tells": [t["text"] for t in ts]})
 

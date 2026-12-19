@@ -283,3 +283,21 @@ def test_a_tell_saved_on_the_sheet_comes_back_in_its_guide(tmp_path):
                   headers=ALICE).status_code == 404
     sheet = c.get(f"/jobs/{job}/sheet?t=15.0", headers=ALICE).text
     assert "a red cover" in sheet
+
+
+def test_a_renamed_record_gets_the_guide_of_the_album_the_owner_picked(tmp_path):
+    g = {"version": guide.VERSION, "master": "495256", "up": "1", "common": "2",
+         "tree": {"end": "up", "say": "x"}, "up_name": "1973 original"}
+    (tmp_path / guide.RUN_FILE).write_text(json.dumps({"13.6": g}))
+    row = {"t": 13.6, "kind": "master", "id": 265513, "renamed": True, "fixed_master": 495256,
+           "fixed_url": "https://www.discogs.com/sell/list?master_id=495256"}
+    recs = [dict(row)]
+    guide.attach(tmp_path, recs, True, {"495256": [{"text": "mine"}]})
+    assert recs[0]["guide_any"]["up_name"] == "1973 original"
+    assert recs[0]["guide_any"]["tells"] == ["mine"]
+    other = [dict(row, fixed_master=1)]   # another album picked: not this guide
+    guide.attach(tmp_path, other, True)
+    assert "guide_any" not in other[0]
+    unrenamed = [{"t": 13.6, "kind": "master", "id": 265513}]   # the app's own name
+    guide.attach(tmp_path, unrenamed, True)
+    assert "guide_any" not in unrenamed[0]
