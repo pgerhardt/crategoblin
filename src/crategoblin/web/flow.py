@@ -661,6 +661,28 @@ class Flow:
                       key=lambda x: (x["n"], x["r"].get("t") or 0))
         return {"sure": sure, "check": check, "new": new, "repeat": repeat, "held": held}
 
+    def shop_baseline(self, rows: list[dict]) -> dict | None:
+        """The shop's prices against online ones, for a visit whose shop prices its records
+        (docs/live-app.md): how many times online it asks (the median), the totals, and the
+        records it asks least for against online, cheapest relative first. Only sure rows
+        with both prices. None under [web] shop_baseline_min records."""
+        both = [x for x in rows if not x["r"].get("check") and not x.get("b")
+                and isinstance(x["r"].get("store_price"), (int, float))
+                and isinstance(x["r"].get("value"), (int, float)) and x["r"]["value"] > 0
+                and x["r"]["store_price"] > 0]
+        if len(both) < int(self.web.get("shop_baseline_min", 10)):
+            return None
+        q = sorted(x["r"]["store_price"] / x["r"]["value"] for x in both)
+        mid = len(q) // 2
+        times = q[mid] if len(q) % 2 else (q[mid - 1] + q[mid]) / 2
+        near = float(self.web.get("shop_baseline_near", 1.5))
+        low = sorted((x for x in both if x["r"]["store_price"] <= near * x["r"]["value"]),
+                     key=lambda x: x["r"]["store_price"] / x["r"]["value"])
+        return {"n": len(both), "times": times,
+                "shop": sum(x["r"]["store_price"] for x in both),
+                "online": sum(x["r"]["value"] for x in both),
+                "low": low[: int(self.web.get("shop_baseline_list", 8))], "near": near}
+
     def sightings(self, owner: str, crates: list, history: bool = False,
                   every: bool = False, bought: bool | None = False) -> list[dict]:
         """One row per album per visit over finished crates [(job, visit, crate)], with
@@ -762,7 +784,8 @@ class Flow:
                 "others": [x for x in self.visits.all(who) if x.id != v.id],
                 "same_store": self.stores.links(who).get(v.id, ""),
                 "n_bought": sum(b["visit"] == v.id for b in self.bought.all(who).values()),
-                "recs": self.visit_records(who, v),
+                "recs": (recs := self.visit_records(who, v)),
+                "shop": self.shop_baseline(recs["sure"]),
                 "untitled": [{"job": c.job, "n": c.n, "r": r} for c in self.visits.crates(v.id)
                              for r in self.untitled(c.job)],
                 "for_you_on": self.for_you_on(who),

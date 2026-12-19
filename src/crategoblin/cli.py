@@ -1438,6 +1438,72 @@ def cmd_keycheck(args: argparse.Namespace) -> int:
     return 1 if bad else 0
 
 
+WORSE = {("right", "wrong"), ("right", "unnamed"), ("right", "missed"), ("wrong", "missed"),
+         ("unnamed", "missed")}
+
+
+def keyweek_rows(root: Path, cfg: dict) -> dict:
+    """Every answer-key row's outcome on the app's latest finished upload of its video:
+    {video: {"job", "rows": {t_start: [outcome, "artist - title"]}, "summary"}}."""
+    import sqlite3
+
+    ev = cfg["eval"]
+    db = sqlite3.connect(f"file:{root}/data/web/jobs.db?mode=ro", uri=True)
+    latest: dict[str, str] = {}
+    for jid, name in db.execute("select id, name from jobs where deleted_at is null and "
+                                "status = 'done' order by coalesce(finished, created)"):
+        latest[Path(name or "").stem] = jid
+    db.close()
+    out = {}
+    for f in sorted((root / "eval" / "truth").glob("*.csv")):
+        jid = latest.get(f.stem)
+        ranked = root / "data" / "web" / "jobs" / str(jid) / "run" / "ranked.json"
+        if not jid or not ranked.exists():
+            continue
+        truth = evalscore.load_truth(f)
+        rows: dict = {}
+        s = evalscore.score(truth, evalscore.load_predictions(ranked), ev["time_slack_seconds"],
+                            ev["fuzzy_match_threshold"], rows)
+        out[f.stem] = {"job": jid, "summary": {k: s.summary()[k] for k in ("right", "wrong", "found")},
+                       "rows": {f"{truth[i].t_start:g}": [o, f"{truth[i].artist} - {truth[i].title}"]
+                                for i, o in rows.items()}}
+    return out
+
+
+def keyweek_worse(old: dict, new: dict) -> list[str]:
+    """Rows whose outcome got worse from one run to the next, one line each."""
+    lines = []
+    for video, n in sorted(new.items()):
+        o = (old.get(video) or {}).get("rows") or {}
+        for t, (now, name) in sorted(n["rows"].items(), key=lambda x: float(x[0])):
+            was = (o.get(t) or [None])[0]
+            if (was, now) in WORSE:
+                lines.append(f"{video} {float(t):.1f}s {name}: {was} -> {now} (job {n['job']})")
+    return lines
+
+
+def cmd_keyweek(args: argparse.Namespace) -> int:
+    """Re-score every answer key on what the app shows now, keep the result under
+    data/keyweek/, and list each row that got worse since the last run (exit 1 if any)."""
+    d = ROOT / "data" / "keyweek"
+    d.mkdir(parents=True, exist_ok=True)
+    runs = sorted(d.glob("20*.json"))
+    old = json.loads(runs[-1].read_text()) if runs else {}
+    new = keyweek_rows(ROOT, config.load())
+    when = time.strftime("%Y-%m-%d-%H%M")
+    (d / f"{when}.json").write_text(json.dumps(new, indent=1))
+    worse = keyweek_worse(old, new)
+    right = sum(v["summary"]["right"] for v in new.values())
+    wrong = sum(v["summary"]["wrong"] for v in new.values())
+    line = (f"keyweek {when}: {len(new)} keys, {right} right, {wrong} wrong; "
+            f"{len(worse)} rows worse than {runs[-1].stem if runs else 'nothing (first run)'}")
+    print(line)
+    for x in worse:
+        print("  " + x)
+    (d / "latest.txt").write_text("\n".join([line, *worse, ""]))
+    return 1 if worse else 0
+
+
 def cmd_rule(args: argparse.Namespace) -> int:
     """Enter an answer pmg gave in chat, the one way: the app's own /rate and /mark, as a tap
     in Review would (it prices a pick too), marked with where it came from. Then the answer
@@ -1805,6 +1871,8 @@ def main(argv: list[str] | None = None) -> int:
     gu.set_defaults(fn=cmd_guides)
     kc = sub.add_parser("keycheck", help="pmg's answers in the answer keys are in the app")
     kc.set_defaults(fn=cmd_keycheck)
+    kw = sub.add_parser("keyweek", help="re-score every answer key; list rows worse than last time")
+    kw.set_defaults(fn=cmd_keyweek)
     ru = sub.add_parser("rule", help="enter an answer pmg gave in chat, through the app")
     ru.add_argument("job")
     ru.add_argument("t", help="the row's time in seconds, e.g. 86.4")

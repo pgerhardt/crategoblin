@@ -751,3 +751,5 @@ body:has(.six-cards) .rv-toast { bottom: calc(92px + var(--tabs, 61px) + env(saf
 .gd-tells ul { margin: 2px 0 6px; padding-left: 18px; }
 .sh-guide-any summary { cursor: pointer; padding: 10px 0; min-height: 44px; }
 .gd-shot { margin: 6px 0; font-weight: 600; }
+.shop-base { margin: .5rem 0 .75rem; }
+.shop-base summary { cursor: pointer; }

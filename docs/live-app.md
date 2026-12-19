@@ -93,3 +93,15 @@ answer or a change to the crates, or once a minute.
   worker holds back while stills wait, which keeps them from overlapping in practice.
 - A crate whose video never arrives keeps its live results (no Claude fallback, no
   pressing check from video frames).
+
+## Shop prices against online (2026-12-19)
+
+A past visit whose shop prices its records (10 or more sure records with both a shop price
+and an online one) opens with "Shop prices: about N× online", the median of shop price over
+online price, with both totals. Under it, the records the shop asks least for: priced within
+1.5× of online, or under it, cheapest relative first (at most 8). [web] shop_baseline_min,
+shop_baseline_near, shop_baseline_list. Unsure rows and records bought are left out.
+
+Basement Books' nine crates: 220 records with both, $2,023 there against $508 online, about
+5× (middle half 3× to 9×). Seven within 1.5×; two under online (Dirty Laundry 45 $3 against
+$8.60, Songs Of The Auvergne $6 against $6.94).
